@@ -30,7 +30,7 @@ from rimworld_agent.snapshot import (
     StockItem,
     Thought,
 )
-from rimworld_agent.state import find_problems
+from rimworld_agent.problems import find_problems
 from tests.replay import ReplayTransport, load_recording
 from tests.test_state import EMPTY_SNAPSHOT, make_colonist
 

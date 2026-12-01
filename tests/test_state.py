@@ -21,11 +21,9 @@ from rimworld_agent.snapshot import (
     StockItem,
     Thought,
 )
-from rimworld_agent.state import (
+from rimworld_agent.problems import (
     find_problems,
-    food_days,
     material_shortfalls,
-    stock_count,
 )
 from tests.replay import ReplayTransport, load_recording
 
@@ -153,7 +151,7 @@ def test_100_elk_meat_feeds_2_colonists_for_about_one_and_a_half_days():
         nutrition_by_def={"Meat_Elk": 0.05},
     )
 
-    assert food_days(snapshot) == pytest.approx(100 * 0.05 / (2 * 1.6))
+    assert snapshot.food_days() == pytest.approx(100 * 0.05 / (2 * 1.6))
     assert kinds(find_problems(snapshot)) == ["food_runway"]
 
 
@@ -390,7 +388,7 @@ def test_recorded_game_reads_into_the_problems_a_player_sees(
     assert [trait.label for trait in snapshot.colonists[0].traits] == ["Undergrounder"]
     assert snapshot.colonists[0].negative_thoughts[0] == Thought("Naked", -6)
     assert snapshot.rooms == ()
-    assert stock_count(snapshot, "WoodLog") == 186
+    assert snapshot.stock_count("WoodLog") == 186
     assert [(building.label, building.fuel, building.capacity) for building in snapshot.fuel_buildings] == [
         ("Campfire", 15, 20)
     ]

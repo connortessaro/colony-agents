@@ -1,4 +1,3 @@
-import math
 import re
 from dataclasses import dataclass
 
@@ -6,6 +5,7 @@ from rimworld_agent.command_lines import rw_call, rw_order
 from rimworld_agent.hold import hold_area_label
 from rimworld_agent.snapshot import (
     ADDICTION_DRUGS,
+    SAFE_FOOD_DAYS,
     WOOD,
     Building,
     Colonist,
@@ -18,8 +18,6 @@ from rimworld_agent.snapshot import (
     Thought,
 )
 
-NUTRITION_PER_COLONIST_PER_DAY = 1.6
-SAFE_FOOD_DAYS = 5
 BREAK_RISK_MOOD = 20
 FEEDING_NEEDED_FOOD_PERCENT = 40
 MOOD_PROBLEM_COUNT = 3
@@ -332,20 +330,6 @@ def find_unburied_problems(snapshot: GameSnapshot) -> list[Problem]:
     return problems
 
 
-def food_days(snapshot: GameSnapshot) -> float:
-    total_nutrition = sum(
-        item.count * snapshot.nutrition_by_def.get(item.def_name, 0.0)
-        for item in snapshot.stock
-    )
-    return total_nutrition / (len(snapshot.colonists) * NUTRITION_PER_COLONIST_PER_DAY)
-
-
-def distance_from_base(snapshot: GameSnapshot, x: int, z: int) -> int | None:
-    if snapshot.base_center is None:
-        return None
-    return round(math.dist(snapshot.base_center, (x, z)))
-
-
 def plural(label: str) -> str:
     return label + ("es" if label.endswith(("sh", "ch", "s")) else "s")
 
@@ -368,31 +352,30 @@ def describe_food_plants(snapshot: GameSnapshot) -> list[str]:
 
 
 def find_food_problems(snapshot: GameSnapshot) -> list[Problem]:
-    if not snapshot.colonists:
+    if not snapshot.food_is_low():
         return []
-    days = food_days(snapshot)
-    if days >= SAFE_FOOD_DAYS:
-        return []
+    days = snapshot.food_days()
 
     steps = ["Get food now."]
-    if any(snapshot.nutrition_by_def.get(item.def_name, 0.0) > 0 for item in snapshot.forbidden_items):
+    if any(snapshot.is_food(item.def_name) for item in snapshot.forbidden_items):
         steps.append("Allow the forbidden food listed below.")
     huntable = [animal for animal in snapshot.wild_animals if not animal.manhunter]
     marked = [animal for animal in huntable if animal.marked_for_hunt]
-    unmarked = sorted(
-        (animal for animal in huntable if not animal.marked_for_hunt),
-        key=lambda animal: distance_from_base(snapshot, animal.x, animal.z) or 0,
-    )
+    unmarked = [
+        animal
+        for animal in snapshot.animals_nearest_first()
+        if not animal.manhunter and not animal.marked_for_hunt
+    ]
     if marked:
         steps.append(
             "Marked for hunting: "
-            + ", ".join(f"{animal.kind} {animal.id} ({distance_from_base(snapshot, animal.x, animal.z)} cells away)" for animal in marked)
+            + ", ".join(f"{animal.kind} {animal.id} ({snapshot.distance_from_base(animal.x, animal.z)} cells away)" for animal in marked)
             + ". Butcher each kill at once, because raw meat rots in days."
         )
     if unmarked:
         nearest = unmarked[0]
         steps.append(
-            f"Mark an animal for hunting. Bigger animals give more meat, and Food sources lists them all. The nearest is a {nearest.kind} ({distance_from_base(snapshot, nearest.x, nearest.z)} cells away, {nearest.revenge_percent}% chance it fights back): {rw_call('designate', {'designator': 'Designator_Hunt', 'id': nearest.id})}."
+            f"Mark an animal for hunting. Bigger animals give more meat, and Food sources lists them all. The nearest is a {nearest.kind} ({snapshot.distance_from_base(nearest.x, nearest.z)} cells away, {nearest.revenge_percent}% chance it fights back): {rw_call('designate', {'designator': 'Designator_Hunt', 'id': nearest.id})}."
         )
     ripe = [plant for plant in snapshot.food_plants if plant.ready]
     if ripe:
@@ -421,10 +404,6 @@ def find_cold_room_problems(snapshot: GameSnapshot) -> list[Problem]:
     ]
 
 
-def stock_count(snapshot: GameSnapshot, def_name: str) -> int:
-    return sum(item.count for item in snapshot.stock if item.def_name == def_name)
-
-
 def find_fuel_problems(snapshot: GameSnapshot) -> list[Problem]:
     helpers = colonists_who_can_act(snapshot)
     problems: list[Problem] = []
@@ -432,7 +411,7 @@ def find_fuel_problems(snapshot: GameSnapshot) -> list[Problem]:
         fuel = FUEL_BY_GENERATOR.get(producer.def_name)
         if fuel is None or producer.producing_count >= producer.count:
             continue
-        have = stock_count(snapshot, fuel)
+        have = snapshot.stock_count(fuel)
         if have == 0 and fuel == WOOD:
             fix = f"You have 0 {fuel}. The no_wood problem says where to get it."
         elif have == 0:
@@ -454,15 +433,6 @@ def find_fuel_problems(snapshot: GameSnapshot) -> list[Problem]:
     return problems
 
 
-def wood_needed_for_construction(snapshot: GameSnapshot) -> int:
-    return sum(
-        max(need.needed - need.delivered, 0)
-        for site in snapshot.construction_sites
-        for need in site.materials
-        if need.def_name == WOOD
-    )
-
-
 def describe_fuel(building: FuelBuilding) -> str:
     if building.fuel is None or building.capacity is None:
         return f"{building.label} at ({building.x}, {building.z})"
@@ -476,9 +446,9 @@ def spare_wooden_buildings(snapshot: GameSnapshot) -> list[Building]:
 
 
 def find_wood_problems(snapshot: GameSnapshot) -> list[Problem]:
-    if stock_count(snapshot, WOOD) > 0:
+    if snapshot.stock_count(WOOD) > 0:
         return []
-    needed = wood_needed_for_construction(snapshot)
+    needed = snapshot.wood_needed_for_construction()
     if not snapshot.fuel_buildings and needed == 0:
         return []
 
@@ -488,7 +458,7 @@ def find_wood_problems(snapshot: GameSnapshot) -> list[Problem]:
     if needed:
         uses.append(f"blueprints and frames need {needed} more")
     steps: list[str] = []
-    tree_count = sum(tree.count for tree in snapshot.trees)
+    tree_count = snapshot.trees_left()
     if tree_count:
         steps.append(
             f"Cut trees: {tree_count} left ({', '.join(f'{tree.label} x{tree.count}' for tree in snapshot.trees)}). Never cut the anima tree."
@@ -508,12 +478,10 @@ def find_wood_problems(snapshot: GameSnapshot) -> list[Problem]:
     ]
 
 
-def forbidden_item_group(
-    item: ForbiddenItem, nutrition_by_def: dict[str, float]
-) -> int:
+def forbidden_item_group(item: ForbiddenItem, snapshot: GameSnapshot) -> int:
     if item.def_name == "Silver":
         return 0
-    if nutrition_by_def.get(item.def_name, 0.0) > 0:
+    if snapshot.is_food(item.def_name):
         return 1
     if item.def_name.startswith(("Gun_", "MeleeWeapon_")):
         return 2
@@ -527,7 +495,7 @@ def forbidden_item_group(
 def find_forbidden_problems(snapshot: GameSnapshot) -> list[Problem]:
     items = sorted(
         snapshot.forbidden_items,
-        key=lambda item: forbidden_item_group(item, snapshot.nutrition_by_def),
+        key=lambda item: forbidden_item_group(item, snapshot),
     )
     return [
         make_problem(
@@ -553,7 +521,7 @@ def material_shortfalls(snapshot: GameSnapshot) -> list[MaterialShortfall]:
             site_counts[site.builds] = site_counts.get(site.builds, 0) + 1
 
     shortfalls = [
-        MaterialShortfall(material=material, needed=needed, have=stock_count(snapshot, material), sites=sites_by_material[material])
+        MaterialShortfall(material=material, needed=needed, have=snapshot.stock_count(material), sites=sites_by_material[material])
         for material, needed in still_needed.items()
     ]
     return [shortfall for shortfall in shortfalls if shortfall.have < shortfall.needed]
@@ -593,19 +561,25 @@ def find_alert_problems(snapshot: GameSnapshot, kinds_found: set[str]) -> list[P
     return problems
 
 
+PROBLEM_FINDERS = (
+    find_hostile_problems,
+    find_hold_problems,
+    find_colonist_problems,
+    find_food_problems,
+    find_cold_room_problems,
+    find_fuel_problems,
+    find_wood_problems,
+    find_unburied_problems,
+    find_forbidden_problems,
+    find_material_problems,
+)
+FINDERS_THAT_SKIP_KINDS_ALREADY_FOUND = (find_mood_problems, find_alert_problems)
+
+
 def find_problems(snapshot: GameSnapshot) -> list[Problem]:
-    problems = (
-        find_hostile_problems(snapshot)
-        + find_hold_problems(snapshot)
-        + find_colonist_problems(snapshot)
-        + find_food_problems(snapshot)
-        + find_cold_room_problems(snapshot)
-        + find_fuel_problems(snapshot)
-        + find_wood_problems(snapshot)
-        + find_unburied_problems(snapshot)
-        + find_forbidden_problems(snapshot)
-        + find_material_problems(snapshot)
-    )
-    problems += find_mood_problems(snapshot, {problem.kind for problem in problems})
-    problems += find_alert_problems(snapshot, {problem.kind for problem in problems})
+    problems: list[Problem] = []
+    for finder in PROBLEM_FINDERS:
+        problems += finder(snapshot)
+    for finder in FINDERS_THAT_SKIP_KINDS_ALREADY_FOUND:
+        problems += finder(snapshot, {problem.kind for problem in problems})
     return sorted(problems, key=lambda problem: PROBLEM_ORDER.index(problem.kind))

@@ -1,5 +1,8 @@
+import math
 from dataclasses import dataclass
 
+NUTRITION_PER_COLONIST_PER_DAY = 1.6
+SAFE_FOOD_DAYS = 5
 WOOD = "WoodLog"
 ADDICTION_DRUGS: dict[str, tuple[str, ...]] = {
     "go-juice": ("GoJuice",),
@@ -239,6 +242,44 @@ class GameSnapshot:
     drug_items: tuple[DrugItem, ...] = ()
     base_center: tuple[int, int] | None = None
     hold_areas: frozenset[str] = frozenset()
+
+    def is_food(self, def_name: str) -> bool:
+        return self.nutrition_by_def.get(def_name, 0.0) > 0
+
+    def food_days(self) -> float:
+        total_nutrition = sum(
+            item.count * self.nutrition_by_def.get(item.def_name, 0.0)
+            for item in self.stock
+        )
+        return total_nutrition / (len(self.colonists) * NUTRITION_PER_COLONIST_PER_DAY)
+
+    def food_is_low(self) -> bool:
+        return bool(self.colonists) and self.food_days() < SAFE_FOOD_DAYS
+
+    def stock_count(self, def_name: str) -> int:
+        return sum(item.count for item in self.stock if item.def_name == def_name)
+
+    def distance_from_base(self, x: int, z: int) -> int | None:
+        if self.base_center is None:
+            return None
+        return round(math.dist(self.base_center, (x, z)))
+
+    def animals_nearest_first(self) -> list[WildAnimal]:
+        return sorted(
+            self.wild_animals,
+            key=lambda animal: self.distance_from_base(animal.x, animal.z) or 0,
+        )
+
+    def trees_left(self) -> int:
+        return sum(tree.count for tree in self.trees)
+
+    def wood_needed_for_construction(self) -> int:
+        return sum(
+            max(need.needed - need.delivered, 0)
+            for site in self.construction_sites
+            for need in site.materials
+            if need.def_name == WOOD
+        )
 
 
 @dataclass(frozen=True)

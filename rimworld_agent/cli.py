@@ -35,24 +35,14 @@ from rimworld_agent.waits import (
     wait_until,
 )
 from rimworld_agent.read_game import read_game
-from rimworld_agent.snapshot import (
-    WOOD,
-    GameSnapshot,
-    Problem,
-    WildAnimal,
-)
-from rimworld_agent.state import (
-    SAFE_FOOD_DAYS,
+from rimworld_agent.problems import (
     SHOWN_THOUGHT_COUNT,
     describe_food_plants,
     describe_fuel,
     describe_thoughts,
-    distance_from_base,
     find_problems,
-    food_days,
-    stock_count,
-    wood_needed_for_construction,
 )
+from rimworld_agent.snapshot import WOOD, GameSnapshot, Problem, WildAnimal
 
 
 def format_traits(snapshot: GameSnapshot) -> list[str]:
@@ -75,11 +65,11 @@ def format_mood_thoughts(snapshot: GameSnapshot) -> list[str]:
 
 
 def format_wood(snapshot: GameSnapshot) -> list[str]:
-    tree_count = sum(tree.count for tree in snapshot.trees)
+    tree_count = snapshot.trees_left()
     trees = ", ".join(f"{tree.label} x{tree.count}" for tree in snapshot.trees)
     lines = [
         "Wood",
-        f"  {stock_count(snapshot, WOOD)} in stock | construction still needs {wood_needed_for_construction(snapshot)} | {tree_count} trees to cut{f' ({trees})' if trees else ''}, not counting the anima tree, which you must never cut",
+        f"  {snapshot.stock_count(WOOD)} in stock | construction still needs {snapshot.wood_needed_for_construction()} | {tree_count} trees to cut{f' ({trees})' if trees else ''}, not counting the anima tree, which you must never cut",
     ]
     for building in snapshot.fuel_buildings:
         lines.append(f"  fuel: {describe_fuel(building)}")
@@ -95,27 +85,20 @@ def format_wood(snapshot: GameSnapshot) -> list[str]:
 
 
 def format_food_sources(snapshot: GameSnapshot) -> list[str]:
-    if not snapshot.colonists or food_days(snapshot) >= SAFE_FOOD_DAYS:
+    if not snapshot.food_is_low():
         return []
-    edible = [
-        item
-        for item in snapshot.stock
-        if snapshot.nutrition_by_def.get(item.def_name, 0.0) > 0
-    ]
+    edible = [item for item in snapshot.stock if snapshot.is_food(item.def_name)]
     lines = ["Food sources"]
     lines.append(
         "  stock: " + (", ".join(f"{item.label} {item.count}" for item in edible) or "nothing edible")
     )
     animals_by_kind: dict[str, list[WildAnimal]] = {}
-    for animal in sorted(
-        snapshot.wild_animals,
-        key=lambda animal: distance_from_base(snapshot, animal.x, animal.z) or 0,
-    ):
+    for animal in snapshot.animals_nearest_first():
         animals_by_kind.setdefault(animal.kind, []).append(animal)
     for kind, animals in animals_by_kind.items():
         nearest = animals[0]
         details = [
-            f"nearest {nearest.id} {distance_from_base(snapshot, nearest.x, nearest.z)} cells from the base",
+            f"nearest {nearest.id} {snapshot.distance_from_base(nearest.x, nearest.z)} cells from the base",
             f"{sum(animal.marked_for_hunt for animal in animals)} marked for hunting",
         ]
         if nearest.revenge_percent:
