@@ -4,28 +4,26 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 
 ## The game
 
-- Colony "Southern Paunberium" on the map "Thiworth", a 250 by 250 tundra map.
-- Storyteller Randy Random, difficulty Blood and Dust, Commitment mode. There are no reloads.
-- Winter on this map goes down to -38C.
-- Goal, set by Connor on day 6: destroy every settlement on the world map. The ship plan is on hold. Survive the winter first.
+- Colony "New Arrivals", a 250 by 250 temperate forest map. Started on 6 Aprimay 5500 with the Lost in Space scenario: one naked colonist and no supplies.
+- Storyteller Cassandra Classic, difficulty Community builder, Reload anytime. The old tundra colony died in Septober.
+- Wood is plentiful (oak and poplar). Berry bushes are ripe in spring but one bush gives only 0.5 nutrition, so plant rice.
+- Goals, in order: keep every colonist fed, warm and above 20 mood. Survive 30 days with nobody dead. Grow the colony with recruits. Then the endgame goal.
+- Endgame goal, set by Connor: eliminate every other settlement on the world map. Do not start it before the colony has food for 15 days, a research bench, armed and armoured colonists, and a way to heal them. Plan caravan raids nearest settlement first (`list_world_objects`).
 
 ## Colonists
 
-- Gin "Tsao" Tsao Mao (`Human300`): Plants 9, Intellectual 9, Melee 7. Pessimist. Construction 2.
-- Szilard McDaniel (`Human45697`): Mining 11, Shooting 10, Construction 4. Optimist. He has a go-juice addiction, so buy go-juice from traders when you can.
-- Kimmy, Mila and Borinwang died in Septober of hunger, cold and a berserk break.
+- Smith Shaffer (`Human997`): Intellectual 9, Mining 6, Plants 5. Trait Undergrounder: unhappy outdoors.
 
 ## Base
 
-- The barracks is room 93, at cell 125,130, with one wooden door.
-- A heater frame stands at 131,133. The heater needs a builder with Construction above 4, and nobody has that yet.
-- The wood-fired generator at 134,133 burns wood.
+- Wooden room at cells 118-124 by 109-115, door at 121,109, bed at 120,113, campfire at 122,113 inside.
+- Stockpile zone 1 around 127-135 by 114-120. Growing zone 1 at 128-137 by 104-109, sown with rice.
 
 ## Lessons
 
 - Items that land in the colony from drop pods, kills or trades can start forbidden. `rw state` lists them with an allow command.
 - `inspect_thing` shows the "Allow" toggle on allowed items too. `active: false` means the item is forbidden. Use the `forbidden` field of `list_unmanaged_items` instead.
-- A drafted colonist cannot start a mental break. Draft a colonist who is close to a break, and undraft them to eat or sleep.
+- The wiki says drafting does not stop a mental break. The old tundra colony tried it and Gin still broke.
 - A colonist can eat a raw corpse. Run `order_pawn` with the corpse as `targetId` and pick the "Consume" option.
 - `order_pawn` with the command "attack" makes shooters use melee. Use the "Fire at" option.
 - A trade opens only when the negotiator stands next to the trader. Check `list_trade` right before `trade_action accept`.
