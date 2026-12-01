@@ -1,12 +1,11 @@
 import json
-import sys
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.client import GameClient
 from rimworld_agent.why import read_why, why_json
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport, load_recording
 
 SMITH = "Human997"
@@ -45,11 +44,6 @@ def replay() -> ReplayTransport:
     )
     replay.set_reply("manage_area", {"op": "list"}, area_list())
     return replay
-
-
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
 
 
 def test_an_undrafted_pawn_near_a_hostile_with_no_hold_area_gets_warnings(
@@ -121,19 +115,10 @@ def test_facts_the_server_cannot_give_are_null_with_a_reason(client: GameClient)
         assert printed["unknown"][key]
 
 
-def test_rw_why_makes_four_read_calls(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-):
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(sys, "argv", ["rw", "why", SMITH, "--json"])
+def test_rw_why_makes_four_read_calls(replay: ReplayTransport, run_rw: RunRw):
+    result = run_rw(["why", SMITH, "--json"], replay)
 
-    cli.main()
-
-    printed = json.loads(capsys.readouterr().out)
+    printed = json.loads(result.out)
     assert printed["id"] == SMITH
     assert replay.tools_called() == [
         "get_pawn",

@@ -1,5 +1,4 @@
 from dataclasses import replace
-from typing import Any
 
 import pytest
 
@@ -50,11 +49,6 @@ SIMPLE_MEALS = StockItem(def_name="MealSimple", label="simple meal", count=36)
 @pytest.fixture
 def replay() -> ReplayTransport:
     return ReplayTransport(load_recording("southern_paunberium_replies.json"))
-
-
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
 
 
 def problems_of(kind: str, snapshot: GameSnapshot) -> list[Problem]:

@@ -1,17 +1,17 @@
 import json
-import sys
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.client import GameClient
+from rimworld_agent.commands import wait as wait_command
 from rimworld_agent.waits import (
     parse_stop_condition,
     read_pausing_dialog,
     stopped_by_dialog,
     wait_until,
 )
+from tests.conftest import RunRw
 from tests.snapshots import commands_in
 
 TICKS_PER_HOUR = 2500
@@ -287,40 +287,26 @@ def test_the_top_dialog_is_the_one_window_action_answers(
 
 
 def test_rw_wait_reads_the_dialog_when_the_wait_ends_after_zero_ticks(
-    game: FakeGame,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    game: FakeGame, run_rw: RunRw, monkeypatch: pytest.MonkeyPatch
 ):
     game.every_wait_ends_on_a_dialog = True
     game.windows = [CHOICE_DIALOG]
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, game))
-    monkeypatch.setattr(cli, "print_state", lambda client: None)
-    monkeypatch.setattr(sys, "argv", ["rw", "wait", "2"])
+    monkeypatch.setattr(wait_command, "print_state", lambda client: None)
 
-    cli.main()
+    result = run_rw(["wait", "2"], game)
 
     assert [tool for tool, _ in game.calls] == ["wait_for_event", "list_windows"]
-    assert "window_action" in capsys.readouterr().out
+    assert "window_action" in result.out
 
 
 def test_rw_wait_until_prints_why_it_stopped(
-    game: FakeGame,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    game: FakeGame, run_rw: RunRw, monkeypatch: pytest.MonkeyPatch
 ):
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, game))
-    monkeypatch.setattr(cli, "print_state", lambda client: None)
-    monkeypatch.setattr(
-        sys, "argv", ["rw", "wait", "2", "--until", "hostile-within:15"]
-    )
+    monkeypatch.setattr(wait_command, "print_state", lambda client: None)
 
-    cli.main()
+    result = run_rw(["wait", "2", "--until", "hostile-within:15"], game)
 
-    first_line = capsys.readouterr().out.splitlines()[0]
+    first_line = result.out.splitlines()[0]
     printed = json.loads(first_line.removeprefix("Wait ended: "))
     assert printed["stoppedBecause"] == "hostile-within:15"
     assert printed["detail"]["cells"] == 14

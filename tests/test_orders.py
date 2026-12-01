@@ -1,4 +1,3 @@
-from typing import Any
 
 import pytest
 
@@ -12,11 +11,6 @@ LIST_ARGS = {"id": "Human300", "targetId": "Human45697"}
 @pytest.fixture
 def replay() -> ReplayTransport:
     return ReplayTransport(load_recording("southern_paunberium_replies.json"))
-
-
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
 
 
 def test_text_matching_one_option_runs_that_option_by_its_full_label(

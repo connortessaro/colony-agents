@@ -1,10 +1,9 @@
-import sys
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.client import GameClient, GameRefused, read_json_rpc_reply
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport
 
 OVERWRITE_WARNING = {
@@ -14,11 +13,6 @@ OVERWRITE_WARNING = {
     "existingSavedAt": "2026-11-30 09:12",
     "message": "A save named pre-raid-auto already exists.",
 }
-
-
-@pytest.fixture
-def replay() -> ReplayTransport:
-    return ReplayTransport([])
 
 
 def test_a_reply_with_ok_false_raises_game_refused_with_the_reply(
@@ -44,25 +38,15 @@ def test_a_reply_with_ok_true_is_returned(
 
 
 def test_rw_call_on_a_refused_reply_exits_1_and_prints_nothing_to_stdout(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    replay: ReplayTransport, run_rw: RunRw
 ):
     replay.set_reply("save_game", {"name": "pre-raid-auto"}, OVERWRITE_WARNING)
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(
-        sys, "argv", ["rw", "call", "save_game", '{"name": "pre-raid-auto"}']
-    )
 
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main()
+    result = run_rw(["call", "save_game", '{"name": "pre-raid-auto"}'], replay)
 
-    output = capsys.readouterr()
-    assert exit_info.value.code == 1
-    assert output.out == ""
-    assert output.err != ""
+    assert result.exit_code == 1
+    assert result.out == ""
+    assert result.err != ""
 
 
 def test_a_reply_with_only_an_error_key_raises_game_refused(
@@ -84,18 +68,10 @@ def test_a_stream_reply_is_read_from_its_last_data_line():
 
 
 def test_rw_call_with_a_wrong_argument_exits_2_and_sends_nothing(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    replay: ReplayTransport, run_rw: RunRw
 ):
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(sys, "argv", ["rw", "call", "get_pawn", '{"idd": "Human997"}'])
+    result = run_rw(["call", "get_pawn", '{"idd": "Human997"}'], replay)
 
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main()
-
-    assert exit_info.value.code == 2
-    assert capsys.readouterr().out == ""
+    assert result.exit_code == 2
+    assert result.out == ""
     assert replay.calls == []

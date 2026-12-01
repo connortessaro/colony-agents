@@ -1,12 +1,10 @@
 import json
-import sys
-from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.client import GameClient
 from rimworld_agent.pawn_log import read_pawn_log
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport, load_recording
 
 SMITH_LOG_ARGS = {"id": "Human997", "tab": "log"}
@@ -36,11 +34,6 @@ COMBAT_ENTRIES = [
 @pytest.fixture
 def replay() -> ReplayTransport:
     return ReplayTransport(load_recording("pawn_log_replies.json"))
-
-
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
 
 
 def add_combat_entries(replay: ReplayTransport) -> None:
@@ -86,19 +79,13 @@ def test_a_dead_pawn_is_marked_dead(replay: ReplayTransport, client: GameClient)
 
 
 def test_rw_log_json_lists_the_newest_combat_lines_with_two_calls(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    replay: ReplayTransport, run_rw: RunRw
 ):
     add_combat_entries(replay)
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(sys, "argv", ["rw", "log", "Human997", "--last", "1", "--json"])
 
-    cli.main()
+    result = run_rw(["log", "Human997", "--last", "1", "--json"], replay)
 
-    printed = json.loads(capsys.readouterr().out)
+    printed = json.loads(result.out)
     assert printed["id"] == "Human997"
     assert printed["dead"] is False
     assert [line["tick"] for line in printed["lines"]] == [4138000]

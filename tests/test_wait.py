@@ -1,21 +1,15 @@
 import json
-import sys
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.client import GameClient
 from rimworld_agent.waits import WaitAlreadyRunning, wait_game_hours
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport
 
 WAIT_ARGS = {"maxGameHours": 2.0, "maxSeconds": 90, "pause": "always"}
 STALE_WAIT_REPLY = {"ok": False, "error": "A wait is already in progress."}
-
-
-@pytest.fixture
-def replay() -> ReplayTransport:
-    return ReplayTransport([])
 
 
 def test_wait_asks_the_game_to_pause_when_the_wait_ends_within_90_seconds(
@@ -49,20 +43,12 @@ def test_a_stale_wait_sent_as_a_tool_error_is_reported_as_stale(
 
 
 def test_rw_wait_on_a_stale_wait_exits_with_an_error_and_prints_no_state(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    replay: ReplayTransport, run_rw: RunRw
 ):
     replay.set_reply("wait_for_event", WAIT_ARGS, STALE_WAIT_REPLY)
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(sys, "argv", ["rw", "wait", "2"])
 
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main()
+    result = run_rw(["wait", "2"], replay)
 
-    output = capsys.readouterr()
-    assert exit_info.value.code == 1
-    assert output.out == ""
+    assert result.exit_code == 1
+    assert result.out == ""
     assert replay.tools_called() == ["wait_for_event"]

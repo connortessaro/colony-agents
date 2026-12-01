@@ -1,12 +1,11 @@
 import json
-import sys
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.client import GameClient
 from rimworld_agent.pawn_facts import compare_speed, fight_json, read_pawn_facts
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport, load_recording
 
 SMITH_HEALTH_ARGS = {"id": "Human997", "tab": "health"}
@@ -27,11 +26,6 @@ def replay() -> ReplayTransport:
     )
     replay.set_reply("get_pawn", THRUMBO_LOG_ARGS, {"tab": "log", "entries": []})
     return replay
-
-
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
 
 
 def make_smith_bleed(replay: ReplayTransport, hediffs: list[dict[str, Any]]) -> None:
@@ -148,20 +142,9 @@ def test_the_fight_holds_the_three_newest_combat_lines_of_each_pawn(
     assert "recentCombat" in smith["from"]
 
 
-def test_rw_fight_reads_two_pawns_with_ten_calls(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-):
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(
-        sys, "argv", ["rw", "fight", "Human997", "Thrumbo114757", "--json"]
-    )
+def test_rw_fight_reads_two_pawns_with_ten_calls(replay: ReplayTransport, run_rw: RunRw):
+    result = run_rw(["fight", "Human997", "Thrumbo114757", "--json"], replay)
 
-    cli.main()
-
-    printed = json.loads(capsys.readouterr().out)
+    printed = json.loads(result.out)
     assert printed["fasterId"] == "Thrumbo114757"
     assert len(replay.calls) == 10

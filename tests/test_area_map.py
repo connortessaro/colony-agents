@@ -1,12 +1,11 @@
 import json
-import sys
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli
 from rimworld_agent.area_map import compass_direction, read_area_map
 from rimworld_agent.client import GameClient
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport, load_recording
 
 PAWN_LIST_ARGS = {"category": "pawn", "nearX": 121, "nearZ": 110, "limit": 1000}
@@ -25,11 +24,6 @@ WASP = {
 @pytest.fixture
 def replay() -> ReplayTransport:
     return ReplayTransport(load_recording("area_map_replies.json"))
-
-
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
 
 
 def add_pawn(replay: ReplayTransport, pawn: dict[str, Any]) -> None:
@@ -112,18 +106,11 @@ def test_rw_map_reads_the_area_with_one_call_per_kind_and_two_room_calls_per_doo
 
 
 def test_rw_map_json_gives_the_rows_top_row_first_and_the_door_sides(
-    replay: ReplayTransport,
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    replay: ReplayTransport, run_rw: RunRw
 ):
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, replay))
-    monkeypatch.setattr(sys, "argv", ["rw", "map", "121", "110", "6", "--json"])
+    result = run_rw(["map", "121", "110", "6", "--json"], replay)
 
-    cli.main()
-
-    printed = json.loads(capsys.readouterr().out)
+    printed = json.loads(result.out)
     assert printed["firstX"] == 115
     assert [row["z"] for row in printed["rows"]] == list(range(116, 103, -1))
     assert printed["doors"] == [

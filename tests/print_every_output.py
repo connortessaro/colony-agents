@@ -16,8 +16,8 @@ client.CACHE_DIR = CACHE_FOR_THIS_RUN
 client.TOOLS_CACHE = CACHE_FOR_THIS_RUN / "tools.json"
 
 from rimworld_agent import cli
+from tests.replay import FIXTURES
 
-FIXTURES = Path(__file__).parent / "fixtures"
 TOOL_LIST = json.loads((FIXTURES / "tools.json").read_text())
 SMITH = "Human997"
 THRUMBO = "Thrumbo114757"
