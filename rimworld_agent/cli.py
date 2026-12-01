@@ -13,6 +13,7 @@ from rimworld_agent.client import (
     load_tool_list,
 )
 from rimworld_agent.orders import OrderNotChosen, order_by_text
+from rimworld_agent.pawn_facts import fight_json, format_fight, read_pawn_facts
 from rimworld_agent.saves import save_and_check
 from rimworld_agent.state import (
     SAFE_FOOD_DAYS,
@@ -243,6 +244,16 @@ def run_map(arguments: argparse.Namespace) -> None:
         print(format_area_map(area_map))
 
 
+def run_fight(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    first = read_pawn_facts(client, arguments.pawn)
+    second = read_pawn_facts(client, arguments.other)
+    if arguments.json:
+        print(json.dumps(fight_json(first, second), indent=1))
+    else:
+        print(format_fight(first, second))
+
+
 def run_save(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = save_and_check(client, arguments.name, datetime.now())
@@ -324,6 +335,15 @@ def build_parser() -> argparse.ArgumentParser:
     area_map.add_argument("radius", type=int, nargs="?", default=6, help="Cells from the center to each edge, default 6")
     area_map.add_argument("--json", action="store_true", help="Print the map as JSON.")
     area_map.set_defaults(run=run_map)
+
+    fight = commands.add_parser(
+        "fight",
+        help="Print two pawns' health, speed, bleeding, weapon and combat stats side by side, with where each number comes from.",
+    )
+    fight.add_argument("pawn", help="Pawn id, such as Human997")
+    fight.add_argument("other", help="The other pawn's id")
+    fight.add_argument("--json", action="store_true", help="Print the facts as JSON.")
+    fight.set_defaults(run=run_fight)
     return parser
 
 

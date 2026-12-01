@@ -6,6 +6,7 @@ from typing import Any
 
 from rimworld_agent.area_map import COLONIST_MARK, read_area_map
 from rimworld_agent.client import GameClient, load_tool_list, post_json_rpc
+from rimworld_agent.pawn_facts import read_pawn_facts
 from rimworld_agent.state import read_game
 
 READ_ONLY_TOOLS = {
@@ -63,12 +64,20 @@ def record_map(client: GameClient, x: int, z: int, radius: int) -> None:
             client.call_tool("get_pawn", {"id": pawn.id})
 
 
+def record_fight(client: GameClient, pawn_ids: list[str]) -> None:
+    for pawn_id in pawn_ids:
+        read_pawn_facts(client, pawn_id)
+
+
 def main() -> None:
     transport = RecordingTransport()
     client = GameClient(load_tool_list(), transport)
     if sys.argv[1:2] == ["map"]:
         x, z, radius, output = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), Path(sys.argv[5])
         record_map(client, x, z, radius)
+    elif sys.argv[1:2] == ["fight"]:
+        output = Path(sys.argv[4])
+        record_fight(client, sys.argv[2:4])
     else:
         output = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("tests/fixtures/game_recording.json")
         record_state(client)

@@ -48,3 +48,4 @@ To end play, the user runs `touch STOP` in this folder. Run every command from t
 | `uv run rw wait HOURS` | Lets game time run for up to `HOURS` game hours or 90 seconds, pauses, then prints the state. |
 | `uv run rw save NAME` | Saves the game under a new name, then checks that the save file is from this minute. Exits 1 when the name exists or the file is old. |
 | `uv run rw map X Z [RADIUS]` | Prints a text map around a cell with walls, doors, buildings and pawns, and says which side of each door is inside. Add `--json` for JSON. |
+| `uv run rw fight PAWN_ID OTHER_ID` | Prints two pawns' health, move speed, bleeding, time to death from bleeding, weapon and combat stats side by side, and where each number comes from. Add `--json` for JSON. Quote these numbers before a claim about speed, health or a fight. |
