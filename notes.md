@@ -40,3 +40,5 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - First raid (one pirate, steel knife) came on day 11 at about 15h. Unarmoured Smith lost a straight club fight and was carried off. What won: stand next to a club on the ground, shoot the bow from 35 cells, then `rw order ... Equip` the club when the pirate is 3 cells away and `Melee attack` after. Save before each raid.
 - `load_game` refuses with `unsavedProgress` unless you pass `"confirm": true`.
 - A `Hunting` job can chase one deer across the whole map. Set Hunting to 4 when a raid is due.
+- `Prioritize tending` on yourself can keep a lone colonist from eating for hours. After it, check Food in `rw state` and order `Consume` on stored berries before it reaches 0.
+- Undergrounder: "Very long outdoors" is -7. Keep cutting and hunting jobs low when mood is under 30.
