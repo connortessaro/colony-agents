@@ -1,9 +1,0 @@
-[project]
-name = "rimworld-agent"
-version = "0.1.0"
-description = "Notes, strategy docs and references for playing RimWorld through GABS and RimBridgeServer."
-requires-python = ">=3.12"
-dependencies = []
-
-[tool.uv]
-package = false
