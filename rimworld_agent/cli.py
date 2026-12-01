@@ -1,2 +1,192 @@
+import argparse
+import json
+import sys
+from typing import Any
+
+from rimworld_agent.client import (
+    GameClient,
+    GameServerError,
+    RefusedCall,
+    load_tool_list,
+)
+from rimworld_agent.state import (
+    GameSnapshot,
+    Problem,
+    find_problems,
+    read_game,
+    wait_game_hours,
+)
+
+
+def format_state(snapshot: GameSnapshot, problems: list[Problem]) -> str:
+    clock = "PAUSED" if snapshot.paused else "RUNNING"
+    lines = [
+        f"{clock} | {snapshot.date}, {snapshot.hour}h | outdoors {snapshot.outdoor_temperature:.0f}C"
+    ]
+    if snapshot.dialog_open:
+        lines.append(
+            "A dialog is open in the game. Check it with: uv run rw call list_windows '{}'"
+        )
+
+    lines.append("")
+    lines.append("Colonists")
+    for colonist in snapshot.colonists:
+        food = "?" if colonist.food_percent is None else f"{colonist.food_percent}%"
+        parts = [
+            f"  {colonist.name} ({colonist.id})",
+            f"mood {colonist.mood}",
+            f"food {food}",
+            f"weapon {colonist.weapon or 'none'}",
+            f"job {colonist.job or 'none'}",
+        ]
+        if colonist.mental_state:
+            parts.append(f"MENTAL BREAK {colonist.mental_state}")
+        if colonist.downed:
+            parts.append("DOWNED")
+        lines.append(" | ".join(parts))
+
+    lines.append("")
+    lines.append("Rooms")
+    for room in snapshot.rooms:
+        lines.append(
+            f"  {room.role} (room {room.id}, {room.cell_count} cells, cell {room.x},{room.z}) | {room.temperature:.0f}C"
+        )
+    if not snapshot.rooms:
+        lines.append("  no rooms")
+
+    lines.append("")
+    lines.append("Problems, highest rank first. Fix them top to bottom.")
+    for number, problem in enumerate(problems, start=1):
+        lines.append(
+            f"{number}. [rank {problem.rank} {problem.kind}] {problem.summary}"
+        )
+        lines.append(f"   fix: {problem.fix}")
+    if not problems:
+        lines.append("  none")
+    return "\n".join(lines)
+
+
+def format_tool_arguments(tool: dict[str, Any]) -> str:
+    schema = tool.get("inputSchema") or {}
+    required = set(schema.get("required") or [])
+    lines = [tool["name"], f"  {tool.get('description', '')}", "", "Arguments"]
+    for name, spec in (schema.get("properties") or {}).items():
+        details = [
+            spec.get("type", "any"),
+            "required" if name in required else "optional",
+        ]
+        if "enum" in spec:
+            details.append("one of " + ", ".join(map(str, spec["enum"])))
+        lines.append(f"  {name} ({', '.join(details)}): {spec.get('description', '')}")
+    if not schema.get("properties"):
+        lines.append("  none")
+    return "\n".join(lines)
+
+
+def print_state(client: GameClient) -> None:
+    snapshot = read_game(client)
+    print(format_state(snapshot, find_problems(snapshot)))
+
+
+def run_state(_: argparse.Namespace) -> None:
+    print_state(GameClient(load_tool_list()))
+
+
+def run_call(arguments: argparse.Namespace) -> None:
+    try:
+        tool_args = json.loads(arguments.args)
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"The arguments are not valid JSON: {error}") from error
+    if not isinstance(tool_args, dict):
+        raise SystemExit(
+            'The arguments must be a JSON object, such as \'{"id": "Human300"}\'.'
+        )
+    result = GameClient(load_tool_list()).call_tool(arguments.tool, tool_args)
+    print(result if isinstance(result, str) else json.dumps(result, indent=1))
+
+
+def run_tools(arguments: argparse.Namespace) -> None:
+    tool_list = load_tool_list(refresh=arguments.refresh)
+    if arguments.tool is None:
+        for tool in tool_list:
+            first_line = (
+                (tool.get("description") or "").splitlines()[0]
+                if tool.get("description")
+                else ""
+            )
+            print(f"{tool['name']}: {first_line[:120]}")
+        return
+    matching = [tool for tool in tool_list if tool["name"] == arguments.tool]
+    if not matching:
+        raise SystemExit(
+            f"There is no tool named `{arguments.tool}`. Run `uv run rw tools` to list them."
+        )
+    print(format_tool_arguments(matching[0]))
+
+
+def run_wait(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    result = wait_game_hours(client, arguments.hours)
+    print(f"Wait ended: {json.dumps(result)}")
+    print()
+    print_state(client)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="rw", description="Read RimWorld state and make checked game tool calls."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    state = commands.add_parser(
+        "state",
+        help="Pause the game and print colonists, rooms and ranked problems with fixes.",
+    )
+    state.set_defaults(run=run_state)
+
+    call = commands.add_parser(
+        "call", help="Check the arguments against the tool schema, then call the tool."
+    )
+    call.add_argument("tool")
+    call.add_argument("args", nargs="?", default="{}", help="JSON object of arguments")
+    call.set_defaults(run=run_call)
+
+    tools = commands.add_parser(
+        "tools", help="List the game tools, or show one tool's arguments."
+    )
+    tools.add_argument("tool", nargs="?")
+    tools.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Fetch the tool list from the game server again.",
+    )
+    tools.set_defaults(run=run_tools)
+
+    wait = commands.add_parser(
+        "wait",
+        help="Let game time run, pause again when it ends, then print the state.",
+    )
+    wait.add_argument("hours", type=float, help="In-game hours to wait")
+    wait.set_defaults(run=run_wait)
+    return parser
+
+
 def main() -> None:
-    print("rw")
+    arguments = build_parser().parse_args()
+    try:
+        arguments.run(arguments)
+    except RefusedCall as refused:
+        print(
+            f"Refused the `{refused.tool_name}` call. Nothing was sent to the game.",
+            file=sys.stderr,
+        )
+        for problem in refused.problems:
+            print(f"  {problem}", file=sys.stderr)
+        print(
+            f"See the arguments with: uv run rw tools {refused.tool_name}",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    except GameServerError as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
