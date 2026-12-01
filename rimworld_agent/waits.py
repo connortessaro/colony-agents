@@ -1,5 +1,4 @@
 import json
-import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -7,13 +6,16 @@ from typing import Any
 
 from rimworld_agent.client import GameServerError, ToolCaller
 from rimworld_agent.command_lines import rw_call
+from rimworld_agent.game_facts import (
+    HIDDEN_BLOOD_LOSS_SEVERITY,
+    TICKS_PER_GAME_HOUR,
+    cells_between,
+)
 from rimworld_agent.pawn_facts import blood_loss_severity, hours_to_death
 
 LONGEST_WAIT_SECONDS = 90
 OLDEST_WAIT_CAP_SECONDS = 600
-TICKS_PER_GAME_HOUR = 2500
 SHORTEST_STEP_SECONDS = 5
-HIGHEST_HIDDEN_BLOOD_LOSS = 0.15
 DIALOG_KINDS = {"messageBox", "choice", "floatMenu"}
 
 Detail = dict[str, Any]
@@ -87,10 +89,6 @@ class WaitOutcome:
     last_reply: Any
 
 
-def cells_apart(first: dict[str, Any], second: dict[str, Any]) -> int:
-    return round(math.dist((first["x"], first["z"]), (second["x"], second["z"])))
-
-
 def hostile_within(
     client: ToolCaller, limit: float | None, colonists: tuple[ColonistAtStart, ...]
 ) -> Detail | None:
@@ -108,7 +106,7 @@ def hostile_within(
         if thing.get("hostile") and not thing.get("downed") and not thing.get("dead")
     ]
     pairs = [
-        (cells_apart(hostile, colonist), hostile, colonist)
+        (cells_between((hostile["x"], hostile["z"]), (colonist["x"], colonist["z"])), hostile, colonist)
         for hostile in standing_hostiles
         for colonist in on_map_colonists
     ]
@@ -146,7 +144,7 @@ def bleeding_under(
         bleed_rate = health.get("bleedRatePerDay") or 0.0
         severity = blood_loss_severity(health)
         hours = hours_to_death(
-            bleed_rate, HIGHEST_HIDDEN_BLOOD_LOSS if severity is None else severity
+            bleed_rate, HIDDEN_BLOOD_LOSS_SEVERITY if severity is None else severity
         )
         if hours is not None and limit is not None and hours < limit:
             return {

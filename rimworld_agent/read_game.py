@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Any
 
 from rimworld_agent.client import CACHE_DIR, ToolCaller
+from rimworld_agent.game_facts import ADDICTION_DRUGS
 from rimworld_agent.hold import read_hold_areas
 from rimworld_agent.snapshot import (
-    ADDICTION_DRUGS,
     Alert,
     Building,
     Capacity,
@@ -34,6 +34,9 @@ from rimworld_agent.snapshot import (
 
 NUTRITION_CACHE = CACHE_DIR / "nutrition.json"
 FOOD_PLANTS_READ_PER_KIND = 20
+CONSTRUCTION_SITES_READ_LIMIT = 1000
+BUILDINGS_READ_LIMIT = 2000
+LOOSE_ITEMS_READ_LIMIT = 2000
 CONTAINED_RESOURCE_LINE = re.compile(
     r"^(?P<label>.+?): (?P<delivered>\d+) / (?P<needed>\d+)$"
 )
@@ -222,7 +225,7 @@ def read_material_needs(inspection: dict[str, Any], def_by_label: dict[str, str]
 
 
 def read_construction_sites(client: ToolCaller, stock: tuple[StockItem, ...]) -> tuple[ConstructionSite, ...]:
-    listing = client.call_tool("list_things", {"category": "construction", "summary": False, "limit": 1000, "confirm": True})
+    listing = client.call_tool("list_things", {"category": "construction", "summary": False, "limit": CONSTRUCTION_SITES_READ_LIMIT, "confirm": True})
     things = listing.get("things") or []
     inspections = [client.call_tool("inspect_thing", {"id": thing["id"]}) for thing in things]
 
@@ -287,7 +290,7 @@ def read_fuel(inspection: dict[str, Any]) -> tuple[float | None, float | None, s
 def read_player_buildings(client: ToolCaller) -> list[dict[str, Any]]:
     listing = client.call_tool(
         "list_things",
-        {"category": "building", "faction": "player", "summary": False, "limit": 2000, "confirm": True},
+        {"category": "building", "faction": "player", "summary": False, "limit": BUILDINGS_READ_LIMIT, "confirm": True},
     )
     return [thing for thing in listing.get("things") or [] if "construction" not in thing]
 
@@ -408,7 +411,7 @@ def read_game(
 
     readout = client.call_tool("get_resource_readout", {})
     unmanaged_rows = client.call_tool(
-        "list_unmanaged_items", {"limit": 2000, "confirm": True}
+        "list_unmanaged_items", {"limit": LOOSE_ITEMS_READ_LIMIT, "confirm": True}
     ).get("items") or []
     stock = read_stock(readout, [row for row in unmanaged_rows if not row.get("forbidden")])
     construction_sites = read_construction_sites(client, stock)

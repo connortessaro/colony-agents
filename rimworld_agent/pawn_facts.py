@@ -3,12 +3,12 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.pawn_log import log_call, newest_combat_lines, read_log_lines
 from rimworld_agent.client import ToolCaller
+from rimworld_agent.game_facts import HIDDEN_BLOOD_LOSS_SEVERITY, HOURS_PER_DAY
+from rimworld_agent.pawn_log import log_call, newest_combat_lines, read_log_lines
 
 FIRST_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 BLOOD_LOSS_LABEL = "Blood loss"
-HOURS_PER_DAY = 24
 PAWN_ID_PLACEHOLDER = "PAWN_ID"
 LABEL_WIDTH = 26
 PAWN_COLUMN_WIDTH = 30
@@ -85,7 +85,7 @@ def fact_sources(pawn_id: str) -> dict[str, str]:
         "healthPercent": f"{call_text(calls['health'])}, field overallHealthPercent",
         "moveSpeedCellsPerSecond": f"{call_text(calls['speed'])}, field value",
         "bleedRatePerDay": f"{call_text(calls['health'])}, field bleedRatePerDay, which the game leaves out when the pawn does not bleed",
-        "bloodLossSeverity": f'{call_text(calls["health"])}, the severity of the hediff labeled "{BLOOD_LOSS_LABEL}", which the game hides below 0.15',
+        "bloodLossSeverity": f'{call_text(calls["health"])}, the severity of the hediff labeled "{BLOOD_LOSS_LABEL}", which the game hides below {HIDDEN_BLOOD_LOSS_SEVERITY:g}',
         "hoursToDeathFromBleeding": "(1 - bloodLossSeverity) / bleedRatePerDay * 24, the formula of RimWorld's HealthUtility.TicksUntilDeathDueToBloodLoss",
         "weapon": f"{call_text(calls['gear'])}, the label of the first equipment item",
         "meleeDamagePerSecond": card_stat_source(calls["card"], "Melee DPS"),

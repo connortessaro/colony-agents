@@ -1,5 +1,5 @@
+from rimworld_agent.game_facts import WOOD
 from rimworld_agent.snapshot import (
-    WOOD,
     FuelBuilding,
     GameSnapshot,
     Problem,

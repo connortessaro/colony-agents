@@ -1,17 +1,9 @@
-import math
 from dataclasses import dataclass
+
+from rimworld_agent.game_facts import WOOD, cells_between
 
 NUTRITION_PER_COLONIST_PER_DAY = 1.6
 SAFE_FOOD_DAYS = 5
-WOOD = "WoodLog"
-ADDICTION_DRUGS: dict[str, tuple[str, ...]] = {
-    "go-juice": ("GoJuice",),
-    "psychite": ("Yayo", "Flake", "PsychiteTea"),
-    "alcohol": ("Beer",),
-    "wake-up": ("WakeUp",),
-    "smokeleaf": ("SmokeleafJoint",),
-    "luciferium": ("Luciferium",),
-}
 
 
 @dataclass(frozen=True)
@@ -262,7 +254,7 @@ class GameSnapshot:
     def distance_from_base(self, x: int, z: int) -> int | None:
         if self.base_center is None:
             return None
-        return round(math.dist(self.base_center, (x, z)))
+        return cells_between(self.base_center, (x, z))
 
     def animals_nearest_first(self) -> list[WildAnimal]:
         return sorted(

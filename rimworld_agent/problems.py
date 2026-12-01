@@ -2,11 +2,10 @@ import re
 from dataclasses import dataclass
 
 from rimworld_agent.command_lines import rw_call, rw_order
+from rimworld_agent.game_facts import ADDICTION_DRUGS, WOOD
 from rimworld_agent.hold import hold_area_label
 from rimworld_agent.snapshot import (
-    ADDICTION_DRUGS,
     SAFE_FOOD_DAYS,
-    WOOD,
     Building,
     Colonist,
     DrugItem,
@@ -24,6 +23,8 @@ from rimworld_agent.state_text import (
 BREAK_RISK_MOOD = 20
 FEEDING_NEEDED_FOOD_PERCENT = 40
 MOOD_PROBLEM_COUNT = 3
+BREAK_RISK_THOUGHT_COUNT = 3
+FREEZING_CELSIUS = 0
 
 PROBLEM_RANKS: dict[str, int] = {
     "hostiles": 1,
@@ -252,7 +253,7 @@ def find_colonist_problems(snapshot: GameSnapshot) -> list[Problem]:
                 )
             )
         elif colonist.mood <= BREAK_RISK_MOOD:
-            worst = colonist.negative_thoughts[:3]
+            worst = colonist.negative_thoughts[:BREAK_RISK_THOUGHT_COUNT]
             needs_call = rw_call("get_pawn", {"id": colonist.id, "tab": "needs"})
             reason = f"The worst thoughts: {describe_thoughts(worst)}. The mood problems say how to fix them." if worst else f"See the thoughts with {needs_call}."
             problems.append(
@@ -377,7 +378,7 @@ def find_cold_room_problems(snapshot: GameSnapshot) -> list[Problem]:
             "Heat it. Build or fuel a heater or a campfire inside the room.",
         )
         for room in snapshot.rooms
-        if room.temperature < 0
+        if room.temperature < FREEZING_CELSIUS
     ]
 
 
