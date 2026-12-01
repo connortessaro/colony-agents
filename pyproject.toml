@@ -1,27 +1,9 @@
 [project]
 name = "rimworld-agent"
 version = "0.1.0"
-description = "The rw command: read RimWorld state, rank problems, and make checked game tool calls."
+description = "Notes, strategy docs and references for playing RimWorld through GABS and RimBridgeServer."
 requires-python = ">=3.12"
 dependencies = []
 
-[project.scripts]
-rw = "rimworld_agent.cli:main"
-
-[build-system]
-requires = ["uv_build>=0.10,<0.11"]
-build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-root = ""
-
-[dependency-groups]
-dev = ["pytest>=8", "pyright>=1.1.400"]
-
-[tool.pyright]
-include = ["rimworld_agent", "tests", "scripts"]
-typeCheckingMode = "standard"
-pythonVersion = "3.12"
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
+[tool.uv]
+package = false
