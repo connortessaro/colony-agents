@@ -85,3 +85,4 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - Graves cost nothing (work 14). `build {"def":"Grave","x":..,"z":..}`, then `rw order SMITH CORPSE_ID "Prioritize burying"` for each corpse. A forbidden corpse needs `do_thing_action {"label":"Allow"}` first. Rotting corpses cost -12 mood; the corpse stockpile sat on Smith's berry path.
 - Hunting with Smith: he chases the nearest designated animal across the whole map (turkey, alpaca) and burns about 20 game hours. Designate one close animal, not far ones.
 - Fire in the lab/barracks burned plainleather: leather count dropped, tribalwear needs 60 of one leather type.
+- Recreation-deprived is -10 mood. Give Joy hours in set_schedule (17 to 21 worked as a start) and keep a horseshoes pin or other joy source. Raw food gives -7 'Ate raw food'; cook when wood allows.
