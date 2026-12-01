@@ -19,7 +19,7 @@ module-root = ""
 dev = ["pytest>=8", "pyright>=1.1.400"]
 
 [tool.pyright]
-include = ["rimworld_agent", "tests"]
+include = ["rimworld_agent", "tests", "scripts"]
 typeCheckingMode = "standard"
 pythonVersion = "3.12"
 

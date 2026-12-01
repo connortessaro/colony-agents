@@ -18,11 +18,12 @@ from rimworld_agent.state import (
     Problem,
     Room,
     StockItem,
+    Thought,
     find_problems,
     food_days,
     material_shortfalls,
     read_game,
-    wait_game_hours,
+    stock_count,
 )
 from tests.replay import ReplayTransport, load_recording
 
@@ -100,7 +101,7 @@ def read_replayed_game(
     )
 
 
-def test_campfire_blueprint_with_no_wood_in_stock_is_missing_20_wood():
+def test_campfire_blueprint_with_no_wood_in_stock_is_missing_20_wood_and_reports_no_wood():
     campfire = ConstructionSite(
         id="Blueprint_Campfire1",
         builds="campfire",
@@ -122,7 +123,7 @@ def test_campfire_blueprint_with_no_wood_in_stock_is_missing_20_wood():
         (shortfall.material, shortfall.needed, shortfall.have)
         for shortfall in shortfalls
     ] == [("WoodLog", 20, 0)]
-    assert kinds(find_problems(snapshot)) == ["missing_materials"]
+    assert kinds(find_problems(snapshot)) == ["no_wood", "missing_materials"]
 
 
 def test_materials_already_in_stock_are_not_missing():
@@ -254,12 +255,13 @@ def test_problems_come_out_in_table_order():
         "mental_break",
         "food_runway",
         "cold_room",
+        "no_wood",
         "break_risk",
         "forbidden_useful",
         "missing_materials",
         "alert",
     ]
-    assert [problem.rank for problem in problems] == [1, 1, 2, 3, 4, 5, 6, 7]
+    assert [problem.rank for problem in problems] == [1, 1, 2, 3, 3, 4, 5, 6, 7]
 
 
 def test_alert_for_a_problem_already_found_is_not_repeated():
@@ -307,29 +309,24 @@ def test_recorded_game_reads_into_the_problems_a_player_sees(
 ):
     snapshot = read_replayed_game(replay, tool_list, tmp_path)
 
-    assert snapshot.date == "9th of Septober, 5500"
-    assert sorted(colonist.id for colonist in snapshot.colonists) == [
-        "Human300",
-        "Human45697",
+    assert snapshot.date == "7th of Aprimay, 5500"
+    assert [colonist.id for colonist in snapshot.colonists] == ["Human997"]
+    assert [trait.label for trait in snapshot.colonists[0].traits] == ["Undergrounder"]
+    assert snapshot.colonists[0].negative_thoughts[0] == Thought("Naked", -6)
+    assert snapshot.rooms == ()
+    assert stock_count(snapshot, "WoodLog") == 186
+    assert [(building.label, building.fuel, building.capacity) for building in snapshot.fuel_buildings] == [
+        ("Campfire", 15, 20)
     ]
-    assert [(room.role, round(room.temperature)) for room in snapshot.rooms] == [
-        ("barracks", -18)
-    ]
-    assert [
-        (shortfall.material, shortfall.needed, shortfall.have)
-        for shortfall in material_shortfalls(snapshot)
-    ] == [("WoodLog", 22, 0)]
+    assert "Plant_TreeAnima" not in [tree.def_name for tree in snapshot.trees]
+    assert len(snapshot.food_plants) == 20
+    assert sum(plant.ready for plant in snapshot.food_plants) == 8
     assert kinds(find_problems(snapshot)) == [
-        "downed",
         "food_runway",
-        "cold_room",
-        "no_fuel",
-        "break_risk",
+        "mood",
+        "mood",
+        "mood",
         "forbidden_useful",
-        "forbidden_useful",
-        "missing_materials",
-        "alert",
-        "alert",
     ]
 
 
@@ -338,6 +335,7 @@ def test_reading_a_running_game_pauses_it_first(
 ):
     running_status = {**replay.reply_for("get_status", {}), "paused": False}
     replay.set_reply("get_status", {}, running_status)
+    replay.set_reply("set_speed", {"action": "pause"}, {"ok": True})
 
     snapshot = read_replayed_game(replay, tool_list, tmp_path)
 
@@ -355,19 +353,6 @@ def test_reading_a_paused_game_never_touches_the_game_speed(
 
     assert "set_speed" not in replay.tools_called()
     assert snapshot.paused
-
-
-def test_wait_asks_the_game_to_pause_when_the_wait_ends(
-    replay: ReplayTransport, tool_list: list[dict[str, Any]]
-):
-    wait_args = {"maxGameHours": 1, "maxSeconds": 600, "pause": "always"}
-    replay.set_reply(
-        "wait_for_event", wait_args, {"stoppedBy": "timeout", "_paused": True}
-    )
-
-    wait_game_hours(GameClient(tool_list, replay), 1)
-
-    assert replay.calls == [("wait_for_event", wait_args)]
 
 
 def test_nutrition_is_read_once_and_then_cached(

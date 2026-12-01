@@ -1,10 +1,12 @@
 # Play RimWorld with rw
 
-You play the colony through the `rw` command. Run every command from this folder.
+When told to play, run the loop until the file STOP exists. Do not ask the user what to do. Never leave the game running while you think: use rw wait.
+
+To end play, the user runs `touch STOP` in this folder. Run every command from this folder.
 
 ## The loop
 
-1. Run `uv run rw state`. It pauses the game, then prints the date, the colonists, the rooms and a numbered list of problems. Each problem has a rank and a `fix:` line.
+1. Run `uv run rw state`. It pauses the game, then prints the date, the colonists, their traits and worst mood thoughts, the rooms, the wood, the food sources when food runs low, and a numbered list of problems. Each problem has a rank and a `fix:` line.
 2. Fix the problems top to bottom. Run each `fix:` command as printed, or do what its instruction says. Finish every open problem of one rank before you start a problem of a lower rank.
 3. Run `uv run rw state` again. Check that each fix took effect.
 4. Let time run with `uv run rw wait 2`, which is 2 game hours. While a problem of rank 1, 2 or 3 is open, run `uv run rw wait 0.5` instead. The game pauses when the wait ends, and the command prints the state.
@@ -13,10 +15,25 @@ You play the colony through the `rw` command. Run every command from this folder
 ## Rules
 
 - Think and act while the game is paused. Time runs only inside `rw wait`.
+- Run `rw wait` in the foreground with a command timeout of 120 seconds or more. It ends within 105 seconds.
 - Send every game call through `uv run rw call TOOL '{json}'`. It checks the arguments against the tool schema and refuses a wrong call before the call reaches the game. The `rimmolt` MCP tools in Pi skip that check, so use `rw call` in their place.
+- Give right-click orders with `uv run rw order PAWN_ID TARGET_ID "text"`, not with an option index. The index changes between calls.
 - When `rw call` refuses a call, read the hint, run `uv run rw tools TOOL`, and correct the arguments.
 - When a fix runs but the state stays the same, take a screenshot with `uv run rw call screenshot '{}'` and read the image before you try another fix. Game tooltips show reasons that the JSON leaves out, such as "Construction skill too low".
-- Write each lesson that will still hold next week in `notes.md`. Read `notes.md` when you start.
+- Read `notes.md` when you start. Write each lesson that will still hold next week in `notes.md`.
+- When `docs/wiki-tips.md` exists, read it when you start.
+
+## Lessons
+
+- Read what `rw state` says before you guess. It lists the thoughts, traits, wood, and food sources.
+- Butcher elk and hares at once. Raw meat rots in a few days.
+- Feed a downed colonist with another colonist: `uv run rw order HELPER_ID DOWNED_ID "feed"` runs the "Prioritize feeding" option. A downed colonist cannot eat alone.
+- Let every `rw wait` finish. A killed wait stays open in the game, and the game refuses new waits until it times out.
+- Expect a sleeping colonist to ignore most orders until morning.
+- Check a colonist's traits before you equip them. A brawler loses mood while carrying a gun.
+- Do not plan meals from berry bushes in the cold. They stop growing below their temperature range.
+- Bury dead colonists. Each unburied colonist costs every colonist about 10 mood.
+- Keep 20 or more wood logs. Campfires burn wood.
 
 ## Commands
 
@@ -24,7 +41,8 @@ You play the colony through the `rw` command. Run every command from this folder
 | --- | --- |
 | `uv run rw state` | Pauses the game if it runs, then prints the state and the ranked problems. |
 | `uv run rw call TOOL '{json}'` | Checks the arguments, calls the tool and prints the JSON reply. |
+| `uv run rw order PAWN_ID TARGET_ID "text"` | Runs the one right-click order whose label contains the text. It refuses and lists the orders when no order matches or several do. Add `--queue` to run it after the current job. |
 | `uv run rw tools` | Lists every game tool. |
 | `uv run rw tools TOOL` | Shows the arguments of one tool. |
 | `uv run rw tools --refresh` | Fetches the tool list from the game server again. Run it after the mod updates. |
-| `uv run rw wait HOURS` | Lets game time run for up to `HOURS`, pauses, then prints the state. |
+| `uv run rw wait HOURS` | Lets game time run for up to `HOURS` game hours or 90 seconds, pauses, then prints the state. |

@@ -29,5 +29,5 @@ class ReplayTransport:
         return json.loads(self.replies[request_key(tool, args)]["result"]["content"][0]["text"])
 
 
-def load_recording() -> list[dict[str, Any]]:
-    return json.loads((FIXTURES / "game_recording.json").read_text())
+def load_recording(name: str = "game_recording.json") -> list[dict[str, Any]]:
+    return json.loads((FIXTURES / name).read_text())
