@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import sys
@@ -7,17 +8,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
 from io import StringIO
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from rimworld_agent import client
-
-CACHE_FOR_THIS_RUN = Path(tempfile.mkdtemp(prefix="rw-pin-cache-"))
-client.CACHE_DIR = CACHE_FOR_THIS_RUN
-client.TOOLS_CACHE = CACHE_FOR_THIS_RUN / "tools.json"
-
-from rimworld_agent import cli
 from tests.replay import FIXTURES
 
+CACHE_FOR_THIS_RUN = Path(tempfile.mkdtemp(prefix="rw-pin-cache-"))
 TOOL_LIST = json.loads((FIXTURES / "tools.json").read_text())
 SMITH = "Human997"
 THRUMBO = "Thrumbo114757"
@@ -150,7 +147,13 @@ def empty_the_cache() -> None:
         path.unlink()
 
 
-def run_case(case: Case) -> str:
+def load_rw_with_its_cache_in(folder: Path) -> ModuleType:
+    client.CACHE_DIR = folder
+    client.TOOLS_CACHE = folder / "tools.json"
+    return importlib.import_module("rimworld_agent.cli")
+
+
+def run_case(cli: ModuleType, case: Case) -> str:
     empty_the_cache()
     server = FakeServer(case)
     stdout = StringIO()
@@ -436,6 +439,18 @@ def every_case() -> list[Case]:
             ["call", "get_pawn", '{"id": "Human0"}'],
             [reply("get_pawn", {"id": "Human0"}, "boom", is_error=True)],
         ),
+        Case(
+            "call-tool-error-json",
+            ["call", "get_pawn", '{"id": "Human0"}'],
+            [
+                reply(
+                    "get_pawn",
+                    {"id": "Human0"},
+                    {"ok": False, "error": "Pawn not found."},
+                    is_error=True,
+                )
+            ],
+        ),
         Case("tools", ["tools"]),
         Case("tools-one", ["tools", "order_pawn"]),
         Case("tools-unknown", ["tools", "order_pawnn"]),
@@ -514,8 +529,9 @@ def main() -> None:
     os.environ["COLUMNS"] = "100"
     output_folder = Path(sys.argv[1])
     output_folder.mkdir(parents=True, exist_ok=True)
+    cli = load_rw_with_its_cache_in(CACHE_FOR_THIS_RUN)
     for case in every_case():
-        (output_folder / f"{case.name}.txt").write_text(run_case(case))
+        (output_folder / f"{case.name}.txt").write_text(run_case(cli, case))
     print(f"Wrote {len(every_case())} outputs to {output_folder}", file=sys.__stdout__)
 
 

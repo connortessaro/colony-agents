@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.client import GameRefused, GameServerError, ToolCaller
+from rimworld_agent.client import GameRefused, GameServerError, NothingSent, ToolCaller
 
 
 @dataclass(frozen=True)
@@ -12,7 +12,7 @@ class OrderOption:
     disabled_reason: str | None
 
 
-class OrderNotChosen(Exception):
+class OrderNotChosen(NothingSent):
     pass
 
 

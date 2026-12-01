@@ -2,7 +2,8 @@ from typing import Any
 
 import pytest
 
-from rimworld_agent.client import GameClient, GameRefused, read_json_rpc_reply
+from rimworld_agent.client import GameClient, GameRefused, NothingSent, read_json_rpc_reply
+from rimworld_agent.orders import choose_option
 from tests.conftest import RunRw
 from tests.replay import ReplayTransport
 
@@ -75,3 +76,12 @@ def test_rw_call_with_a_wrong_argument_exits_2_and_sends_nothing(
     assert result.exit_code == 2
     assert result.out == ""
     assert replay.calls == []
+
+
+def test_a_wrong_argument_and_an_unmatched_order_are_both_nothing_sent(
+    client: GameClient,
+):
+    with pytest.raises(NothingSent):
+        client.call_tool("get_pawn", {"idd": "Human997"})
+    with pytest.raises(NothingSent):
+        choose_option((), "rescue")

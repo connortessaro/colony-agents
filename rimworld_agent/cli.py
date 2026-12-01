@@ -7,11 +7,10 @@ from rimworld_agent.client import (
     GameClient,
     GameRefused,
     GameServerError,
-    RefusedCall,
+    NothingSent,
     load_tool_list,
 )
 from rimworld_agent.commands import ALL_COMMANDS
-from rimworld_agent.orders import OrderNotChosen
 
 
 def connect_to_game() -> GameClient:
@@ -37,20 +36,8 @@ def main(
     arguments = build_parser().parse_args(argv)
     try:
         arguments.run(arguments, make_client())
-    except RefusedCall as refused:
-        print(
-            f"Refused the `{refused.tool_name}` call. Nothing was sent to the game.",
-            file=sys.stderr,
-        )
-        for problem in refused.problems:
-            print(f"  {problem}", file=sys.stderr)
-        print(
-            f"See the arguments with: uv run rw tools {refused.tool_name}",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-    except OrderNotChosen as not_chosen:
-        print(not_chosen, file=sys.stderr)
+    except NothingSent as nothing_sent:
+        print(nothing_sent, file=sys.stderr)
         sys.exit(2)
     except GameRefused as refused:
         print(refused, file=sys.stderr)

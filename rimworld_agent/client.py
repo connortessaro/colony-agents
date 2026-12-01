@@ -36,13 +36,18 @@ class GameRefused(GameServerError):
         super().__init__(f"`{tool_name}` refused: {reason}")
 
 
-class RefusedCall(Exception):
+class NothingSent(Exception):
+    pass
+
+
+class RefusedCall(NothingSent):
     def __init__(self, tool_name: str, problems: list[ArgumentProblem]):
         self.tool_name = tool_name
         self.problems = problems
-        super().__init__(
-            f"refused `{tool_name}`: " + " ".join(str(problem) for problem in problems)
-        )
+        lines = [f"Refused the `{tool_name}` call. Nothing was sent to the game."]
+        lines += [f"  {problem}" for problem in problems]
+        lines.append(f"See the arguments with: uv run rw tools {tool_name}")
+        super().__init__("\n".join(lines))
 
 
 def read_json_rpc_reply(raw: str) -> dict[str, Any]:
