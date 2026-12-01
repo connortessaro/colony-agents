@@ -1,13 +1,13 @@
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from rimworld_agent import cli, hold
+from rimworld_agent import hold
 from rimworld_agent.client import GameClient
 from rimworld_agent.hold import Rectangle, hold_pawn, release_pawn
+from tests.conftest import RunRw
 
 SMITH = "Human997"
 HOLD_AREA = "hold-Human997"
@@ -152,45 +152,35 @@ def test_off_with_no_record_leaves_the_response_and_skips_a_missing_area(
 @pytest.mark.parametrize(
     "argv",
     [
-        ["rw", "hold", SMITH, "118", "110"],
-        ["rw", "hold", SMITH],
-        ["rw", "hold", SMITH, "118", "110", "124", "114", "--off"],
+        ["hold", SMITH, "118", "110"],
+        ["hold", SMITH],
+        ["hold", SMITH, "118", "110", "124", "114", "--off"],
     ],
 )
 def test_rw_hold_needs_four_corners_or_off_and_sends_nothing_otherwise(
     argv: list[str],
-    tool_list: list[dict[str, Any]],
+    run_rw: RunRw,
     monkeypatch: pytest.MonkeyPatch,
     holds_file: Path,
 ):
     game = FakeGame(["Home"])
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, game))
     monkeypatch.setattr(hold, "HOLDS_FILE", holds_file)
-    monkeypatch.setattr(sys, "argv", argv)
 
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main()
+    result = run_rw(argv, game)
 
-    assert exit_info.value.code == 2
+    assert result.exit_code == 2
     assert game.calls == []
 
 
 def test_rw_hold_sends_the_hold_calls(
-    tool_list: list[dict[str, Any]],
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    holds_file: Path,
+    run_rw: RunRw, monkeypatch: pytest.MonkeyPatch, holds_file: Path
 ):
     game = FakeGame(["Home"])
-    monkeypatch.setattr(cli, "load_tool_list", lambda: tool_list)
-    monkeypatch.setattr(cli, "GameClient", lambda tools: GameClient(tools, game))
     monkeypatch.setattr(hold, "HOLDS_FILE", holds_file)
-    monkeypatch.setattr(sys, "argv", ["rw", "hold", SMITH, "124", "114", "118", "110"])
 
-    cli.main()
+    result = run_rw(["hold", SMITH, "124", "114", "118", "110"], game)
 
-    assert json.loads(capsys.readouterr().out)["area"] == HOLD_AREA
+    assert json.loads(result.out)["area"] == HOLD_AREA
     assert (
         "manage_area",
         {"op": "create", "label": HOLD_AREA, **CORNERS},

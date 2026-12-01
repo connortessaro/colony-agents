@@ -3,7 +3,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from rimworld_agent.arguments import ArgumentProblem, ToolSchemas, check_arguments
 
@@ -13,6 +13,15 @@ TOOLS_CACHE = CACHE_DIR / "tools.json"
 DEFAULT_TIMEOUT_SECONDS = 90
 
 Transport = Callable[[str, dict[str, Any], float], dict[str, Any]]
+
+
+class ToolCaller(Protocol):
+    def call_tool(
+        self,
+        name: str,
+        args: dict[str, Any],
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> Any: ...
 
 
 class GameServerError(Exception):
@@ -27,13 +36,18 @@ class GameRefused(GameServerError):
         super().__init__(f"`{tool_name}` refused: {reason}")
 
 
-class RefusedCall(Exception):
+class NothingSent(Exception):
+    pass
+
+
+class RefusedCall(NothingSent):
     def __init__(self, tool_name: str, problems: list[ArgumentProblem]):
         self.tool_name = tool_name
         self.problems = problems
-        super().__init__(
-            f"refused `{tool_name}`: " + " ".join(str(problem) for problem in problems)
-        )
+        lines = [f"Refused the `{tool_name}` call. Nothing was sent to the game."]
+        lines += [f"  {problem}" for problem in problems]
+        lines.append(f"See the arguments with: uv run rw tools {tool_name}")
+        super().__init__("\n".join(lines))
 
 
 def read_json_rpc_reply(raw: str) -> dict[str, Any]:
@@ -97,6 +111,13 @@ def is_refusal(reply_data: Any) -> bool:
     return "ok" not in reply_data and "error" in reply_data
 
 
+def json_or_text(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+
 def schemas_from_tool_list(tool_list: list[dict[str, Any]]) -> ToolSchemas:
     return {tool["name"]: tool.get("inputSchema") or {} for tool in tool_list}
 
@@ -127,12 +148,11 @@ class GameClient:
             raise GameServerError(f"`{name}` failed: {reply.get('error')}")
 
         text = result["content"][0]["text"]
+        reply_data = json_or_text(text)
+        if result.get("isError") and isinstance(reply_data, dict):
+            raise GameRefused(name, reply_data)
         if result.get("isError"):
             raise GameServerError(f"`{name}` failed: {text}")
-        try:
-            reply_data = json.loads(text)
-        except json.JSONDecodeError:
-            return text
         if is_refusal(reply_data):
             raise GameRefused(name, reply_data)
         return reply_data

@@ -4,14 +4,14 @@ from typing import Any, Literal
 
 ToolSchemas = dict[str, dict[str, Any]]
 
-ProblemKind = Literal[
+ArgumentProblemKind = Literal[
     "unknown_tool", "unknown_argument", "missing_argument", "wrong_type", "not_in_enum"
 ]
 
 
 @dataclass(frozen=True)
 class ArgumentProblem:
-    kind: ProblemKind
+    kind: ArgumentProblemKind
     name: str
     message: str
     suggestion: str | None = None

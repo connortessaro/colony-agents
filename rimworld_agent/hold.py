@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from rimworld_agent.client import CACHE_DIR
-from rimworld_agent.state import ToolCaller, hold_area_label, read_hold_areas
+from rimworld_agent.client import CACHE_DIR, ToolCaller
 
 HOLDS_FILE = CACHE_DIR / "holds.json"
 HOLD_RESPONSE = "Flee"
+HOLD_AREA_PREFIX = "hold-"
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,19 @@ class Rectangle:
             "maxX": max(self.x1, self.x2),
             "maxZ": max(self.z1, self.z2),
         }
+
+
+def hold_area_label(pawn_id: str) -> str:
+    return f"{HOLD_AREA_PREFIX}{pawn_id}"
+
+
+def read_hold_areas(client: ToolCaller) -> dict[str, int]:
+    areas = client.call_tool("manage_area", {"op": "list"}).get("areas") or []
+    return {
+        area["label"]: area.get("cells") or 0
+        for area in areas
+        if area["label"].startswith(HOLD_AREA_PREFIX)
+    }
 
 
 def read_earlier_responses(holds_file: Path) -> dict[str, str]:

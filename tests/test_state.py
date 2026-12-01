@@ -1,5 +1,3 @@
-import json
-import shlex
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -7,7 +5,12 @@ from typing import Any
 import pytest
 
 from rimworld_agent.client import GameClient
-from rimworld_agent.state import (
+from rimworld_agent.problems import (
+    find_problems,
+    material_shortfalls,
+)
+from rimworld_agent.read_game import read_game
+from rimworld_agent.snapshot import (
     Alert,
     Colonist,
     ConstructionSite,
@@ -15,55 +18,12 @@ from rimworld_agent.state import (
     GameSnapshot,
     Hostile,
     MaterialNeed,
-    Problem,
     Room,
     StockItem,
     Thought,
-    find_problems,
-    food_days,
-    material_shortfalls,
-    read_game,
-    stock_count,
 )
 from tests.replay import ReplayTransport, load_recording
-
-EMPTY_SNAPSHOT = GameSnapshot(
-    paused=True,
-    dialog_open=False,
-    date="1st of Aprimay, 5500",
-    hour=12,
-    outdoor_temperature=10.0,
-    colonists=(),
-    rooms=(),
-    hostiles=(),
-    construction_sites=(),
-    stock=(),
-    nutrition_by_def={},
-    forbidden_items=(),
-    power_producers=(),
-    alerts=(),
-)
-
-
-def make_colonist(
-    colonist_id: str,
-    mood: int = 60,
-    mental_state: str | None = None,
-    downed: bool = False,
-) -> Colonist:
-    return Colonist(
-        id=colonist_id,
-        name=colonist_id,
-        mood=mood,
-        food_percent=80,
-        job="working",
-        mental_state=mental_state,
-        weapon=None,
-        downed=downed,
-        x=1,
-        z=1,
-    )
-
+from tests.snapshots import EMPTY_SNAPSHOT, commands_in, kinds, make_colonist
 
 TWO_CALM_COLONISTS = (make_colonist("Human1"), make_colonist("Human2"))
 TEN_DAYS_OF_MEALS = StockItem(def_name="MealSimple", label="simple meal", count=36)
@@ -76,16 +36,6 @@ def well_fed(snapshot: GameSnapshot) -> GameSnapshot:
         stock=snapshot.stock + (TEN_DAYS_OF_MEALS,),
         nutrition_by_def={**MEAL_NUTRITION, **snapshot.nutrition_by_def},
     )
-
-
-def run_command(fix: str) -> tuple[str, dict[str, Any]]:
-    words = shlex.split(fix)
-    assert words[:4] == ["uv", "run", "rw", "call"]
-    return words[4], json.loads(words[5])
-
-
-def kinds(problems: list[Problem]) -> list[str]:
-    return [problem.kind for problem in problems]
 
 
 @pytest.fixture
@@ -151,7 +101,7 @@ def test_100_elk_meat_feeds_2_colonists_for_about_one_and_a_half_days():
         nutrition_by_def={"Meat_Elk": 0.05},
     )
 
-    assert food_days(snapshot) == pytest.approx(100 * 0.05 / (2 * 1.6))
+    assert snapshot.food_days() == pytest.approx(100 * 0.05 / (2 * 1.6))
     assert kinds(find_problems(snapshot)) == ["food_runway"]
 
 
@@ -184,9 +134,9 @@ def test_forbidden_silver_comes_before_forbidden_steel_with_allow_commands():
     problems = find_problems(snapshot)
 
     assert kinds(problems) == ["forbidden_useful", "forbidden_useful"]
-    assert [run_command(problem.fix) for problem in problems] == [
-        ("do_thing_action", {"id": "Silver42136", "label": "Allow"}),
-        ("do_thing_action", {"id": "Steel45561", "label": "Allow"}),
+    assert [commands_in(problem.fix) for problem in problems] == [
+        [("do_thing_action", {"id": "Silver42136", "label": "Allow"})],
+        [("do_thing_action", {"id": "Steel45561", "label": "Allow"})],
     ]
 
 
@@ -207,10 +157,9 @@ def test_hostiles_fix_drafts_only_colonists_who_can_fight():
     hostile_problem = find_problems(snapshot)[0]
 
     assert hostile_problem.kind == "hostiles"
-    assert run_command(hostile_problem.fix) == (
-        "draft",
-        {"action": "draft", "ids": "Human1"},
-    )
+    assert commands_in(hostile_problem.fix) == [
+        ("draft", {"action": "draft", "ids": "Human1"}),
+    ]
 
 
 def raided(colonists: tuple[Colonist, ...], hold_areas: frozenset[str] = frozenset()) -> GameSnapshot:
@@ -388,7 +337,7 @@ def test_recorded_game_reads_into_the_problems_a_player_sees(
     assert [trait.label for trait in snapshot.colonists[0].traits] == ["Undergrounder"]
     assert snapshot.colonists[0].negative_thoughts[0] == Thought("Naked", -6)
     assert snapshot.rooms == ()
-    assert stock_count(snapshot, "WoodLog") == 186
+    assert snapshot.stock_count("WoodLog") == 186
     assert [(building.label, building.fuel, building.capacity) for building in snapshot.fuel_buildings] == [
         ("Campfire", 15, 20)
     ]

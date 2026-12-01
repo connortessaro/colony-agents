@@ -1,24 +1,57 @@
 import json
-import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.pawn_facts import blood_loss_severity, hours_to_death
-from rimworld_agent.state import (
-    LONGEST_WAIT_SECONDS,
-    ToolCaller,
-    rw_call,
-    wait_game_hours,
+from rimworld_agent.client import GameRefused, GameServerError, ToolCaller
+from rimworld_agent.command_lines import rw_call
+from rimworld_agent.game_facts import (
+    HIDDEN_BLOOD_LOSS_SEVERITY,
+    TICKS_PER_GAME_HOUR,
+    cells_between,
 )
+from rimworld_agent.pawn_facts import blood_loss_severity, hours_to_death
 
-TICKS_PER_GAME_HOUR = 2500
+LONGEST_WAIT_SECONDS = 90
+OLDEST_WAIT_CAP_SECONDS = 600
 SHORTEST_STEP_SECONDS = 5
-HIGHEST_HIDDEN_BLOOD_LOSS = 0.15
 DIALOG_KINDS = {"messageBox", "choice", "floatMenu"}
 
 Detail = dict[str, Any]
+
+
+class WaitAlreadyRunning(GameServerError):
+    def __init__(self) -> None:
+        super().__init__(
+            "The game is still running an earlier wait, so it refused this one. "
+            "This happens when a `rw wait` is stopped before it ends, for example by a command timeout: "
+            "the game keeps the old wait open and refuses every new one until it ends. "
+            "Nothing ran and no game time passed. There are two ways out. "
+            "1) Let game time run until the old wait reaches its game-hour limit: someone unpauses the game, or you run `uv run rw call set_speed '{\"action\": \"normal\"}'` and then `uv run rw state` to pause again. "
+            f"2) Wait in real time for its time limit, which ends it at most {OLDEST_WAIT_CAP_SECONDS} seconds after it started. "
+            "Then run `uv run rw wait` again. Never stop a running `rw wait`."
+        )
+
+
+def is_stale_wait_error(text: str) -> bool:
+    return "wait is already in progress" in text.lower()
+
+
+def wait_game_hours(
+    client: ToolCaller, hours: float, max_seconds: int = LONGEST_WAIT_SECONDS
+) -> Any:
+    try:
+        result = client.call_tool(
+            "wait_for_event",
+            {"maxGameHours": hours, "maxSeconds": max_seconds, "pause": "always"},
+            timeout_seconds=max_seconds + 15,
+        )
+    except GameRefused as refused:
+        if is_stale_wait_error(str(refused.reply.get("error") or "")):
+            raise WaitAlreadyRunning() from refused
+        raise
+    return result
 
 
 @dataclass(frozen=True)
@@ -56,10 +89,6 @@ class WaitOutcome:
     last_reply: Any
 
 
-def cells_apart(first: dict[str, Any], second: dict[str, Any]) -> int:
-    return round(math.dist((first["x"], first["z"]), (second["x"], second["z"])))
-
-
 def hostile_within(
     client: ToolCaller, limit: float | None, colonists: tuple[ColonistAtStart, ...]
 ) -> Detail | None:
@@ -77,7 +106,7 @@ def hostile_within(
         if thing.get("hostile") and not thing.get("downed") and not thing.get("dead")
     ]
     pairs = [
-        (cells_apart(hostile, colonist), hostile, colonist)
+        (cells_between((hostile["x"], hostile["z"]), (colonist["x"], colonist["z"])), hostile, colonist)
         for hostile in standing_hostiles
         for colonist in on_map_colonists
     ]
@@ -115,7 +144,7 @@ def bleeding_under(
         bleed_rate = health.get("bleedRatePerDay") or 0.0
         severity = blood_loss_severity(health)
         hours = hours_to_death(
-            bleed_rate, HIGHEST_HIDDEN_BLOOD_LOSS if severity is None else severity
+            bleed_rate, HIDDEN_BLOOD_LOSS_SEVERITY if severity is None else severity
         )
         if hours is not None and limit is not None and hours < limit:
             return {

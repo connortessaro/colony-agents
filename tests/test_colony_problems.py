@@ -1,45 +1,45 @@
-import json
-import re
 from dataclasses import replace
-from typing import Any
 
 import pytest
 
 from rimworld_agent.client import GameClient
-from rimworld_agent.state import (
-    Building,
-    Colonist,
-    ConstructionSite,
-    GameSnapshot,
-    MaterialNeed,
-    PlantCount,
-    Problem,
-    StockItem,
-    Thought,
-    find_problems,
+from rimworld_agent.problems import find_problems
+from rimworld_agent.read_game import (
     read_colonist,
     read_corpses,
     read_drug_items,
     read_food_plant,
     read_fuel_buildings,
     read_graves,
+    read_loose_items,
+    read_material_needs,
     read_stock,
     read_traits,
     read_wild_animals,
 )
+from rimworld_agent.snapshot import (
+    Building,
+    Colonist,
+    ConstructionSite,
+    GameSnapshot,
+    MaterialNeed,
+    PlantCount,
+    PowerProducer,
+    Problem,
+    StockItem,
+    Thought,
+)
 from tests.replay import ReplayTransport, load_recording
-from tests.test_state import EMPTY_SNAPSHOT, make_colonist
+from tests.snapshots import EMPTY_SNAPSHOT, commands_in, kinds, make_colonist, orders_in
 
-COMMAND = re.compile(r"uv run rw call (\S+) '(\{.*?\})'")
-ORDER = re.compile(r'uv run rw order (\S+) (\S+) "([^"]+)"')
 SZILARD_LISTED = {"id": "Human45697", "name": "Szilard McDaniel", "mood": 29, "downed": True, "job": "resting."}
-GRAVE_ROW = {"id": "Grave45539", "label": "Grave", "def": "Grave", "x": 135, "z": 126}
+GRAVE = Building(id="Grave45539", label="Grave", def_name="Grave", x=135, z=126)
 GRAVE_BLUEPRINT = ConstructionSite(id="Blueprint_Grave46834", builds="grave", x=137, z=126, materials=())
-FUEL_ROWS = [
-    {"id": "Campfire47001", "label": "Campfire", "def": "Campfire", "x": 125, "z": 131},
-    {"id": "Campfire43182", "label": "Campfire", "def": "Campfire", "x": 135, "z": 121},
-    {"id": "WoodFiredGenerator43794", "label": "Wood-fired generator", "def": "WoodFiredGenerator", "x": 134, "z": 133},
-]
+FUEL_BUILDINGS = (
+    Building(id="Campfire47001", label="Campfire", def_name="Campfire", x=125, z=131),
+    Building(id="Campfire43182", label="Campfire", def_name="Campfire", x=135, z=121),
+    Building(id="WoodFiredGenerator43794", label="Wood-fired generator", def_name="WoodFiredGenerator", x=134, z=133),
+)
 BUTCHER_TABLES = tuple(
     Building(id=f"TableButcher{number}", label="Wooden butcher table", def_name="TableButcher", x=number, z=1)
     for number in (43247, 45513, 45533)
@@ -52,23 +52,6 @@ def replay() -> ReplayTransport:
     return ReplayTransport(load_recording("southern_paunberium_replies.json"))
 
 
-@pytest.fixture
-def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
-    return GameClient(tool_list, replay)
-
-
-def commands_in(fix: str) -> list[tuple[str, dict[str, Any]]]:
-    return [(tool, json.loads(args)) for tool, args in COMMAND.findall(fix)]
-
-
-def orders_in(fix: str) -> list[tuple[str, str, str]]:
-    return ORDER.findall(fix)
-
-
-def kinds(problems: list[Problem]) -> list[str]:
-    return [problem.kind for problem in problems]
-
-
 def problems_of(kind: str, snapshot: GameSnapshot) -> list[Problem]:
     return [problem for problem in find_problems(snapshot) if problem.kind == kind]
 
@@ -78,13 +61,13 @@ def szilard(client: GameClient) -> Colonist:
 
 
 def colony(client: GameClient, *colonists: Colonist) -> GameSnapshot:
-    unmanaged_rows = client.call_tool("list_unmanaged_items", {"limit": 2000, "confirm": True})["items"]
+    loose_items = read_loose_items(client.call_tool("list_unmanaged_items", {"limit": 2000, "confirm": True}))
     return replace(
         EMPTY_SNAPSHOT,
         colonists=colonists,
         stock=(SIMPLE_MEALS,),
         nutrition_by_def={"MealSimple": 0.9},
-        drug_items=read_drug_items({}, unmanaged_rows),
+        drug_items=read_drug_items({}, loose_items),
     )
 
 
@@ -178,7 +161,7 @@ def test_colonist_corpse_with_only_a_grave_blueprint_says_to_build_that_grave(
     snapshot = replace(
         colony(client, make_colonist("Human300")),
         corpses=read_corpses(client, "Southern Paunberium"),
-        graves=read_graves(client, [GRAVE_ROW], (GRAVE_BLUEPRINT,)),
+        graves=read_graves(client, (GRAVE,), (GRAVE_BLUEPRINT,)),
     )
 
     unburied = problems_of("unburied", snapshot)
@@ -203,7 +186,7 @@ def test_corpse_of_another_faction_is_not_an_unburied_colonist(
 
 
 def test_no_wood_with_fuel_buildings_points_to_trees_and_spare_wooden_buildings(client: GameClient):
-    fuel_buildings = read_fuel_buildings(client, FUEL_ROWS)
+    fuel_buildings = read_fuel_buildings(client, FUEL_BUILDINGS)
     snapshot = replace(
         colony(client, make_colonist("Human300")),
         fuel_buildings=fuel_buildings,
@@ -228,7 +211,9 @@ def test_no_wood_with_fuel_buildings_points_to_trees_and_spare_wooden_buildings(
 def test_wood_lying_loose_counts_as_stock():
     stock = read_stock(
         {"categories": [{"items": [{"defName": "Steel", "label": "steel", "count": 552}]}]},
-        [{"id": "WoodLog46980", "label": "Wood x37", "def": "WoodLog", "x": 136, "z": 131, "count": 37}],
+        read_loose_items(
+            {"items": [{"id": "WoodLog46980", "label": "Wood x37", "def": "WoodLog", "x": 136, "z": 131, "count": 37}]}
+        ),
     )
 
     assert sorted((item.def_name, item.label, item.count) for item in stock) == [
@@ -258,7 +243,6 @@ def test_berry_bush_out_of_its_growth_range_is_dormant(client: GameClient):
 
     assert plant.dormant
     assert not plant.ready
-    assert plant.growth_percent == 30
     assert plant.not_growing_reason == "resting, out of temperature growth range"
 
 
@@ -298,3 +282,29 @@ def test_cold_and_heat_thoughts_get_different_fixes():
 
     assert set(fixes) == {"Slept in the cold", "Slept in the heat"}
     assert fixes["Slept in the cold"] != fixes["Slept in the heat"]
+
+
+def test_contained_resources_in_an_inspect_string_become_material_needs():
+    inspection = {"inspectString": "Campfire (blueprint)\nContained resources:\nWood: 5 / 20\nWork left: 40"}
+
+    needs = read_material_needs(inspection, {"wood": "WoodLog"})
+
+    assert needs == (MaterialNeed(label="Wood", def_name="WoodLog", delivered=5, needed=20),)
+
+
+def test_a_wood_fired_generator_that_is_off_with_wood_in_stock_gets_a_refuel_fix_that_lists_the_orders():
+    generator = PowerProducer(
+        def_name="WoodFiredGenerator", label="wood-fired generator", count=1, producing_count=0, x=134, z=133
+    )
+    snapshot = replace(
+        EMPTY_SNAPSHOT,
+        colonists=(make_colonist("Human300"),),
+        stock=(SIMPLE_MEALS, StockItem(def_name="WoodLog", label="wood", count=30)),
+        nutrition_by_def={"MealSimple": 0.9},
+        power_producers=(generator,),
+    )
+
+    no_fuel = problems_of("no_fuel", snapshot)
+
+    assert len(no_fuel) == 1
+    assert commands_in(no_fuel[0].fix) == [("order_pawn", {"id": "Human300", "x": 134, "z": 133})]

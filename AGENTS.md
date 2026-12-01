@@ -53,3 +53,11 @@ To end play, create the file STOP in this folder. When the user asks you in chat
 | `uv run rw log PAWN_ID` | Prints the combat lines of a pawn's log, newest first. Add `--last N` for N lines and `--json` for JSON. Read both pawns' logs before a claim about what happened in a fight. The game keeps only the 30 newest log entries, social chat included. |
 | `uv run rw why PAWN_ID` | Prints what decides a pawn's next job: the job, drafted or not, the hostility response, the hold area, the nearest hostile and the last five log lines, with warnings. Add `--json` for JSON. The game does not send the allowed area or the work priorities. |
 | `uv run rw hold PAWN_ID minX minZ maxX maxZ` | Keeps an undrafted colonist inside the rectangle: makes or repaints the area `hold-PAWN_ID`, assigns it, and sets the hostility response to Flee. `uv run rw hold PAWN_ID --off` unassigns and deletes the area and restores the earlier response. |
+
+## Fight scripts
+
+Run a fight script with `uv run python scripts/NAME.py`, and read its arguments with `--help` first. The scripts are `ambush.py`, `door_defense.py`, `kite.py` and `duo_fight.py`. Each takes the pawn ids and cells as arguments. `kite.py` and `duo_fight.py` also need `--weapon-range`, the range in cells from the weapon's info card.
+
+## Changing rw
+
+`GLOSSARY.md` names the words the code uses. To add a command, add one file in `rimworld_agent/commands/` and its name to `ALL_COMMANDS`. To add a problem, add a `find_*` function in `rimworld_agent/problems.py` and one line each in `PROBLEM_FINDERS` and `PROBLEM_RANKS`. To add a fight script, write only its decisions and call `rimworld_agent/fight_steps.py` for the game steps. Run `uv run pytest` and `uv run pyright` before you commit.

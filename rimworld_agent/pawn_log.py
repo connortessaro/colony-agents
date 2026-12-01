@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.state import ToolCaller
+from rimworld_agent.client import ToolCaller
 
 COMBAT = "combat"
 DEFAULT_LINE_COUNT = 10

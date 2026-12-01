@@ -1,68 +1,83 @@
-import json
-import math
-import subprocess
-import sys
+import argparse
 
-PAWN = "Human997"
-RAIDER = sys.argv[1]
-RUN_TARGET = (int(sys.argv[2]), int(sys.argv[3]))
-REPO = "/Users/tessaro/rimworld-agent"
+from rimworld_agent.cli import connect_to_game
+from rimworld_agent.client import ToolCaller
+from rimworld_agent.fight_steps import (
+    give_order,
+    health_at_most,
+    is_attacking,
+    is_moving,
+    move_to,
+    read_pawn_now,
+    step_time,
+)
+from rimworld_agent.game_facts import Cell, distance
+
 SAFE_GAP = 11
 SHOOT_GAP = 16
-BOW_RANGE = 23
+LOW_HEALTH = 35
+STEP_HOURS = 0.02
+APPROACH_OFFSET_X = 20
 
 
-def game(tool, args):
-    result = subprocess.run(
-        ["uv", "run", "rw", "call", tool, json.dumps(args)],
-        capture_output=True,
-        text=True,
-        cwd=REPO,
+def next_mode(mode: str, cells: float, weapon_range: float) -> str:
+    if cells > weapon_range:
+        return "approach"
+    if mode in ("run", "approach") and cells >= SHOOT_GAP:
+        return "shoot"
+    if mode == "shoot" and cells <= SAFE_GAP:
+        return "run"
+    return mode
+
+
+def kite(
+    client: ToolCaller, pawn_id: str, raider_id: str, run_cell: Cell, steps: int, weapon_range: float
+) -> None:
+    client.call_tool("draft", {"action": "draft", "ids": pawn_id})
+    mode = "run"
+    last_mode = ""
+    for step in range(steps):
+        me = read_pawn_now(client, pawn_id)
+        foe = read_pawn_now(client, raider_id)
+        if foe.dead or foe.downed:
+            print("raider out", foe.job, "my hp", me.health, flush=True)
+            return
+        cells = distance(foe.cell, me.cell)
+        if health_at_most(me, LOW_HEALTH) or me.downed:
+            print(f"{pawn_id} LOW", me.health, flush=True)
+            return
+        mode = next_mode(mode, cells, weapon_range)
+        if mode == "run" and (not is_moving(me) or last_mode != "run"):
+            move_to(client, pawn_id, run_cell)
+        elif mode == "approach" and (not is_moving(me) or last_mode != "approach"):
+            move_to(client, pawn_id, (foe.cell[0] - APPROACH_OFFSET_X, foe.cell[1]))
+        elif mode == "shoot" and not is_attacking(me):
+            give_order(client, pawn_id, raider_id, "Fire at")
+        last_mode = mode
+        print(step, mode, "d", round(cells), "me", me.health, "foe", foe.health, flush=True)
+        step_time(client, STEP_HOURS)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Kite a raider with a bow: approach to weapon range, shoot, and run to a cell when the raider comes close."
     )
-    try:
-        return json.loads(result.stdout)
-    except Exception:
-        return {}
-
-
-def order(target, text):
-    subprocess.run(
-        ["uv", "run", "rw", "order", PAWN, target, text],
-        capture_output=True,
-        text=True,
-        cwd=REPO,
+    parser.add_argument("pawn", help="Your colonist's id, such as Human997")
+    parser.add_argument("raider", help="The raider's id")
+    parser.add_argument("run_x", type=int, help="Cell x to run to")
+    parser.add_argument("run_z", type=int, help="Cell z to run to")
+    parser.add_argument("steps", type=int, help="How many steps of 0.02 game hours")
+    parser.add_argument("--weapon-range", type=float, required=True, help="Range of the colonist's weapon in cells, from its info card")
+    arguments = parser.parse_args()
+    kite(
+        connect_to_game(),
+        arguments.pawn,
+        arguments.raider,
+        (arguments.run_x, arguments.run_z),
+        arguments.steps,
+        arguments.weapon_range,
     )
 
 
-game("draft", {"action": "draft", "ids": PAWN})
-mode = "run"
-last_mode = ""
-for step in range(int(sys.argv[4])):
-    me = game("get_pawn", {"id": PAWN})
-    foe = game("get_pawn", {"id": RAIDER})
-    if not foe or foe.get("dead") or foe.get("downed"):
-        print("raider out", foe.get("job"), "my hp", me.get("health"), flush=True)
-        break
-    distance = math.dist((foe["x"], foe["z"]), (me["x"], me["z"]))
-    if me.get("health", 100) <= 35 or me.get("downed"):
-        print("SMITH LOW", me.get("health"), flush=True)
-        break
-    if distance > BOW_RANGE:
-        mode = "approach"
-    elif mode in ("run", "approach") and distance >= SHOOT_GAP:
-        mode = "shoot"
-    elif mode == "shoot" and distance <= SAFE_GAP:
-        mode = "run"
-    already_moving = me.get("job") == "moving."
-    already_shooting = "attacking" in str(me.get("job"))
-    if mode == "run":
-        if not already_moving or last_mode != "run":
-            game("order_pawn", {"id": PAWN, "x": RUN_TARGET[0], "z": RUN_TARGET[1], "index": 0})
-    elif mode == "approach":
-        if not already_moving or last_mode != "approach":
-            game("order_pawn", {"id": PAWN, "x": foe["x"] - 20, "z": foe["z"], "index": 0})
-    elif not already_shooting:
-        order(RAIDER, "Fire at")
-    last_mode = mode
-    print(step, mode, "d", round(distance), "me", me.get("health"), "foe", foe.get("health"), flush=True)
-    game("wait_for_event", {"maxGameHours": 0.02, "maxSeconds": 15, "pause": "always"})
+if __name__ == "__main__":
+    main()

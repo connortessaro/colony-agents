@@ -1,9 +1,9 @@
-import math
 import re
 from dataclasses import dataclass, replace
 from typing import Any
 
-from rimworld_agent.state import ToolCaller
+from rimworld_agent.client import ToolCaller
+from rimworld_agent.game_facts import Cell, cells_between, is_person
 
 WALL = "#"
 DOOR = "+"
@@ -25,9 +25,6 @@ PAWN_MARK_NAMES = {
 MARKS_LISTED_WHEN_NOT_DRAWN = {COLONIST_MARK, HOSTILE_MARK}
 MARKS_LOWEST_FIRST = (ANIMAL_MARK, OTHER_PERSON_MARK, COLONIST_MARK, HOSTILE_MARK)
 
-Cell = tuple[int, int]
-
-
 @dataclass(frozen=True)
 class MapPawn:
     mark: str
@@ -40,6 +37,10 @@ class MapPawn:
     drawn: bool
     nearest_colonist: str | None = None
     nearest_colonist_cells: int | None = None
+
+    @property
+    def cell(self) -> Cell:
+        return (self.x, self.z)
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,7 @@ def pawn_mark(thing: dict[str, Any], colonist_ids: set[str]) -> str:
         return HOSTILE_MARK
     if thing["id"] in colonist_ids:
         return COLONIST_MARK
-    if thing.get("def") == "Human":
+    if is_person(thing):
         return OTHER_PERSON_MARK
     return ANIMAL_MARK
 
@@ -115,15 +116,11 @@ def pawn_name(thing: dict[str, Any], colonist_names: dict[str, str]) -> str:
     return COLOR_TAG.sub("", thing.get("label") or thing["id"]).strip()
 
 
-def cells_between(first: MapPawn, second: MapPawn) -> int:
-    return round(math.dist((first.x, first.z), (second.x, second.z)))
-
-
 def with_nearest_colonist(pawn: MapPawn, colonists: list[MapPawn]) -> MapPawn:
     if pawn.mark != HOSTILE_MARK or not colonists:
         return pawn
-    nearest = min(colonists, key=lambda colonist: cells_between(pawn, colonist))
-    return replace(pawn, nearest_colonist=nearest.name, nearest_colonist_cells=cells_between(pawn, nearest))
+    nearest = min(colonists, key=lambda colonist: cells_between(pawn.cell, colonist.cell))
+    return replace(pawn, nearest_colonist=nearest.name, nearest_colonist_cells=cells_between(pawn.cell, nearest.cell))
 
 
 def door_side_cells(area_map: AreaMap, x: int, z: int) -> tuple[Cell, Cell]:

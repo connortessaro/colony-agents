@@ -1,63 +1,84 @@
-import json
-import math
-import subprocess
-import sys
+import argparse
 
-SHOOTER = "Human997"
-FIGHTER = "Human157724"
-TARGET = sys.argv[1]
-REPO = "/Users/tessaro/rimworld-agent"
-BOW_RANGE = 22
+from rimworld_agent.cli import connect_to_game
+from rimworld_agent.client import ToolCaller
+from rimworld_agent.fight_steps import (
+    give_order,
+    health_at_most,
+    is_attacking,
+    move_to,
+    read_pawn_now,
+    step_time,
+)
+from rimworld_agent.game_facts import distance
+
 STAND_OFF = 18
+CHARGE_EXTRA_CELLS = 6
+MELEE_REACH = 2
+LOW_HEALTH = 35
+STEP_HOURS = 0.02
 
 
-def game(tool, args):
-    result = subprocess.run(
-        ["uv", "run", "rw", "call", tool, json.dumps(args)],
-        capture_output=True,
-        text=True,
-        cwd=REPO,
+def shooter_action(shooter_cells: float, weapon_range: float) -> str:
+    return "approach" if shooter_cells > weapon_range else "fire"
+
+
+def fighter_action(fighter_cells: float, shooter_cells: float, weapon_range: float) -> str:
+    if fighter_cells > MELEE_REACH and shooter_cells <= weapon_range + CHARGE_EXTRA_CELLS:
+        return "charge"
+    return "wait"
+
+
+def duo_fight(
+    client: ToolCaller, shooter_id: str, fighter_id: str, target_id: str, steps: int, weapon_range: float
+) -> None:
+    client.call_tool("draft", {"action": "draft", "ids": f"{shooter_id},{fighter_id}"})
+    for step in range(steps):
+        foe = read_pawn_now(client, target_id)
+        shooter = read_pawn_now(client, shooter_id)
+        fighter = read_pawn_now(client, fighter_id)
+        if foe.dead or foe.downed:
+            print("target out, job", foe.job, "hp", shooter.health, fighter.health, flush=True)
+            return
+        if health_at_most(shooter, LOW_HEALTH) or health_at_most(fighter, LOW_HEALTH):
+            print("COLONIST LOW", shooter.health, fighter.health, flush=True)
+            return
+        shooter_cells = distance(foe.cell, shooter.cell)
+        fighter_cells = distance(foe.cell, fighter.cell)
+        shooter_does = shooter_action(shooter_cells, weapon_range)
+        if shooter_does == "approach":
+            move_to(client, shooter_id, (foe.cell[0], foe.cell[1] - STAND_OFF))
+        elif not is_attacking(shooter):
+            give_order(client, shooter_id, target_id, "Fire at")
+        fighter_does = fighter_action(fighter_cells, shooter_cells, weapon_range)
+        if fighter_does == "charge" and not is_attacking(fighter):
+            give_order(client, fighter_id, target_id, "Melee attack")
+        print(
+            step, "shooter", shooter_does, round(shooter_cells), "fighter", fighter_does, round(fighter_cells),
+            "foe", foe.health, "me", shooter.health, fighter.health, flush=True,
+        )
+        step_time(client, STEP_HOURS)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Fight one target with two colonists: a shooter keeps weapon range, a fighter charges into melee."
     )
-    try:
-        return json.loads(result.stdout)
-    except Exception:
-        return {}
-
-
-def order(pawn, target, text):
-    subprocess.run(
-        ["uv", "run", "rw", "order", pawn, target, text],
-        capture_output=True,
-        text=True,
-        cwd=REPO,
+    parser.add_argument("shooter", help="The shooter's id, such as Human997")
+    parser.add_argument("fighter", help="The melee fighter's id")
+    parser.add_argument("target", help="The target's id")
+    parser.add_argument("steps", type=int, help="How many steps of 0.02 game hours")
+    parser.add_argument("--weapon-range", type=float, required=True, help="Range of the shooter's weapon in cells, from its info card")
+    arguments = parser.parse_args()
+    duo_fight(
+        connect_to_game(),
+        arguments.shooter,
+        arguments.fighter,
+        arguments.target,
+        arguments.steps,
+        arguments.weapon_range,
     )
 
 
-game("draft", {"action": "draft", "ids": f"{SHOOTER},{FIGHTER}"})
-for step in range(int(sys.argv[2])):
-    foe = game("get_pawn", {"id": TARGET})
-    shooter = game("get_pawn", {"id": SHOOTER})
-    fighter = game("get_pawn", {"id": FIGHTER})
-    if not foe or foe.get("dead") or foe.get("downed"):
-        print("target out, job", foe.get("job"), "hp", shooter.get("health"), fighter.get("health"), flush=True)
-        break
-    if min(shooter.get("health", 100), fighter.get("health", 100)) <= 35:
-        print("COLONIST LOW", shooter.get("health"), fighter.get("health"), flush=True)
-        break
-    shooter_distance = math.dist((foe["x"], foe["z"]), (shooter["x"], shooter["z"]))
-    fighter_distance = math.dist((foe["x"], foe["z"]), (fighter["x"], fighter["z"]))
-    if shooter_distance > BOW_RANGE:
-        game("order_pawn", {"id": SHOOTER, "x": foe["x"], "z": foe["z"] - STAND_OFF, "index": 0})
-        shooter_action = "approach"
-    else:
-        if "attacking" not in str(shooter.get("job")):
-            order(SHOOTER, TARGET, "Fire at")
-        shooter_action = "fire"
-    if fighter_distance > 2 and shooter_distance <= BOW_RANGE + 6:
-        if "attacking" not in str(fighter.get("job")):
-            order(FIGHTER, TARGET, "Melee attack")
-        fighter_action = "charge"
-    else:
-        fighter_action = "wait"
-    print(step, "shooter", shooter_action, round(shooter_distance), "fighter", fighter_action, round(fighter_distance), "foe", foe.get("health"), "me", shooter.get("health"), fighter.get("health"), flush=True)
-    game("wait_for_event", {"maxGameHours": 0.02, "maxSeconds": 15, "pause": "always"})
+if __name__ == "__main__":
+    main()
