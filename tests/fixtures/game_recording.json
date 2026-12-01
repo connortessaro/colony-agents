@@ -1,0 +1,544 @@
+[
+ {
+  "tool": "get_status",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"colonyName\":\"Southern Paunberium\",\"storyteller\":\"Randy Random\",\"difficulty\":\"blood and dust\",\"ticksGame\":1423363,\"paused\":false,\"timeSpeed\":\"Ultrafast\",\"daysPassed\":23,\"yearsPassed\":0,\"mapCount\":1,\"maps\":[{\"mapIndex\":0,\"name\":\"Thiworth\",\"kind\":\"Settlement\",\"isPlayerHome\":true,\"colonists\":2,\"current\":true}],\"colonistCount\":2,\"statusBundle\":[\"list_colonists\",\"get_alerts\"],\"statusBundleHint\":\"Tool results listed here are also run automatically and returned under 'bundled'. Reconfigure with bundle_add/bundle_remove/bundle_set (read-only list_*/get_* tools only); saved per save game.\",\"bundled\":{\"list_colonists\":{\"loaded\":true,\"count\":2,\"colonists\":[{\"id\":\"Human300\",\"name\":\"Gin 'Tsao' Tsao Mao\",\"gender\":\"Female\",\"age\":23,\"health\":100,\"mood\":0,\"downed\":false,\"topSkills\":[\"Plants 9\",\"Intellectual 9\",\"Melee 7\"],\"job\":\"sleeping.\",\"mapIndex\":0,\"hint\":\"low mood - check get_pawn id=Human300 tab=needs\"},{\"id\":\"Human45697\",\"name\":\"Szilard McDaniel\",\"gender\":\"Male\",\"age\":34,\"health\":100,\"mood\":27,\"downed\":true,\"topSkills\":[\"Mining 11\",\"Shooting 10\",\"Construction 4\"],\"job\":\"resting.\",\"mapIndex\":0,\"hint\":\"low mood - check get_pawn id=Human45697 tab=needs\"}]},\"get_alerts\":{\"loaded\":true,\"dangerByMap\":[{\"mapIndex\":0,\"dangerRating\":\"None\"}],\"activeLetters\":[{\"id\":54,\"type\":\"NewQuest\",\"label\":\"Quest active: Ship to the Stars\",\"arrivalTick\":1200000,\"title\":\"Ship to the Stars\",\"questId\":4,\"questName\":\"Ship to the Stars\",\"questState\":\"Ongoing\",\"hint\":\"This letter relates to quest 4 \u2014 use that questId (NOT this letter id) with get_quest/quest_action.\"},{\"id\":55,\"type\":\"NegativeEvent\",\"label\":\"Daze: Tsao\",\"arrivalTick\":1290151},{\"id\":56,\"type\":\"NegativeEvent\",\"label\":\"Solar flare\",\"arrivalTick\":1311000},{\"id\":57,\"type\":\"NegativeEvent\",\"label\":\"Corpse obsession: Szilard\",\"arrivalTick\":1357289},{\"id\":58,\"type\":\"ThreatSmall\",\"label\":\"Flashstorm\",\"arrivalTick\":1382000}],\"activeAlerts\":[{\"label\":\"Need warm clothes\",\"priority\":\"High\",\"explanation\":\"All of your colonists will lack warm clothes when the cold season comes.\\n\\nThe outdoor temperature is going to reach -38C.\\n\\nYou can tailor warm clothes at the tailoring bench, or buy them from traders.\"},{\"label\":\"Low food\",\"priority\":\"High\",\"explanation\":\"You are dangerously low on food.\\n\\n    Full bars worth of food in storage: 0\\n    Colonists and prisoners getting food: 2\\n    Days worth of food in storage: 0\\n\\nGrow, buy, find, or kill some food.\"},{\"label\":\"Colonist left unburied\",\"priority\":\"High\",\"explanation\":\"A colonist is left unburied.\\n\\nThis may negatively affect your colonists' mood.\"},{\"label\":\"Extreme break risk\",\"priority\":\"Critical\",\"explanation\":\"These colonists are critically stressed and may have an extreme (and possibly violent) mental break at any moment:\\n  - <color=#D09B61FF>Tsao</color>\\n\\nCheck these colonists' Needs tab to see what's bothering them.\\n\\nTo make colonists feel better, you can do things like make them fancy meals, give them\u2026\"},{\"label\":\"Starvation\",\"priority\":\"High\",\"explanation\":\"These colonists are starving:\\n  - <color=#D09B61FF>Szilard</color>\\n\\nGet them some food.\"}],\"recentMessages\":[{\"kind\":\"message\",\"tick\":1410000,\"type\":\"NeutralEvent\",\"text\":\"RimMolt: 1 construction site has sat unbuilt for 3+ days\\\\s(materials delivered, work stalled) (wood floor: 1). Check materials, reachability, and construction work assignments.\"},{\"kind\":\"message\",\"tick\":1390296,\"type\":\"ThreatBig\",\"text\":\"Critical alert: Colonist needs rescue\"},{\"kind\":\"message\",\"tick\":1387202,\"type\":\"NeutralEvent\",\"text\":\"The flashstorm is over.\"},{\"kind\":\"message\",\"tick\":1381079,\"type\":\"SituationResolved\",\"text\":\"Szilard is no longer having a corpse obsession.\"},{\"kind\":\"message\",\"tick\":1371625,\"type\":\"ThreatBig\",\"text\":\"Critical alert: Extreme break risk\"}],\"hint\":\"Use read_letter with a letter 'id' to read its full text; add dismiss=true to clear a handled letter from this list. 'recentMessages' are the last few top-left toasts (newest first).\"}}}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "set_speed",
+  "args": {
+   "action": "pause"
+  },
+  "reply": {
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"ok\": true, \"note\": \"answered by the recorder, never sent\"}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "tool": "get_conditions",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"mapIndex\":0,\"date\":\"9th of Septober, 5500\",\"hour\":23,\"season\":\"Fall\",\"seasonLabel\":\"fall\",\"dayOfSeason\":9,\"year\":5500,\"weather\":{\"current\":\"clear\",\"defName\":\"Clear\",\"rainRate\":0,\"snowRate\":0,\"windSpeed\":0.31000000238418579},\"temperature\":{\"outdoorC\":-23.200000762939453,\"seasonalAverageC\":-24.200000762939453},\"skyGlow\":0,\"growingSeasonNow\":false,\"growingSeasonNote\":\"Outdoor temperature is outside the range standard crops grow in (0..58\u00b0C) \u2014 outdoor plants are dormant or dying. Heated indoor rooms/greenhouses still grow.\",\"conditions\":[],\"conditionsNote\":\"No active game conditions (no eclipse/fallout/flare/etc.).\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "list_colonists",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"count\":2,\"colonists\":[{\"id\":\"Human300\",\"name\":\"Gin 'Tsao' Tsao Mao\",\"gender\":\"Female\",\"age\":23,\"health\":100,\"mood\":0,\"downed\":false,\"topSkills\":[\"Plants 9\",\"Intellectual 9\",\"Melee 7\"],\"job\":\"sleeping.\",\"mapIndex\":0,\"hint\":\"low mood - check get_pawn id=Human300 tab=needs\"},{\"id\":\"Human45697\",\"name\":\"Szilard McDaniel\",\"gender\":\"Male\",\"age\":34,\"health\":100,\"mood\":27,\"downed\":true,\"topSkills\":[\"Mining 11\",\"Shooting 10\",\"Construction 4\"],\"job\":\"resting.\",\"mapIndex\":0,\"hint\":\"low mood - check get_pawn id=Human45697 tab=needs\"}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human300"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Human300\",\"name\":\"Gin 'Tsao' Tsao Mao\",\"health\":100,\"mood\":0,\"downed\":false,\"dead\":false,\"weapon\":null,\"hostilityResponse\":\"Flee\",\"job\":\"sleeping.\",\"x\":128,\"z\":132,\"mapIndex\":0,\"hint\":\"Summary only. Pass tab=health/needs/gear/bio/social/log/records/training (or 'all') for full details.\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human300",
+   "tab": "needs"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"tab\":\"needs\",\"needs\":[{\"label\":\"Mood\",\"percent\":0},{\"label\":\"Food\",\"percent\":8},{\"label\":\"Sleep\",\"percent\":61},{\"label\":\"Recreation\",\"percent\":25},{\"label\":\"Beauty\",\"percent\":37},{\"label\":\"Comfort\",\"percent\":57},{\"label\":\"Outdoors\",\"percent\":100},{\"label\":\"Chemical\",\"percent\":50},{\"label\":\"Room size\",\"percent\":95}],\"mood\":0,\"thoughts\":[{\"label\":\"Raw cannibalism\",\"moodOffset\":-20,\"count\":1},{\"label\":\"Ate corpse\",\"moodOffset\":-12,\"count\":1},{\"label\":\"Ravenously hungry\",\"moodOffset\":-12,\"count\":1},{\"label\":\"Colonist left unburied\",\"moodOffset\":-10,\"count\":1},{\"label\":\"Serious pain\",\"moodOffset\":-10,\"count\":1},{\"label\":\"My mother Mila died\",\"moodOffset\":-8,\"count\":1},{\"label\":\"Awful barracks\",\"moodOffset\":-7,\"count\":1},{\"label\":\"Pessimist\",\"moodOffset\":-6,\"count\":1},{\"label\":\"Sick\",\"moodOffset\":-5,\"count\":1},{\"label\":\"Recreation unfulfilled\",\"moodOffset\":-5,\"count\":1},{\"label\":\"Slept in the cold\",\"moodOffset\":-4,\"count\":1},{\"label\":\"My friend Mila died\",\"moodOffset\":-3.0999999046325684,\"count\":1},{\"label\":\"Ate without table\",\"moodOffset\":-3,\"count\":1},{\"label\":\"My friend Kimmy died\",\"moodOffset\":-1.7999999523162842,\"count\":1},{\"label\":\"Disturbed sleep\",\"moodOffset\":-1,\"count\":1},{\"label\":\"Extremely low expectations\",\"moodOffset\":30,\"count\":1},{\"label\":\"Catharsis\",\"moodOffset\":40,\"count\":1}],\"id\":\"Human300\",\"name\":\"Gin 'Tsao' Tsao Mao\",\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human45697"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Human45697\",\"name\":\"Szilard McDaniel\",\"health\":100,\"mood\":27,\"downed\":true,\"dead\":false,\"weapon\":null,\"hostilityResponse\":\"Flee\",\"job\":\"resting.\",\"x\":126,\"z\":132,\"mapIndex\":0,\"hint\":\"Summary only. Pass tab=health/needs/gear/bio/social/log/records/training (or 'all') for full details.\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human45697",
+   "tab": "needs"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"tab\":\"needs\",\"needs\":[{\"label\":\"Mood\",\"percent\":27},{\"label\":\"Food\",\"percent\":0},{\"label\":\"Sleep\",\"percent\":88},{\"label\":\"Recreation\",\"percent\":54},{\"label\":\"Beauty\",\"percent\":31},{\"label\":\"Comfort\",\"percent\":75},{\"label\":\"Outdoors\",\"percent\":99},{\"label\":\"Chemical\",\"percent\":50},{\"label\":\"Room size\",\"percent\":60},{\"label\":\"Go-juice\",\"percent\":0}],\"mood\":27,\"thoughts\":[{\"label\":\"Starving\",\"moodOffset\":-32,\"count\":1},{\"label\":\"Go-juice withdrawal\",\"moodOffset\":-22,\"count\":1},{\"label\":\"Colonist left unburied\",\"moodOffset\":-10,\"count\":1},{\"label\":\"Awful barracks\",\"moodOffset\":-7,\"count\":1},{\"label\":\"Rebuffed by Tsao\",\"moodOffset\":-5,\"count\":1},{\"label\":\"Darkness\",\"moodOffset\":-5,\"count\":1},{\"label\":\"Unsightly environment\",\"moodOffset\":-5,\"count\":1},{\"label\":\"Slept in the cold\",\"moodOffset\":-4,\"count\":1},{\"label\":\"Chilly\",\"moodOffset\":-4,\"count\":1},{\"label\":\"Ate without table\",\"moodOffset\":-3,\"count\":1},{\"label\":\"Quite comfortable\",\"moodOffset\":6,\"count\":1},{\"label\":\"Optimist\",\"moodOffset\":6,\"count\":1},{\"label\":\"Extremely low expectations\",\"moodOffset\":30,\"count\":1},{\"label\":\"Catharsis\",\"moodOffset\":40,\"count\":1}],\"id\":\"Human45697\",\"name\":\"Szilard McDaniel\",\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "room_graph",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"mapIndex\":0,\"problems\":[],\"nodeCount\":2,\"nodes\":[{\"id\":93,\"role\":\"barracks\",\"cellCount\":28,\"cell\":{\"x\":125,\"z\":130},\"temperature\":-18.399999618530273,\"stats\":[{\"stat\":\"impressiveness\",\"score\":\"-41\",\"stage\":\"awful\"},{\"stat\":\"wealth\",\"score\":\"333\",\"stage\":\"impoverished\"},{\"stat\":\"space\",\"score\":\"31\",\"stage\":\"average-sized\"},{\"stat\":\"beauty\",\"score\":\"-3.34\",\"stage\":\"ugly\"},{\"stat\":\"cleanliness\",\"score\":\"-1.32\",\"stage\":\"very dirty\"}],\"reachableFromOutside\":true,\"canReachMapEdge\":true},{\"id\":\"outdoors\",\"role\":\"outdoors\",\"outdoors\":true,\"cell\":{\"x\":120,\"z\":132},\"reachableFromOutside\":true,\"canReachMapEdge\":true}],\"edgeCount\":1,\"edges\":[{\"a\":93,\"b\":\"outdoors\",\"doorId\":43456,\"doorLabel\":\"Wooden door\",\"doorCount\":1,\"forbidden\":false,\"heldOpenAlways\":false,\"isOpen\":false}],\"sealedRoomCount\":0,\"sealedRooms\":[]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_resource_readout",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"resourceKinds\":8,\"totalItems\":1406,\"categories\":[{\"category\":\"Manufactured\",\"items\":[{\"defName\":\"ComponentIndustrial\",\"label\":\"component\",\"count\":3}]},{\"category\":\"Medicine\",\"items\":[{\"defName\":\"MedicineIndustrial\",\"label\":\"medicine\",\"count\":8}]},{\"category\":\"Raw resources\",\"items\":[{\"defName\":\"Gold\",\"label\":\"gold\",\"count\":23},{\"defName\":\"Silver\",\"label\":\"silver\",\"count\":670},{\"defName\":\"Steel\",\"label\":\"steel\",\"count\":552},{\"defName\":\"Uranium\",\"label\":\"uranium\",\"count\":103}]},{\"category\":\"Textiles\",\"items\":[{\"defName\":\"Leather_Light\",\"label\":\"lightleather\",\"count\":25},{\"defName\":\"Leather_Plain\",\"label\":\"plainleather\",\"count\":22}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "list_things",
+  "args": {
+   "category": "construction",
+   "summary": false,
+   "limit": 1000,
+   "confirm": true
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"mapIndex\":0,\"matched\":4,\"returned\":4,\"truncated\":false,\"sortedByDistance\":false,\"things\":[{\"id\":\"Frame_Heater43525\",\"label\":\"heater \u2014 frame (under construction, 0% built)\",\"def\":\"Frame_Heater\",\"x\":131,\"z\":133,\"faction\":\"Southern Paunberium\",\"construction\":\"frame\",\"builds\":\"heater\",\"percentComplete\":0,\"materialsPercent\":100},{\"id\":\"Blueprint_Campfire46006\",\"label\":\"campfire \u2014 blueprint (planned, not started)\",\"def\":\"Blueprint_Campfire\",\"x\":125,\"z\":131,\"faction\":\"Southern Paunberium\",\"construction\":\"blueprint\",\"builds\":\"campfire\"},{\"id\":\"Frame_WoodPlankFloor46338\",\"label\":\"wood floor \u2014 frame (under construction, 0% built)\",\"def\":\"Frame_WoodPlankFloor\",\"x\":115,\"z\":110,\"faction\":\"Southern Paunberium\",\"construction\":\"frame\",\"builds\":\"wood floor\",\"percentComplete\":0,\"materialsPercent\":33},{\"id\":\"Blueprint_Grave46834\",\"label\":\"grave \u2014 blueprint (planned, not started)\",\"def\":\"Blueprint_Grave\",\"x\":137,\"z\":126,\"faction\":\"Southern Paunberium\",\"construction\":\"blueprint\",\"builds\":\"grave\"}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "inspect_thing",
+  "args": {
+   "id": "Frame_Heater43525"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Frame_Heater43525\",\"label\":\"heater \u2014 frame (under construction, 0% built)\",\"def\":\"Frame_Heater\",\"x\":131,\"z\":133,\"category\":\"Building\",\"faction\":\"Southern Paunberium\",\"hostile\":false,\"allowed\":true,\"construction\":\"frame\",\"builds\":\"heater\",\"percentComplete\":0,\"materialsPercent\":100,\"hitPoints\":25,\"maxHitPoints\":25,\"inspectString\":\"Contained resources:\\nSteel: 50 / 50\\nComponent: 1 / 1\\nWork left: 17\",\"effectZones\":{\"placeRules\":[\"PlaceWorker_Heater: heats the room it is in\"],\"drawnOverlays\":{\"areas\":[{\"cellCount\":28,\"bounds\":{\"minX\":125,\"minZ\":130,\"maxX\":131,\"maxZ\":133},\"cells\":[[125,130],[126,130],[127,130],[128,130],[129,130],[130,130],[131,130],[125,131],[126,131],[127,131],[128,131],[129,131],[130,131],[131,131],[125,132],[126,132],[127,132],[128,132],[129,132],[130,132],[131,132],[125,133],[126,133],[127,133],[128,133],[129,133],[130,133],[131,133]]}],\"note\":\"Raw capture of the overlays vanilla draws for this placement/selection (rings = effect radii, areas = concrete cell zones, lines = connections to other things). Covers modded buildings too.\"}},\"materials\":[{\"def\":\"Steel\",\"label\":\"steel\",\"need\":50,\"delivered\":50,\"remaining\":0},{\"def\":\"ComponentIndustrial\",\"label\":\"component\",\"need\":1,\"delivered\":1,\"remaining\":0}],\"workLeft\":1000,\"uiSelected\":true,\"actions\":[{\"kind\":\"infoCard\",\"label\":\"Show information\",\"description\":\"Open the detailed info card for this object.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"gizmo\",\"label\":\"Allow\",\"description\":\"Allowed: Your colonists are allowed to interact with this. Click to forbid.\",\"disabled\":false,\"disabledReason\":null,\"toggle\":true,\"active\":true,\"toggleHint\":\"Currently ON/enabled \u2014 executing this action turns it OFF.\"},{\"kind\":\"gizmo\",\"label\":\"Build copy\",\"description\":\"Build a copy of this building.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"designator\",\"label\":\"Cancel\",\"description\":\"Cancel designated building, mining, hauling, harvesting, and all other designations.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"designator\",\"label\":\"Deconstruct\",\"description\":\"Deconstruct this and reclaim part of its resources.\",\"disabled\":false,\"disabledReason\":null}],\"tabs\":[],\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "inspect_thing",
+  "args": {
+   "id": "Blueprint_Campfire46006"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Blueprint_Campfire46006\",\"label\":\"campfire \u2014 blueprint (planned, not started)\",\"def\":\"Blueprint_Campfire\",\"x\":125,\"z\":131,\"category\":\"Ethereal\",\"faction\":\"Southern Paunberium\",\"hostile\":false,\"rotation\":\"North\",\"allowed\":true,\"construction\":\"blueprint\",\"builds\":\"campfire\",\"inspectString\":\"Work left: 4\\nContained resources:\\nWood: 0 / 20\",\"rotationInt\":0,\"costList\":[{\"def\":\"WoodLog\",\"label\":\"wood\",\"count\":20}],\"uiSelected\":true,\"actions\":[{\"kind\":\"infoCard\",\"label\":\"Show information\",\"description\":\"Open the detailed info card for this object.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"gizmo\",\"label\":\"Allow\",\"description\":\"Allowed: Your colonists are allowed to interact with this. Click to forbid.\",\"disabled\":false,\"disabledReason\":null,\"toggle\":true,\"active\":true,\"toggleHint\":\"Currently ON/enabled \u2014 executing this action turns it OFF.\"},{\"kind\":\"gizmo\",\"label\":\"Build copy\",\"description\":\"Build a copy of this building.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"designator\",\"label\":\"Cancel\",\"description\":\"Cancel designated building, mining, hauling, harvesting, and all other designations.\",\"disabled\":false,\"disabledReason\":null}],\"tabs\":[],\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "inspect_thing",
+  "args": {
+   "id": "Frame_WoodPlankFloor46338"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Frame_WoodPlankFloor46338\",\"label\":\"wood floor \u2014 frame (under construction, 0% built)\",\"def\":\"Frame_WoodPlankFloor\",\"x\":115,\"z\":110,\"category\":\"Ethereal\",\"faction\":\"Southern Paunberium\",\"hostile\":false,\"rotation\":\"North\",\"allowed\":true,\"construction\":\"frame\",\"builds\":\"wood floor\",\"percentComplete\":0,\"materialsPercent\":33,\"inspectString\":\"Contained resources:\\nWood: 1 / 3\\nWork left: 2\",\"rotationInt\":0,\"materials\":[{\"def\":\"WoodLog\",\"label\":\"wood\",\"need\":3,\"delivered\":1,\"remaining\":2}],\"workLeft\":85,\"uiSelected\":true,\"actions\":[{\"kind\":\"infoCard\",\"label\":\"Show information\",\"description\":\"Open the detailed info card for this object.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"gizmo\",\"label\":\"Allow\",\"description\":\"Allowed: Your colonists are allowed to interact with this. Click to forbid.\",\"disabled\":false,\"disabledReason\":null,\"toggle\":true,\"active\":true,\"toggleHint\":\"Currently ON/enabled \u2014 executing this action turns it OFF.\"},{\"kind\":\"gizmo\",\"label\":\"Build copy\",\"description\":\"Build a copy of this building.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"designator\",\"label\":\"Cancel\",\"description\":\"Cancel designated building, mining, hauling, harvesting, and all other designations.\",\"disabled\":false,\"disabledReason\":null}],\"tabs\":[],\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "inspect_thing",
+  "args": {
+   "id": "Blueprint_Grave46834"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Blueprint_Grave46834\",\"label\":\"grave \u2014 blueprint (planned, not started)\",\"def\":\"Blueprint_Grave\",\"x\":137,\"z\":126,\"category\":\"Ethereal\",\"faction\":\"Southern Paunberium\",\"hostile\":false,\"rotation\":\"South\",\"allowed\":true,\"construction\":\"blueprint\",\"builds\":\"grave\",\"inspectString\":\"Work left: 14\\nContained resources:\",\"rotationInt\":2,\"uiSelected\":true,\"actions\":[{\"kind\":\"infoCard\",\"label\":\"Show information\",\"description\":\"Open the detailed info card for this object.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"gizmo\",\"label\":\"Allow\",\"description\":\"Allowed: Your colonists are allowed to interact with this. Click to forbid.\",\"disabled\":false,\"disabledReason\":null,\"toggle\":true,\"active\":true,\"toggleHint\":\"Currently ON/enabled \u2014 executing this action turns it OFF.\"},{\"kind\":\"gizmo\",\"label\":\"Build copy\",\"description\":\"Build a copy of this building.\",\"disabled\":false,\"disabledReason\":null},{\"kind\":\"designator\",\"label\":\"Cancel\",\"description\":\"Cancel designated building, mining, hauling, harvesting, and all other designations.\",\"disabled\":false,\"disabledReason\":null}],\"tabs\":[],\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "list_unmanaged_items",
+  "args": {
+   "limit": 2000,
+   "confirm": true
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"mapIndex\":0,\"matched\":269,\"forbiddenCount\":2,\"looseCount\":267,\"returned\":269,\"truncated\":false,\"items\":[{\"id\":\"Gun_Revolver45706\",\"label\":\"Revolver (good 98%)\",\"def\":\"Gun_Revolver\",\"x\":21,\"z\":165,\"forbidden\":true},{\"id\":\"GoJuice45705\",\"label\":\"Go-juice x2\",\"def\":\"GoJuice\",\"x\":21,\"z\":163,\"count\":2,\"forbidden\":true},{\"id\":\"ChunkMarble41000\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":129,\"z\":99},{\"id\":\"ChunkMarble41005\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":128,\"z\":99},{\"id\":\"ChunkMarble41011\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":128,\"z\":100},{\"id\":\"ChunkSlate41014\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":108,\"z\":104},{\"id\":\"ChunkSlate41020\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":108,\"z\":105},{\"id\":\"ChunkSlate41027\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":108,\"z\":106},{\"id\":\"ChunkSlate41032\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":108,\"z\":107},{\"id\":\"ChunkLimestone41036\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":103},{\"id\":\"ChunkLimestone41041\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":104},{\"id\":\"ChunkLimestone41046\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":105},{\"id\":\"ChunkLimestone41050\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":106},{\"id\":\"ChunkLimestone41054\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":107},{\"id\":\"ChunkLimestone41057\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":108},{\"id\":\"ChunkLimestone41062\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":109},{\"id\":\"ChunkLimestone41069\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":105,\"z\":110},{\"id\":\"ChunkLimestone41072\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":113,\"z\":104},{\"id\":\"ChunkLimestone41078\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":113,\"z\":103},{\"id\":\"ChunkMarble41082\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":139,\"z\":106},{\"id\":\"ChunkMarble41087\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":140,\"z\":106},{\"id\":\"ChunkMarble41091\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":74,\"z\":105},{\"id\":\"ChunkMarble41097\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":73,\"z\":105},{\"id\":\"ChunkMarble41103\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":72,\"z\":105},{\"id\":\"ChunkMarble41106\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":72,\"z\":104},{\"id\":\"ChunkMarble41109\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":71,\"z\":104},{\"id\":\"ChunkMarble41113\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":71,\"z\":103},{\"id\":\"ChunkMarble41118\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":71,\"z\":102},{\"id\":\"ChunkMarble41121\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":70,\"z\":102},{\"id\":\"ChunkMarble41126\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":69,\"z\":102},{\"id\":\"ChunkLimestone41131\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":85,\"z\":106},{\"id\":\"ChunkLimestone41137\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":84,\"z\":106},{\"id\":\"ChunkMarble41140\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":72,\"z\":107},{\"id\":\"ChunkLimestone41150\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":133,\"z\":108},{\"id\":\"ChunkLimestone41156\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":134,\"z\":108},{\"id\":\"ChunkLimestone41158\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":134,\"z\":109},{\"id\":\"ChunkLimestone41163\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":135,\"z\":109},{\"id\":\"ChunkLimestone41164\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":135,\"z\":110},{\"id\":\"ChunkLimestone41169\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":92,\"z\":107},{\"id\":\"ChunkLimestone41177\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":91,\"z\":107},{\"id\":\"ChunkSlate41180\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":88,\"z\":119},{\"id\":\"ChunkSlate41184\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":88,\"z\":120},{\"id\":\"ChunkSlate41191\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":88,\"z\":121},{\"id\":\"ChunkSlate41194\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":89,\"z\":121},{\"id\":\"ChunkLimestone41201\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":120,\"z\":118},{\"id\":\"ChunkLimestone41208\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":119,\"z\":118},{\"id\":\"ChunkLimestone41216\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":118,\"z\":117},{\"id\":\"ChunkLimestone41227\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":116,\"z\":116},{\"id\":\"ChunkSlate41230\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":154,\"z\":118},{\"id\":\"ChunkSlate41236\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":153,\"z\":118},{\"id\":\"ChunkSlate41239\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":153,\"z\":119},{\"id\":\"ChunkMarble41257\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":118,\"z\":121},{\"id\":\"ChunkMarble41264\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":117,\"z\":121},{\"id\":\"ChunkMarble41270\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":117,\"z\":122},{\"id\":\"ChunkMarble41272\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":116,\"z\":122},{\"id\":\"ChunkMarble41277\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":116,\"z\":121},{\"id\":\"ChunkMarble41279\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":99,\"z\":128},{\"id\":\"ChunkMarble41286\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":128},{\"id\":\"ChunkMarble41291\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":129},{\"id\":\"ChunkMarble41296\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":130},{\"id\":\"ChunkMarble41300\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":131},{\"id\":\"ChunkMarble41304\",\"label\":\"Marble chunk (94%)\",\"def\":\"ChunkMarble\",\"x\":97,\"z\":131},{\"id\":\"ChunkMarble41307\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":96,\"z\":131},{\"id\":\"ChunkSlate41345\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":100,\"z\":131},{\"id\":\"ChunkSlate41348\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":100,\"z\":132},{\"id\":\"ChunkSlate41354\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":100,\"z\":133},{\"id\":\"ChunkSlate41359\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":133},{\"id\":\"ChunkSlate41364\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":134},{\"id\":\"ChunkSlate41368\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":135},{\"id\":\"ChunkLimestone41385\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":80,\"z\":131},{\"id\":\"ChunkLimestone41390\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":79,\"z\":131},{\"id\":\"ChunkLimestone41396\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":79,\"z\":132},{\"id\":\"ChunkSlate41398\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":119,\"z\":133},{\"id\":\"ChunkSlate41404\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":120,\"z\":133},{\"id\":\"ChunkSlate41409\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":110,\"z\":139},{\"id\":\"ChunkSlate41416\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":110,\"z\":138},{\"id\":\"ChunkSlate41418\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":111,\"z\":138},{\"id\":\"ChunkSlate41420\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":111,\"z\":139},{\"id\":\"ChunkSlate41424\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":103,\"z\":144},{\"id\":\"ChunkSlate41432\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":103,\"z\":145},{\"id\":\"ChunkLimestone41436\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":84,\"z\":147},{\"id\":\"ChunkLimestone41442\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":85,\"z\":147},{\"id\":\"ChunkLimestone41446\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":85,\"z\":146},{\"id\":\"ChunkLimestone41450\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":86,\"z\":146},{\"id\":\"ChunkLimestone41453\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":37,\"z\":149},{\"id\":\"ChunkLimestone41460\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":37,\"z\":148},{\"id\":\"ChunkSlate41465\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":31,\"z\":152},{\"id\":\"ChunkSlate41470\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":31,\"z\":151},{\"id\":\"ChunkSlate41473\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":30,\"z\":151},{\"id\":\"ChunkMarble41478\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":56,\"z\":155},{\"id\":\"ChunkMarble41480\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":56,\"z\":156},{\"id\":\"ChunkMarble41486\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":56,\"z\":157},{\"id\":\"ChunkMarble41490\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":55,\"z\":157},{\"id\":\"ChunkMarble41495\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":55,\"z\":158},{\"id\":\"ChunkMarble41499\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":54,\"z\":158},{\"id\":\"ChunkSlate41504\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":27,\"z\":158},{\"id\":\"ChunkSlate41510\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":27,\"z\":157},{\"id\":\"ChunkSlate41514\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":27,\"z\":156},{\"id\":\"ChunkMarble41518\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":76,\"z\":157},{\"id\":\"ChunkMarble41524\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":76,\"z\":158},{\"id\":\"ChunkMarble41528\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":76,\"z\":159},{\"id\":\"ChunkLimestone41534\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":62,\"z\":160},{\"id\":\"ChunkLimestone41538\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":62,\"z\":161},{\"id\":\"ChunkLimestone41544\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":62,\"z\":162},{\"id\":\"ChunkLimestone41548\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":62,\"z\":163},{\"id\":\"ChunkLimestone41553\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":61,\"z\":163},{\"id\":\"ChunkLimestone41557\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":61,\"z\":164},{\"id\":\"ChunkLimestone41562\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":61,\"z\":165},{\"id\":\"ChunkSlate41564\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":66,\"z\":160},{\"id\":\"ChunkLimestone41570\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":17,\"z\":167},{\"id\":\"ChunkLimestone41575\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":16,\"z\":167},{\"id\":\"ChunkLimestone41578\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":169},{\"id\":\"ChunkLimestone41582\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":88,\"z\":169},{\"id\":\"ChunkLimestone41587\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":89,\"z\":169},{\"id\":\"ChunkLimestone41591\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":90,\"z\":169},{\"id\":\"ChunkLimestone41594\",\"label\":\"Limestone chunk (94%)\",\"def\":\"ChunkLimestone\",\"x\":91,\"z\":170},{\"id\":\"ChunkLimestone41599\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":90,\"z\":170},{\"id\":\"ChunkLimestone41601\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":89,\"z\":170},{\"id\":\"ChunkLimestone41602\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":89,\"z\":171},{\"id\":\"ChunkLimestone41607\",\"label\":\"Limestone chunk (94%)\",\"def\":\"ChunkLimestone\",\"x\":89,\"z\":172},{\"id\":\"ChunkLimestone41610\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":88,\"z\":172},{\"id\":\"ChunkLimestone41613\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":172},{\"id\":\"ChunkLimestone41618\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":173},{\"id\":\"ChunkLimestone41621\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":174},{\"id\":\"ChunkLimestone41627\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":175},{\"id\":\"ChunkLimestone41633\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":176},{\"id\":\"ChunkLimestone41637\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":87,\"z\":177},{\"id\":\"ChunkLimestone41638\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":3,\"z\":177},{\"id\":\"ChunkLimestone41641\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":3,\"z\":178},{\"id\":\"ChunkSlate41646\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":73,\"z\":177},{\"id\":\"ChunkSlate41653\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":73,\"z\":178},{\"id\":\"ChunkSlate41658\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":72,\"z\":178},{\"id\":\"ChunkLimestone41661\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":25,\"z\":178},{\"id\":\"ChunkMarble41663\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":178},{\"id\":\"ChunkMarble41669\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":177},{\"id\":\"ChunkMarble41673\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":98,\"z\":176},{\"id\":\"ChunkMarble41678\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":99,\"z\":176},{\"id\":\"ChunkMarble41681\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":100,\"z\":176},{\"id\":\"ChunkMarble41683\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":100,\"z\":175},{\"id\":\"ChunkMarble41686\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":101,\"z\":175},{\"id\":\"ChunkMarble41692\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":101,\"z\":174},{\"id\":\"ChunkLimestone41696\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":43,\"z\":180},{\"id\":\"ChunkLimestone41702\",\"label\":\"Limestone chunk (94%)\",\"def\":\"ChunkLimestone\",\"x\":44,\"z\":180},{\"id\":\"ChunkLimestone41708\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":45,\"z\":180},{\"id\":\"ChunkLimestone41713\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":46,\"z\":180},{\"id\":\"ChunkLimestone41718\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":47,\"z\":180},{\"id\":\"ChunkLimestone41722\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":48,\"z\":180},{\"id\":\"ChunkLimestone41726\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":13,\"z\":181},{\"id\":\"ChunkLimestone41733\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":14,\"z\":181},{\"id\":\"ChunkLimestone41738\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":14,\"z\":180},{\"id\":\"ChunkLimestone41743\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":14,\"z\":179},{\"id\":\"ChunkLimestone41745\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":14,\"z\":178},{\"id\":\"ChunkLimestone41749\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":14,\"z\":177},{\"id\":\"ChunkSlate41751\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":48,\"z\":181},{\"id\":\"ChunkSlate41754\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":48,\"z\":182},{\"id\":\"ChunkMarble41756\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":108,\"z\":182},{\"id\":\"ChunkMarble41761\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":109,\"z\":182},{\"id\":\"ChunkMarble41766\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":109,\"z\":183},{\"id\":\"ChunkLimestone41771\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":67,\"z\":183},{\"id\":\"ChunkLimestone41777\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":66,\"z\":183},{\"id\":\"ChunkSlate41782\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":37,\"z\":184},{\"id\":\"ChunkSlate41787\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":37,\"z\":183},{\"id\":\"ChunkSlate41795\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":38,\"z\":183},{\"id\":\"ChunkSlate41798\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":100,\"z\":185},{\"id\":\"ChunkSlate41803\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":185},{\"id\":\"ChunkSlate41809\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":184},{\"id\":\"ChunkSlate41814\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":183},{\"id\":\"ChunkSlate41818\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":102,\"z\":183},{\"id\":\"ChunkSlate41822\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":102,\"z\":182},{\"id\":\"ChunkSlate41825\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":182},{\"id\":\"ChunkSlate41829\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":181},{\"id\":\"ChunkSlate41836\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":101,\"z\":180},{\"id\":\"ChunkSlate41840\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":100,\"z\":180},{\"id\":\"ChunkSlate41844\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":99,\"z\":180},{\"id\":\"ChunkSlate41848\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":99,\"z\":179},{\"id\":\"ChunkSlate41852\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":98,\"z\":179},{\"id\":\"ChunkMarble41854\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":83,\"z\":187},{\"id\":\"ChunkMarble41859\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":84,\"z\":187},{\"id\":\"ChunkMarble41861\",\"label\":\"Marble chunk (94%)\",\"def\":\"ChunkMarble\",\"x\":84,\"z\":186},{\"id\":\"ChunkMarble41864\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":85,\"z\":186},{\"id\":\"ChunkMarble41867\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":86,\"z\":186},{\"id\":\"ChunkSlate41872\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":75,\"z\":188},{\"id\":\"ChunkSlate41878\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":76,\"z\":188},{\"id\":\"ChunkSlate41884\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":76,\"z\":187},{\"id\":\"ChunkSlate41887\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":76,\"z\":186},{\"id\":\"ChunkSlate41894\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":76,\"z\":185},{\"id\":\"ChunkSlate41898\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":77,\"z\":185},{\"id\":\"ChunkSlate41901\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":78,\"z\":185},{\"id\":\"ChunkSlate41905\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":78,\"z\":184},{\"id\":\"ChunkSlate41909\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":77,\"z\":184},{\"id\":\"ChunkSlate41912\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":76,\"z\":184},{\"id\":\"ChunkSlate41915\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":30,\"z\":188},{\"id\":\"ChunkSlate41918\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":30,\"z\":187},{\"id\":\"ChunkSlate41923\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":31,\"z\":187},{\"id\":\"ChunkSlate41928\",\"label\":\"Slate chunk (94%)\",\"def\":\"ChunkSlate\",\"x\":56,\"z\":189},{\"id\":\"ChunkMarble41931\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":92,\"z\":190},{\"id\":\"ChunkMarble41937\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":93,\"z\":190},{\"id\":\"ChunkMarble41940\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":94,\"z\":190},{\"id\":\"ChunkMarble41946\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":94,\"z\":191},{\"id\":\"ChunkMarble41948\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":93,\"z\":191},{\"id\":\"ChunkMarble41951\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":93,\"z\":192},{\"id\":\"ChunkMarble41955\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":94,\"z\":192},{\"id\":\"ChunkMarble41958\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":95,\"z\":192},{\"id\":\"ChunkMarble41961\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":96,\"z\":192},{\"id\":\"ChunkMarble41966\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":97,\"z\":190},{\"id\":\"ChunkMarble41973\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":96,\"z\":190},{\"id\":\"ChunkMarble41975\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":96,\"z\":191},{\"id\":\"ChunkSlate41977\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":21,\"z\":193},{\"id\":\"ChunkSlate41985\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":21,\"z\":194},{\"id\":\"ChunkSlate41989\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":20,\"z\":194},{\"id\":\"ChunkSlate41992\",\"label\":\"Slate chunk (94%)\",\"def\":\"ChunkSlate\",\"x\":20,\"z\":193},{\"id\":\"ChunkSlate41995\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":60,\"z\":194},{\"id\":\"ChunkSlate41999\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":59,\"z\":194},{\"id\":\"ChunkSlate42004\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":58,\"z\":194},{\"id\":\"ChunkSlate42007\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":58,\"z\":193},{\"id\":\"ChunkSlate42009\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":57,\"z\":193},{\"id\":\"ChunkSlate42014\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":57,\"z\":192},{\"id\":\"ChunkSlate42018\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":56,\"z\":192},{\"id\":\"ChunkSlate42021\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":56,\"z\":191},{\"id\":\"ChunkLimestone42025\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":31,\"z\":199},{\"id\":\"ChunkLimestone42029\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":30,\"z\":199},{\"id\":\"ChunkLimestone42033\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":36,\"z\":200},{\"id\":\"ChunkLimestone42037\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":37,\"z\":200},{\"id\":\"ChunkSlate42042\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":55,\"z\":199},{\"id\":\"ChunkSlate42046\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":54,\"z\":199},{\"id\":\"ChunkSlate42049\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":54,\"z\":198},{\"id\":\"ChunkSlate42052\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":54,\"z\":197},{\"id\":\"ChunkSlate42056\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":55,\"z\":197},{\"id\":\"ChunkSlate42060\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":56,\"z\":197},{\"id\":\"ChunkLimestone42064\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":36,\"z\":201},{\"id\":\"ChunkMarble42067\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":20,\"z\":240},{\"id\":\"ChunkMarble42071\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":19,\"z\":240},{\"id\":\"ChunkMarble42078\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":18,\"z\":240},{\"id\":\"ChunkMarble42081\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":18,\"z\":241},{\"id\":\"ChunkMarble42082\",\"label\":\"Marble chunk\",\"def\":\"ChunkMarble\",\"x\":17,\"z\":241},{\"id\":\"ChunkSlate42087\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":44,\"z\":246},{\"id\":\"ChunkSlate42093\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":44,\"z\":245},{\"id\":\"ChunkSlate42096\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":57,\"z\":246},{\"id\":\"ChunkSlate42102\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":56,\"z\":246},{\"id\":\"ChunkSlate42104\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":55,\"z\":246},{\"id\":\"ChunkLimestone42106\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":19,\"z\":249},{\"id\":\"ChunkSlagSteel42135\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":133,\"z\":129},{\"id\":\"ChunkSlate41248\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":153,\"z\":120},{\"id\":\"ChunkSlate41252\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":153,\"z\":121},{\"id\":\"ChunkSlate41245\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":154,\"z\":119},{\"id\":\"Apparel_Pants298\",\"label\":\"Synthread pants (normal 61%)\",\"def\":\"Apparel_Pants\",\"x\":137,\"z\":126},{\"id\":\"ChunkLimestone41144\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":132,\"z\":109},{\"id\":\"ChunkLimestone41212\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":118,\"z\":119},{\"id\":\"ChunkLimestone41371\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":129,\"z\":130},{\"id\":\"ChunkLimestone41376\",\"label\":\"Limestone chunk\",\"def\":\"ChunkLimestone\",\"x\":128,\"z\":130},{\"id\":\"ChunkSlate41311\",\"label\":\"Slate chunk\",\"def\":\"ChunkSlate\",\"x\":120,\"z\":112},{\"id\":\"Gun_Revolver36112\",\"label\":\"Revolver (normal 85%)\",\"def\":\"Gun_Revolver\",\"x\":131,\"z\":132},{\"id\":\"ChunkSlagSteel45577\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":30,\"z\":179},{\"id\":\"ChunkSlagSteel45578\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":32,\"z\":175},{\"id\":\"ChunkSlagSteel45579\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":32,\"z\":178},{\"id\":\"Steel45557\",\"label\":\"Steel x20\",\"def\":\"Steel\",\"x\":33,\"z\":182,\"count\":20},{\"id\":\"ChunkSlagSteel45580\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":32,\"z\":183},{\"id\":\"Steel45555\",\"label\":\"Steel x27\",\"def\":\"Steel\",\"x\":29,\"z\":175,\"count\":27},{\"id\":\"ChunkSlagSteel45581\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":28,\"z\":176},{\"id\":\"Steel45556\",\"label\":\"Steel x34\",\"def\":\"Steel\",\"x\":29,\"z\":180,\"count\":34},{\"id\":\"ChunkSlagSteel45582\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":29,\"z\":178},{\"id\":\"Steel45559\",\"label\":\"Steel x21\",\"def\":\"Steel\",\"x\":36,\"z\":178,\"count\":21},{\"id\":\"ChunkSlagSteel45583\",\"label\":\"Steel slag chunk\",\"def\":\"ChunkSlagSteel\",\"x\":35,\"z\":179},{\"id\":\"Gun_BoltActionRifle36111\",\"label\":\"Bolt-action rifle (normal 79%)\",\"def\":\"Gun_BoltActionRifle\",\"x\":125,\"z\":191},{\"id\":\"MeleeWeapon_LongSword36119\",\"label\":\"Silver longsword (good 57%)\",\"def\":\"MeleeWeapon_LongSword\",\"x\":106,\"z\":177},{\"id\":\"UnfinishedWeapon46104\",\"label\":\"Unfinished steel gladius\",\"def\":\"UnfinishedWeapon\",\"x\":140,\"z\":124},{\"id\":\"Corpse_Human45457\",\"label\":\"Kimmy, Doctor (dead)\",\"def\":\"Corpse_Human\",\"x\":134,\"z\":121},{\"id\":\"Corpse_Human45668\",\"label\":\"Mila, Therapist (dead)\",\"def\":\"Corpse_Human\",\"x\":117,\"z\":185},{\"id\":\"Corpse_Elk46830\",\"label\":\"Elk (dead)\",\"def\":\"Corpse_Elk\",\"x\":32,\"z\":172}],\"hint\":\"forbidden=true rows: inspect_thing then do_thing_action to toggle the Allow/Forbid gizmo. Rows without 'forbidden' are loose (not in any stockpile/shelf): designate a haul, order_pawn to carry it, or add/expand a stockpile zone so it gets hauled automatically.\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "ComponentIndustrial"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Component\",\"def\":\"ComponentIndustrial\",\"description\":\"Miscellaneous gears, capacitors, circuit boards, tubes, wheels, sensors, wires, chips, processors, and other electronic and industrial parts. Necessary for assembling complex machines or electronics.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$32\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"70\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"60%\"},{\"label\":\"Mass\",\"value\":\"0.60 kg\"},{\"label\":\"Created at\",\"value\":\"Fabrication bench\"},{\"label\":\"Ingredients\",\"value\":\"12x steel\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"},{\"label\":\"Deterioration rate\",\"value\":\"2.00 / day\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "GoJuice"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Go-juice\",\"def\":\"GoJuice\",\"description\":\"A synthetic performance-enhancing drug developed for space marines during the early days of interplanetary warfare. Go-juice blocks pain, increases movement speed, and improves the user's melee and shooting abilities. For psycasters, the drug also instantly increases psyfocus without meditation.\\n\\nThe military chemists who created it were never able to remove its addictiveness. Some saw this as a downside; others saw it as a benefit.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$53\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"50\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"100%\"},{\"label\":\"Mass\",\"value\":\"0.10 kg\"},{\"label\":\"Created at\",\"value\":\"Drug lab\"},{\"label\":\"Ingredients\",\"value\":\"2x neutroamine, 1x yayo\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Work to make\",\"value\":\"10\"},{\"label\":\"Beauty\",\"value\":\"-4\"},{\"label\":\"Deterioration rate\",\"value\":\"2.00 / day\"}]},{\"category\":\"Drug\",\"stats\":[{\"label\":\"Recreation\",\"value\":\"40% (chemical consumption)\"},{\"label\":\"Chemical\",\"value\":\"Go-juice\"},{\"label\":\"Drug category\",\"value\":\"Hard\"},{\"label\":\"High gain per dose\",\"value\":\"50%\"},{\"label\":\"High fall rate\",\"value\":\"75% / day\"},{\"label\":\"High duration per dose\",\"value\":\"0.7 days\"},{\"label\":\"Safe dose interval for adults\",\"value\":\"Never safe\"},{\"label\":\"Random overdose chance\",\"value\":\"0.5%\"},{\"label\":\"Psyfocus\",\"value\":\"+15%\"},{\"label\":\"Sleep\",\"value\":\"+40%\"}]},{\"category\":\"Effects\",\"stats\":[{\"label\":\"Consciousness\",\"value\":\"+20%\"},{\"label\":\"Sight\",\"value\":\"+35%\"},{\"label\":\"Moving\",\"value\":\"+50%\"},{\"label\":\"Pain\",\"value\":\"x10%\"}]},{\"category\":\"Drug addiction\",\"stats\":[{\"label\":\"New addiction min tolerance\",\"value\":\"0%\"},{\"label\":\"New addiction chance\",\"value\":\"2.6%\"},{\"label\":\"Addiction initial severity\",\"value\":\"50%\"},{\"label\":\"Addiction severity per dose\",\"value\":\"20%\"},{\"label\":\"Addiction need fill per dose\",\"value\":\"90%\"},{\"label\":\"Addiction need fall rate\",\"value\":\"33% / day\"},{\"label\":\"Addiction need dose interval\",\"value\":\"2.7 days\"},{\"label\":\"Addiction recovery time\",\"value\":\"11.1 days\"},{\"label\":\"Addiction cost\",\"value\":\"$19 / day\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Gold"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Gold\",\"def\":\"Gold\",\"description\":\"The most seductive metal of them all. While it is too soft to be of much practical use, it is strikingly beautiful and never tarnishes. Millions have died in attempting to feed the endless human thirst for gold.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$10\"},{\"label\":\"Honor value\",\"value\":\"0.015\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"0%\"},{\"label\":\"Mass\",\"value\":\"0.008 kg\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"}]},{\"category\":\"Multipliers when made of this\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"60%\"},{\"label\":\"Armor - Sharp\",\"value\":\"72%\"},{\"label\":\"Armor - Blunt\",\"value\":\"36%\"},{\"label\":\"Armor - Heat\",\"value\":\"36%\"},{\"label\":\"Insulation - Cold\",\"value\":\"3.0C\"},{\"label\":\"Blunt damage\",\"value\":\"100%\"},{\"label\":\"Sharp damage\",\"value\":\"75%\"},{\"label\":\"Melee cooldown\",\"value\":\"100%\"},{\"label\":\"Work to build\",\"value\":\"90%\"},{\"label\":\"Work to make\",\"value\":\"90%\"},{\"label\":\"Flammability\",\"value\":\"40%\"},{\"label\":\"Beauty\",\"value\":\"400%\"}]},{\"category\":\"Offsets when made of this\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"+20\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Gun_Revolver"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Revolver\",\"def\":\"Gun_Revolver\",\"description\":\"An ancient pattern double-action revolver. It's not very powerful, but has a decent range for a pistol and is quick on the draw.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$135\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"50%\"},{\"label\":\"Mass\",\"value\":\"1.40 kg\"},{\"label\":\"Created at\",\"value\":\"Machining table\"},{\"label\":\"Ingredients\",\"value\":\"30x steel, 2x component\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Work to make\",\"value\":\"67\"},{\"label\":\"Beauty\",\"value\":\"-3\"},{\"label\":\"Sell price multiplier\",\"value\":\"20%\"},{\"label\":\"Deterioration rate\",\"value\":\"2.00 / day\"}]},{\"category\":\"Weapon (ranged)\",\"stats\":[{\"label\":\"Damage\",\"value\":\"12\"},{\"label\":\"Stopping power\",\"value\":\"1.0\"},{\"label\":\"Armor penetration\",\"value\":\"18%\"},{\"label\":\"Range\",\"value\":\"26\"},{\"label\":\"Accuracy (close)\",\"value\":\"80%\"},{\"label\":\"Accuracy (short)\",\"value\":\"75%\"},{\"label\":\"Accuracy (medium)\",\"value\":\"55%\"},{\"label\":\"Accuracy (long)\",\"value\":\"40%\"},{\"label\":\"Ranged cooldown\",\"value\":\"1.60 s\"},{\"label\":\"Aiming time\",\"value\":\"0.3 s\"}]},{\"category\":\"Weapon (melee)\",\"stats\":[{\"label\":\"Melee damage per second\",\"value\":\"4.50\"},{\"label\":\"Melee armor penetration\",\"value\":\"13%\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Leather_Light"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Lightleather\",\"def\":\"Leather_Light\",\"description\":\"Lightweight, thin leather. Probably harvested from a small animal. Not as protective as thicker leathers.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$1.90\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"60\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"100%\"},{\"label\":\"Mass\",\"value\":\"0.03 kg\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Source species\",\"value\":\"Cat, monkey, hare, snowhare, alphabeaver, capybara, squirrel, rat, boomrat, raccoon\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"},{\"label\":\"Deterioration rate\",\"value\":\"2.00 / day\"}]},{\"category\":\"Multipliers when made of this\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100%\"},{\"label\":\"Armor - Sharp\",\"value\":\"54%\"},{\"label\":\"Armor - Blunt\",\"value\":\"14%\"},{\"label\":\"Armor - Heat\",\"value\":\"150%\"},{\"label\":\"Insulation - Cold\",\"value\":\"12.0C\"},{\"label\":\"Insulation - Heat\",\"value\":\"12.0C\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Leather_Plain"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Plainleather\",\"def\":\"Leather_Plain\",\"description\":\"Tanned, dried, scraped skin. A good traditional material for making clothes and bags.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$2.10\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"60\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"100%\"},{\"label\":\"Mass\",\"value\":\"0.03 kg\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Source species\",\"value\":\"Cow, boomalope, bison, goat, elk, yak, caribou, horse, donkey, ibex, deer, gazelle, sheep\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"},{\"label\":\"Deterioration rate\",\"value\":\"2.00 / day\"}]},{\"category\":\"Multipliers when made of this\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"130%\"},{\"label\":\"Armor - Sharp\",\"value\":\"81%\"},{\"label\":\"Armor - Blunt\",\"value\":\"24%\"},{\"label\":\"Armor - Heat\",\"value\":\"150%\"},{\"label\":\"Insulation - Cold\",\"value\":\"16.0C\"},{\"label\":\"Insulation - Heat\",\"value\":\"16.0C\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "MedicineIndustrial"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Medicine\",\"def\":\"MedicineIndustrial\",\"description\":\"A kit of industrial-era medical equipment. It contains basic drugs, tools for suturing and bone setting, diagnostic devices, and various pads and fluids.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$18\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"60\"},{\"label\":\"Medical tend quality maximum\",\"value\":\"100%\"},{\"label\":\"Medical potency\",\"value\":\"100%\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"70%\"},{\"label\":\"Mass\",\"value\":\"0.50 kg\"},{\"label\":\"Created at\",\"value\":\"Drug lab\"},{\"label\":\"Ingredients\",\"value\":\"1x herbal medicine, 1x neutroamine, 3x cloth\"},{\"label\":\"Experience gain factor\",\"value\":\"70%\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Work to make\",\"value\":\"12\"},{\"label\":\"Beauty\",\"value\":\"-4\"},{\"label\":\"Deterioration rate\",\"value\":\"2.00 / day\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Silver"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Silver\",\"def\":\"Silver\",\"description\":\"This metal is mostly used as a commodity currency. It can also be used for making decorations.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$1.00\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"0%\"},{\"label\":\"Mass\",\"value\":\"0.008 kg\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"}]},{\"category\":\"Multipliers when made of this\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"70%\"},{\"label\":\"Armor - Sharp\",\"value\":\"72%\"},{\"label\":\"Armor - Blunt\",\"value\":\"36%\"},{\"label\":\"Armor - Heat\",\"value\":\"36%\"},{\"label\":\"Insulation - Cold\",\"value\":\"3.0C\"},{\"label\":\"Blunt damage\",\"value\":\"100%\"},{\"label\":\"Sharp damage\",\"value\":\"85%\"},{\"label\":\"Flammability\",\"value\":\"40%\"},{\"label\":\"Beauty\",\"value\":\"200%\"}]},{\"category\":\"Offsets when made of this\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"+6\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Steel"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Steel\",\"def\":\"Steel\",\"description\":\"An iron-carbon metal alloy used for building a huge variety of structures, weapons, and machines.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$1.90\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"0%\"},{\"label\":\"Mass\",\"value\":\"0.50 kg\"},{\"label\":\"Created at\",\"value\":\"Electric smelter\"},{\"label\":\"Ingredients\",\"value\":\"1x ingredients\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"}]},{\"category\":\"Multipliers when made of this\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100%\"},{\"label\":\"Armor - Sharp\",\"value\":\"90%\"},{\"label\":\"Armor - Blunt\",\"value\":\"45%\"},{\"label\":\"Armor - Heat\",\"value\":\"60%\"},{\"label\":\"Insulation - Cold\",\"value\":\"3.0C\"},{\"label\":\"Blunt damage\",\"value\":\"100%\"},{\"label\":\"Sharp damage\",\"value\":\"100%\"},{\"label\":\"Beauty\",\"value\":\"100%\"},{\"label\":\"Flammability\",\"value\":\"40%\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_info_card",
+  "args": {
+   "def": "Uranium"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"label\":\"Uranium\",\"def\":\"Uranium\",\"description\":\"A dark, heavy metal. While it is best known as a fuel for nuclear devices, its extreme density and hardness also make it good for making certain weapons, armor, and ammunition.\",\"stats\":[{\"category\":\"Basics\",\"stats\":[{\"label\":\"Description\",\"value\":\"\"},{\"label\":\"Market value\",\"value\":\"$6.00\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"100\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Flammability\",\"value\":\"0%\"},{\"label\":\"Mass\",\"value\":\"1.00 kg\"}]},{\"category\":\"Basics\",\"stats\":[{\"label\":\"Beauty\",\"value\":\"-4\"}]},{\"category\":\"Multipliers when made of this\",\"stats\":[{\"label\":\"Max hit points\",\"value\":\"250%\"},{\"label\":\"Armor - Sharp\",\"value\":\"108%\"},{\"label\":\"Armor - Blunt\",\"value\":\"54%\"},{\"label\":\"Armor - Heat\",\"value\":\"65%\"},{\"label\":\"Insulation - Cold\",\"value\":\"3.0C\"},{\"label\":\"Blunt damage\",\"value\":\"150%\"},{\"label\":\"Sharp damage\",\"value\":\"110%\"},{\"label\":\"Melee cooldown\",\"value\":\"110%\"},{\"label\":\"Door opening speed\",\"value\":\"75%\"},{\"label\":\"Work to build\",\"value\":\"190%\"},{\"label\":\"Work to make\",\"value\":\"190%\"},{\"label\":\"Beauty\",\"value\":\"50%\"},{\"label\":\"Flammability\",\"value\":\"0%\"}]}]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "list_power_grids",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"mapIndex\":0,\"problems\":[],\"netCount\":1,\"nets\":[{\"id\":0,\"gainWatts\":0,\"storedEnergyWd\":0,\"batteryCapacityWd\":0,\"hasActivePowerSource\":false,\"transmitterCount\":3,\"producers\":[{\"def\":\"WoodFiredGenerator\",\"label\":\"wood-fired generator\",\"count\":1,\"ratedWatts\":1000,\"producingCount\":0,\"samplePos\":{\"x\":134,\"z\":133}}]}],\"unconnectedCount\":0,\"unconnected\":[]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_alerts",
+  "args": {},
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"dangerByMap\":[{\"mapIndex\":0,\"dangerRating\":\"None\"}],\"activeLetters\":[{\"id\":54,\"type\":\"NewQuest\",\"label\":\"Quest active: Ship to the Stars\",\"arrivalTick\":1200000,\"title\":\"Ship to the Stars\",\"questId\":4,\"questName\":\"Ship to the Stars\",\"questState\":\"Ongoing\",\"hint\":\"This letter relates to quest 4 \u2014 use that questId (NOT this letter id) with get_quest/quest_action.\"},{\"id\":55,\"type\":\"NegativeEvent\",\"label\":\"Daze: Tsao\",\"arrivalTick\":1290151},{\"id\":56,\"type\":\"NegativeEvent\",\"label\":\"Solar flare\",\"arrivalTick\":1311000},{\"id\":57,\"type\":\"NegativeEvent\",\"label\":\"Corpse obsession: Szilard\",\"arrivalTick\":1357289},{\"id\":58,\"type\":\"ThreatSmall\",\"label\":\"Flashstorm\",\"arrivalTick\":1382000}],\"activeAlerts\":[{\"label\":\"Need warm clothes\",\"priority\":\"High\",\"explanation\":\"All of your colonists will lack warm clothes when the cold season comes.\\n\\nThe outdoor temperature is going to reach -38C.\\n\\nYou can tailor warm clothes at the tailoring bench, or buy them from traders.\"},{\"label\":\"Low food\",\"priority\":\"High\",\"explanation\":\"You are dangerously low on food.\\n\\n    Full bars worth of food in storage: 0\\n    Colonists and prisoners getting food: 2\\n    Days worth of food in storage: 0\\n\\nGrow, buy, find, or kill some food.\"},{\"label\":\"Colonist left unburied\",\"priority\":\"High\",\"explanation\":\"A colonist is left unburied.\\n\\nThis may negatively affect your colonists' mood.\"},{\"label\":\"Extreme break risk\",\"priority\":\"Critical\",\"explanation\":\"These colonists are critically stressed and may have an extreme (and possibly violent) mental break at any moment:\\n  - <color=#D09B61FF>Tsao</color>\\n\\nCheck these colonists' Needs tab to see what's bothering them.\\n\\nTo make colonists feel better, you can do things like make them fancy meals, give them\u2026\"},{\"label\":\"Starvation\",\"priority\":\"High\",\"explanation\":\"These colonists are starving:\\n  - <color=#D09B61FF>Szilard</color>\\n\\nGet them some food.\"}],\"recentMessages\":[{\"kind\":\"message\",\"tick\":1410000,\"type\":\"NeutralEvent\",\"text\":\"RimMolt: 1 construction site has sat unbuilt for 3+ days\\\\s(materials delivered, work stalled) (wood floor: 1). Check materials, reachability, and construction work assignments.\"},{\"kind\":\"message\",\"tick\":1390296,\"type\":\"ThreatBig\",\"text\":\"Critical alert: Colonist needs rescue\"},{\"kind\":\"message\",\"tick\":1387202,\"type\":\"NeutralEvent\",\"text\":\"The flashstorm is over.\"},{\"kind\":\"message\",\"tick\":1381079,\"type\":\"SituationResolved\",\"text\":\"Szilard is no longer having a corpse obsession.\"},{\"kind\":\"message\",\"tick\":1371625,\"type\":\"ThreatBig\",\"text\":\"Critical alert: Extreme break risk\"}],\"hint\":\"Use read_letter with a letter 'id' to read its full text; add dismiss=true to clear a handled letter from this list. 'recentMessages' are the last few top-left toasts (newest first).\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "list_things",
+  "args": {
+   "category": "pawn",
+   "faction": "hostile",
+   "summary": false
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"loaded\":true,\"mapIndex\":0,\"matched\":0,\"returned\":0,\"truncated\":false,\"sortedByDistance\":false,\"things\":[]}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ }
+]
