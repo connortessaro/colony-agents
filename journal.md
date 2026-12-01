@@ -1,0 +1,20 @@
+# Journal of Connor's instructions
+
+Newest at the bottom. Each line is something Connor asked for, and what was done.
+
+## 2026-11-30
+
+- The old agent played RimWorld badly: it saw wrong state and decided badly. Fix it. Done: replaced the five scripts with the `rw` command (state, call, order, wait, tools) and a ranked problem list.
+- Build it for Pi and Claude Code, and run `git init`. Done: AGENTS.md, CLAUDE.md, repo on `main`.
+- Take over the live game. Done: stopped Pi, played the tundra colony. It died of hunger and cold in Septober 5500.
+- Add a subagent that reads the RimWorld wiki and writes tips with links. Done: `docs/wiki-tips.md`.
+- Improve the harness before playing. Done: `rw order`, mood, burial, wood and food sections, stale-wait fix.
+- Make the harness play autonomously. Done: a Stop hook keeps a Claude Code session playing until the file `STOP` exists.
+- Start a new game while the work goes on. Done: Cassandra Classic, Community builder, Reload anytime, temperate forest, Lost in Space. Colonist Smith Shaffer.
+- Suggest a `/goal`. Done: goal set to "play rimworld".
+- Add an endgame goal: eliminate every other settlement. Done: in `notes.md`, after the colony is safe.
+- Set a loop for yourself. Done: `/loop` in dynamic mode.
+- Self-tend is allowed. Done: `set_medical_care` with `selfTend: true`.
+- Fight back in melee. Done: `set_hostility_response` Attack. A bow user bashes in melee at point blank.
+- Right-click and self-tend. Done: `rw order Human997 Human997 "Prioritize tending"`.
+- Journal everything Connor asks for. Done: this file.
