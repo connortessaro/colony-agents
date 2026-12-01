@@ -31,6 +31,7 @@ from rimworld_agent.waits import (
     parse_stop_condition,
     read_pausing_dialog,
     stopped_by_dialog,
+    wait_game_hours,
     wait_until,
 )
 from rimworld_agent.state import (
@@ -48,7 +49,6 @@ from rimworld_agent.state import (
     food_days,
     read_game,
     stock_count,
-    wait_game_hours,
     wood_needed_for_construction,
 )
 

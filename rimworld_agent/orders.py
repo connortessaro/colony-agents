@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.client import GameRefused, GameServerError
-from rimworld_agent.state import ToolCaller
+from rimworld_agent.client import GameRefused, GameServerError, ToolCaller
 
 
 @dataclass(frozen=True)

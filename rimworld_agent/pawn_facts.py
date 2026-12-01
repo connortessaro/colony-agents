@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from rimworld_agent.pawn_log import log_call, newest_combat_lines, read_log_lines
-from rimworld_agent.state import ToolCaller
+from rimworld_agent.client import ToolCaller
 
 FIRST_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 BLOOD_LOSS_LABEL = "Blood loss"

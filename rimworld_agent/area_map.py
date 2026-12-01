@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any
 
-from rimworld_agent.state import ToolCaller
+from rimworld_agent.client import ToolCaller
 
 WALL = "#"
 DOOR = "+"

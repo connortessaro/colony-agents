@@ -3,21 +3,20 @@ import math
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
-from rimworld_agent.client import CACHE_DIR, DEFAULT_TIMEOUT_SECONDS, GameServerError
+from rimworld_agent.client import CACHE_DIR, ToolCaller
+from rimworld_agent.command_lines import rw_call, rw_order
+from rimworld_agent.hold import hold_area_label, read_hold_areas
 
 NUTRITION_CACHE = CACHE_DIR / "nutrition.json"
 NUTRITION_PER_COLONIST_PER_DAY = 1.6
 SAFE_FOOD_DAYS = 5
 BREAK_RISK_MOOD = 20
-LONGEST_WAIT_SECONDS = 90
-OLDEST_WAIT_CAP_SECONDS = 600
 FEEDING_NEEDED_FOOD_PERCENT = 40
 MOOD_PROBLEM_COUNT = 3
 SHOWN_THOUGHT_COUNT = 5
 FOOD_PLANTS_READ_PER_KIND = 20
-HOLD_AREA_PREFIX = "hold-"
 
 PROBLEM_RANKS: dict[str, int] = {
     "hostiles": 1,
@@ -179,15 +178,6 @@ TRAIT_NOTES: dict[str, str] = {
     "Careful shooter": "aims slowly and hits more",
     "Trigger-happy": "shoots fast and misses more",
 }
-
-
-class ToolCaller(Protocol):
-    def call_tool(
-        self,
-        name: str,
-        args: dict[str, Any],
-        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
-    ) -> Any: ...
 
 
 @dataclass(frozen=True)
@@ -441,23 +431,6 @@ def make_problem(kind: str, summary: str, fix: str) -> Problem:
     return Problem(rank=PROBLEM_RANKS[kind], kind=kind, summary=summary, fix=fix)
 
 
-def rw_call(tool: str, args: dict[str, Any]) -> str:
-    return f"uv run rw call {tool} '{json.dumps(args)}'"
-
-
-def hold_area_label(pawn_id: str) -> str:
-    return f"{HOLD_AREA_PREFIX}{pawn_id}"
-
-
-def read_hold_areas(client: ToolCaller) -> dict[str, int]:
-    areas = client.call_tool("manage_area", {"op": "list"}).get("areas") or []
-    return {
-        area["label"]: area.get("cells") or 0
-        for area in areas
-        if area["label"].startswith(HOLD_AREA_PREFIX)
-    }
-
-
 def read_drafted_ids(client: ToolCaller) -> set[str]:
     things = client.call_tool("list_things", {"category": "pawn", "faction": "player"}).get("things") or []
     return {thing["id"] for thing in things if thing.get("drafted")}
@@ -469,39 +442,6 @@ def pause_if_running(client: ToolCaller) -> dict[str, Any]:
         client.call_tool("set_speed", {"action": "pause"})
         status = {**status, "paused": True}
     return status
-
-
-class WaitAlreadyRunning(GameServerError):
-    def __init__(self) -> None:
-        super().__init__(
-            "The game is still running an earlier wait, so it refused this one. "
-            "This happens when a `rw wait` is stopped before it ends, for example by a command timeout: "
-            "the game keeps the old wait open and refuses every new one until it ends. "
-            "Nothing ran and no game time passed. There are two ways out. "
-            "1) Let game time run until the old wait reaches its game-hour limit: someone unpauses the game, or you run `uv run rw call set_speed '{\"action\": \"normal\"}'` and then `uv run rw state` to pause again. "
-            f"2) Wait in real time for its time limit, which ends it at most {OLDEST_WAIT_CAP_SECONDS} seconds after it started. "
-            "Then run `uv run rw wait` again. Never stop a running `rw wait`."
-        )
-
-
-def is_stale_wait_error(text: str) -> bool:
-    return "wait is already in progress" in text.lower()
-
-
-def wait_game_hours(
-    client: ToolCaller, hours: float, max_seconds: int = LONGEST_WAIT_SECONDS
-) -> Any:
-    try:
-        result = client.call_tool(
-            "wait_for_event",
-            {"maxGameHours": hours, "maxSeconds": max_seconds, "pause": "always"},
-            timeout_seconds=max_seconds + 15,
-        )
-    except GameServerError as error:
-        if is_stale_wait_error(str(error)):
-            raise WaitAlreadyRunning() from error
-        raise
-    return result
 
 
 def nutrition_from_info_card(info_card: Any) -> float:
@@ -949,10 +889,6 @@ def find_hold_problems(snapshot: GameSnapshot) -> list[Problem]:
             )
         )
     return problems
-
-
-def rw_order(pawn_id: str, target_id: str, text: str) -> str:
-    return f'uv run rw order {pawn_id} {target_id} "{text}"'
 
 
 def describe_thoughts(thoughts: list[Thought]) -> str:

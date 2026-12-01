@@ -3,7 +3,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from rimworld_agent.arguments import ArgumentProblem, ToolSchemas, check_arguments
 
@@ -13,6 +13,15 @@ TOOLS_CACHE = CACHE_DIR / "tools.json"
 DEFAULT_TIMEOUT_SECONDS = 90
 
 Transport = Callable[[str, dict[str, Any], float], dict[str, Any]]
+
+
+class ToolCaller(Protocol):
+    def call_tool(
+        self,
+        name: str,
+        args: dict[str, Any],
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    ) -> Any: ...
 
 
 class GameServerError(Exception):

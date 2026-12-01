@@ -6,7 +6,7 @@ import pytest
 
 from rimworld_agent import cli
 from rimworld_agent.client import GameClient
-from rimworld_agent.state import WaitAlreadyRunning, wait_game_hours
+from rimworld_agent.waits import WaitAlreadyRunning, wait_game_hours
 from tests.replay import ReplayTransport
 
 WAIT_ARGS = {"maxGameHours": 2.0, "maxSeconds": 90, "pause": "always"}
