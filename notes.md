@@ -36,3 +36,4 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - A new colonist starts with self-tend off. `order_pawn` on yourself says "Self-tend disabled". Turn it on with `rw call set_medical_care '{"id": "ID", "selfTend": true}'` on day 1. Untended bites bleed a lone colonist to death.
 - Armed before the first animal shows up: make a short bow at a crafting spot on day 1. A manhunting squirrel or guinea pig around day 3 can kill an unarmed colonist.
 - With Reload anytime, `load_game` an autosave when a mistake would kill the colony. Save first under a new name with `save_game`.
+- After any fight, run `rw order ID ID "Prioritize tending"` at once. Wait and Smith bled to unconscious twice. A bow cannot shoot at point blank, so the pawn bashes in melee. Start shooting at 20+ cells, or use `Melee attack` when the animal is adjacent.

@@ -18,3 +18,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Fight back in melee. Done: `set_hostility_response` Attack. A bow user bashes in melee at point blank.
 - Right-click and self-tend. Done: `rw order Human997 Human997 "Prioritize tending"`.
 - Journal everything Connor asks for. Done: this file.
+- Right-click and self-tend yourself. Done twice. Reloaded `smith-armed-day3` after Smith bled out; second run he tended at once and lost no blood.
+- Journal every instruction. Done: each instruction above is logged here as it arrives.
