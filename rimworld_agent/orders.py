@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.client import GameServerError
+from rimworld_agent.client import GameRefused, GameServerError
 from rimworld_agent.state import ToolCaller
 
 
@@ -18,9 +18,8 @@ class OrderNotChosen(Exception):
 
 
 def read_order_options(reply: Any) -> tuple[OrderOption, ...]:
-    if not isinstance(reply, dict) or reply.get("ok") is False:
-        error = reply.get("error") if isinstance(reply, dict) else reply
-        raise GameServerError(f"`order_pawn` could not list the orders: {error}")
+    if not isinstance(reply, dict):
+        raise GameServerError(f"`order_pawn` could not list the orders: {reply}")
     options: list[OrderOption] = []
     for option in reply.get("options") or []:
         if isinstance(option, list):
@@ -96,9 +95,9 @@ def order_by_text(
     }
     if queue:
         order_args["queue"] = True
-    result = client.call_tool("order_pawn", order_args)
-    if isinstance(result, dict) and result.get("ok") is False:
+    try:
+        return client.call_tool("order_pawn", order_args)
+    except GameRefused as refused:
         raise GameServerError(
-            f'`order_pawn` did not run "{chosen.label}": {result.get("error")}'
-        )
-    return result
+            f'`order_pawn` did not run "{chosen.label}": {refused.reply.get("error")}'
+        ) from refused

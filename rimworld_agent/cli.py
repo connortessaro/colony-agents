@@ -1,15 +1,20 @@
 import argparse
 import json
 import sys
+from datetime import datetime
 from typing import Any
 
+from rimworld_agent.area_map import area_map_json, format_area_map, read_area_map
 from rimworld_agent.client import (
     GameClient,
+    GameRefused,
     GameServerError,
     RefusedCall,
     load_tool_list,
 )
 from rimworld_agent.orders import OrderNotChosen, order_by_text
+from rimworld_agent.pawn_facts import fight_json, format_fight, read_pawn_facts
+from rimworld_agent.saves import save_and_check
 from rimworld_agent.state import (
     SAFE_FOOD_DAYS,
     SHOWN_THOUGHT_COUNT,
@@ -230,6 +235,31 @@ def run_order(arguments: argparse.Namespace) -> None:
     print(json.dumps(result, indent=1))
 
 
+def run_map(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    area_map = read_area_map(client, arguments.x, arguments.z, arguments.radius)
+    if arguments.json:
+        print(json.dumps(area_map_json(area_map), indent=1))
+    else:
+        print(format_area_map(area_map))
+
+
+def run_fight(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    first = read_pawn_facts(client, arguments.pawn)
+    second = read_pawn_facts(client, arguments.other)
+    if arguments.json:
+        print(json.dumps(fight_json(first, second), indent=1))
+    else:
+        print(format_fight(first, second))
+
+
+def run_save(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    result = save_and_check(client, arguments.name, datetime.now())
+    print(json.dumps(result))
+
+
 def run_wait(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = wait_game_hours(client, arguments.hours)
@@ -288,6 +318,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wait.add_argument("hours", type=float, help="In-game hours to wait")
     wait.set_defaults(run=run_wait)
+
+    save = commands.add_parser(
+        "save",
+        help="Save the game under a new NAME, then check that the save file is new.",
+    )
+    save.add_argument("name", help="Save file name, such as pre-raid-day44")
+    save.set_defaults(run=run_save)
+
+    area_map = commands.add_parser(
+        "map",
+        help="Print a text map around a cell with walls, doors, buildings and pawns, and say which side of each door is inside.",
+    )
+    area_map.add_argument("x", type=int, help="Center cell x")
+    area_map.add_argument("z", type=int, help="Center cell z")
+    area_map.add_argument("radius", type=int, nargs="?", default=6, help="Cells from the center to each edge, default 6")
+    area_map.add_argument("--json", action="store_true", help="Print the map as JSON.")
+    area_map.set_defaults(run=run_map)
+
+    fight = commands.add_parser(
+        "fight",
+        help="Print two pawns' health, speed, bleeding, weapon and combat stats side by side, with where each number comes from.",
+    )
+    fight.add_argument("pawn", help="Pawn id, such as Human997")
+    fight.add_argument("other", help="The other pawn's id")
+    fight.add_argument("--json", action="store_true", help="Print the facts as JSON.")
+    fight.set_defaults(run=run_fight)
     return parser
 
 
@@ -310,6 +366,10 @@ def main() -> None:
     except OrderNotChosen as not_chosen:
         print(not_chosen, file=sys.stderr)
         sys.exit(2)
+    except GameRefused as refused:
+        print(refused, file=sys.stderr)
+        print(json.dumps(refused.reply, indent=1), file=sys.stderr)
+        sys.exit(1)
     except GameServerError as error:
         print(error, file=sys.stderr)
         sys.exit(1)

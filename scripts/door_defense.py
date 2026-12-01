@@ -16,10 +16,9 @@ def game(tool, args):
         text=True,
         cwd=REPO,
     )
-    try:
-        return json.loads(result.stdout)
-    except Exception:
-        return {}
+    if result.returncode != 0:
+        raise SystemExit(f"`{tool}` failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)
 
 
 def order(target, text):
