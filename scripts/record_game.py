@@ -8,7 +8,7 @@ from rimworld_agent.area_map import COLONIST_MARK, read_area_map
 from rimworld_agent.client import GameClient, load_tool_list, post_json_rpc
 from rimworld_agent.pawn_facts import read_pawn_facts
 from rimworld_agent.pawn_log import read_pawn_log
-from rimworld_agent.state import read_game
+from rimworld_agent.read_game import read_game
 
 READ_ONLY_TOOLS = {
     "get_status",

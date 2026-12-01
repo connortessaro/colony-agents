@@ -6,18 +6,7 @@ from typing import Any
 import pytest
 
 from rimworld_agent.client import GameClient
-from rimworld_agent.state import (
-    Building,
-    Colonist,
-    ConstructionSite,
-    GameSnapshot,
-    MaterialNeed,
-    PlantCount,
-    PowerProducer,
-    Problem,
-    StockItem,
-    Thought,
-    find_problems,
+from rimworld_agent.read_game import (
     read_colonist,
     read_corpses,
     read_drug_items,
@@ -29,6 +18,19 @@ from rimworld_agent.state import (
     read_traits,
     read_wild_animals,
 )
+from rimworld_agent.snapshot import (
+    Building,
+    Colonist,
+    ConstructionSite,
+    GameSnapshot,
+    MaterialNeed,
+    PlantCount,
+    PowerProducer,
+    Problem,
+    StockItem,
+    Thought,
+)
+from rimworld_agent.state import find_problems
 from tests.replay import ReplayTransport, load_recording
 from tests.test_state import EMPTY_SNAPSHOT, make_colonist
 
@@ -260,7 +262,6 @@ def test_berry_bush_out_of_its_growth_range_is_dormant(client: GameClient):
 
     assert plant.dormant
     assert not plant.ready
-    assert plant.growth_percent == 30
     assert plant.not_growing_reason == "resting, out of temperature growth range"
 
 

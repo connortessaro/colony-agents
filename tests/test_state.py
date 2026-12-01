@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 
 from rimworld_agent.client import GameClient
-from rimworld_agent.state import (
+from rimworld_agent.read_game import read_game
+from rimworld_agent.snapshot import (
     Alert,
     Colonist,
     ConstructionSite,
@@ -19,10 +20,11 @@ from rimworld_agent.state import (
     Room,
     StockItem,
     Thought,
+)
+from rimworld_agent.state import (
     find_problems,
     food_days,
     material_shortfalls,
-    read_game,
     stock_count,
 )
 from tests.replay import ReplayTransport, load_recording

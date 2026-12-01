@@ -1,0 +1,249 @@
+from dataclasses import dataclass
+
+WOOD = "WoodLog"
+ADDICTION_DRUGS: dict[str, tuple[str, ...]] = {
+    "go-juice": ("GoJuice",),
+    "psychite": ("Yayo", "Flake", "PsychiteTea"),
+    "alcohol": ("Beer",),
+    "wake-up": ("WakeUp",),
+    "smokeleaf": ("SmokeleafJoint",),
+    "luciferium": ("Luciferium",),
+}
+
+
+@dataclass(frozen=True)
+class Thought:
+    label: str
+    mood_offset: int
+
+
+@dataclass(frozen=True)
+class Trait:
+    label: str
+    note: str | None
+
+
+@dataclass(frozen=True)
+class Capacity:
+    name: str
+    percent: int
+
+
+@dataclass(frozen=True)
+class Hediff:
+    label: str
+    severity: float
+
+
+@dataclass(frozen=True)
+class Colonist:
+    id: str
+    name: str
+    mood: int
+    food_percent: int | None
+    job: str
+    mental_state: str | None
+    weapon: str | None
+    downed: bool
+    x: int | None
+    z: int | None
+    thoughts: tuple[Thought, ...] = ()
+    traits: tuple[Trait, ...] = ()
+    low_capacities: tuple[Capacity, ...] = ()
+    hediffs: tuple[Hediff, ...] = ()
+    drafted: bool = False
+
+    @property
+    def negative_thoughts(self) -> list[Thought]:
+        return sorted(
+            (thought for thought in self.thoughts if thought.mood_offset < 0),
+            key=lambda thought: thought.mood_offset,
+        )
+
+    @property
+    def can_take_orders(self) -> bool:
+        return not self.downed and self.mental_state is None
+
+
+@dataclass(frozen=True)
+class Room:
+    id: str
+    role: str
+    cell_count: int
+    x: int
+    z: int
+    temperature: float
+
+
+@dataclass(frozen=True)
+class Hostile:
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class MaterialNeed:
+    label: str
+    def_name: str | None
+    delivered: int
+    needed: int
+
+
+@dataclass(frozen=True)
+class ConstructionSite:
+    id: str
+    builds: str
+    x: int
+    z: int
+    materials: tuple[MaterialNeed, ...]
+
+
+@dataclass(frozen=True)
+class StockItem:
+    def_name: str
+    label: str
+    count: int
+
+
+@dataclass(frozen=True)
+class ForbiddenItem:
+    id: str
+    label: str
+    def_name: str
+    x: int
+    z: int
+
+
+@dataclass(frozen=True)
+class PowerProducer:
+    def_name: str
+    label: str
+    count: int
+    producing_count: int
+    x: int
+    z: int
+
+
+@dataclass(frozen=True)
+class Alert:
+    label: str
+    priority: str
+    explanation: str
+
+
+@dataclass(frozen=True)
+class Corpse:
+    id: str
+    label: str
+    x: int
+    z: int
+    colonist: bool
+
+
+@dataclass(frozen=True)
+class Grave:
+    id: str
+    x: int
+    z: int
+    stage: str
+    occupant: str | None
+
+
+@dataclass(frozen=True)
+class FuelBuilding:
+    id: str
+    label: str
+    x: int
+    z: int
+    fuel: float | None
+    capacity: float | None
+    time_left: str | None
+
+
+@dataclass(frozen=True)
+class Building:
+    id: str
+    label: str
+    def_name: str
+    x: int
+    z: int
+
+
+@dataclass(frozen=True)
+class PlantCount:
+    def_name: str
+    label: str
+    count: int
+
+
+@dataclass(frozen=True)
+class FoodPlant:
+    id: str
+    label: str
+    x: int
+    z: int
+    ready: bool
+    growth_rate_percent: int | None
+    not_growing_reason: str | None
+
+    @property
+    def dormant(self) -> bool:
+        return not self.ready and self.growth_rate_percent == 0
+
+
+@dataclass(frozen=True)
+class WildAnimal:
+    id: str
+    kind: str
+    x: int
+    z: int
+    marked_for_hunt: bool
+    revenge_percent: int
+    manhunter: bool
+
+
+@dataclass(frozen=True)
+class DrugItem:
+    id: str | None
+    label: str
+    def_name: str
+    count: int
+    x: int | None
+    z: int | None
+    forbidden: bool
+
+
+@dataclass(frozen=True)
+class GameSnapshot:
+    paused: bool
+    dialog_open: bool
+    date: str
+    hour: int
+    outdoor_temperature: float
+    colonists: tuple[Colonist, ...]
+    rooms: tuple[Room, ...]
+    hostiles: tuple[Hostile, ...]
+    construction_sites: tuple[ConstructionSite, ...]
+    stock: tuple[StockItem, ...]
+    nutrition_by_def: dict[str, float]
+    forbidden_items: tuple[ForbiddenItem, ...]
+    power_producers: tuple[PowerProducer, ...]
+    alerts: tuple[Alert, ...]
+    corpses: tuple[Corpse, ...] = ()
+    graves: tuple[Grave, ...] = ()
+    fuel_buildings: tuple[FuelBuilding, ...] = ()
+    wooden_buildings: tuple[Building, ...] = ()
+    trees: tuple[PlantCount, ...] = ()
+    food_plants: tuple[FoodPlant, ...] = ()
+    wild_animals: tuple[WildAnimal, ...] = ()
+    drug_items: tuple[DrugItem, ...] = ()
+    base_center: tuple[int, int] | None = None
+    hold_areas: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class Problem:
+    rank: int
+    kind: str
+    summary: str
+    fix: str
