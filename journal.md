@@ -74,3 +74,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Connor quit the game (14 Aprimay 5501). Game server is down; the three background agents make no game calls, so they are not affected.
 - Merged RimMoltGuard mod source into main. Not installed; waits for Connor go-ahead.
 - Installed RimMoltGuard into the game Mods folder and enabled it in ModsConfig.xml (backup ModsConfig.xml.bak-before-rimmoltguard). Connor said "ok go ahead". Not yet loaded in the game.
+- 15 Aprimay 5501 (game time 1 Jugust): game launched, RimMolt Guard is listed in Options > Mod options (Connor sent the screenshot), so the mod loaded. A guard stop has not fired yet. I left the Options window open and the game stood still for several waits; lesson: close dialogs after use and check ticksWaited.
