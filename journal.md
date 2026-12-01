@@ -69,3 +69,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - "a muffalo just got mad and the rimmolt did not pause. potential issue with rimmolt" (12 Aprimay 5501).
 - "i think we should improve upon rimmolt because it needs to pause for issues like that" (13 Aprimay 5501). Starting a companion mod (C#) that adds a guarded wait; will not install it until Connor agrees to restart the game.
 - "i think we should build our own mcp and mod to connect an ai agent to play rimworld." (13 Aprimay 5501). Starting a design spec first (docs/own-mcp-design.md); no build until Connor reviews it.
+- "lets stop playing the game. save and quit to main menu" (14 Aprimay 5501). Created STOP, saving and quitting to the main menu.
