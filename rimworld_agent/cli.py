@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from typing import Any
 
+from rimworld_agent import hold
 from rimworld_agent.area_map import area_map_json, format_area_map, read_area_map
 from rimworld_agent.client import (
     GameClient,
@@ -14,7 +15,24 @@ from rimworld_agent.client import (
 )
 from rimworld_agent.orders import OrderNotChosen, order_by_text
 from rimworld_agent.pawn_facts import fight_json, format_fight, read_pawn_facts
+from rimworld_agent.pawn_log import (
+    DEFAULT_LINE_COUNT,
+    format_pawn_log,
+    pawn_log_json,
+    read_pawn_log,
+)
 from rimworld_agent.saves import save_and_check
+from rimworld_agent.why import format_why, read_why, why_json
+from rimworld_agent.waits import (
+    CONDITION_EXAMPLES,
+    StopCondition,
+    format_dialog,
+    outcome_json,
+    parse_stop_condition,
+    read_pausing_dialog,
+    stopped_by_dialog,
+    wait_until,
+)
 from rimworld_agent.state import (
     SAFE_FOOD_DAYS,
     SHOWN_THOUGHT_COUNT,
@@ -254,16 +272,67 @@ def run_fight(arguments: argparse.Namespace) -> None:
         print(format_fight(first, second))
 
 
+def run_log(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    log = read_pawn_log(client, arguments.pawn, arguments.last)
+    if arguments.json:
+        print(json.dumps(pawn_log_json(log), indent=1))
+    else:
+        print(format_pawn_log(log))
+
+
+def run_why(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    why = read_why(client, arguments.pawn)
+    if arguments.json:
+        print(json.dumps(why_json(why), indent=1))
+    else:
+        print(format_why(why))
+
+
+def run_hold(arguments: argparse.Namespace) -> None:
+    if arguments.off == bool(arguments.corners) or (
+        arguments.corners and len(arguments.corners) != 4
+    ):
+        print(
+            "Give four corner numbers, minX minZ maxX maxZ, or --off alone. Nothing was sent to the game.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    client = GameClient(load_tool_list())
+    if arguments.off:
+        result = hold.release_pawn(client, arguments.pawn, hold.HOLDS_FILE)
+    else:
+        result = hold.hold_pawn(
+            client, arguments.pawn, hold.Rectangle(*arguments.corners), hold.HOLDS_FILE
+        )
+    print(json.dumps(result, indent=1))
+
+
 def run_save(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = save_and_check(client, arguments.name, datetime.now())
     print(json.dumps(result))
 
 
+def stop_condition_argument(text: str) -> StopCondition:
+    try:
+        return parse_stop_condition(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
 def run_wait(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
-    result = wait_game_hours(client, arguments.hours)
-    print(f"Wait ended: {json.dumps(result)}")
+    if arguments.until is None:
+        last_reply = wait_game_hours(client, arguments.hours)
+        print(f"Wait ended: {json.dumps(last_reply)}")
+    else:
+        outcome = wait_until(client, arguments.hours, arguments.until)
+        last_reply = outcome.last_reply
+        print(f"Wait ended: {json.dumps(outcome_json(outcome))}")
+    if stopped_by_dialog(last_reply):
+        print(format_dialog(read_pausing_dialog(client)))
     print()
     print_state(client)
 
@@ -317,6 +386,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Let game time run, pause again when it ends, then print the state.",
     )
     wait.add_argument("hours", type=float, help="In-game hours to wait")
+    wait.add_argument(
+        "--until",
+        type=stop_condition_argument,
+        help=f"Wait in short steps and stop as soon as this holds: {CONDITION_EXAMPLES}. hostile-within:N stops when a hostile is N cells or fewer from a colonist. hurt stops when a colonist loses health. bleeding-under:H stops when a colonist would die from bleeding in under H hours.",
+    )
     wait.set_defaults(run=run_wait)
 
     save = commands.add_parser(
@@ -344,6 +418,32 @@ def build_parser() -> argparse.ArgumentParser:
     fight.add_argument("other", help="The other pawn's id")
     fight.add_argument("--json", action="store_true", help="Print the facts as JSON.")
     fight.set_defaults(run=run_fight)
+
+    log = commands.add_parser(
+        "log",
+        help="Print the combat lines of a pawn's log, newest first. Read them before you say what happened in a fight.",
+    )
+    log.add_argument("pawn", help="Pawn id, such as Human997")
+    log.add_argument("--last", type=int, default=DEFAULT_LINE_COUNT, help=f"How many lines, default {DEFAULT_LINE_COUNT}")
+    log.add_argument("--json", action="store_true", help="Print the lines as JSON.")
+    log.set_defaults(run=run_log)
+
+    why = commands.add_parser(
+        "why",
+        help="Print the facts that decide a pawn's next job: job, drafted, hostility response, hold area, nearest hostile and recent log, with warnings.",
+    )
+    why.add_argument("pawn", help="Pawn id, such as Human997")
+    why.add_argument("--json", action="store_true", help="Print the facts as JSON.")
+    why.set_defaults(run=run_why)
+
+    hold_command = commands.add_parser(
+        "hold",
+        help="Keep an undrafted colonist inside a rectangle: make the area hold-PAWN_ID, assign it, and set the hostility response to Flee. --off undoes all three.",
+    )
+    hold_command.add_argument("pawn", help="Colonist id, such as Human997")
+    hold_command.add_argument("corners", type=int, nargs="*", help="minX minZ maxX maxZ")
+    hold_command.add_argument("--off", action="store_true", help="Unassign and delete the hold area and restore the earlier hostility response.")
+    hold_command.set_defaults(run=run_hold)
     return parser
 
 

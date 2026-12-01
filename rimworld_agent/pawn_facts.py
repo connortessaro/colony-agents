@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from rimworld_agent.pawn_log import log_call, newest_combat_lines, read_log_lines
 from rimworld_agent.state import ToolCaller
 
 FIRST_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
@@ -11,6 +12,7 @@ HOURS_PER_DAY = 24
 PAWN_ID_PLACEHOLDER = "PAWN_ID"
 LABEL_WIDTH = 26
 PAWN_COLUMN_WIDTH = 30
+RECENT_COMBAT_COUNT = 3
 
 FactValue = float | str | None
 
@@ -36,6 +38,7 @@ class PawnFacts:
     melee_dodge_chance_percent: Fact
     shooting_accuracy_percent: Fact
     sharp_armor_percent: Fact
+    recent_combat: tuple[str, ...]
 
     @property
     def bleeding(self) -> bool:
@@ -63,6 +66,7 @@ def pawn_calls(pawn_id: str) -> dict[str, tuple[str, dict[str, Any]]]:
         "card": ("get_info_card", {"id": pawn_id}),
         "health": ("get_pawn", {"id": pawn_id, "tab": "health"}),
         "gear": ("get_pawn", {"id": pawn_id, "tab": "gear"}),
+        "log": log_call(pawn_id),
     }
 
 
@@ -94,6 +98,7 @@ def fact_sources(pawn_id: str) -> dict[str, str]:
         "shootingAccuracyPercent": card_stat_source(calls["card"], "Shooting accuracy"),
         "sharpArmorPercent": card_stat_source(calls["card"], "Armor - Sharp")
         + ". The card shows natural armor only, not armor from apparel.",
+        "recentCombat": f"{call_text(calls['log'])}, the {RECENT_COMBAT_COUNT} newest entries of type combat",
     }
 
 
@@ -167,6 +172,12 @@ def read_pawn_facts(client: ToolCaller, pawn_id: str) -> PawnFacts:
         sharp_armor_percent=Fact(
             card_stat(card, "Armor - Sharp"), sources["sharpArmorPercent"]
         ),
+        recent_combat=tuple(
+            line.text
+            for line in newest_combat_lines(
+                read_log_lines(replies["log"]), RECENT_COMBAT_COUNT
+            )
+        ),
     )
 
 
@@ -196,7 +207,11 @@ def fight_json(first: PawnFacts, second: PawnFacts) -> dict[str, Any]:
                 "id": pawn.id,
                 "name": pawn.name,
                 **{key: fact.value for key, fact in facts.items()},
-                "from": {key: fact.source for key, fact in facts.items()},
+                "recentCombat": list(pawn.recent_combat),
+                "from": {
+                    **{key: fact.source for key, fact in facts.items()},
+                    "recentCombat": fact_sources(pawn.id)["recentCombat"],
+                },
             }
         )
     return {
@@ -275,6 +290,12 @@ def format_fight(first: PawnFacts, second: PawnFacts) -> str:
                     show_faster(second, faster_id, gap),
                 )
             )
+    for pawn in (first, second):
+        lines.append("")
+        lines.append(f"Last combat lines of {pawn.name}, newest first:")
+        lines.extend(f"  {text}" for text in pawn.recent_combat)
+        if not pawn.recent_combat:
+            lines.append("  none in the log")
     lines.append("")
     lines.append(
         f"Where each number comes from. {PAWN_ID_PLACEHOLDER} is the id at the top of each column."
@@ -284,4 +305,5 @@ def format_fight(first: PawnFacts, second: PawnFacts) -> str:
         lines.append(f"  {label}: {sources[key]}")
         if key == "moveSpeedCellsPerSecond":
             lines.append(f"  faster: {SPEED_GAP_SOURCE}")
+    lines.append(f"  last combat lines: {sources['recentCombat']}")
     return "\n".join(lines)

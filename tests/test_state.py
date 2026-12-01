@@ -213,6 +213,79 @@ def test_hostiles_fix_drafts_only_colonists_who_can_fight():
     )
 
 
+def raided(colonists: tuple[Colonist, ...], hold_areas: frozenset[str] = frozenset()) -> GameSnapshot:
+    return well_fed(
+        replace(
+            EMPTY_SNAPSHOT,
+            colonists=colonists,
+            hostiles=(Hostile(id="Human99", label="raider"),),
+            hold_areas=hold_areas,
+        )
+    )
+
+
+def test_an_undrafted_colonist_with_no_hold_area_during_a_raid_is_a_rank_1_problem():
+    snapshot = raided(
+        (
+            make_colonist("Human1"),
+            replace(make_colonist("Human2"), drafted=True),
+            make_colonist("Human3"),
+            make_colonist("Human4", downed=True),
+        ),
+        hold_areas=frozenset({"hold-Human3"}),
+    )
+
+    hold_problems = [problem for problem in find_problems(snapshot) if problem.kind == "no_hold_area"]
+
+    assert [problem.rank for problem in hold_problems] == [1]
+    assert "Human1" in hold_problems[0].summary
+    assert "rw hold Human1" in hold_problems[0].fix
+
+
+def test_no_hold_problem_without_hostiles():
+    snapshot = well_fed(replace(EMPTY_SNAPSHOT, colonists=TWO_CALM_COLONISTS))
+
+    assert "no_hold_area" not in kinds(find_problems(snapshot))
+
+
+def test_read_game_during_a_raid_reads_drafted_colonists_and_hold_areas(
+    tmp_path: Path, tool_list: list[dict[str, Any]]
+):
+    replay = ReplayTransport(load_recording())
+    raider = {"id": "Human99", "label": "raider", "def": "Human", "hostile": True, "x": 1, "z": 1}
+    replay.set_reply(
+        "list_things",
+        {"category": "pawn", "faction": "hostile", "summary": False},
+        {"things": [raider]},
+    )
+    colonist_ids = [
+        colonist["id"]
+        for colonist in replay.reply_for("list_colonists", {})["colonists"]
+    ]
+    replay.set_reply(
+        "list_things",
+        {"category": "pawn", "faction": "player"},
+        {"things": [{"id": colonist_ids[0], "def": "Human", "drafted": True, "x": 1, "z": 1}]},
+    )
+    replay.set_reply(
+        "manage_area",
+        {"op": "list"},
+        {
+            "ok": True,
+            "areas": [
+                {"label": "Home", "kind": "Area_Home", "cells": 400, "mutable": False, "assignable": False},
+                {"label": "hold-Human1", "kind": "Area_Allowed", "cells": 9, "mutable": True, "assignable": True},
+                {"label": "hold-Human2", "kind": "Area_Allowed", "cells": 0, "mutable": True, "assignable": True},
+            ],
+        },
+    )
+
+    snapshot = read_game(GameClient(tool_list, replay), nutrition_cache=tmp_path / "nutrition.json")
+
+    assert [colonist.drafted for colonist in snapshot.colonists][0] is True
+    assert snapshot.hold_areas == frozenset({"hold-Human1"})
+
+
 def test_problems_come_out_in_table_order():
     colonists = (
         make_colonist("Human1", mood=15),
@@ -252,6 +325,7 @@ def test_problems_come_out_in_table_order():
 
     assert kinds(problems) == [
         "hostiles",
+        "no_hold_area",
         "mental_break",
         "food_runway",
         "cold_room",
@@ -261,7 +335,7 @@ def test_problems_come_out_in_table_order():
         "missing_materials",
         "alert",
     ]
-    assert [problem.rank for problem in problems] == [1, 1, 2, 3, 3, 4, 5, 6, 7]
+    assert [problem.rank for problem in problems] == [1, 1, 1, 2, 3, 3, 4, 5, 6, 7]
 
 
 def test_alert_for_a_problem_already_found_is_not_repeated():
