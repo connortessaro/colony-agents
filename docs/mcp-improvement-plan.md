@@ -350,3 +350,13 @@ PR-2 and PR-3 both edit `cli.py` and `scripts/record_game.py`. Each adds its own
 - The exact stat names for melee damage per second and armor on the pawn info card. PR-3 starts by reading them from one reply.
 - Whether the `Blood loss` severity appears as a number in `get_pawn` with `tab: "health"`. If it does not, `rw fight` prints "unknown" for death from bleeding, and the server item becomes the only fix.
 - Whether the author accepts server changes. No source link exists, so a companion mod may be the only route for the server items.
+
+## Addendum, 12 Aprimay 5501: a mad muffalo did not stop the wait
+
+Connor reported: "a muffalo just got mad and the rimmolt did not pause."
+
+What the server code does (`RimMolt.Bridge/WaitController.cs`, `Tick`): a wait stops with `threatAppeared` only when the hostile count goes from 0 to more than 0 (`num > 0 && _startHostileCount == 0`). When a hostile was already on the map when the wait began, a second hostile adds nothing: 2 to 3 does not stop the wait. A muffalo that goes manhunter has no letter, so no `letter` stop either.
+
+Two causes together on 12 Aprimay:
+1. Server: the stop rule above. Fix in a companion mod: stop when `num > _startHostileCount`.
+2. Harness: my wait loops filtered hostiles to ids that start with "Human", so a mad animal never counted. Fix: wait with `rw wait HOURS --until hostile-within:N`, which counts every hostile.

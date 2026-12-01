@@ -100,3 +100,5 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - scripts/kite.py PAWN_TARGET X Z STEPS: approach to bow range 23, shoot at 16 to 23, run to X,Z when the raider is within 11. 'Fire at' fails with 'Out of range' beyond 23.
 - A join-the-colony dialog (Dialog_NodeTreeWithFactionInfo) appears as a wanderer; Accept is option 0. It force-pauses the game. Accepted Preston (muffalo shaman, Melee 11) on 6 Aprimay 5501.
 - Do not re-issue Fire at, Melee attack or move orders every step: each order restarts the pawn's job, so aim and swing timers reset and the pawn flips between two jobs. Check the pawn's current job first and order only when it changed.
+- Recruiting: downed raider -> rw order SMITH RAIDER 'Capture' -> prison bed; manage_prisoner mode AttemptRecruit; Warden priority 1. Resistance 15 for Wolle. A recruited prisoner becomes a colonist.
+- Server wait stops on a new threat only when hostiles go from 0 to more than 0. A manhunter animal while any hostile exists does not stop it. Always wait with rw wait HOURS --until hostile-within:N, and never filter hostiles to ids starting with Human.
