@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.client import GameServerError, ToolCaller
+from rimworld_agent.client import GameRefused, GameServerError, ToolCaller
 from rimworld_agent.command_lines import rw_call
 from rimworld_agent.game_facts import (
     HIDDEN_BLOOD_LOSS_SEVERITY,
@@ -47,9 +47,9 @@ def wait_game_hours(
             {"maxGameHours": hours, "maxSeconds": max_seconds, "pause": "always"},
             timeout_seconds=max_seconds + 15,
         )
-    except GameServerError as error:
-        if is_stale_wait_error(str(error)):
-            raise WaitAlreadyRunning() from error
+    except GameRefused as refused:
+        if is_stale_wait_error(str(refused.reply.get("error") or "")):
+            raise WaitAlreadyRunning() from refused
         raise
     return result
 

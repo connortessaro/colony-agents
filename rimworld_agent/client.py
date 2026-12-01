@@ -111,6 +111,13 @@ def is_refusal(reply_data: Any) -> bool:
     return "ok" not in reply_data and "error" in reply_data
 
 
+def json_or_text(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return text
+
+
 def schemas_from_tool_list(tool_list: list[dict[str, Any]]) -> ToolSchemas:
     return {tool["name"]: tool.get("inputSchema") or {} for tool in tool_list}
 
@@ -141,12 +148,11 @@ class GameClient:
             raise GameServerError(f"`{name}` failed: {reply.get('error')}")
 
         text = result["content"][0]["text"]
+        reply_data = json_or_text(text)
+        if result.get("isError") and isinstance(reply_data, dict):
+            raise GameRefused(name, reply_data)
         if result.get("isError"):
             raise GameServerError(f"`{name}` failed: {text}")
-        try:
-            reply_data = json.loads(text)
-        except json.JSONDecodeError:
-            return text
         if is_refusal(reply_data):
             raise GameRefused(name, reply_data)
         return reply_data

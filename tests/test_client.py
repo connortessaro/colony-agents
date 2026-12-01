@@ -1,11 +1,18 @@
+import json
 from typing import Any
 
 import pytest
 
-from rimworld_agent.client import GameClient, GameRefused, NothingSent, read_json_rpc_reply
+from rimworld_agent.client import (
+    GameClient,
+    GameRefused,
+    GameServerError,
+    NothingSent,
+    read_json_rpc_reply,
+)
 from rimworld_agent.orders import choose_option
 from tests.conftest import RunRw
-from tests.replay import ReplayTransport
+from tests.replay import ReplayTransport, request_key
 
 OVERWRITE_WARNING = {
     "ok": False,
@@ -85,3 +92,30 @@ def test_a_wrong_argument_and_an_unmatched_order_are_both_nothing_sent(
         client.call_tool("get_pawn", {"idd": "Human997"})
     with pytest.raises(NothingSent):
         choose_option((), "rescue")
+
+
+def test_a_tool_error_whose_text_is_json_raises_game_refused_with_the_parsed_reply(
+    replay: ReplayTransport, client: GameClient
+):
+    pawn_not_found = {"ok": False, "error": "Pawn not found."}
+    replay.replies[request_key("get_pawn", {"id": "Human0"})] = {
+        "result": {"isError": True, "content": [{"type": "text", "text": json.dumps(pawn_not_found)}]}
+    }
+
+    with pytest.raises(GameRefused) as refused:
+        client.call_tool("get_pawn", {"id": "Human0"})
+
+    assert refused.value.reply == pawn_not_found
+
+
+def test_a_tool_error_in_plain_text_raises_game_server_error_and_not_game_refused(
+    replay: ReplayTransport, client: GameClient
+):
+    replay.replies[request_key("get_pawn", {"id": "Human0"})] = {
+        "result": {"isError": True, "content": [{"type": "text", "text": "the game crashed"}]}
+    }
+
+    with pytest.raises(GameServerError) as failed:
+        client.call_tool("get_pawn", {"id": "Human0"})
+
+    assert not isinstance(failed.value, GameRefused)
