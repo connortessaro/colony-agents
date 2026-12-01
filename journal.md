@@ -73,3 +73,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - "lets focus on improving and building our own mcp. i think the issue that i have noticed is that u have difficulty seeing the current game state" (14 Aprimay 5501). Added section D to docs/issues.md; the design spec leads with a one-call snapshot with a picture.
 - Connor quit the game (14 Aprimay 5501). Game server is down; the three background agents make no game calls, so they are not affected.
 - Merged RimMoltGuard mod source into main. Not installed; waits for Connor go-ahead.
+- Installed RimMoltGuard into the game Mods folder and enabled it in ModsConfig.xml (backup ModsConfig.xml.bak-before-rimmoltguard). Connor said "ok go ahead". Not yet loaded in the game.
