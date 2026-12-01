@@ -64,3 +64,5 @@ Run this in order on day 1 to 3. Each item came from a loss.
 6. A save under a new name before every raid and every fight.
 7. Recruit: when a raider is downed, arrest and recruit them instead of killing them. One colonist cannot hold raids that grow every week.
 8. After a fight: tend wounds first if food is above 20, then eat.
+- A slaver caravan sells colonists for about 1800 to 1950 silver. Save silver and sellable goods for it: it is the fastest second colonist.
+- `list_trade` can return a stale deal from an earlier game before the trade window opens. Check `list_windows` for `Dialog_Trade` first.
