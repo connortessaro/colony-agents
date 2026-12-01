@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Literal
 
 from rimworld_agent.game_facts import WOOD, cells_between
 
@@ -274,9 +275,27 @@ class GameSnapshot:
         )
 
 
+ProblemKind = Literal[
+    "hostiles",
+    "no_hold_area",
+    "downed",
+    "mental_break",
+    "food_runway",
+    "cold_room",
+    "no_fuel",
+    "no_wood",
+    "break_risk",
+    "mood",
+    "unburied",
+    "forbidden_useful",
+    "missing_materials",
+    "alert",
+]
+
+
 @dataclass(frozen=True)
 class Problem:
     rank: int
-    kind: str
+    kind: ProblemKind
     summary: str
     fix: str

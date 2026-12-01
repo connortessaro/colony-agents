@@ -13,6 +13,7 @@ from rimworld_agent.snapshot import (
     GameSnapshot,
     Grave,
     Problem,
+    ProblemKind,
 )
 from rimworld_agent.state_text import (
     describe_food_plants,
@@ -26,7 +27,7 @@ MOOD_PROBLEM_COUNT = 3
 BREAK_RISK_THOUGHT_COUNT = 3
 FREEZING_CELSIUS = 0
 
-PROBLEM_RANKS: dict[str, int] = {
+PROBLEM_RANKS: dict[ProblemKind, int] = {
     "hostiles": 1,
     "no_hold_area": 1,
     "downed": 1,
@@ -44,7 +45,7 @@ PROBLEM_RANKS: dict[str, int] = {
 }
 PROBLEM_ORDER = list(PROBLEM_RANKS)
 
-ALERT_KINDS: dict[str, str] = {
+ALERT_KINDS: dict[str, ProblemKind] = {
     "Low food": "food_runway",
     "Starvation": "food_runway",
     "Minor break risk": "break_risk",
@@ -127,7 +128,7 @@ class MaterialShortfall:
     sites: dict[str, int]
 
 
-def make_problem(kind: str, summary: str, fix: str) -> Problem:
+def make_problem(kind: ProblemKind, summary: str, fix: str) -> Problem:
     return Problem(rank=PROBLEM_RANKS[kind], kind=kind, summary=summary, fix=fix)
 
 
