@@ -51,3 +51,16 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - Eat before the raid and again right after the fight, before `Prioritize tending`. Tending blocked eating and Smith went down at food 0.
 - The research bench costs 25 steel plus 75 wood. Mine steel first (`Designator_Mine` on `MineableSteel`).
 - The campfire cooks simple meals: `add_bill` with recipe `CookMealSimpleBulk` on the campfire id. Cooked meals remove the -7 "Ate raw food" thought. Set the food policy to `Simple` once meals exist.
+
+## Opening checklist for any new colony
+
+Run this in order on day 1 to 3. Each item came from a loss.
+
+1. `set_medical_care` with `selfTend: true`, and `set_hostility_response` to Attack for fighters.
+2. A crafting spot, then a short bow and a club. Armed before day 3.
+3. Food: harvest ripe berries, sow rice, set food policy so stored food is allowed, cook meals on the campfire.
+4. Leather for tribalwear: 60 leather. Hunt deer or alpaca only, never boars.
+5. A research bench: 25 steel and 75 wood. Mine steel first.
+6. A save under a new name before every raid and every fight.
+7. Recruit: when a raider is downed, arrest and recruit them instead of killing them. One colonist cannot hold raids that grow every week.
+8. After a fight: tend wounds first if food is above 20, then eat.

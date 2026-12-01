@@ -50,9 +50,13 @@ def run(max_steps):
             if swapped:
                 print("fight over, hp", me.get("health"))
                 game("draft", {"action": "undraft", "ids": PAWN})
-                rice = game("list_things", {"category": "item", "defName": "RawRice", "summary": False}).get("things", [])
-                if rice:
-                    print(order(rice[0]["id"], "Consume"))
+                needs = {n["label"]: n["percent"] for n in game("get_pawn", {"id": PAWN, "tab": "needs"}).get("needs", [])}
+                if needs.get("Food", 100) < 20:
+                    rice = game("list_things", {"category": "item", "defName": "RawRice", "summary": False}).get("things", [])
+                    if rice:
+                        print(order(rice[0]["id"], "Consume"))
+                else:
+                    print(order(PAWN, "Prioritize tending"))
                 return
             continue
         foe = min(foes, key=lambda f: math.dist((f["x"], f["z"]), (me["x"], me["z"])))
