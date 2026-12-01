@@ -477,11 +477,6 @@ def wait_game_hours(client: ToolCaller, hours: float) -> Any:
         if is_stale_wait_error(str(error)):
             raise WaitAlreadyRunning() from error
         raise
-    if isinstance(result, dict) and result.get("ok") is False:
-        error_text = str(result.get("error") or "")
-        if is_stale_wait_error(error_text):
-            raise WaitAlreadyRunning()
-        raise GameServerError(f"`wait_for_event` failed: {error_text}")
     return result
 
 

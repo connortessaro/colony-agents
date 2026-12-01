@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from rimworld_agent.client import GameClient
+from rimworld_agent.client import GameClient, GameRefused, GameServerError
 from rimworld_agent.orders import OrderNotChosen, order_by_text
 from tests.replay import ReplayTransport, load_recording
 
@@ -113,3 +113,23 @@ def test_a_disabled_match_is_refused_and_runs_nothing(
         order_by_text(client, "Human300", "Human45697", "rescue")
 
     assert replay.calls == [("order_pawn", LIST_ARGS)]
+
+
+def test_an_order_the_game_refuses_raises_an_error_naming_the_order(
+    replay: ReplayTransport, client: GameClient
+):
+    run_args = {**LIST_ARGS, "command": "Strip Szilard"}
+    replay.set_reply("order_pawn", run_args, {"ok": False, "error": "Szilard is not reachable"})
+
+    with pytest.raises(GameServerError) as refusal:
+        order_by_text(client, "Human300", "Human45697", "strip")
+
+    assert isinstance(refusal.value.__cause__, GameRefused)
+    assert replay.calls == [("order_pawn", LIST_ARGS), ("order_pawn", run_args)]
+
+
+def test_a_refused_order_listing_raises_game_refused(replay: ReplayTransport, client: GameClient):
+    replay.set_reply("order_pawn", LIST_ARGS, {"ok": False, "error": "No pawn with id Human300"})
+
+    with pytest.raises(GameRefused):
+        order_by_text(client, "Human300", "Human45697", "strip")

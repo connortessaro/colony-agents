@@ -40,9 +40,10 @@ To end play, the user runs `touch STOP` in this folder. Run every command from t
 | Command | What it does |
 | --- | --- |
 | `uv run rw state` | Pauses the game if it runs, then prints the state and the ranked problems. |
-| `uv run rw call TOOL '{json}'` | Checks the arguments, calls the tool and prints the JSON reply. |
+| `uv run rw call TOOL '{json}'` | Checks the arguments, calls the tool and prints the JSON reply. When the game refuses the call, it prints the reply to stderr and exits 1. |
 | `uv run rw order PAWN_ID TARGET_ID "text"` | Runs the one right-click order whose label contains the text. It refuses and lists the orders when no order matches or several do. Add `--queue` to run it after the current job. |
 | `uv run rw tools` | Lists every game tool. |
 | `uv run rw tools TOOL` | Shows the arguments of one tool. |
 | `uv run rw tools --refresh` | Fetches the tool list from the game server again. Run it after the mod updates. |
 | `uv run rw wait HOURS` | Lets game time run for up to `HOURS` game hours or 90 seconds, pauses, then prints the state. |
+| `uv run rw save NAME` | Saves the game under a new name, then checks that the save file is from this minute. Exits 1 when the name exists or the file is old. |

@@ -1,15 +1,18 @@
 import argparse
 import json
 import sys
+from datetime import datetime
 from typing import Any
 
 from rimworld_agent.client import (
     GameClient,
+    GameRefused,
     GameServerError,
     RefusedCall,
     load_tool_list,
 )
 from rimworld_agent.orders import OrderNotChosen, order_by_text
+from rimworld_agent.saves import save_and_check
 from rimworld_agent.state import (
     SAFE_FOOD_DAYS,
     SHOWN_THOUGHT_COUNT,
@@ -230,6 +233,12 @@ def run_order(arguments: argparse.Namespace) -> None:
     print(json.dumps(result, indent=1))
 
 
+def run_save(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    result = save_and_check(client, arguments.name, datetime.now())
+    print(json.dumps(result))
+
+
 def run_wait(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = wait_game_hours(client, arguments.hours)
@@ -288,6 +297,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wait.add_argument("hours", type=float, help="In-game hours to wait")
     wait.set_defaults(run=run_wait)
+
+    save = commands.add_parser(
+        "save",
+        help="Save the game under a new NAME, then check that the save file is new.",
+    )
+    save.add_argument("name", help="Save file name, such as pre-raid-day44")
+    save.set_defaults(run=run_save)
     return parser
 
 
@@ -310,6 +326,10 @@ def main() -> None:
     except OrderNotChosen as not_chosen:
         print(not_chosen, file=sys.stderr)
         sys.exit(2)
+    except GameRefused as refused:
+        print(refused, file=sys.stderr)
+        print(json.dumps(refused.reply, indent=1), file=sys.stderr)
+        sys.exit(1)
     except GameServerError as error:
         print(error, file=sys.stderr)
         sys.exit(1)

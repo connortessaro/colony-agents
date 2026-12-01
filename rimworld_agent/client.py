@@ -19,6 +19,14 @@ class GameServerError(Exception):
     pass
 
 
+class GameRefused(GameServerError):
+    def __init__(self, tool_name: str, reply: dict[str, Any]):
+        self.tool_name = tool_name
+        self.reply = reply
+        reason = reply.get("error") or reply.get("message") or "no reason given"
+        super().__init__(f"`{tool_name}` refused: {reason}")
+
+
 class RefusedCall(Exception):
     def __init__(self, tool_name: str, problems: list[ArgumentProblem]):
         self.tool_name = tool_name
@@ -81,6 +89,14 @@ def load_tool_list(refresh: bool = False) -> list[dict[str, Any]]:
     return json.loads(TOOLS_CACHE.read_text())
 
 
+def is_refusal(reply_data: Any) -> bool:
+    if not isinstance(reply_data, dict):
+        return False
+    if reply_data.get("ok") is False:
+        return True
+    return "ok" not in reply_data and "error" in reply_data
+
+
 def schemas_from_tool_list(tool_list: list[dict[str, Any]]) -> ToolSchemas:
     return {tool["name"]: tool.get("inputSchema") or {} for tool in tool_list}
 
@@ -114,6 +130,9 @@ class GameClient:
         if result.get("isError"):
             raise GameServerError(f"`{name}` failed: {text}")
         try:
-            return json.loads(text)
+            reply_data = json.loads(text)
         except json.JSONDecodeError:
             return text
+        if is_refusal(reply_data):
+            raise GameRefused(name, reply_data)
+        return reply_data
