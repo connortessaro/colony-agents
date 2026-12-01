@@ -42,3 +42,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Smith now wears the dead raider shirt (tainted, poor 34%). Tribalwear needs 60 fabric or leather; the colony has 53.
 - "autonomously make the mcp better" (3 Septober 5500). Building PR-1 to PR-3 from docs/mcp-improvement-plan.md with a pstack agent in a worktree.
 - Placed 4 graves at x 101..107 z 97 (free, work 14) to bury 4 human corpses; rotting corpses gave -12 mood.
+- Merged MCP PR-1 to PR-3 into main (6e04cb3): refused calls fail, rw save, rw map, rw fight. 79 tests pass, pyright clean.
