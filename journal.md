@@ -26,3 +26,18 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Connor said I am still terrible at the game and wants me to improve. Done: wrote the opening checklist in `notes.md` and set recruiting raiders as the plan.
 - Day 44 raid (1 Septober, about 16h) beat Smith three times in a row; one raider took no damage. Restored `smith-day43`, paused, loop stopped. Recommended Peaceful or a new colony with more colonists.
 - Stop hook said keep playing. Tried fleeing instead of fighting the day-44 raid: the raider ran Smith down. Restored `smith-day43` again and paused.
+
+- "ok obviously what are the solutions to these problems" and "are u learning anything" (1 Septober 5500, during the day-44 raid).
+- "whats his speed and the speed of the raider" (1 Septober 5500).
+- "build a better kiting script, use traps, put the club closer to the character" (1 Septober 5500).
+- "what does the mcp show u?" (1 Septober 5500).
+- "do u think creating an ascii version of the current rimworld state would help? or maybe enable streaming for the mcp" (1 Septober 5500).
+- Result: Smith won the day-44 raid with two spike traps at the barracks door (save smith-day44-won).
+- "smith wasnt at full health tho" (1 Septober 5500).
+- "how do u  not know whether u r right or wrong we should improve the mcp" (1 Septober 5500).
+- "while u play the game have subagents use pstack to make a plan on improving the mcp" (1 Septober 5500). Started a pstack poteto-agent: plan goes to docs/mcp-improvement-plan.md.
+- Result: won the day-44 raid with scripts/door_defense.py plus two traps (save smith-day44-won-v2). The first win (smith-day44-won) was a bad save: Smith bled out.
+- Bill set: make tribalwear at CraftingSpot45982 (126,114), Smith Crafting priority 1.
+- MCP plan finished: docs/mcp-improvement-plan.md (pstack agent). Found get_area render ascii and that refused calls come back with isError false.
+- Smith now wears the dead raider shirt (tainted, poor 34%). Tribalwear needs 60 fabric or leather; the colony has 53.
+- "autonomously make the mcp better" (3 Septober 5500). Building PR-1 to PR-3 from docs/mcp-improvement-plan.md with a pstack agent in a worktree.
