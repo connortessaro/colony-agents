@@ -1,0 +1,80 @@
+[
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human997"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Human997\",\"name\":\"Smith Shaffer\",\"health\":100,\"mood\":70,\"downed\":false,\"dead\":false,\"weapon\":\"Short bow (good)\",\"hostilityResponse\":\"Attack\",\"job\":\"sleeping.\",\"x\":120,\"z\":113,\"mapIndex\":0,\"hint\":\"Summary only. Pass tab=health/needs/gear/bio/social/log/records/training (or 'all') for full details.\",\"incapableOf\":\"Artistic\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human997",
+   "tab": "log"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"tab\":\"log\",\"entries\":[{\"tick\":4135246,\"type\":\"social\",\"text\":\"Smith chatted about learning roulette with Preston.\"},{\"tick\":4130794,\"type\":\"social\",\"text\":\"Preston said a word about friendly philosophers to Smith.\"},{\"tick\":4130605,\"type\":\"social\",\"text\":\"Smith said a word about donkeys to Preston.\"},{\"tick\":4122961,\"type\":\"social\",\"text\":\"Smith and Preston quipped about using rifles.\"},{\"tick\":4119783,\"type\":\"social\",\"text\":\"Preston chatted about horseshoes with Smith.\"},{\"tick\":4119594,\"type\":\"social\",\"text\":\"Smith gabbed about fighting iguanas with Preston.\"},{\"tick\":4112678,\"type\":\"social\",\"text\":\"Smith chatted about recreation with Preston.\"},{\"tick\":4102498,\"type\":\"social\",\"text\":\"Smith and Preston joked about eating.\"},{\"tick\":4101940,\"type\":\"social\",\"text\":\"Smith and Preston gabbed about using scythes.\"},{\"tick\":4098853,\"type\":\"social\",\"text\":\"Preston said something about hostile cooks to Smith.\"},{\"tick\":4097390,\"type\":\"social\",\"text\":\"Smith joked about practicing chess with Preston.\"},{\"tick\":4075466,\"type\":\"social\",\"text\":\"Preston chatted about animals with Smith.\"},{\"tick\":4074355,\"type\":\"social\",\"text\":\"Preston made a comment about animals to Smith.\"},{\"tick\":4070398,\"type\":\"social\",\"text\":\"Smith talked about healroot with Preston.\"},{\"tick\":4069824,\"type\":\"social\",\"text\":\"Preston chatted about javelins with Smith.\"},{\"tick\":4058995,\"type\":\"social\",\"text\":\"Preston chatted about crazy barracudas with Smith.\"},{\"tick\":4055166,\"type\":\"social\",\"text\":\"Smith chatted about sandals with Preston.\"},{\"tick\":4052072,\"type\":\"social\",\"text\":\"Smith joked about practicing with grenades with Preston.\"},{\"tick\":4049622,\"type\":\"social\",\"text\":\"Preston and Smith chatted about palm trees.\"},{\"tick\":4047795,\"type\":\"social\",\"text\":\"Smith chatted about cauliflowers with Preston.\"},{\"tick\":4041243,\"type\":\"social\",\"text\":\"Smith made a comment about fashion to Preston.\"},{\"tick\":4039430,\"type\":\"social\",\"text\":\"Preston and Smith chatted about parties.\"},{\"tick\":4039241,\"type\":\"social\",\"text\":\"Smith said something about cooking with zucchinis to Preston.\"},{\"tick\":4033697,\"type\":\"social\",\"text\":\"Preston quipped about stumps with Smith.\"},{\"tick\":4032325,\"type\":\"social\",\"text\":\"Smith gabbed about facial hair with Preston.\"},{\"tick\":3997285,\"type\":\"social\",\"text\":\"Preston told a joke about lavish meals to Smith.\"},{\"tick\":3992740,\"type\":\"social\",\"text\":\"Preston and Smith chatted about taming tarsiers.\"},{\"tick\":3990355,\"type\":\"social\",\"text\":\"Preston talked about making neckties with Smith.\"},{\"tick\":3989875,\"type\":\"social\",\"text\":\"Preston made a comment about lentils to Smith.\"},{\"tick\":3989455,\"type\":\"social\",\"text\":\"Preston told a joke about billiards to Smith.\"}],\"id\":\"Human997\",\"name\":\"Smith Shaffer\",\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human157724"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"id\":\"Human157724\",\"name\":\"Ingrid Preston\",\"health\":100,\"mood\":73,\"downed\":false,\"dead\":false,\"weapon\":\"Steel knife (poor)\",\"hostilityResponse\":\"Attack\",\"job\":\"sleeping.\",\"x\":122,\"z\":114,\"mapIndex\":0,\"hint\":\"Summary only. Pass tab=health/needs/gear/bio/social/log/records/training (or 'all') for full details.\",\"incapableOf\":\"Dumb labor\"}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ },
+ {
+  "tool": "get_pawn",
+  "args": {
+   "id": "Human157724",
+   "tab": "log"
+  },
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"tab\":\"log\",\"entries\":[{\"tick\":4135246,\"type\":\"social\",\"text\":\"Smith chatted about learning roulette with Preston.\"},{\"tick\":4130794,\"type\":\"social\",\"text\":\"Preston said a word about friendly philosophers to Smith.\"},{\"tick\":4130605,\"type\":\"social\",\"text\":\"Smith said a word about donkeys to Preston.\"},{\"tick\":4122961,\"type\":\"social\",\"text\":\"Smith and Preston quipped about using rifles.\"},{\"tick\":4119783,\"type\":\"social\",\"text\":\"Preston chatted about horseshoes with Smith.\"},{\"tick\":4119594,\"type\":\"social\",\"text\":\"Smith gabbed about fighting iguanas with Preston.\"},{\"tick\":4112678,\"type\":\"social\",\"text\":\"Smith chatted about recreation with Preston.\"},{\"tick\":4102498,\"type\":\"social\",\"text\":\"Smith and Preston joked about eating.\"},{\"tick\":4101940,\"type\":\"social\",\"text\":\"Smith and Preston gabbed about using scythes.\"},{\"tick\":4098853,\"type\":\"social\",\"text\":\"Preston said something about hostile cooks to Smith.\"},{\"tick\":4097390,\"type\":\"social\",\"text\":\"Smith joked about practicing chess with Preston.\"},{\"tick\":4075466,\"type\":\"social\",\"text\":\"Preston chatted about animals with Smith.\"},{\"tick\":4074355,\"type\":\"social\",\"text\":\"Preston made a comment about animals to Smith.\"},{\"tick\":4070398,\"type\":\"social\",\"text\":\"Smith talked about healroot with Preston.\"},{\"tick\":4069824,\"type\":\"social\",\"text\":\"Preston chatted about javelins with Smith.\"},{\"tick\":4058995,\"type\":\"social\",\"text\":\"Preston chatted about crazy barracudas with Smith.\"},{\"tick\":4055166,\"type\":\"social\",\"text\":\"Smith chatted about sandals with Preston.\"},{\"tick\":4052072,\"type\":\"social\",\"text\":\"Smith joked about practicing with grenades with Preston.\"},{\"tick\":4049622,\"type\":\"social\",\"text\":\"Preston and Smith chatted about palm trees.\"},{\"tick\":4047795,\"type\":\"social\",\"text\":\"Smith chatted about cauliflowers with Preston.\"},{\"tick\":4041243,\"type\":\"social\",\"text\":\"Smith made a comment about fashion to Preston.\"},{\"tick\":4039430,\"type\":\"social\",\"text\":\"Preston and Smith chatted about parties.\"},{\"tick\":4039241,\"type\":\"social\",\"text\":\"Smith said something about cooking with zucchinis to Preston.\"},{\"tick\":4033697,\"type\":\"social\",\"text\":\"Preston quipped about stumps with Smith.\"},{\"tick\":4032325,\"type\":\"social\",\"text\":\"Smith gabbed about facial hair with Preston.\"},{\"tick\":3997285,\"type\":\"social\",\"text\":\"Preston told a joke about lavish meals to Smith.\"},{\"tick\":3992740,\"type\":\"social\",\"text\":\"Preston and Smith chatted about taming tarsiers.\"},{\"tick\":3990355,\"type\":\"social\",\"text\":\"Preston talked about making neckties with Smith.\"},{\"tick\":3989875,\"type\":\"social\",\"text\":\"Preston made a comment about lentils to Smith.\"},{\"tick\":3989455,\"type\":\"social\",\"text\":\"Preston told a joke about billiards to Smith.\"}],\"id\":\"Human157724\",\"name\":\"Ingrid Preston\",\"loaded\":true}"
+     }
+    ],
+    "isError": false
+   }
+  }
+ }
+]

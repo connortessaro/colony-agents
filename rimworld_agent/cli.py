@@ -14,6 +14,12 @@ from rimworld_agent.client import (
 )
 from rimworld_agent.orders import OrderNotChosen, order_by_text
 from rimworld_agent.pawn_facts import fight_json, format_fight, read_pawn_facts
+from rimworld_agent.pawn_log import (
+    DEFAULT_LINE_COUNT,
+    format_pawn_log,
+    pawn_log_json,
+    read_pawn_log,
+)
 from rimworld_agent.saves import save_and_check
 from rimworld_agent.state import (
     SAFE_FOOD_DAYS,
@@ -254,6 +260,15 @@ def run_fight(arguments: argparse.Namespace) -> None:
         print(format_fight(first, second))
 
 
+def run_log(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    log = read_pawn_log(client, arguments.pawn, arguments.last)
+    if arguments.json:
+        print(json.dumps(pawn_log_json(log), indent=1))
+    else:
+        print(format_pawn_log(log))
+
+
 def run_save(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = save_and_check(client, arguments.name, datetime.now())
@@ -344,6 +359,15 @@ def build_parser() -> argparse.ArgumentParser:
     fight.add_argument("other", help="The other pawn's id")
     fight.add_argument("--json", action="store_true", help="Print the facts as JSON.")
     fight.set_defaults(run=run_fight)
+
+    log = commands.add_parser(
+        "log",
+        help="Print the combat lines of a pawn's log, newest first. Read them before you say what happened in a fight.",
+    )
+    log.add_argument("pawn", help="Pawn id, such as Human997")
+    log.add_argument("--last", type=int, default=DEFAULT_LINE_COUNT, help=f"How many lines, default {DEFAULT_LINE_COUNT}")
+    log.add_argument("--json", action="store_true", help="Print the lines as JSON.")
+    log.set_defaults(run=run_log)
     return parser
 
 
