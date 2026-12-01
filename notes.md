@@ -46,3 +46,4 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - Rice grows at about 55% speed here and takes about 10 days. Keep a meat or berry reserve for the gap.
 - Raw venison rotted from 81 to 0 within about a day in 30C. Butcher only what you eat soon, and keep corpses in a separate dumping stockpile (`Designator_ZoneAddStockpile_Dumping`), not the main one: "Observed rotting corpse" is -6.
 - Food policy matters: a colonist on a policy that excludes raw food will not eat stored venison. `set_food_policy` to `Raw` when there is no cook.
+- Do not mark wild boars, megasloths or other animals the tool says can fight back for hunting. Pick deer or alpaca. Check `chance it fights back` in `rw state` first.
