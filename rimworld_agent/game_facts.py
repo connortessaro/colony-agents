@@ -18,8 +18,12 @@ ADDICTION_DRUGS: dict[str, tuple[str, ...]] = {
 }
 
 
+def distance(first: Cell, second: Cell) -> float:
+    return math.dist(first, second)
+
+
 def cells_between(first: Cell, second: Cell) -> int:
-    return round(math.dist(first, second))
+    return round(distance(first, second))
 
 
 def is_person(thing: dict[str, Any]) -> bool:

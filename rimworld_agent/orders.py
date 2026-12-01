@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from rimworld_agent.client import GameServerError, NothingSent, ToolCaller
+from rimworld_agent.game_facts import Cell
 
 
 @dataclass(frozen=True)
@@ -82,14 +83,20 @@ def choose_option(options: tuple[OrderOption, ...], text: str) -> OrderOption:
     return chosen
 
 
+def target_args(target: str | Cell) -> dict[str, Any]:
+    if isinstance(target, str):
+        return {"targetId": target}
+    return {"x": target[0], "z": target[1]}
+
+
 def order_by_text(
-    client: ToolCaller, pawn_id: str, target_id: str, text: str, queue: bool = False
+    client: ToolCaller, pawn_id: str, target: str | Cell, text: str, queue: bool = False
 ) -> Any:
-    listing = client.call_tool("order_pawn", {"id": pawn_id, "targetId": target_id})
+    listing = client.call_tool("order_pawn", {"id": pawn_id, **target_args(target)})
     chosen = choose_option(read_order_options(listing), text)
     order_args: dict[str, Any] = {
         "id": pawn_id,
-        "targetId": target_id,
+        **target_args(target),
         "command": chosen.label,
     }
     if queue:
