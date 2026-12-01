@@ -67,3 +67,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - 12 Aprimay 5501: raider Boris kidnapped Ingrid while she was downed in bed; reloaded ingrid-saved. Plan: craft knife and club, arm Ingrid, fight at the door together.
 - 12 Aprimay 5501: field traps downed raider Wolle (hp 31). Captured him into the prison cell, set mode AttemptRecruit, Smith Warden priority 1.
 - "a muffalo just got mad and the rimmolt did not pause. potential issue with rimmolt" (12 Aprimay 5501).
+- "i think we should improve upon rimmolt because it needs to pause for issues like that" (13 Aprimay 5501). Starting a companion mod (C#) that adds a guarded wait; will not install it until Connor agrees to restart the game.
+- "i think we should build our own mcp and mod to connect an ai agent to play rimworld." (13 Aprimay 5501). Starting a design spec first (docs/own-mcp-design.md); no build until Connor reviews it.
