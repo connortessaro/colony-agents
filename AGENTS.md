@@ -2,7 +2,7 @@
 
 When told to play, run the loop until the file STOP exists. Do not ask the user what to do. Never leave the game running while you think: use rw wait.
 
-To end play, the user runs `touch STOP` in this folder. Run every command from this folder.
+To end play, create the file STOP in this folder. When the user asks you in chat to stop playing, run `touch STOP` yourself, say that you did, and stop. The user will not run it. Run every command from this folder.
 
 ## The loop
 

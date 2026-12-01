@@ -56,3 +56,6 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - 8 Decembary: wood 508 after designating 15 trees; food 4.6 days; hunting a deer and a gazelle (they flee, no fight back).
 - Built a prison room and prisoner bed for recruiting a downed raider.
 - 2 Aprimay 5501: Smith sprang his own door trap again (hp 52). Removed door-line traps; only (119,108) and (123,108) remain. Saved dec trip.
+- 1 Aprimay: made door B (west) and forbade the trapped north door so Smith stops springing his own traps. Reloaded dec16 save.
+- "what is this stop hook its supser annoying" (1 Aprimay 5501). Explained scripts/keep_playing.py; offered touch STOP, remove hook, or a quieter version.
+- "im never gonna try to stop it. the way i would would me asking u to end ur autonomous game playing lol" (3 Aprimay 5501). Rule: when Connor asks in chat to stop, run touch STOP myself.

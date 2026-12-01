@@ -9,7 +9,7 @@ KEEP_PLAYING = (
     "Keep playing. The file STOP does not exist, so the game is not over. "
     "Run `uv run rw state`, fix the problems top to bottom, then let time run with `uv run rw wait` "
     "as AGENTS.md says. "
-    "Do not ask the user what to do. To end the session, the user runs `touch STOP`."
+    "Do not ask the user what to do. To end the session, the user tells you in chat to stop, and then you run `touch STOP` yourself."
 )
 STOPPED_AGAIN = " You tried to stop again without a game call. Run a `uv run rw` command now."
 
