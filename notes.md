@@ -47,3 +47,6 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - Raw venison rotted from 81 to 0 within about a day in 30C. Butcher only what you eat soon, and keep corpses in a separate dumping stockpile (`Designator_ZoneAddStockpile_Dumping`), not the main one: "Observed rotting corpse" is -6.
 - Food policy matters: a colonist on a policy that excludes raw food will not eat stored venison. `set_food_policy` to `Raw` when there is no cook.
 - Do not mark wild boars, megasloths or other animals the tool says can fight back for hunting. Pick deer or alpaca. Check `chance it fights back` in `rw state` first.
+- Raid ambush that works about 1 time in 3 with a naked lone colonist: `python3 scripts/ambush.py 300` after drafting him beside the club. It steps 0.015 game hours near contact, because 0.1 hours lets a pirate cross the whole bow range. Save before the raid and reload on a loss.
+- Eat before the raid and again right after the fight, before `Prioritize tending`. Tending blocked eating and Smith went down at food 0.
+- The research bench costs 25 steel plus 75 wood. Mine steel first (`Designator_Mine` on `MineableSteel`).

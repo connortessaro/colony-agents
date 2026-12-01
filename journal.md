@@ -22,3 +22,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Journal every instruction. Done: each instruction above is logged here as it arrives.
 - Why not melee back? A bow cannot shoot at point blank, so he bashes. Done: ambush with bow first, then a club (`notes.md`).
 - Asked how to handle the raids against a lone colonist. Connor chose "Build up first". Result: three ambushes on 3 Jugust all lost; research and hunting could not finish in 25 game hours. Game restored to `smith-day25-rice-405`, paused, waiting on Connor.
+- Connor did not answer the raid question, and the stop hook said keep playing. Played on with "build up first". Fixed the ambush step size, won the second raid on a retry, saved `smith-won-raid2-day26`.
