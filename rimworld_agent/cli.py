@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from typing import Any
 
+from rimworld_agent import hold
 from rimworld_agent.area_map import area_map_json, format_area_map, read_area_map
 from rimworld_agent.client import (
     GameClient,
@@ -21,6 +22,7 @@ from rimworld_agent.pawn_log import (
     read_pawn_log,
 )
 from rimworld_agent.saves import save_and_check
+from rimworld_agent.why import format_why, read_why, why_json
 from rimworld_agent.waits import (
     CONDITION_EXAMPLES,
     StopCondition,
@@ -279,6 +281,34 @@ def run_log(arguments: argparse.Namespace) -> None:
         print(format_pawn_log(log))
 
 
+def run_why(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    why = read_why(client, arguments.pawn)
+    if arguments.json:
+        print(json.dumps(why_json(why), indent=1))
+    else:
+        print(format_why(why))
+
+
+def run_hold(arguments: argparse.Namespace) -> None:
+    if arguments.off == bool(arguments.corners) or (
+        arguments.corners and len(arguments.corners) != 4
+    ):
+        print(
+            "Give four corner numbers, minX minZ maxX maxZ, or --off alone. Nothing was sent to the game.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    client = GameClient(load_tool_list())
+    if arguments.off:
+        result = hold.release_pawn(client, arguments.pawn, hold.HOLDS_FILE)
+    else:
+        result = hold.hold_pawn(
+            client, arguments.pawn, hold.Rectangle(*arguments.corners), hold.HOLDS_FILE
+        )
+    print(json.dumps(result, indent=1))
+
+
 def run_save(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = save_and_check(client, arguments.name, datetime.now())
@@ -397,6 +427,23 @@ def build_parser() -> argparse.ArgumentParser:
     log.add_argument("--last", type=int, default=DEFAULT_LINE_COUNT, help=f"How many lines, default {DEFAULT_LINE_COUNT}")
     log.add_argument("--json", action="store_true", help="Print the lines as JSON.")
     log.set_defaults(run=run_log)
+
+    why = commands.add_parser(
+        "why",
+        help="Print the facts that decide a pawn's next job: job, drafted, hostility response, hold area, nearest hostile and recent log, with warnings.",
+    )
+    why.add_argument("pawn", help="Pawn id, such as Human997")
+    why.add_argument("--json", action="store_true", help="Print the facts as JSON.")
+    why.set_defaults(run=run_why)
+
+    hold_command = commands.add_parser(
+        "hold",
+        help="Keep an undrafted colonist inside a rectangle: make the area hold-PAWN_ID, assign it, and set the hostility response to Flee. --off undoes all three.",
+    )
+    hold_command.add_argument("pawn", help="Colonist id, such as Human997")
+    hold_command.add_argument("corners", type=int, nargs="*", help="minX minZ maxX maxZ")
+    hold_command.add_argument("--off", action="store_true", help="Unassign and delete the hold area and restore the earlier hostility response.")
+    hold_command.set_defaults(run=run_hold)
     return parser
 
 

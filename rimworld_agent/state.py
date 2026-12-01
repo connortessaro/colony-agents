@@ -1,7 +1,7 @@
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -17,9 +17,11 @@ FEEDING_NEEDED_FOOD_PERCENT = 40
 MOOD_PROBLEM_COUNT = 3
 SHOWN_THOUGHT_COUNT = 5
 FOOD_PLANTS_READ_PER_KIND = 20
+HOLD_AREA_PREFIX = "hold-"
 
 PROBLEM_RANKS: dict[str, int] = {
     "hostiles": 1,
+    "no_hold_area": 1,
     "downed": 1,
     "mental_break": 1,
     "food_runway": 2,
@@ -228,6 +230,7 @@ class Colonist:
     traits: tuple[Trait, ...] = ()
     low_capacities: tuple[Capacity, ...] = ()
     hediffs: tuple[Hediff, ...] = ()
+    drafted: bool = False
 
     @property
     def negative_thoughts(self) -> list[Thought]:
@@ -415,6 +418,7 @@ class GameSnapshot:
     wild_animals: tuple[WildAnimal, ...] = ()
     drug_items: tuple[DrugItem, ...] = ()
     base_center: tuple[int, int] | None = None
+    hold_areas: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -439,6 +443,24 @@ def make_problem(kind: str, summary: str, fix: str) -> Problem:
 
 def rw_call(tool: str, args: dict[str, Any]) -> str:
     return f"uv run rw call {tool} '{json.dumps(args)}'"
+
+
+def hold_area_label(pawn_id: str) -> str:
+    return f"{HOLD_AREA_PREFIX}{pawn_id}"
+
+
+def read_hold_areas(client: ToolCaller) -> dict[str, int]:
+    areas = client.call_tool("manage_area", {"op": "list"}).get("areas") or []
+    return {
+        area["label"]: area.get("cells") or 0
+        for area in areas
+        if area["label"].startswith(HOLD_AREA_PREFIX)
+    }
+
+
+def read_drafted_ids(client: ToolCaller) -> set[str]:
+    things = client.call_tool("list_things", {"category": "pawn", "faction": "player"}).get("things") or []
+    return {thing["id"] for thing in things if thing.get("drafted")}
 
 
 def pause_if_running(client: ToolCaller) -> dict[str, Any]:
@@ -839,6 +861,16 @@ def read_game(
         for thing in hostile_listing.get("things") or []
     )
 
+    hold_areas: frozenset[str] = frozenset()
+    if hostiles:
+        drafted_ids = read_drafted_ids(client)
+        colonists = tuple(
+            replace(colonist, drafted=colonist.id in drafted_ids) for colonist in colonists
+        )
+        hold_areas = frozenset(
+            label for label, cells in read_hold_areas(client).items() if cells > 0
+        )
+
     buildings = read_player_buildings(client)
     base_center = center_of(
         [(building["x"], building["z"]) for building in buildings]
@@ -875,6 +907,7 @@ def read_game(
         wild_animals=read_wild_animals(client.call_tool("list_wildlife", {})),
         drug_items=read_drug_items(readout, unmanaged_rows),
         base_center=base_center,
+        hold_areas=hold_areas,
     )
 
 
@@ -899,6 +932,23 @@ def find_hostile_problems(snapshot: GameSnapshot) -> list[Problem]:
             "hostiles", f"{len(snapshot.hostiles)} hostiles on the map: {labels}.", fix
         )
     ]
+
+
+def find_hold_problems(snapshot: GameSnapshot) -> list[Problem]:
+    if not snapshot.hostiles:
+        return []
+    problems: list[Problem] = []
+    for colonist in colonists_who_can_act(snapshot):
+        if colonist.drafted or hold_area_label(colonist.id) in snapshot.hold_areas:
+            continue
+        problems.append(
+            make_problem(
+                "no_hold_area",
+                f"{colonist.name} ({colonist.id}) is undrafted with no hold area while hostiles are on the map. An undrafted colonist keeps working and can walk into the fight.",
+                f"Draft them with {rw_call('draft', {'action': 'draft', 'ids': colonist.id})}. Or keep them in a room. Look at the walls with `uv run rw map {colonist.x} {colonist.z}`, then run `uv run rw hold {colonist.id} minX minZ maxX maxZ` with a rectangle inside the room. rw hold also sets their hostility response to Flee. `uv run rw why {colonist.id}` shows what drives their job.",
+            )
+        )
+    return problems
 
 
 def rw_order(pawn_id: str, target_id: str, text: str) -> str:
@@ -1331,6 +1381,7 @@ def find_alert_problems(snapshot: GameSnapshot, kinds_found: set[str]) -> list[P
 def find_problems(snapshot: GameSnapshot) -> list[Problem]:
     problems = (
         find_hostile_problems(snapshot)
+        + find_hold_problems(snapshot)
         + find_colonist_problems(snapshot)
         + find_food_problems(snapshot)
         + find_cold_room_problems(snapshot)

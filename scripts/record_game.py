@@ -28,6 +28,7 @@ READ_ONLY_TOOLS = {
     "list_wildlife",
     "list_windows",
 }
+READ_ONLY_OPERATIONS = {("manage_area", "list")}
 NEVER_SENT_REPLY = {
     "result": {
         "content": [
@@ -44,7 +45,7 @@ class RecordingTransport:
     def __call__(self, method: str, params: dict[str, Any], timeout_seconds: float) -> dict[str, Any]:
         tool = params["name"]
         args = params["arguments"]
-        if tool in READ_ONLY_TOOLS:
+        if tool in READ_ONLY_TOOLS or (tool, args.get("op")) in READ_ONLY_OPERATIONS:
             reply = post_json_rpc(method, params, timeout_seconds)
         elif tool == "set_speed":
             reply = NEVER_SENT_REPLY
