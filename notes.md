@@ -99,3 +99,4 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - Barracks has two doors: north Door38163 (121,109) FORBIDDEN for colonists and trapped (121,110),(121,108); west Door145661 (118,112) is Smith's door. Raiders ignore forbidden doors. Hostility response Ignore keeps Smith from charging out. Re-toggle with do_thing_action label Allow.
 - scripts/kite.py PAWN_TARGET X Z STEPS: approach to bow range 23, shoot at 16 to 23, run to X,Z when the raider is within 11. 'Fire at' fails with 'Out of range' beyond 23.
 - A join-the-colony dialog (Dialog_NodeTreeWithFactionInfo) appears as a wanderer; Accept is option 0. It force-pauses the game. Accepted Preston (muffalo shaman, Melee 11) on 6 Aprimay 5501.
+- Do not re-issue Fire at, Melee attack or move orders every step: each order restarts the pawn's job, so aim and swing timers reset and the pawn flips between two jobs. Check the pawn's current job first and order only when it changed.

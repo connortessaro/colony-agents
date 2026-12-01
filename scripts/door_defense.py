@@ -58,7 +58,8 @@ for step in range(int(sys.argv[1])):
         game("order_pawn", {"id": PAWN, "x": SAFE_SPOT[0], "z": SAFE_SPOT[1], "index": 0})
         action = "retreat inside"
     elif 7 < distance <= 28 and not retreating:
-        order(foe["id"], "Fire at")
+        if "attacking" not in str(me.get("job")):
+            order(foe["id"], "Fire at")
         action = "fire"
     else:
         action = "hold"

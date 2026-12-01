@@ -62,3 +62,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - "how can we improve the mcp? would it be also writing low level stuff as well?" (6 Aprimay 5501). Answered: items 4 to 8 of the plan; server-side needs a C# companion mod. Started harness-level items 4 and 6 in a worktree.
 - 6 Aprimay 5501: accepted Preston, a muffalo shaman with Melee 11, as a second colonist.
 - Ingrid (Human157724): Research 1, Art 2, fighter Melee 11, cannot Haul or Clean. Smith keeps Hunting, Cooking, Cutting, Construction.
+- "improve the code quality and design it in such a way where it is extensible and maintainable" (10 Aprimay 5501). Plan: a read-only design review now, then a refactor agent after the mcp-pr4-6 branch merges (both edit cli.py).
+- "also why do u click over and over again between two things" (10 Aprimay 5501). Cause: my fight scripts re-issued Fire at / Melee attack / go orders every 0.02 game hours, which restarts the aim and shot. Fix: order only when the pawn is not already doing it.

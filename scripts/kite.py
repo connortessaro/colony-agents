@@ -36,6 +36,7 @@ def order(target, text):
 
 game("draft", {"action": "draft", "ids": PAWN})
 mode = "run"
+last_mode = ""
 for step in range(int(sys.argv[4])):
     me = game("get_pawn", {"id": PAWN})
     foe = game("get_pawn", {"id": RAIDER})
@@ -52,11 +53,16 @@ for step in range(int(sys.argv[4])):
         mode = "shoot"
     elif mode == "shoot" and distance <= SAFE_GAP:
         mode = "run"
+    already_moving = me.get("job") == "moving."
+    already_shooting = "attacking" in str(me.get("job"))
     if mode == "run":
-        game("order_pawn", {"id": PAWN, "x": RUN_TARGET[0], "z": RUN_TARGET[1], "index": 0})
+        if not already_moving or last_mode != "run":
+            game("order_pawn", {"id": PAWN, "x": RUN_TARGET[0], "z": RUN_TARGET[1], "index": 0})
     elif mode == "approach":
-        game("order_pawn", {"id": PAWN, "x": foe["x"] - 20, "z": foe["z"], "index": 0})
-    else:
+        if not already_moving or last_mode != "approach":
+            game("order_pawn", {"id": PAWN, "x": foe["x"] - 20, "z": foe["z"], "index": 0})
+    elif not already_shooting:
         order(RAIDER, "Fire at")
+    last_mode = mode
     print(step, mode, "d", round(distance), "me", me.get("health"), "foe", foe.get("health"), flush=True)
     game("wait_for_event", {"maxGameHours": 0.02, "maxSeconds": 15, "pause": "always"})
