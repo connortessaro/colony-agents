@@ -44,3 +44,5 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - Undergrounder: "Very long outdoors" is -7. Keep cutting and hunting jobs low when mood is under 30.
 - A corpse can only be hauled if a stockpile accepts it: `set_stockpile_filter` with `allow` set to the corpse special filter. Then add a `ButcherCorpseFlesh` bill on the butcher spot and order `Prioritize butchering`.
 - Rice grows at about 55% speed here and takes about 10 days. Keep a meat or berry reserve for the gap.
+- Raw venison rotted from 81 to 0 within about a day in 30C. Butcher only what you eat soon, and keep corpses in a separate dumping stockpile (`Designator_ZoneAddStockpile_Dumping`), not the main one: "Observed rotting corpse" is -6.
+- Food policy matters: a colonist on a policy that excludes raw food will not eat stored venison. `set_food_policy` to `Raw` when there is no cook.
