@@ -33,3 +33,6 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - Crops die below 0C. On this map, food comes from hunting and traders.
 - Keep clothes on colonists in cold weather.
 - Work type names are `Firefighter` and `PlantCutting`. `manage_area` takes `op`, not `action`.
+- A new colonist starts with self-tend off. `order_pawn` on yourself says "Self-tend disabled". Turn it on with `rw call set_medical_care '{"id": "ID", "selfTend": true}'` on day 1. Untended bites bleed a lone colonist to death.
+- Armed before the first animal shows up: make a short bow at a crafting spot on day 1. A manhunting squirrel or guinea pig around day 3 can kill an unarmed colonist.
+- With Reload anytime, `load_game` an autosave when a mistake would kill the colony. Save first under a new name with `save_game`.
