@@ -54,3 +54,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - 1 Decembary: Smith downed himself: muffalo hunt then spike trap at own door. Reloaded smith-dec1, cancelled muffalo hunts, Hunting priority 4.
 - 1 Decembary: reloaded twice after muffalo hunt and own-trap wounds. Smith ran to the lab, safe at hp 95, meals 9.
 - 8 Decembary: wood 508 after designating 15 trees; food 4.6 days; hunting a deer and a gazelle (they flee, no fight back).
+- Built a prison room and prisoner bed for recruiting a downed raider.
+- 2 Aprimay 5501: Smith sprang his own door trap again (hp 52). Removed door-line traps; only (119,108) and (123,108) remain. Saved dec trip.
