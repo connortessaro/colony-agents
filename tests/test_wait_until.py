@@ -1,5 +1,4 @@
 import json
-import shlex
 import sys
 from typing import Any
 
@@ -13,6 +12,7 @@ from rimworld_agent.waits import (
     stopped_by_dialog,
     wait_until,
 )
+from tests.snapshots import commands_in
 
 TICKS_PER_HOUR = 2500
 SMITH = "Human997"
@@ -256,12 +256,6 @@ INSPECT_TAB = {
 }
 
 
-def fix_call(fix: str) -> tuple[str, dict[str, Any]]:
-    words = shlex.split(fix)
-    assert words[:4] == ["uv", "run", "rw", "call"]
-    return words[4], json.loads(words[5])
-
-
 def test_only_a_forced_pause_after_zero_ticks_counts_as_a_dialog_stop():
     assert stopped_by_dialog({"cause": "forcePaused", "ticksWaited": 0})
     assert not stopped_by_dialog({"cause": "forcePaused", "ticksWaited": 120})
@@ -278,7 +272,7 @@ def test_a_choice_dialog_is_answered_with_its_first_enabled_option(
     assert dialog is not None
     assert dialog.title == "Refugee chased"
     assert dialog.choices == ("0 Accept (disabled: no bed)", "1 Reject")
-    assert fix_call(dialog.fix) == ("window_action", {"option": "1"})
+    assert commands_in(dialog.fix) == [("window_action", {"option": "1"})]
 
 
 def test_the_top_dialog_is_the_one_window_action_answers(
@@ -289,7 +283,7 @@ def test_the_top_dialog_is_the_one_window_action_answers(
     dialog = read_pausing_dialog(client)
 
     assert dialog is not None
-    assert fix_call(dialog.fix) == ("window_action", {"button": "A"})
+    assert commands_in(dialog.fix) == [("window_action", {"button": "A"})]
 
 
 def test_rw_wait_reads_the_dialog_when_the_wait_ends_after_zero_ticks(

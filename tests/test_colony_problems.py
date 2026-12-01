@@ -1,11 +1,10 @@
-import json
-import re
 from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from rimworld_agent.client import GameClient
+from rimworld_agent.problems import find_problems
 from rimworld_agent.read_game import (
     read_colonist,
     read_corpses,
@@ -30,12 +29,9 @@ from rimworld_agent.snapshot import (
     StockItem,
     Thought,
 )
-from rimworld_agent.problems import find_problems
 from tests.replay import ReplayTransport, load_recording
-from tests.test_state import EMPTY_SNAPSHOT, make_colonist
+from tests.snapshots import EMPTY_SNAPSHOT, commands_in, kinds, make_colonist, orders_in
 
-COMMAND = re.compile(r"uv run rw call (\S+) '(\{.*?\})'")
-ORDER = re.compile(r'uv run rw order (\S+) (\S+) "([^"]+)"')
 SZILARD_LISTED = {"id": "Human45697", "name": "Szilard McDaniel", "mood": 29, "downed": True, "job": "resting."}
 GRAVE_ROW = {"id": "Grave45539", "label": "Grave", "def": "Grave", "x": 135, "z": 126}
 GRAVE_BLUEPRINT = ConstructionSite(id="Blueprint_Grave46834", builds="grave", x=137, z=126, materials=())
@@ -59,18 +55,6 @@ def replay() -> ReplayTransport:
 @pytest.fixture
 def client(replay: ReplayTransport, tool_list: list[dict[str, Any]]) -> GameClient:
     return GameClient(tool_list, replay)
-
-
-def commands_in(fix: str) -> list[tuple[str, dict[str, Any]]]:
-    return [(tool, json.loads(args)) for tool, args in COMMAND.findall(fix)]
-
-
-def orders_in(fix: str) -> list[tuple[str, str, str]]:
-    return ORDER.findall(fix)
-
-
-def kinds(problems: list[Problem]) -> list[str]:
-    return [problem.kind for problem in problems]
 
 
 def problems_of(kind: str, snapshot: GameSnapshot) -> list[Problem]:

@@ -21,8 +21,10 @@ from rimworld_agent.pawn_log import (
     pawn_log_json,
     read_pawn_log,
 )
+from rimworld_agent.problems import find_problems
+from rimworld_agent.read_game import read_game
 from rimworld_agent.saves import save_and_check
-from rimworld_agent.why import format_why, read_why, why_json
+from rimworld_agent.state_text import format_state
 from rimworld_agent.waits import (
     CONDITION_EXAMPLES,
     StopCondition,
@@ -34,142 +36,7 @@ from rimworld_agent.waits import (
     wait_game_hours,
     wait_until,
 )
-from rimworld_agent.read_game import read_game
-from rimworld_agent.problems import (
-    SHOWN_THOUGHT_COUNT,
-    describe_food_plants,
-    describe_fuel,
-    describe_thoughts,
-    find_problems,
-)
-from rimworld_agent.snapshot import WOOD, GameSnapshot, Problem, WildAnimal
-
-
-def format_traits(snapshot: GameSnapshot) -> list[str]:
-    lines = ["Traits"]
-    for colonist in snapshot.colonists:
-        traits = [
-            trait.label if trait.note is None else f"{trait.label} ({trait.note})"
-            for trait in colonist.traits
-        ]
-        lines.append(f"  {colonist.name}: {', '.join(traits) or 'none'}")
-    return lines
-
-
-def format_mood_thoughts(snapshot: GameSnapshot) -> list[str]:
-    lines = ["Mood thoughts, worst first"]
-    for colonist in snapshot.colonists:
-        worst = colonist.negative_thoughts[:SHOWN_THOUGHT_COUNT]
-        lines.append(f"  {colonist.name} (mood {colonist.mood}): {describe_thoughts(worst) or 'no bad thoughts'}")
-    return lines
-
-
-def format_wood(snapshot: GameSnapshot) -> list[str]:
-    tree_count = snapshot.trees_left()
-    trees = ", ".join(f"{tree.label} x{tree.count}" for tree in snapshot.trees)
-    lines = [
-        "Wood",
-        f"  {snapshot.stock_count(WOOD)} in stock | construction still needs {snapshot.wood_needed_for_construction()} | {tree_count} trees to cut{f' ({trees})' if trees else ''}, not counting the anima tree, which you must never cut",
-    ]
-    for building in snapshot.fuel_buildings:
-        lines.append(f"  fuel: {describe_fuel(building)}")
-    wooden_counts: dict[str, int] = {}
-    for building in snapshot.wooden_buildings:
-        wooden_counts[building.label] = wooden_counts.get(building.label, 0) + 1
-    if wooden_counts:
-        lines.append(
-            "  could deconstruct for wood: "
-            + ", ".join(label if count == 1 else f"{label} x{count}" for label, count in wooden_counts.items())
-        )
-    return lines
-
-
-def format_food_sources(snapshot: GameSnapshot) -> list[str]:
-    if not snapshot.food_is_low():
-        return []
-    edible = [item for item in snapshot.stock if snapshot.is_food(item.def_name)]
-    lines = ["Food sources"]
-    lines.append(
-        "  stock: " + (", ".join(f"{item.label} {item.count}" for item in edible) or "nothing edible")
-    )
-    animals_by_kind: dict[str, list[WildAnimal]] = {}
-    for animal in snapshot.animals_nearest_first():
-        animals_by_kind.setdefault(animal.kind, []).append(animal)
-    for kind, animals in animals_by_kind.items():
-        nearest = animals[0]
-        details = [
-            f"nearest {nearest.id} {snapshot.distance_from_base(nearest.x, nearest.z)} cells from the base",
-            f"{sum(animal.marked_for_hunt for animal in animals)} marked for hunting",
-        ]
-        if nearest.revenge_percent:
-            details.append(f"{nearest.revenge_percent}% chance it fights back")
-        manhunters = sum(animal.manhunter for animal in animals)
-        if manhunters:
-            details.append(f"{manhunters} MANHUNTER, do not hunt")
-        lines.append(f"  animals: {kind} x{len(animals)} | {' | '.join(details)}")
-    if not animals_by_kind:
-        lines.append("  animals: none on the map")
-    for line in describe_food_plants(snapshot):
-        lines.append(f"  plants: {line}")
-    return lines
-
-
-def format_state(snapshot: GameSnapshot, problems: list[Problem]) -> str:
-    clock = "PAUSED" if snapshot.paused else "RUNNING"
-    lines = [
-        f"{clock} | {snapshot.date}, {snapshot.hour}h | outdoors {snapshot.outdoor_temperature:.0f}C"
-    ]
-    if snapshot.dialog_open:
-        lines.append(
-            "A dialog is open in the game. Check it with: uv run rw call list_windows '{}'"
-        )
-
-    lines.append("")
-    lines.append("Colonists")
-    for colonist in snapshot.colonists:
-        food = "?" if colonist.food_percent is None else f"{colonist.food_percent}%"
-        parts = [
-            f"  {colonist.name} ({colonist.id})",
-            f"mood {colonist.mood}",
-            f"food {food}",
-            f"weapon {colonist.weapon or 'none'}",
-            f"job {colonist.job or 'none'}",
-        ]
-        if colonist.mental_state:
-            parts.append(f"MENTAL BREAK {colonist.mental_state}")
-        if colonist.downed:
-            parts.append("DOWNED")
-        lines.append(" | ".join(parts))
-
-    lines.append("")
-    lines.append("Rooms")
-    for room in snapshot.rooms:
-        lines.append(
-            f"  {room.role} (room {room.id}, {room.cell_count} cells, cell {room.x},{room.z}) | {room.temperature:.0f}C"
-        )
-    if not snapshot.rooms:
-        lines.append("  no rooms")
-
-    for section in (
-        format_traits(snapshot),
-        format_mood_thoughts(snapshot),
-        format_wood(snapshot),
-        format_food_sources(snapshot),
-    ):
-        if section:
-            lines.append("")
-            lines.extend(section)
-
-    lines.append("")
-    lines.append("Problems, highest rank first. Fix them top to bottom.")
-    for number, problem in enumerate(problems, start=1):
-        lines.append(
-            f"{number}. [rank {problem.rank} {problem.kind}] {problem.summary}"
-        )
-        lines.append(f"   fix: {problem.fix}")
-    if not problems:
-        lines.append("  none")
-    return "\n".join(lines)
+from rimworld_agent.why import format_why, read_why, why_json
 
 
 def format_tool_arguments(tool: dict[str, Any]) -> str:

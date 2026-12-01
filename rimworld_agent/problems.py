@@ -11,17 +11,19 @@ from rimworld_agent.snapshot import (
     Colonist,
     DrugItem,
     ForbiddenItem,
-    FuelBuilding,
     GameSnapshot,
     Grave,
     Problem,
-    Thought,
+)
+from rimworld_agent.state_text import (
+    describe_food_plants,
+    describe_fuel,
+    describe_thoughts,
 )
 
 BREAK_RISK_MOOD = 20
 FEEDING_NEEDED_FOOD_PERCENT = 40
 MOOD_PROBLEM_COUNT = 3
-SHOWN_THOUGHT_COUNT = 5
 
 PROBLEM_RANKS: dict[str, int] = {
     "hostiles": 1,
@@ -166,10 +168,6 @@ def find_hold_problems(snapshot: GameSnapshot) -> list[Problem]:
             )
         )
     return problems
-
-
-def describe_thoughts(thoughts: list[Thought]) -> str:
-    return ", ".join(f"{thought.mood_offset} {thought.label}" for thought in thoughts)
 
 
 def downed_reason(colonist: Colonist) -> str:
@@ -330,27 +328,6 @@ def find_unburied_problems(snapshot: GameSnapshot) -> list[Problem]:
     return problems
 
 
-def plural(label: str) -> str:
-    return label + ("es" if label.endswith(("sh", "ch", "s")) else "s")
-
-
-def describe_food_plants(snapshot: GameSnapshot) -> list[str]:
-    lines: list[str] = []
-    labels = sorted({plant.label for plant in snapshot.food_plants})
-    for label in labels:
-        plants = [plant for plant in snapshot.food_plants if plant.label == label]
-        ready = [plant for plant in plants if plant.ready]
-        dormant = [plant for plant in plants if plant.dormant]
-        name = plural(label.lower())
-        line = f"{len(plants)} {name}: {len(ready)} ready to harvest, {len(dormant)} dormant"
-        if dormant and len(dormant) == len(plants):
-            reasons = sorted({plant.not_growing_reason for plant in dormant if plant.not_growing_reason})
-            because = f" ({', '.join(reasons)})" if reasons else ""
-            line += f". The {name} are dormant{because}: they give no food until they grow again"
-        lines.append(line)
-    return lines
-
-
 def find_food_problems(snapshot: GameSnapshot) -> list[Problem]:
     if not snapshot.food_is_low():
         return []
@@ -431,13 +408,6 @@ def find_fuel_problems(snapshot: GameSnapshot) -> list[Problem]:
             )
         )
     return problems
-
-
-def describe_fuel(building: FuelBuilding) -> str:
-    if building.fuel is None or building.capacity is None:
-        return f"{building.label} at ({building.x}, {building.z})"
-    time_left = f", {building.time_left}" if building.time_left else ""
-    return f"{building.label} at ({building.x}, {building.z}) {building.fuel:g}/{building.capacity:g}{time_left}"
 
 
 def spare_wooden_buildings(snapshot: GameSnapshot) -> list[Building]:
