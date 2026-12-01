@@ -4,3 +4,4 @@ __pycache__/
 *.png
 .pytest_cache/
 STOP
+reference/RimMolt/
