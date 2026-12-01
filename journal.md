@@ -20,3 +20,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Journal everything Connor asks for. Done: this file.
 - Right-click and self-tend yourself. Done twice. Reloaded `smith-armed-day3` after Smith bled out; second run he tended at once and lost no blood.
 - Journal every instruction. Done: each instruction above is logged here as it arrives.
+- Why not melee back? A bow cannot shoot at point blank, so he bashes. Done: ambush with bow first, then a club (`notes.md`).
