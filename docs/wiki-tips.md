@@ -2,8 +2,6 @@
 
 Source for every fact: the official RimWorld wiki, https://rimworldwiki.com, read on 2026-11-30. Wiki pages track the current game (1.5/1.6). Where a page says it was last checked on an older version, the line says so. Values marked "calculated" are my arithmetic on wiki numbers, not wiki text.
 
-Written for: tundra map, 2 colonists, Blood and Dust difficulty, fall, about -20 C.
-
 ## Quick numbers
 
 | Fact | Value | Link |
