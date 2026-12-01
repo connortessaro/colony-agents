@@ -46,6 +46,7 @@ To end play, create the file STOP in this folder. When the user asks you in chat
 | `uv run rw tools TOOL` | Shows the arguments of one tool. |
 | `uv run rw tools --refresh` | Fetches the tool list from the game server again. Run it after the mod updates. |
 | `uv run rw wait HOURS` | Lets game time run for up to `HOURS` game hours or 90 seconds, pauses, then prints the state. |
+| `uv run rw wait HOURS --until CONDITION` | Lets game time run in short steps and stops as soon as the condition holds. `hostile-within:N` stops when a hostile is N cells or fewer from a colonist. `hurt` stops when a colonist loses health. `bleeding-under:H` stops when a colonist would die from bleeding in under H hours. It also stops on any game event, after `HOURS` or after 90 seconds. |
 | `uv run rw save NAME` | Saves the game under a new name, then checks that the save file is from this minute. Exits 1 when the name exists or the file is old. |
 | `uv run rw map X Z [RADIUS]` | Prints a text map around a cell with walls, doors, buildings and pawns, and says which side of each door is inside. Add `--json` for JSON. |
 | `uv run rw fight PAWN_ID OTHER_ID` | Prints two pawns' health, move speed, bleeding, time to death from bleeding, weapon and combat stats side by side, the last three combat lines of each, and where each number comes from. Add `--json` for JSON. Quote these numbers before a claim about speed, health or a fight. |

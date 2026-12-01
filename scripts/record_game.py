@@ -26,6 +26,7 @@ READ_ONLY_TOOLS = {
     "list_power_grids",
     "get_alerts",
     "list_wildlife",
+    "list_windows",
 }
 NEVER_SENT_REPLY = {
     "result": {

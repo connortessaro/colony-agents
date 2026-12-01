@@ -466,12 +466,14 @@ def is_stale_wait_error(text: str) -> bool:
     return "wait is already in progress" in text.lower()
 
 
-def wait_game_hours(client: ToolCaller, hours: float) -> Any:
+def wait_game_hours(
+    client: ToolCaller, hours: float, max_seconds: int = LONGEST_WAIT_SECONDS
+) -> Any:
     try:
         result = client.call_tool(
             "wait_for_event",
-            {"maxGameHours": hours, "maxSeconds": LONGEST_WAIT_SECONDS, "pause": "always"},
-            timeout_seconds=LONGEST_WAIT_SECONDS + 15,
+            {"maxGameHours": hours, "maxSeconds": max_seconds, "pause": "always"},
+            timeout_seconds=max_seconds + 15,
         )
     except GameServerError as error:
         if is_stale_wait_error(str(error)):
