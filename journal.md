@@ -71,3 +71,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - "i think we should build our own mcp and mod to connect an ai agent to play rimworld." (13 Aprimay 5501). Starting a design spec first (docs/own-mcp-design.md); no build until Connor reviews it.
 - "lets stop playing the game. save and quit to main menu" (14 Aprimay 5501). Created STOP, saving and quitting to the main menu.
 - "lets focus on improving and building our own mcp. i think the issue that i have noticed is that u have difficulty seeing the current game state" (14 Aprimay 5501). Added section D to docs/issues.md; the design spec leads with a one-call snapshot with a picture.
+- Connor quit the game (14 Aprimay 5501). Game server is down; the three background agents make no game calls, so they are not affected.
+- Merged RimMoltGuard mod source into main. Not installed; waits for Connor go-ahead.
