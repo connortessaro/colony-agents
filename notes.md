@@ -66,3 +66,4 @@ Run this in order on day 1 to 3. Each item came from a loss.
 8. After a fight: tend wounds first if food is above 20, then eat.
 - A slaver caravan sells colonists for about 1800 to 1950 silver. Save silver and sellable goods for it: it is the fastest second colonist.
 - `list_trade` can return a stale deal from an earlier game before the trade window opens. Check `list_windows` for `Dialog_Trade` first.
+- Research only happens at priority 1 for a lone colonist; at 2 other work always wins. Smith (Intellectual 9) makes about 17% of Smithing (700) per day.
