@@ -32,9 +32,19 @@ def order(target, text):
 
 
 def hostiles():
-    return game(
-        "list_things", {"category": "pawn", "faction": "hostile", "summary": False}
-    ).get("things", [])
+    things = game("list_things", {"category": "pawn", "faction": "hostile", "summary": False}).get("things", [])
+    return [thing for thing in things if str(thing.get("id", "")).startswith("Human")]
+
+
+def finish():
+    game("draft", {"action": "undraft", "ids": PAWN})
+    needs = {n["label"]: n["percent"] for n in game("get_pawn", {"id": PAWN, "tab": "needs"}).get("needs", [])}
+    if needs.get("Food", 100) < 20:
+        rice = game("list_things", {"category": "item", "defName": "RawRice", "summary": False}).get("things", [])
+        if rice:
+            print(order(rice[0]["id"], "Consume"))
+    else:
+        print(order(PAWN, "Prioritize tending"))
 
 
 def run(max_steps):
@@ -49,14 +59,7 @@ def run(max_steps):
         if not foes:
             if swapped:
                 print("fight over, hp", me.get("health"))
-                game("draft", {"action": "undraft", "ids": PAWN})
-                needs = {n["label"]: n["percent"] for n in game("get_pawn", {"id": PAWN, "tab": "needs"}).get("needs", [])}
-                if needs.get("Food", 100) < 20:
-                    rice = game("list_things", {"category": "item", "defName": "RawRice", "summary": False}).get("things", [])
-                    if rice:
-                        print(order(rice[0]["id"], "Consume"))
-                else:
-                    print(order(PAWN, "Prioritize tending"))
+                finish()
                 return
             continue
         foe = min(foes, key=lambda f: math.dist((f["x"], f["z"]), (me["x"], me["z"])))
@@ -97,3 +100,4 @@ def run(max_steps):
 
 
 run(int(sys.argv[1]))
+finish()
