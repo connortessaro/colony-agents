@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from rimworld_agent.client import CACHE_DIR, DEFAULT_TIMEOUT_SECONDS
+from rimworld_agent.client import CACHE_DIR, DEFAULT_TIMEOUT_SECONDS, GameServerError
 
 NUTRITION_CACHE = CACHE_DIR / "nutrition.json"
 NUTRITION_PER_COLONIST_PER_DAY = 1.6
 SAFE_FOOD_DAYS = 5
 BREAK_RISK_MOOD = 20
-LONGEST_WAIT_SECONDS = 600
+LONGEST_WAIT_SECONDS = 90
+OLDEST_WAIT_CAP_SECONDS = 600
 
 PROBLEM_RANKS: dict[str, int] = {
     "hostiles": 1,
@@ -187,12 +188,40 @@ def pause_if_running(client: ToolCaller) -> dict[str, Any]:
     return status
 
 
+class WaitAlreadyRunning(GameServerError):
+    def __init__(self) -> None:
+        super().__init__(
+            "The game is still running an earlier wait, so it refused this one. "
+            "This happens when a `rw wait` is stopped before it ends, for example by a command timeout: "
+            "the game keeps the old wait open and refuses every new one until it ends. "
+            "Nothing ran and no game time passed. There are two ways out. "
+            "1) Let game time run until the old wait reaches its game-hour limit: someone unpauses the game, or you run `uv run rw call set_speed '{\"action\": \"normal\"}'` and then `uv run rw state` to pause again. "
+            f"2) Wait in real time for its time limit, which ends it at most {OLDEST_WAIT_CAP_SECONDS} seconds after it started. "
+            "Then run `uv run rw wait` again. Never stop a running `rw wait`."
+        )
+
+
+def is_stale_wait_error(text: str) -> bool:
+    return "wait is already in progress" in text.lower()
+
+
 def wait_game_hours(client: ToolCaller, hours: float) -> Any:
-    return client.call_tool(
-        "wait_for_event",
-        {"maxGameHours": hours, "maxSeconds": LONGEST_WAIT_SECONDS, "pause": "always"},
-        timeout_seconds=LONGEST_WAIT_SECONDS + 30,
-    )
+    try:
+        result = client.call_tool(
+            "wait_for_event",
+            {"maxGameHours": hours, "maxSeconds": LONGEST_WAIT_SECONDS, "pause": "always"},
+            timeout_seconds=LONGEST_WAIT_SECONDS + 15,
+        )
+    except GameServerError as error:
+        if is_stale_wait_error(str(error)):
+            raise WaitAlreadyRunning() from error
+        raise
+    if isinstance(result, dict) and result.get("ok") is False:
+        error_text = str(result.get("error") or "")
+        if is_stale_wait_error(error_text):
+            raise WaitAlreadyRunning()
+        raise GameServerError(f"`wait_for_event` failed: {error_text}")
+    return result
 
 
 def nutrition_from_info_card(info_card: Any) -> float:

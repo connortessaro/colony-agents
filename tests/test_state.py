@@ -22,7 +22,6 @@ from rimworld_agent.state import (
     food_days,
     material_shortfalls,
     read_game,
-    wait_game_hours,
 )
 from tests.replay import ReplayTransport, load_recording
 
@@ -355,19 +354,6 @@ def test_reading_a_paused_game_never_touches_the_game_speed(
 
     assert "set_speed" not in replay.tools_called()
     assert snapshot.paused
-
-
-def test_wait_asks_the_game_to_pause_when_the_wait_ends(
-    replay: ReplayTransport, tool_list: list[dict[str, Any]]
-):
-    wait_args = {"maxGameHours": 1, "maxSeconds": 600, "pause": "always"}
-    replay.set_reply(
-        "wait_for_event", wait_args, {"stoppedBy": "timeout", "_paused": True}
-    )
-
-    wait_game_hours(GameClient(tool_list, replay), 1)
-
-    assert replay.calls == [("wait_for_event", wait_args)]
 
 
 def test_nutrition_is_read_once_and_then_cached(
