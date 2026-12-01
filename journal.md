@@ -48,3 +48,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Built table (119,111) and chair (120,111) in the barracks; wood chopped from nearby trees via Designator_PlantsHarvestWood.
 - Placed 3 steel spike traps at (119,108), (123,108), (121,106) beside the door traps for the next raid.
 - 10 Septober: dismissed a Research finished dialog that froze time for ~30 loops. Built steel dining chair. Hand tailoring bench in progress at (142,114). Research now Pemmican.
+- 13 Septober: designated 12 trees near base for wood (261 logs). Campfire refuelled.
