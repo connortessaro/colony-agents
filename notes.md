@@ -50,3 +50,4 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - Raid ambush that works about 1 time in 3 with a naked lone colonist: `python3 scripts/ambush.py 300` after drafting him beside the club. It steps 0.015 game hours near contact, because 0.1 hours lets a pirate cross the whole bow range. Save before the raid and reload on a loss.
 - Eat before the raid and again right after the fight, before `Prioritize tending`. Tending blocked eating and Smith went down at food 0.
 - The research bench costs 25 steel plus 75 wood. Mine steel first (`Designator_Mine` on `MineableSteel`).
+- The campfire cooks simple meals: `add_bill` with recipe `CookMealSimpleBulk` on the campfire id. Cooked meals remove the -7 "Ate raw food" thought. Set the food policy to `Simple` once meals exist.
