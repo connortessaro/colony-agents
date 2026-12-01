@@ -89,3 +89,5 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - Campfire119696 can cook CookMealSimple (bill targetCount 10). Raw food costs -7 mood; cooked meals avoid it. Set Cooking priority 1.
 - A 'Research finished' Dialog_NodeTree force-pauses the game: time stood still for about 30 loops while I thought it ran. Check 'A dialog is open' at the top of rw state, and make rw wait refuse to print a new hour when the clock did not move.
 - HandTailoringBench122821 at (142,114) makes Parka and Pants (bills added 11 Septober). Needs leather or cloth.
+- A campfire built inside the barracks at (123,113) heated it from -8C to 28C. Keep it fuelled (wood). It is the only warm bed room.
+- Hunting a muffalo (10 percent fight back) still attacked Smith: Smith 100 to 42 hp. `rw fight` showed Smith faster by 0.42 cells/s and the muffalo bleeding 5.6 per day, so running home made it collapse from blood loss. Bleeding raiders and animals can be outrun, not outfought. Bring the club: `list_things MeleeWeapon_Club` before a hunt.
