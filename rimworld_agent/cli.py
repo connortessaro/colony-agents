@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from typing import Any
 
+from rimworld_agent.area_map import area_map_json, format_area_map, read_area_map
 from rimworld_agent.client import (
     GameClient,
     GameRefused,
@@ -233,6 +234,15 @@ def run_order(arguments: argparse.Namespace) -> None:
     print(json.dumps(result, indent=1))
 
 
+def run_map(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    area_map = read_area_map(client, arguments.x, arguments.z, arguments.radius)
+    if arguments.json:
+        print(json.dumps(area_map_json(area_map), indent=1))
+    else:
+        print(format_area_map(area_map))
+
+
 def run_save(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = save_and_check(client, arguments.name, datetime.now())
@@ -304,6 +314,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     save.add_argument("name", help="Save file name, such as pre-raid-day44")
     save.set_defaults(run=run_save)
+
+    area_map = commands.add_parser(
+        "map",
+        help="Print a text map around a cell with walls, doors, buildings and pawns, and say which side of each door is inside.",
+    )
+    area_map.add_argument("x", type=int, help="Center cell x")
+    area_map.add_argument("z", type=int, help="Center cell z")
+    area_map.add_argument("radius", type=int, nargs="?", default=6, help="Cells from the center to each edge, default 6")
+    area_map.add_argument("--json", action="store_true", help="Print the map as JSON.")
+    area_map.set_defaults(run=run_map)
     return parser
 
 

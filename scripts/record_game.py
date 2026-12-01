@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from rimworld_agent.area_map import COLONIST_MARK, read_area_map
 from rimworld_agent.client import GameClient, load_tool_list, post_json_rpc
 from rimworld_agent.state import read_game
 
@@ -18,6 +19,8 @@ READ_ONLY_TOOLS = {
     "inspect_thing",
     "list_unmanaged_items",
     "get_info_card",
+    "get_area",
+    "get_room",
     "list_power_grids",
     "get_alerts",
     "list_wildlife",
@@ -48,11 +51,27 @@ class RecordingTransport:
         return reply
 
 
-def main() -> None:
-    output = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("tests/fixtures/game_recording.json")
-    transport = RecordingTransport()
+def record_state(client: GameClient) -> None:
     with tempfile.TemporaryDirectory() as empty_cache:
-        read_game(GameClient(load_tool_list(), transport), nutrition_cache=Path(empty_cache) / "nutrition.json")
+        read_game(client, nutrition_cache=Path(empty_cache) / "nutrition.json")
+
+
+def record_map(client: GameClient, x: int, z: int, radius: int) -> None:
+    area_map = read_area_map(client, x, z, radius)
+    for pawn in area_map.pawns:
+        if pawn.mark == COLONIST_MARK:
+            client.call_tool("get_pawn", {"id": pawn.id})
+
+
+def main() -> None:
+    transport = RecordingTransport()
+    client = GameClient(load_tool_list(), transport)
+    if sys.argv[1:2] == ["map"]:
+        x, z, radius, output = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), Path(sys.argv[5])
+        record_map(client, x, z, radius)
+    else:
+        output = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("tests/fixtures/game_recording.json")
+        record_state(client)
     output.write_text(json.dumps(transport.recording, indent=1) + "\n")
     print(f"Recorded {len(transport.recording)} calls to {output}")
 

@@ -47,3 +47,4 @@ To end play, the user runs `touch STOP` in this folder. Run every command from t
 | `uv run rw tools --refresh` | Fetches the tool list from the game server again. Run it after the mod updates. |
 | `uv run rw wait HOURS` | Lets game time run for up to `HOURS` game hours or 90 seconds, pauses, then prints the state. |
 | `uv run rw save NAME` | Saves the game under a new name, then checks that the save file is from this minute. Exits 1 when the name exists or the file is old. |
+| `uv run rw map X Z [RADIUS]` | Prints a text map around a cell with walls, doors, buildings and pawns, and says which side of each door is inside. Add `--json` for JSON. |
