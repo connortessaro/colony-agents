@@ -70,3 +70,5 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - Unroofed stockpiles ruin food: 255 rice "deteriorated away in storage". Keep food in a roofed room. There's a food-only stockpile inside the laboratory at 139-143 by 113-114, priority Important.
 - A higher-priority indoor stockpile is not enough: haulers still drop food in the outdoor pile. Disallow `Foods` on the outdoor stockpile (zone 0).
 - "Research finished" and other letters open a `Dialog_NodeTree` that force-pauses the game, and `rw wait` returns `forcePaused` with 0 ticks. Dismiss it with `window_action {"option": "0"}`.
+- By day 44 raids beat a lone colonist with a bow and club every time. A lone-colonist start needs a second colonist, armour or turrets before about day 40.
+- `watch_and_fight` saved `pre-raid-auto` once and later saves silently failed, so a retry loaded an 11-day-old save. Check `load_game {}` timestamps before retrying.
