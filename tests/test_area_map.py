@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from rimworld_agent import cli
-from rimworld_agent.area_map import read_area_map
+from rimworld_agent.area_map import compass_direction, read_area_map
 from rimworld_agent.client import GameClient
 from tests.replay import ReplayTransport, load_recording
 
@@ -144,3 +144,7 @@ def test_a_dead_pawn_is_neither_drawn_nor_listed(replay: ReplayTransport, client
 
     assert area_map.mark_at(125, 108) == "."
     assert "Human105790" not in [pawn.id for pawn in area_map.pawns]
+
+
+def test_a_cell_east_and_south_of_another_is_south_east():
+    assert compass_direction((0, 0), (3, -2)) == "south-east"

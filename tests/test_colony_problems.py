@@ -13,6 +13,7 @@ from rimworld_agent.state import (
     GameSnapshot,
     MaterialNeed,
     PlantCount,
+    PowerProducer,
     Problem,
     StockItem,
     Thought,
@@ -23,6 +24,7 @@ from rimworld_agent.state import (
     read_food_plant,
     read_fuel_buildings,
     read_graves,
+    read_material_needs,
     read_stock,
     read_traits,
     read_wild_animals,
@@ -298,3 +300,29 @@ def test_cold_and_heat_thoughts_get_different_fixes():
 
     assert set(fixes) == {"Slept in the cold", "Slept in the heat"}
     assert fixes["Slept in the cold"] != fixes["Slept in the heat"]
+
+
+def test_contained_resources_in_an_inspect_string_become_material_needs():
+    inspection = {"inspectString": "Campfire (blueprint)\nContained resources:\nWood: 5 / 20\nWork left: 40"}
+
+    needs = read_material_needs(inspection, {"wood": "WoodLog"})
+
+    assert needs == (MaterialNeed(label="Wood", def_name="WoodLog", delivered=5, needed=20),)
+
+
+def test_a_wood_fired_generator_that_is_off_with_wood_in_stock_gets_a_refuel_fix_that_lists_the_orders():
+    generator = PowerProducer(
+        def_name="WoodFiredGenerator", label="wood-fired generator", count=1, producing_count=0, x=134, z=133
+    )
+    snapshot = replace(
+        EMPTY_SNAPSHOT,
+        colonists=(make_colonist("Human300"),),
+        stock=(SIMPLE_MEALS, StockItem(def_name="WoodLog", label="wood", count=30)),
+        nutrition_by_def={"MealSimple": 0.9},
+        power_producers=(generator,),
+    )
+
+    no_fuel = problems_of("no_fuel", snapshot)
+
+    assert len(no_fuel) == 1
+    assert commands_in(no_fuel[0].fix) == [("order_pawn", {"id": "Human300", "x": 134, "z": 133})]
