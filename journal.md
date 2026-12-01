@@ -60,3 +60,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - "what is this stop hook its supser annoying" (1 Aprimay 5501). Explained scripts/keep_playing.py; offered touch STOP, remove hook, or a quieter version.
 - "im never gonna try to stop it. the way i would would me asking u to end ur autonomous game playing lol" (3 Aprimay 5501). Rule: when Connor asks in chat to stop, run touch STOP myself.
 - "how can we improve the mcp? would it be also writing low level stuff as well?" (6 Aprimay 5501). Answered: items 4 to 8 of the plan; server-side needs a C# companion mod. Started harness-level items 4 and 6 in a worktree.
+- 6 Aprimay 5501: accepted Preston, a muffalo shaman with Melee 11, as a second colonist.
+- Ingrid (Human157724): Research 1, Art 2, fighter Melee 11, cannot Haul or Clean. Smith keeps Hunting, Cooking, Cutting, Construction.
