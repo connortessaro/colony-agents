@@ -1,5 +1,17 @@
 {
   "permissions": {
-    "allow": ["Bash(uv run rw:*)"]
+    "allow": ["Bash(uv run rw:*)", "Bash(uv run rw *)"]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"${CLAUDE_PROJECT_DIR}\" python \"${CLAUDE_PROJECT_DIR}/scripts/keep_playing.py\""
+          }
+        ]
+      }
+    ]
   }
 }
