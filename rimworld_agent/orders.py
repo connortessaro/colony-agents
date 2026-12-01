@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from rimworld_agent.client import GameRefused, GameServerError, NothingSent, ToolCaller
+from rimworld_agent.client import GameServerError, NothingSent, ToolCaller
 
 
 @dataclass(frozen=True)
@@ -94,9 +94,4 @@ def order_by_text(
     }
     if queue:
         order_args["queue"] = True
-    try:
-        return client.call_tool("order_pawn", order_args)
-    except GameRefused as refused:
-        raise GameServerError(
-            f'`order_pawn` did not run "{chosen.label}": {refused.reply.get("error")}'
-        ) from refused
+    return client.call_tool("order_pawn", order_args)

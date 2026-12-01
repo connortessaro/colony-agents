@@ -1,8 +1,9 @@
 
 import pytest
 
-from rimworld_agent.client import GameClient, GameRefused, GameServerError
+from rimworld_agent.client import GameClient, GameRefused
 from rimworld_agent.orders import OrderNotChosen, order_by_text
+from tests.conftest import RunRw
 from tests.replay import ReplayTransport, load_recording
 
 LIST_ARGS = {"id": "Human300", "targetId": "Human45697"}
@@ -109,17 +110,28 @@ def test_a_disabled_match_is_refused_and_runs_nothing(
     assert replay.calls == [("order_pawn", LIST_ARGS)]
 
 
-def test_an_order_the_game_refuses_raises_an_error_naming_the_order(
+def test_an_order_the_game_refuses_raises_game_refused_with_the_reply(
     replay: ReplayTransport, client: GameClient
 ):
     run_args = {**LIST_ARGS, "command": "Strip Szilard"}
-    replay.set_reply("order_pawn", run_args, {"ok": False, "error": "Szilard is not reachable"})
+    unreachable = {"ok": False, "error": "Szilard is not reachable"}
+    replay.set_reply("order_pawn", run_args, unreachable)
 
-    with pytest.raises(GameServerError) as refusal:
+    with pytest.raises(GameRefused) as refusal:
         order_by_text(client, "Human300", "Human45697", "strip")
 
-    assert isinstance(refusal.value.__cause__, GameRefused)
+    assert refusal.value.reply == unreachable
     assert replay.calls == [("order_pawn", LIST_ARGS), ("order_pawn", run_args)]
+
+
+def test_rw_order_refused_by_the_game_exits_1(replay: ReplayTransport, run_rw: RunRw):
+    run_args = {**LIST_ARGS, "command": "Strip Szilard"}
+    replay.set_reply("order_pawn", run_args, {"ok": False, "error": "Szilard is not reachable"})
+
+    result = run_rw(["order", "Human300", "Human45697", "strip"], replay)
+
+    assert result.exit_code == 1
+    assert result.out == ""
 
 
 def test_a_refused_order_listing_raises_game_refused(replay: ReplayTransport, client: GameClient):
