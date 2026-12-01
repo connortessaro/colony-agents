@@ -9,6 +9,7 @@ from rimworld_agent.client import (
     RefusedCall,
     load_tool_list,
 )
+from rimworld_agent.orders import OrderNotChosen, order_by_text
 from rimworld_agent.state import (
     GameSnapshot,
     Problem,
@@ -124,6 +125,14 @@ def run_tools(arguments: argparse.Namespace) -> None:
     print(format_tool_arguments(matching[0]))
 
 
+def run_order(arguments: argparse.Namespace) -> None:
+    client = GameClient(load_tool_list())
+    result = order_by_text(
+        client, arguments.pawn, arguments.target, arguments.text, arguments.queue
+    )
+    print(json.dumps(result, indent=1))
+
+
 def run_wait(arguments: argparse.Namespace) -> None:
     client = GameClient(load_tool_list())
     result = wait_game_hours(client, arguments.hours)
@@ -162,6 +171,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     tools.set_defaults(run=run_tools)
 
+    order = commands.add_parser(
+        "order",
+        help="Give a pawn the right-click order whose label contains TEXT.",
+    )
+    order.add_argument("pawn", help="Pawn id, such as Human300")
+    order.add_argument("target", help="Target thing id, such as Human45697")
+    order.add_argument("text", help="Part of the option label, such as feed or rescue")
+    order.add_argument(
+        "--queue",
+        action="store_true",
+        help="Do it after the current job instead of now.",
+    )
+    order.set_defaults(run=run_order)
+
     wait = commands.add_parser(
         "wait",
         help="Let game time run, pause again when it ends, then print the state.",
@@ -186,6 +209,9 @@ def main() -> None:
             f"See the arguments with: uv run rw tools {refused.tool_name}",
             file=sys.stderr,
         )
+        sys.exit(2)
+    except OrderNotChosen as not_chosen:
+        print(not_chosen, file=sys.stderr)
         sys.exit(2)
     except GameServerError as error:
         print(error, file=sys.stderr)
