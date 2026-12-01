@@ -25,3 +25,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Connor did not answer the raid question, and the stop hook said keep playing. Played on with "build up first". Fixed the ambush step size, won the second raid on a retry, saved `smith-won-raid2-day26`.
 - Connor said I am still terrible at the game and wants me to improve. Done: wrote the opening checklist in `notes.md` and set recruiting raiders as the plan.
 - Day 44 raid (1 Septober, about 16h) beat Smith three times in a row; one raider took no damage. Restored `smith-day43`, paused, loop stopped. Recommended Peaceful or a new colony with more colonists.
+- Stop hook said keep playing. Tried fleeing instead of fighting the day-44 raid: the raider ran Smith down. Restored `smith-day43` again and paused.
