@@ -1,6 +1,6 @@
 import json
 import re
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -95,17 +95,54 @@ TRAIT_NOTES: dict[str, str] = {
 }
 
 
+@dataclass(frozen=True)
+class GameStatus:
+    paused: bool
+    dialog_open: bool
+    colony_name: str
+
+
+@dataclass(frozen=True)
+class LooseItem:
+    id: str
+    label: str
+    def_name: str
+    count: int
+    x: int
+    z: int
+    forbidden: bool
+
+
+def read_loose_items(reply: dict[str, Any]) -> tuple[LooseItem, ...]:
+    return tuple(
+        LooseItem(
+            id=row["id"],
+            label=row["label"],
+            def_name=row["def"],
+            count=row.get("count") or 1,
+            x=row["x"],
+            z=row["z"],
+            forbidden=bool(row.get("forbidden")),
+        )
+        for row in reply.get("items") or []
+    )
+
+
 def read_drafted_ids(client: ToolCaller) -> set[str]:
     things = client.call_tool("list_things", {"category": "pawn", "faction": "player"}).get("things") or []
     return {thing["id"] for thing in things if thing.get("drafted")}
 
 
-def pause_if_running(client: ToolCaller) -> dict[str, Any]:
+def pause_if_running(client: ToolCaller) -> GameStatus:
     status = client.call_tool("get_status", {})
-    if not status.get("paused"):
+    paused = bool(status.get("paused"))
+    if not paused:
         client.call_tool("set_speed", {"action": "pause"})
-        status = {**status, "paused": True}
-    return status
+    return GameStatus(
+        paused=True,
+        dialog_open=bool(status.get("_dialogOpen")),
+        colony_name=status.get("colonyName") or "",
+    )
 
 
 def nutrition_from_info_card(info_card: Any) -> float:
@@ -246,16 +283,16 @@ def read_construction_sites(client: ToolCaller, stock: tuple[StockItem, ...]) ->
     )
 
 
-def read_stock(readout: dict[str, Any], loose_rows: list[dict[str, Any]]) -> tuple[StockItem, ...]:
+def read_stock(readout: dict[str, Any], loose_items: tuple[LooseItem, ...]) -> tuple[StockItem, ...]:
     count_by_def: dict[str, int] = {}
     label_by_def: dict[str, str] = {}
     for category in readout.get("categories") or []:
         for item in category.get("items") or []:
             count_by_def[item["defName"]] = count_by_def.get(item["defName"], 0) + item["count"]
             label_by_def[item["defName"]] = item["label"]
-    for row in loose_rows:
-        count_by_def[row["def"]] = count_by_def.get(row["def"], 0) + (row.get("count") or 1)
-        label_by_def.setdefault(row["def"], STACK_COUNT_SUFFIX.sub("", row["label"]).lower())
+    for item in loose_items:
+        count_by_def[item.def_name] = count_by_def.get(item.def_name, 0) + item.count
+        label_by_def.setdefault(item.def_name, STACK_COUNT_SUFFIX.sub("", item.label).lower())
     return tuple(
         StockItem(def_name=def_name, label=label_by_def[def_name], count=count)
         for def_name, count in count_by_def.items()
@@ -263,7 +300,7 @@ def read_stock(readout: dict[str, Any], loose_rows: list[dict[str, Any]]) -> tup
 
 
 def read_drug_items(
-    stock_readout: dict[str, Any], unmanaged_rows: list[dict[str, Any]]
+    stock_readout: dict[str, Any], loose_items: tuple[LooseItem, ...]
 ) -> tuple[DrugItem, ...]:
     drug_defs = {drug for drugs in ADDICTION_DRUGS.values() for drug in drugs}
     stored = [
@@ -273,9 +310,9 @@ def read_drug_items(
         if item["defName"] in drug_defs
     ]
     lying_around = [
-        DrugItem(id=row["id"], label=row["label"], def_name=row["def"], count=row.get("count") or 1, x=row["x"], z=row["z"], forbidden=bool(row.get("forbidden")))
-        for row in unmanaged_rows
-        if row["def"] in drug_defs
+        DrugItem(id=item.id, label=item.label, def_name=item.def_name, count=item.count, x=item.x, z=item.z, forbidden=item.forbidden)
+        for item in loose_items
+        if item.def_name in drug_defs
     ]
     return tuple(stored + lying_around)
 
@@ -287,36 +324,40 @@ def read_fuel(inspection: dict[str, Any]) -> tuple[float | None, float | None, s
     return float(match["fuel"]), float(match["capacity"]), match["time_left"]
 
 
-def read_player_buildings(client: ToolCaller) -> list[dict[str, Any]]:
+def read_player_buildings(client: ToolCaller) -> tuple[Building, ...]:
     listing = client.call_tool(
         "list_things",
         {"category": "building", "faction": "player", "summary": False, "limit": BUILDINGS_READ_LIMIT, "confirm": True},
     )
-    return [thing for thing in listing.get("things") or [] if "construction" not in thing]
+    return tuple(
+        Building(id=thing["id"], label=thing["label"], def_name=thing["def"], x=thing["x"], z=thing["z"])
+        for thing in listing.get("things") or []
+        if "construction" not in thing
+    )
 
 
-def read_fuel_buildings(client: ToolCaller, buildings: list[dict[str, Any]]) -> tuple[FuelBuilding, ...]:
+def read_fuel_buildings(client: ToolCaller, buildings: tuple[Building, ...]) -> tuple[FuelBuilding, ...]:
     fuel_buildings: list[FuelBuilding] = []
     for building in buildings:
-        if building["def"] not in WOOD_FUELED_DEFS:
+        if building.def_name not in WOOD_FUELED_DEFS:
             continue
-        fuel, capacity, time_left = read_fuel(client.call_tool("inspect_thing", {"id": building["id"]}))
+        fuel, capacity, time_left = read_fuel(client.call_tool("inspect_thing", {"id": building.id}))
         fuel_buildings.append(
-            FuelBuilding(id=building["id"], label=building["label"], x=building["x"], z=building["z"], fuel=fuel, capacity=capacity, time_left=time_left)
+            FuelBuilding(id=building.id, label=building.label, x=building.x, z=building.z, fuel=fuel, capacity=capacity, time_left=time_left)
         )
     return tuple(fuel_buildings)
 
 
 def read_graves(
-    client: ToolCaller, buildings: list[dict[str, Any]], construction_sites: tuple[ConstructionSite, ...]
+    client: ToolCaller, buildings: tuple[Building, ...], construction_sites: tuple[ConstructionSite, ...]
 ) -> tuple[Grave, ...]:
     built: list[Grave] = []
     for building in buildings:
-        if building["def"] != "Grave":
+        if building.def_name != "Grave":
             continue
-        inspect_string = client.call_tool("inspect_thing", {"id": building["id"]}).get("inspectString") or ""
+        inspect_string = client.call_tool("inspect_thing", {"id": building.id}).get("inspectString") or ""
         contents = [line.removeprefix("Contains: ") for line in inspect_string.splitlines() if line.startswith("Contains: ")]
-        built.append(Grave(id=building["id"], x=building["x"], z=building["z"], stage="built", occupant=contents[0] if contents else None))
+        built.append(Grave(id=building.id, x=building.x, z=building.z, stage="built", occupant=contents[0] if contents else None))
     planned = [
         Grave(id=site.id, x=site.x, z=site.z, stage="frame" if site.id.startswith("Frame_") else "blueprint", occupant=None)
         for site in construction_sites
@@ -410,22 +451,16 @@ def read_game(
     rooms = read_rooms(client.call_tool("room_graph", {}))
 
     readout = client.call_tool("get_resource_readout", {})
-    unmanaged_rows = client.call_tool(
-        "list_unmanaged_items", {"limit": LOOSE_ITEMS_READ_LIMIT, "confirm": True}
-    ).get("items") or []
-    stock = read_stock(readout, [row for row in unmanaged_rows if not row.get("forbidden")])
+    loose_items = read_loose_items(
+        client.call_tool("list_unmanaged_items", {"limit": LOOSE_ITEMS_READ_LIMIT, "confirm": True})
+    )
+    stock = read_stock(readout, tuple(item for item in loose_items if not item.forbidden))
     construction_sites = read_construction_sites(client, stock)
 
     forbidden_items = tuple(
-        ForbiddenItem(
-            id=item["id"],
-            label=item["label"],
-            def_name=item["def"],
-            x=item["x"],
-            z=item["z"],
-        )
-        for item in unmanaged_rows
-        if item.get("forbidden")
+        ForbiddenItem(id=item.id, label=item.label, def_name=item.def_name, x=item.x, z=item.z)
+        for item in loose_items
+        if item.forbidden
     )
 
     nutrition_defs = sorted(
@@ -476,14 +511,14 @@ def read_game(
 
     buildings = read_player_buildings(client)
     base_center = center_of(
-        [(building["x"], building["z"]) for building in buildings]
+        [(building.x, building.z) for building in buildings]
         or [(colonist.x, colonist.z) for colonist in colonists if colonist.x is not None and colonist.z is not None]
     )
     trees, food_plants = read_plants(client, base_center)
 
     return GameSnapshot(
-        paused=bool(status.get("paused")),
-        dialog_open=bool(status.get("_dialogOpen")),
+        paused=status.paused,
+        dialog_open=status.dialog_open,
         date=conditions.get("date") or "unknown date",
         hour=conditions.get("hour") or 0,
         outdoor_temperature=(conditions.get("temperature") or {}).get("outdoorC")
@@ -497,18 +532,18 @@ def read_game(
         forbidden_items=forbidden_items,
         power_producers=power_producers,
         alerts=alerts,
-        corpses=read_corpses(client, status.get("colonyName") or ""),
+        corpses=read_corpses(client, status.colony_name),
         graves=read_graves(client, buildings, construction_sites),
         fuel_buildings=read_fuel_buildings(client, buildings),
         wooden_buildings=tuple(
-            Building(id=building["id"], label=building["label"], def_name=building["def"], x=building["x"], z=building["z"])
+            building
             for building in buildings
-            if building["label"].startswith("Wooden") and building["def"] not in STRUCTURE_DEFS
+            if building.label.startswith("Wooden") and building.def_name not in STRUCTURE_DEFS
         ),
         trees=trees,
         food_plants=food_plants,
         wild_animals=read_wild_animals(client.call_tool("list_wildlife", {})),
-        drug_items=read_drug_items(readout, unmanaged_rows),
+        drug_items=read_drug_items(readout, loose_items),
         base_center=base_center,
         hold_areas=hold_areas,
     )

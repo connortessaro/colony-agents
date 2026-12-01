@@ -11,6 +11,7 @@ from rimworld_agent.read_game import (
     read_food_plant,
     read_fuel_buildings,
     read_graves,
+    read_loose_items,
     read_material_needs,
     read_stock,
     read_traits,
@@ -32,13 +33,13 @@ from tests.replay import ReplayTransport, load_recording
 from tests.snapshots import EMPTY_SNAPSHOT, commands_in, kinds, make_colonist, orders_in
 
 SZILARD_LISTED = {"id": "Human45697", "name": "Szilard McDaniel", "mood": 29, "downed": True, "job": "resting."}
-GRAVE_ROW = {"id": "Grave45539", "label": "Grave", "def": "Grave", "x": 135, "z": 126}
+GRAVE = Building(id="Grave45539", label="Grave", def_name="Grave", x=135, z=126)
 GRAVE_BLUEPRINT = ConstructionSite(id="Blueprint_Grave46834", builds="grave", x=137, z=126, materials=())
-FUEL_ROWS = [
-    {"id": "Campfire47001", "label": "Campfire", "def": "Campfire", "x": 125, "z": 131},
-    {"id": "Campfire43182", "label": "Campfire", "def": "Campfire", "x": 135, "z": 121},
-    {"id": "WoodFiredGenerator43794", "label": "Wood-fired generator", "def": "WoodFiredGenerator", "x": 134, "z": 133},
-]
+FUEL_BUILDINGS = (
+    Building(id="Campfire47001", label="Campfire", def_name="Campfire", x=125, z=131),
+    Building(id="Campfire43182", label="Campfire", def_name="Campfire", x=135, z=121),
+    Building(id="WoodFiredGenerator43794", label="Wood-fired generator", def_name="WoodFiredGenerator", x=134, z=133),
+)
 BUTCHER_TABLES = tuple(
     Building(id=f"TableButcher{number}", label="Wooden butcher table", def_name="TableButcher", x=number, z=1)
     for number in (43247, 45513, 45533)
@@ -60,13 +61,13 @@ def szilard(client: GameClient) -> Colonist:
 
 
 def colony(client: GameClient, *colonists: Colonist) -> GameSnapshot:
-    unmanaged_rows = client.call_tool("list_unmanaged_items", {"limit": 2000, "confirm": True})["items"]
+    loose_items = read_loose_items(client.call_tool("list_unmanaged_items", {"limit": 2000, "confirm": True}))
     return replace(
         EMPTY_SNAPSHOT,
         colonists=colonists,
         stock=(SIMPLE_MEALS,),
         nutrition_by_def={"MealSimple": 0.9},
-        drug_items=read_drug_items({}, unmanaged_rows),
+        drug_items=read_drug_items({}, loose_items),
     )
 
 
@@ -160,7 +161,7 @@ def test_colonist_corpse_with_only_a_grave_blueprint_says_to_build_that_grave(
     snapshot = replace(
         colony(client, make_colonist("Human300")),
         corpses=read_corpses(client, "Southern Paunberium"),
-        graves=read_graves(client, [GRAVE_ROW], (GRAVE_BLUEPRINT,)),
+        graves=read_graves(client, (GRAVE,), (GRAVE_BLUEPRINT,)),
     )
 
     unburied = problems_of("unburied", snapshot)
@@ -185,7 +186,7 @@ def test_corpse_of_another_faction_is_not_an_unburied_colonist(
 
 
 def test_no_wood_with_fuel_buildings_points_to_trees_and_spare_wooden_buildings(client: GameClient):
-    fuel_buildings = read_fuel_buildings(client, FUEL_ROWS)
+    fuel_buildings = read_fuel_buildings(client, FUEL_BUILDINGS)
     snapshot = replace(
         colony(client, make_colonist("Human300")),
         fuel_buildings=fuel_buildings,
@@ -210,7 +211,9 @@ def test_no_wood_with_fuel_buildings_points_to_trees_and_spare_wooden_buildings(
 def test_wood_lying_loose_counts_as_stock():
     stock = read_stock(
         {"categories": [{"items": [{"defName": "Steel", "label": "steel", "count": 552}]}]},
-        [{"id": "WoodLog46980", "label": "Wood x37", "def": "WoodLog", "x": 136, "z": 131, "count": 37}],
+        read_loose_items(
+            {"items": [{"id": "WoodLog46980", "label": "Wood x37", "def": "WoodLog", "x": 136, "z": 131, "count": 37}]}
+        ),
     )
 
     assert sorted((item.def_name, item.label, item.count) for item in stock) == [
