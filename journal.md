@@ -64,3 +64,4 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Ingrid (Human157724): Research 1, Art 2, fighter Melee 11, cannot Haul or Clean. Smith keeps Hunting, Cooking, Cutting, Construction.
 - "improve the code quality and design it in such a way where it is extensible and maintainable" (10 Aprimay 5501). Plan: a read-only design review now, then a refactor agent after the mcp-pr4-6 branch merges (both edit cli.py).
 - "also why do u click over and over again between two things" (10 Aprimay 5501). Cause: my fight scripts re-issued Fire at / Melee attack / go orders every 0.02 game hours, which restarts the aim and shot. Fix: order only when the pawn is not already doing it.
+- 12 Aprimay 5501: raider Boris kidnapped Ingrid while she was downed in bed; reloaded ingrid-saved. Plan: craft knife and club, arm Ingrid, fight at the door together.
