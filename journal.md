@@ -45,3 +45,6 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - Merged MCP PR-1 to PR-3 into main (6e04cb3): refused calls fail, rw save, rw map, rw fight. 79 tests pass, pyright clean.
 - Set Smith schedule: Joy hours 17 to 21 (recreation-deprived -10 was pushing mood to 14).
 - Smith wears plainleather tribalwear (normal 98%). Mood 50 on 8 Septober.
+- Built table (119,111) and chair (120,111) in the barracks; wood chopped from nearby trees via Designator_PlantsHarvestWood.
+- Placed 3 steel spike traps at (119,108), (123,108), (121,106) beside the door traps for the next raid.
+- 10 Septober: dismissed a Research finished dialog that froze time for ~30 loops. Built steel dining chair. Hand tailoring bench in progress at (142,114). Research now Pemmican.

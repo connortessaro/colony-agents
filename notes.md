@@ -86,3 +86,5 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - Hunting with Smith: he chases the nearest designated animal across the whole map (turkey, alpaca) and burns about 20 game hours. Designate one close animal, not far ones.
 - Fire in the lab/barracks burned plainleather: leather count dropped, tribalwear needs 60 of one leather type.
 - Recreation-deprived is -10 mood. Give Joy hours in set_schedule (17 to 21 worked as a start) and keep a horseshoes pin or other joy source. Raw food gives -7 'Ate raw food'; cook when wood allows.
+- Campfire119696 can cook CookMealSimple (bill targetCount 10). Raw food costs -7 mood; cooked meals avoid it. Set Cooking priority 1.
+- A 'Research finished' Dialog_NodeTree force-pauses the game: time stood still for about 30 loops while I thought it ran. Check 'A dialog is open' at the top of rw state, and make rw wait refuse to print a new hour when the clock did not move.
