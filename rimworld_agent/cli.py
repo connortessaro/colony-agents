@@ -11,12 +11,99 @@ from rimworld_agent.client import (
 )
 from rimworld_agent.orders import OrderNotChosen, order_by_text
 from rimworld_agent.state import (
+    SAFE_FOOD_DAYS,
+    SHOWN_THOUGHT_COUNT,
+    WOOD,
     GameSnapshot,
     Problem,
+    WildAnimal,
+    describe_food_plants,
+    describe_fuel,
+    describe_thoughts,
+    distance_from_base,
     find_problems,
+    food_days,
     read_game,
+    stock_count,
     wait_game_hours,
+    wood_needed_for_construction,
 )
+
+
+def format_traits(snapshot: GameSnapshot) -> list[str]:
+    lines = ["Traits"]
+    for colonist in snapshot.colonists:
+        traits = [
+            trait.label if trait.note is None else f"{trait.label} ({trait.note})"
+            for trait in colonist.traits
+        ]
+        lines.append(f"  {colonist.name}: {', '.join(traits) or 'none'}")
+    return lines
+
+
+def format_mood_thoughts(snapshot: GameSnapshot) -> list[str]:
+    lines = ["Mood thoughts, worst first"]
+    for colonist in snapshot.colonists:
+        worst = colonist.negative_thoughts[:SHOWN_THOUGHT_COUNT]
+        lines.append(f"  {colonist.name} (mood {colonist.mood}): {describe_thoughts(worst) or 'no bad thoughts'}")
+    return lines
+
+
+def format_wood(snapshot: GameSnapshot) -> list[str]:
+    tree_count = sum(tree.count for tree in snapshot.trees)
+    trees = ", ".join(f"{tree.label} x{tree.count}" for tree in snapshot.trees)
+    lines = [
+        "Wood",
+        f"  {stock_count(snapshot, WOOD)} in stock | construction still needs {wood_needed_for_construction(snapshot)} | {tree_count} trees to cut{f' ({trees})' if trees else ''}, not counting the anima tree, which you must never cut",
+    ]
+    for building in snapshot.fuel_buildings:
+        lines.append(f"  fuel: {describe_fuel(building)}")
+    wooden_counts: dict[str, int] = {}
+    for building in snapshot.wooden_buildings:
+        wooden_counts[building.label] = wooden_counts.get(building.label, 0) + 1
+    if wooden_counts:
+        lines.append(
+            "  could deconstruct for wood: "
+            + ", ".join(label if count == 1 else f"{label} x{count}" for label, count in wooden_counts.items())
+        )
+    return lines
+
+
+def format_food_sources(snapshot: GameSnapshot) -> list[str]:
+    if not snapshot.colonists or food_days(snapshot) >= SAFE_FOOD_DAYS:
+        return []
+    edible = [
+        item
+        for item in snapshot.stock
+        if snapshot.nutrition_by_def.get(item.def_name, 0.0) > 0
+    ]
+    lines = ["Food sources"]
+    lines.append(
+        "  stock: " + (", ".join(f"{item.label} {item.count}" for item in edible) or "nothing edible")
+    )
+    animals_by_kind: dict[str, list[WildAnimal]] = {}
+    for animal in sorted(
+        snapshot.wild_animals,
+        key=lambda animal: distance_from_base(snapshot, animal.x, animal.z) or 0,
+    ):
+        animals_by_kind.setdefault(animal.kind, []).append(animal)
+    for kind, animals in animals_by_kind.items():
+        nearest = animals[0]
+        details = [
+            f"nearest {nearest.id} {distance_from_base(snapshot, nearest.x, nearest.z)} cells from the base",
+            f"{sum(animal.marked_for_hunt for animal in animals)} marked for hunting",
+        ]
+        if nearest.revenge_percent:
+            details.append(f"{nearest.revenge_percent}% chance it fights back")
+        manhunters = sum(animal.manhunter for animal in animals)
+        if manhunters:
+            details.append(f"{manhunters} MANHUNTER, do not hunt")
+        lines.append(f"  animals: {kind} x{len(animals)} | {' | '.join(details)}")
+    if not animals_by_kind:
+        lines.append("  animals: none on the map")
+    for line in describe_food_plants(snapshot):
+        lines.append(f"  plants: {line}")
+    return lines
 
 
 def format_state(snapshot: GameSnapshot, problems: list[Problem]) -> str:
@@ -54,6 +141,16 @@ def format_state(snapshot: GameSnapshot, problems: list[Problem]) -> str:
         )
     if not snapshot.rooms:
         lines.append("  no rooms")
+
+    for section in (
+        format_traits(snapshot),
+        format_mood_thoughts(snapshot),
+        format_wood(snapshot),
+        format_food_sources(snapshot),
+    ):
+        if section:
+            lines.append("")
+            lines.extend(section)
 
     lines.append("")
     lines.append("Problems, highest rank first. Fix them top to bottom.")
