@@ -42,3 +42,5 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 - A `Hunting` job can chase one deer across the whole map. Set Hunting to 4 when a raid is due.
 - `Prioritize tending` on yourself can keep a lone colonist from eating for hours. After it, check Food in `rw state` and order `Consume` on stored berries before it reaches 0.
 - Undergrounder: "Very long outdoors" is -7. Keep cutting and hunting jobs low when mood is under 30.
+- A corpse can only be hauled if a stockpile accepts it: `set_stockpile_filter` with `allow` set to the corpse special filter. Then add a `ButcherCorpseFlesh` bill on the butcher spot and order `Prioritize butchering`.
+- Rice grows at about 55% speed here and takes about 10 days. Keep a meat or berry reserve for the gap.
