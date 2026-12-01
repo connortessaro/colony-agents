@@ -2,7 +2,7 @@
 
 Newest at the bottom. Each line is something Connor asked for, and what was done.
 
-The rw-era entries (2026-11-30 to 15 Aprimay 5501) are in `archive/journal.md`.
+The rw-era entries (2026-11-30 to 15 Aprimay 5501) are in git history.
 
 - 15 Aprimay 5501: Connor asked to test RimBridgeServer (MIT, pardeike). Plan: install into Mods next to RimMolt and Guard after saving; needs game restart.
 - Installed RimBridgeServer v2.7.0 (MIT) into the Mods folder and enabled it; backup ModsConfig.xml.bak-before-rimbridge. Save before-rimbridge.

@@ -1,6 +1,6 @@
 # Colony notes
 
-These are the facts and lessons that still hold. The old journal, playbook, plan, rw-era notes and journal entries, and the tab2 watch notes are in `archive/`.
+These are the facts and lessons that still hold. Older material is in git history.
 
 ## The game
 
@@ -118,3 +118,6 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - GABS bills: select the bench, `open_inspect_tab {"inspectTabId":"Bills"}`, `get_ui_layout` on the `window:ID:Verse.ImmediateWindow` surface. Clicks on the second bill's `+` raised the first bill's count, so verify with a screenshot. `save_game` takes `saveName`, not `name`.
 - Tailor bench at (141-143,114) runs at 28% speed in the cold laboratory. Pants and parkas use leather (52 to 12 in one round).
 - 1 Dec 5501 (winter): re-applying the Harvest designator over x85 z85 75x55 accepted 0 cells, so the three growing zones give no food until spring. Hunt boxes are blank for Preston and Tayz in the Work tab (cause not found); only Smith hunts. Winter food = hunting and trade.
+- 7 Dec 5501: a play_until_letter that ends with `completionReason: external_pause` and no letter means a force-pausing dialog or a message such as a social fight. Check `list_messages`, `get_ui_state` (look for `Dialog_NodeTree`), and `list_alerts`. The dialog was "Research finished: Drug production"; its `OK` button unpauses the game, so call `pause_game {pause:true}` straight after.
+- Smith started a social fight with Preston (bruises and cracks, nobody bled out). Doctor boxes are blank in the Work tab for Preston and Tayz, so only Smith can tend. Keep Smith healthy.
+- Cargo pods landed at (191-195,86-91) on 6 Dec 5501: 29 unfertilized emu eggs (food), a steel slag chunk, and compacted machinery (components) at (196-197,89-91), marked for mining. Unforbid with the `Allow` designator (`architect-designator:orders:highlight-designator-unforbid`); `Haul things` only works on non-food items such as chunks. Escape clears the designator.
