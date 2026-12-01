@@ -13,7 +13,7 @@ These are the facts and lessons that still hold. The old journal, playbook and p
 
 - Gin "Tsao" Tsao Mao (`Human300`): Plants 9, Intellectual 9, Melee 7. Pessimist. Construction 2.
 - Szilard McDaniel (`Human45697`): Mining 11, Shooting 10, Construction 4. Optimist. He has a go-juice addiction, so buy go-juice from traders when you can.
-- Kimmy, Mila and Borinwang died in Septober of hunger, cold and a berserk break. Mila's corpse is still unburied.
+- Kimmy, Mila and Borinwang died in Septober of hunger, cold and a berserk break.
 
 ## Base
 
