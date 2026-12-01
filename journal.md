@@ -51,3 +51,5 @@ Newest at the bottom. Each line is something Connor asked for, and what was done
 - 13 Septober: designated 12 trees near base for wood (261 logs). Campfire refuelled.
 - 14 Septober: campfire inside barracks, room 26C.
 - 14 Septober: food runway 4 days, winter stops crops. Designated 2 muffalo (10 percent fight back) for meat and leather. Pemmican research done.
+- 1 Decembary: Smith downed himself: muffalo hunt then spike trap at own door. Reloaded smith-dec1, cancelled muffalo hunts, Hunting priority 4.
+- 1 Decembary: reloaded twice after muffalo hunt and own-trap wounds. Smith ran to the lab, safe at hp 95, meals 9.

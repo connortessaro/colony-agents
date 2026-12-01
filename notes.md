@@ -91,3 +91,5 @@ Run this in order on day 1 to 3. Each item came from a loss.
 - HandTailoringBench122821 at (142,114) makes Parka and Pants (bills added 11 Septober). Needs leather or cloth.
 - A campfire built inside the barracks at (123,113) heated it from -8C to 28C. Keep it fuelled (wood). It is the only warm bed room.
 - Hunting a muffalo (10 percent fight back) still attacked Smith: Smith 100 to 42 hp. `rw fight` showed Smith faster by 0.42 cells/s and the muffalo bleeding 5.6 per day, so running home made it collapse from blood loss. Bleeding raiders and animals can be outrun, not outfought. Bring the club: `list_things MeleeWeapon_Club` before a hunt.
+- Smith triggered his own spike trap (121,110) when I ordered him to (121,111) through the door: 6 stab wounds, hp 33. Colonists DO spring their own traps when ordered to walk onto them. Send orders that path around trap cells, or standing cells off the door line.
+- Running away works when the gap is large: at 18 cells ahead Smith ran to the lab (141,113) at 2.58 vs muffalo 2.16 and the muffalo lost him. Animals cannot open doors. Do not shoot a hunted animal that is close.
