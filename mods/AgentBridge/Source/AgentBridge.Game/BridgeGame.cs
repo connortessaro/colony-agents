@@ -56,6 +56,27 @@ namespace AgentBridge.Game
                 case Tools.FindThings:
                     answer(Phase2.FindThings(arguments));
                     return;
+                case Tools.Draft:
+                    answer(Phase3.Draft(arguments));
+                    return;
+                case Tools.SetPawn:
+                    answer(Phase3.SetPawn(arguments));
+                    return;
+                case Tools.Forbid:
+                    answer(Phase3.Forbid(arguments));
+                    return;
+                case Tools.Saves:
+                    answer(Phase3.Saves(arguments));
+                    return;
+                case Tools.Save:
+                    Phase3.Save(arguments, DateTime.UtcNow, answer);
+                    return;
+                case Tools.Load:
+                    answer(Phase3.Load(arguments));
+                    return;
+                case Tools.AnswerDialog:
+                    answer(Phase3.AnswerDialog(arguments));
+                    return;
                 case Tools.Advance:
                     AdvanceTool(arguments, answer);
                     return;

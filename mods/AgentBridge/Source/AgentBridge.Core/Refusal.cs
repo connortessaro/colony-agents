@@ -12,6 +12,7 @@ namespace AgentBridge.Core
         public const string NotNow = "not_now";
         public const string GameBusy = "game_busy";
         public const string InternalError = "internal_error";
+        public const string SaveNotWritten = "save_not_written";
     }
 
     public sealed class Refusal

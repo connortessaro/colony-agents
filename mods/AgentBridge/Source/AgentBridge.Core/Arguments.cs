@@ -39,6 +39,16 @@ namespace AgentBridge.Core
             return new BoolArg(name, description);
         }
 
+        public static Arg TextList(string name, string description)
+        {
+            return new StringListArg(name, description);
+        }
+
+        public static Arg Object(string name, string description, bool required = false)
+        {
+            return new ObjectArg(name, description, required);
+        }
+
         public static Arg Choice(string name, string description, IReadOnlyList<string> choices, bool required = false)
         {
             return new ChoiceArg(name, description, choices, required);
@@ -281,6 +291,49 @@ namespace AgentBridge.Core
         }
 
         public override Json Schema() => WithDescription(Json.Object(("type", "boolean")));
+    }
+
+    internal sealed class StringListArg : Arg
+    {
+        public StringListArg(string name, string description) : base(name, description, false)
+        {
+        }
+
+        public override Refusal? Check(Json value, string path)
+        {
+            if (value.Kind != JsonKind.List)
+            {
+                return WrongType(path, "a list of strings", value);
+            }
+            foreach (Json item in value.Items)
+            {
+                if (item.Kind != JsonKind.Text)
+                {
+                    return WrongType(path + "[]", "strings", item);
+                }
+            }
+            return null;
+        }
+
+        public override Json Schema() => WithDescription(Json.Object(("type", "array"), ("items", Json.Object(("type", "string")))));
+    }
+
+    internal sealed class ObjectArg : Arg
+    {
+        public ObjectArg(string name, string description, bool required) : base(name, description, required)
+        {
+        }
+
+        public override Refusal? Check(Json value, string path)
+        {
+            if (value.Kind != JsonKind.Object)
+            {
+                return WrongType(path, "an object", value);
+            }
+            return null;
+        }
+
+        public override Json Schema() => WithDescription(Json.Object(("type", "object"), ("additionalProperties", Json.Object(("type", "number")))));
     }
 
     internal sealed class ChoiceArg : Arg

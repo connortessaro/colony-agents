@@ -88,6 +88,23 @@ namespace AgentBridge.Game
             answerNow(ToolResult.Done(stopped.ToJson()));
         }
 
+        private string? pendingSaveName;
+        private DateTime pendingSaveStart;
+
+        // Defers the save answer until the file checks pass (RimWorld writes
+        // the save over several frames).
+        public void WatchSave(string name, DateTime callStart)
+        {
+            pendingSaveName = name;
+            pendingSaveStart = callStart;
+        }
+
+        public void NoteGameUnloadIncoming()
+        {
+            // nothing extra: FinalizeInit answers a running advance; the save
+            // watcher answers below with save_not_written if it never appeared
+        }
+
         public Json EventsReply(Json arguments)
         {
             long since = (long)(arguments.Get("since")?.AsNumber ?? 0);
@@ -106,10 +123,41 @@ namespace AgentBridge.Game
             try
             {
                 RecordFrame();
+                AnswerSaveIfReady();
             }
             catch (Exception crash)
             {
                 FailSafely("event recording crashed: " + crash.Message);
+            }
+        }
+
+        private Action<ToolResult>? pendingSaveAnswer;
+
+        public void WatchSave(string name, DateTime callStart, Action<ToolResult> answer)
+        {
+            pendingSaveName = name;
+            pendingSaveStart = callStart;
+            pendingSaveAnswer = answer;
+        }
+
+        private void AnswerSaveIfReady()
+        {
+            if (pendingSaveName == null || pendingSaveAnswer == null)
+            {
+                return;
+            }
+            ToolResult? result = Phase3.SaveChecks(pendingSaveName, pendingSaveStart);
+            if (result != null)
+            {
+                Action<ToolResult> answerNow = pendingSaveAnswer;
+                string saved = pendingSaveName;
+                pendingSaveName = null;
+                pendingSaveAnswer = null;
+                if (result.Refusal == null)
+                {
+                    events.Add(Find.TickManager.TicksGame, "save_written", "save " + saved + " written and verified");
+                }
+                answerNow(result);
             }
         }
 

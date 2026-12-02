@@ -57,6 +57,13 @@ namespace AgentBridge.Core
         public const string Pawn = "pawn";
         public const string ComparePawns = "compare_pawns";
         public const string FindThings = "find_things";
+        public const string Draft = "draft";
+        public const string SetPawn = "set_pawn";
+        public const string Forbid = "forbid";
+        public const string Saves = "saves";
+        public const string Save = "save";
+        public const string Load = "load";
+        public const string AnswerDialog = "answer_dialog";
         public const string Advance = "advance";
         public const string Pause = "pause";
 
@@ -134,6 +141,76 @@ namespace AgentBridge.Core
                     Arg.Choice("faction", "Keep only things of this side.", new[] { "player", "hostile", "none" }),
                     Arg.Bool("forbidden", "Keep only forbidden things."),
                     Arg.Number("limit", "Cap the reply. Default 50.", min: 1, max: 5000),
+                }),
+            new ToolSpec(
+                Draft,
+                "Draft",
+                "Drafts or undrafts colonists. Refuses downed pawns. Replies with what changed.",
+                true,
+                new[]
+                {
+                    Arg.TextList("pawnIds", "The pawn ids."),
+                    Arg.Bool("drafted", "True to draft, false to undraft."),
+                }),
+            new ToolSpec(
+                SetPawn,
+                "Set pawn",
+                "Sets a colonist's work priorities, self-tend, hostility response, or allowed area, and reads the values back from the game.",
+                true,
+                new[]
+                {
+                    Arg.Text("id", "The pawn id, as snapshot reports it.", required: true),
+                    Arg.Object("work", "Work type defName to priority, e.g. {\"Cooking\": 1}."),
+                    Arg.Bool("selfTend", "Let the pawn tend their own wounds."),
+                    Arg.Text("hostilityResponse", "attack, defense, or hide."),
+                    Arg.Text("allowedArea", "An allowed-area label, or unrestricted."),
+                }),
+            new ToolSpec(
+                Forbid,
+                "Forbid",
+                "Forbids or allows things for colonists by id.",
+                true,
+                new[]
+                {
+                    Arg.TextList("ids", "The thing ids."),
+                    Arg.Bool("forbidden", "True to forbid."),
+                }),
+            new ToolSpec(
+                Saves,
+                "Saves",
+                "Lists the saves on disk, newest first, with sizes. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("limit", "Cap the list. Default 20.", min: 1, max: 200),
+                }),
+            new ToolSpec(
+                Save,
+                "Save",
+                "Saves the game and verifies the file on disk: exists, larger than 10 KB, written after the call. Refuses to overwrite without overwrite: true.",
+                true,
+                new[]
+                {
+                    Arg.Text("name", "The save name.", required: true),
+                    Arg.Bool("overwrite", "Replace an existing save of the same name."),
+                }),
+            new ToolSpec(
+                Load,
+                "Load",
+                "Loads a save. A running advance stops with game_unloaded.",
+                true,
+                new[]
+                {
+                    Arg.Text("name", "The save name.", required: true),
+                }),
+            new ToolSpec(
+                AnswerDialog,
+                "Answer dialog",
+                "Closes a force-pausing window by its windowId. The snapshot names the windows.",
+                true,
+                new[]
+                {
+                    Arg.Number("windowId", "The windowId from the snapshot dialogs list.", required: true),
                 }),
             new ToolSpec(
                 Advance,
