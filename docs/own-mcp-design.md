@@ -568,6 +568,7 @@ The registry gives the MCP tool list, the schema check, and the rule 1 test. A n
 
 - Arguments: `windowId`, `choice` (an index) or `close`.
 - Reply: `{"closed": true, "chose": "OK", "stillOpen": []}`, with `pausedBy` in the clock stamp.
+- A game paused before the call is paused after it. A force-pausing dialog can sit over a running speed, so closing it would let time run. The tool then sets the speed to paused in the same call, replies `pausedAgain: true`, and the clock stamp says `pausedBy: "agent"`.
 - Fixes: dialogs that force-pause with no word.
 
 #### `trade`
@@ -645,7 +646,7 @@ Fixes: the 0-to-more-than-0 hostile rule, manhunter animals missed, big wait ste
 #### `pause`
 
 - Arguments: none.
-- Reply: `{"changed": true}` and the clock stamp. When the game was already paused, `changed` is false.
+- Reply: `{"changed": true}` and the clock stamp. When the speed was already paused, `changed` is false. Under a force-pausing dialog the speed may still be running, so `pause` sets it to paused and replies `changed: true`.
 
 ### Save tools (3)
 

@@ -227,7 +227,7 @@ namespace AgentBridge.Core
             new ToolSpec(
                 AnswerDialog,
                 "Answer dialog",
-                "Closes a force-pausing window by its windowId. The snapshot names the windows.",
+                "Closes a force-pausing window by its windowId. The snapshot names the windows. If the game was paused before the call, it is still paused after it: when closing the window would let time run, the game is paused again in the same call and pausedAgain is true.",
                 true,
                 new[]
                 {
@@ -248,7 +248,7 @@ namespace AgentBridge.Core
             new ToolSpec(
                 Pause,
                 "Pause",
-                "Pauses the game and stops a running advance. Replies with changed false when the game was already paused.",
+                "Pauses the game and stops a running advance. Under a force-pausing dialog it also sets the speed to paused, so closing the dialog later does not let time run. Replies with changed false when the speed was already paused.",
                 true,
                 new Arg[0]),
             new ToolSpec(

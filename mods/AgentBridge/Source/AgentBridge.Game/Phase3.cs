@@ -369,10 +369,11 @@ namespace AgentBridge.Game
             {
                 return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No window has id " + windowId + ".", "Call snapshot and read the dialog's windowId."));
             }
-            target.Close();
+            bool pausedAgain = Pausing.CloseWindowAndStayPaused(GameClock.Instance, () => target.Close());
             var stillOpen = Readers.ReadDialogs().Select(dialog => dialog.Kind).ToList();
             return ToolResult.Done(Json.Object(
                 ("closed", true),
+                ("pausedAgain", pausedAgain),
                 ("stillOpen", Json.TextList(stillOpen))));
         }
     }

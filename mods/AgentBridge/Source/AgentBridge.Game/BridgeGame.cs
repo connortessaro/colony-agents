@@ -160,14 +160,9 @@ namespace AgentBridge.Game
         }
         private ToolResult PauseTool()
         {
-            bool wasPaused = Find.TickManager.Paused;
-            if (!wasPaused)
-            {
-                Find.TickManager.Pause();
-                TickWatcher.NoteAgentPause();
-            }
+            bool changed = Pausing.PauseTheSpeed(GameClock.Instance);
             TickWatcher.Current?.StopCurrent("pause_called");
-            return ToolResult.Done(Json.Object(("changed", !wasPaused)));
+            return ToolResult.Done(Json.Object(("changed", changed)));
         }
 
         private static bool SetSpeed(string speed)

@@ -259,11 +259,7 @@ namespace AgentBridge.Game
             {
                 run = null;
                 answer = null;
-                if (!Find.TickManager.Paused)
-                {
-                    SetPausedByAgent(true);
-                    Find.TickManager.Pause();
-                }
+                Pausing.PauseTheSpeed(GameClock.Instance);
                 events.Add(stop.AtTick, "advance_stopped", "advance stopped: " + stop.Because);
                 answerNow(ToolResult.Done(stop.ToJson()));
                 AgentBridgeMod.Log("advance stopped: " + stop.Because + " at tick " + stop.AtTick);
@@ -370,10 +366,7 @@ namespace AgentBridge.Game
                 Action<ToolResult> answerNow = answer;
                 run = null;
                 answer = null;
-                if (!Find.TickManager.Paused)
-                {
-                    Find.TickManager.Pause();
-                }
+                Pausing.PauseTheSpeed(GameClock.Instance);
                 answerNow(ToolResult.Refused(new Refusal(
                     RefusalCode.InternalError,
                     "The advance stopped because the tick watcher crashed: " + message,
