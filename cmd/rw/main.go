@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"rimworld-colony/internal/agentbridge"
 	"rimworld-colony/internal/gabs"
 	"rimworld-colony/internal/routines"
 )
@@ -19,27 +20,37 @@ func main() {
 }
 
 func run(args []string, out io.Writer, errorOut io.Writer) int {
-	registry := routines.Registry()
-	commandList := strings.Join(slices.Sorted(maps.Keys(registry)), ", ")
+	gabsRoutines := routines.Registry()
+	agentBridgeRoutines := routines.AgentBridgeRegistry()
+	commandNames := slices.Collect(maps.Keys(gabsRoutines))
+	commandNames = slices.AppendSeq(commandNames, maps.Keys(agentBridgeRoutines))
+	slices.Sort(commandNames)
+	commandList := strings.Join(commandNames, ", ")
 	if len(args) == 0 {
 		fmt.Fprintln(errorOut, "usage: rw <command> [args]; commands: "+commandList)
 		return 2
 	}
-	routine, known := registry[args[0]]
-	if !known {
+	agentBridgeRoutine, usesAgentBridge := agentBridgeRoutines[args[0]]
+	gabsRoutine, usesGABS := gabsRoutines[args[0]]
+	if !usesAgentBridge && !usesGABS {
 		fmt.Fprintf(errorOut, "unknown command %q; commands: %s\n", args[0], commandList)
 		return 2
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	client, err := gabs.Connect(ctx, gabs.DefaultURL)
-	if err != nil {
-		fmt.Fprintf(errorOut, "cannot reach GABS at %s: %v\n", gabs.DefaultURL, err)
-		return 1
+	var result routines.Result
+	if usesAgentBridge {
+		result = agentBridgeRoutine(ctx, agentbridge.New(agentbridge.URLFromEnvironment()), args[1:])
+	} else {
+		client, err := gabs.Connect(ctx, gabs.DefaultURL)
+		if err != nil {
+			fmt.Fprintf(errorOut, "cannot reach GABS at %s: %v\n", gabs.DefaultURL, err)
+			return 1
+		}
+		result = gabsRoutine(ctx, client, args[1:])
 	}
 
-	result := routine(ctx, client, args[1:])
 	if !result.OK {
 		printLines(errorOut, result.Lines)
 		return 1

@@ -59,9 +59,9 @@ func showMap(ctx context.Context, c *gabs.Client, args []string) Result {
 }
 
 func showPath(ctx context.Context, c *gabs.Client, args []string) Result {
-	const help = "path <fromX> <fromZ> <toX> <toZ> [-mode doors|walls|normal]"
+	const help = "path <fromX> <fromZ> <toX> <toZ> [-mode normal|doors|walls]"
 	flags := newFlags("path")
-	mode := flags.String("mode", "doors", "")
+	mode := flags.String("mode", "normal", "")
 	positional, err := parseArgs(flags, args)
 	if err != nil || len(positional) != 4 {
 		return usage(help, err)

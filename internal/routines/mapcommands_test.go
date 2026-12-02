@@ -110,6 +110,21 @@ func TestPathFramesTheRouteWithFiveCellsOfPadding(t *testing.T) {
 	}
 }
 
+func TestPathWithoutModeWalksLikeAnOrdinaryRaider(t *testing.T) {
+	fake := gabstest.New(t)
+	fake.GameTool = fakeMap{
+		pawns: twoColonists,
+		route: `{"success":true,"found":true,"cost":20,"cells":[[1,1],[2,2]]}`,
+	}.reply
+
+	runRoutine(t, fake, "path", "1", "1", "2", "2")
+
+	pathCalls := callsTo(fake, "colony/find_path")
+	if len(pathCalls) != 1 || pathCalls[0].Arguments["mode"] != "normal" {
+		t.Errorf("find_path calls: %v, want mode normal", pathCalls)
+	}
+}
+
 func TestPathReportsTheGameFailure(t *testing.T) {
 	fake := gabstest.New(t)
 	fake.GameTool = fakeMap{route: `{"success":false,"message":"Unknown mode 'fly'. Valid modes: doors, walls, normal."}`}.reply
