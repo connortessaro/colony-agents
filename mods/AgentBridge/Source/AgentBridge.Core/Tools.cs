@@ -67,6 +67,7 @@ namespace AgentBridge.Core
         public const string AnswerDialog = "answer_dialog";
         public const string Advance = "advance";
         public const string Pause = "pause";
+        public const string Order = "order";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -245,6 +246,19 @@ namespace AgentBridge.Core
                 "Pauses the game and stops a running advance. Replies with changed false when the game was already paused.",
                 true,
                 new Arg[0]),
+            new ToolSpec(
+                Order,
+                "Order",
+                "Gives one colonist a direct order, the same job the right-click menu makes. move walks to a cell; attack shoots with a gun or hits in melee a pawn or the thing on a cell; rescue carries a downed pawn to a bed; tend treats a pawn with the medicine the game picks; equip picks up the weapon on a cell; haul carries the item on a cell to a stockpile. move and attack draft the colonist; the others keep the drafted state. The reply is a success only when the colonist's current job is the ordered one; before and after are read from the game. move also lists the traps on the planned route, and does not refuse them. When the colonist already does the same job on the same target, nothing is sent.",
+                true,
+                new[]
+                {
+                    Arg.Text("pawn", "The colonist: id as snapshot reports it, or name.", required: true),
+                    Arg.Choice("action", "What to do.", OrderActions.Names, required: true),
+                    Arg.Number("x", "Target cell x. move, equip and haul need a cell."),
+                    Arg.Number("z", "Target cell z."),
+                    Arg.Text("target", "Target pawn id or name, for attack, rescue and tend, instead of a cell."),
+                }),
         };
 
         public static ToolSpec? Named(string name) => All.FirstOrDefault(tool => tool.Name == name);

@@ -92,6 +92,9 @@ namespace AgentBridge.Game
                 case Tools.Pause:
                     answer(PauseTool());
                     return;
+                case Tools.Order:
+                    answer(OrderTools.Order(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -205,6 +208,17 @@ namespace AgentBridge.Game
                 ("Verse.Region.Room", Tools.MapGrid),
                 ("Verse.PathFinder.FindPathNow", Tools.FindPath),
                 ("Verse.AI.PawnPath.NodesReversed", Tools.FindPath),
+                ("Verse.AI.Pawn_JobTracker.TryTakeOrderedJob", Tools.Order),
+                ("Verse.AI.Job.JobIsSameAs", Tools.Order),
+                ("RimWorld.RCellFinder.BestOrderedGotoDestNear", Tools.Order),
+                ("RimWorld.FloatMenuUtility.GetAttackAction", Tools.Order),
+                ("RimWorld.FloatMenuUtility.UseRangedAttack", Tools.Order),
+                ("RimWorld.HealthAIUtility.CanRescueNow", Tools.Order),
+                ("RimWorld.HealthAIUtility.FindBestMedicine", Tools.Order),
+                ("RimWorld.RestUtility.FindBedFor", Tools.Order),
+                ("RimWorld.EquipmentUtility.CanEquip", Tools.Order),
+                ("RimWorld.EquipmentUtility.GetPersonaWeaponConfirmationText", Tools.Order),
+                ("Verse.AI.HaulAIUtility.HaulToStorageJob", Tools.Order),
             };
 
             public int PassedCount { get; private set; }
