@@ -68,6 +68,8 @@ namespace AgentBridge.Core
         public const string Advance = "advance";
         public const string Pause = "pause";
         public const string Order = "order";
+        public const string ListBills = "list_bills";
+        public const string AddBill = "add_bill";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -258,6 +260,29 @@ namespace AgentBridge.Core
                     Arg.Number("x", "Target cell x. move, equip and haul need a cell."),
                     Arg.Number("z", "Target cell z."),
                     Arg.Text("target", "Target pawn id or name, for attack, rescue and tend, instead of a cell."),
+                }),
+            new ToolSpec(
+                ListBills,
+                "List bills",
+                "Reads the bills of the workbench on a cell and the recipes it offers now. Any cell of a multi-cell bench works, and a butcher spot counts. Needs no selection and no open tab. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("x", "Any cell the workbench covers, x.", required: true),
+                    Arg.Number("z", "Any cell the workbench covers, z.", required: true),
+                }),
+            new ToolSpec(
+                AddBill,
+                "Add bill",
+                "Adds a bill to the workbench on a cell, as the Bills tab's Add bill button does, and replies with the bill list before and after, read from the game. Needs no selection and no open tab.",
+                true,
+                new[]
+                {
+                    Arg.Number("x", "Any cell the workbench covers, x.", required: true),
+                    Arg.Number("z", "Any cell the workbench covers, z.", required: true),
+                    Arg.Text("recipe", "Recipe defName or label, any case, such as CookMealSimple or \"cook simple meal\".", required: true),
+                    Arg.Choice("repeatMode", "forever (default), count (make count items), or untilYouHave (keep count items in stock).", BillRepeatModes.Names),
+                    Arg.Number("count", "How many, for count and untilYouHave.", min: 1),
                 }),
         };
 

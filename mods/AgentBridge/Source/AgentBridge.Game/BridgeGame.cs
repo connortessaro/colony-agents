@@ -95,6 +95,12 @@ namespace AgentBridge.Game
                 case Tools.Order:
                     answer(OrderTools.Order(arguments));
                     return;
+                case Tools.ListBills:
+                    answer(BillTools.ListBills(arguments));
+                    return;
+                case Tools.AddBill:
+                    answer(BillTools.AddBill(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -219,6 +225,12 @@ namespace AgentBridge.Game
                 ("RimWorld.EquipmentUtility.CanEquip", Tools.Order),
                 ("RimWorld.EquipmentUtility.GetPersonaWeaponConfirmationText", Tools.Order),
                 ("Verse.AI.HaulAIUtility.HaulToStorageJob", Tools.Order),
+                ("RimWorld.BillStack.Bills", Tools.ListBills),
+                ("Verse.RecipeDef.AvailableOnNow", Tools.ListBills),
+                ("RimWorld.BillStack.AddBill", Tools.AddBill),
+                ("RimWorld.BillUtility.MakeNewBill", Tools.AddBill),
+                ("RimWorld.Bill_Production.repeatMode", Tools.AddBill),
+                ("RimWorld.BillRepeatModeDefOf.TargetCount", Tools.AddBill),
             };
 
             public int PassedCount { get; private set; }
