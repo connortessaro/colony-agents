@@ -123,7 +123,7 @@ public class ArgumentTests
     {
         Assert.Equal(new[]
         {
-            "draft", "set_pawn", "forbid", "save", "load", "answer_dialog", "advance", "pause", "order", "add_bill", "trade",
+            "draft", "set_pawn", "forbid", "save", "load", "answer_dialog", "advance", "pause", "order", "add_bill", "trade", "start_research",
         },Tools.All.Where(tool => tool.ChangesGame).Select(tool => tool.Name));
         Assert.All(Tools.All, tool => Assert.Equal(!tool.ChangesGame, tool.ToListEntry().Get("annotations")!.Get("readOnlyHint")!.AsBool));
     }

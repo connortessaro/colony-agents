@@ -107,6 +107,9 @@ namespace AgentBridge.Game
                 case Tools.Trade:
                     answer(TradeTools.Trade(arguments));
                     return;
+                case Tools.StartResearch:
+                    answer(ResearchTools.StartResearch(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -242,10 +245,14 @@ namespace AgentBridge.Game
                 ("RimWorld.Tradeable.GetPriceFor", Tools.TraderStock),
                 ("RimWorld.Tradeable.CountHeldBy", Tools.TraderStock),
                 ("RimWorld.TradeSession.SetupWith", Tools.Trade),
-                ("RimWorld.Tradeable.AdjustTo", Tools.Trade),
+                ("RimWorld.Transferable.AdjustTo", Tools.Trade),
                 ("RimWorld.TradeDeal.UpdateCurrencyCount", Tools.Trade),
                 ("RimWorld.TradeDeal.DoesTraderHaveEnoughSilver", Tools.Trade),
                 ("RimWorld.TradeDeal.TryExecute", Tools.Trade),
+                ("RimWorld.ResearchManager.SetCurrentProject", Tools.StartResearch),
+                ("RimWorld.ResearchManager.GetProject", Tools.StartResearch),
+                ("Verse.ResearchProjectDef.CanStartNow", Tools.StartResearch),
+                ("Verse.ResearchProjectDef.TechprintRequirementMet", Tools.StartResearch),
             };
 
             public int PassedCount { get; private set; }

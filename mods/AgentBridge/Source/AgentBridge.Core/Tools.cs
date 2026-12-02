@@ -72,6 +72,7 @@ namespace AgentBridge.Core
         public const string AddBill = "add_bill";
         public const string TraderStock = "trader_stock";
         public const string Trade = "trade";
+        public const string StartResearch = "start_research";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -307,6 +308,15 @@ namespace AgentBridge.Core
                     Arg.Text("item", "Item defName or label, any case, such as MedicineHerbal or \"herbal medicine\".", required: true),
                     Arg.Number("quantity", "How many. Positive buys, negative sells.", required: true),
                     Arg.Text("trader", "The trader pawn: id or name. Default any, the first trader on the map that will trade now."),
+                }),
+            new ToolSpec(
+                StartResearch,
+                "Start research",
+                "Makes a research project the current project, as the Start button in the Research tab does, and replies with the current project before and after, read from the game.",
+                true,
+                new[]
+                {
+                    Arg.Text("project", "Research project defName or label, any case, such as Electricity.", required: true),
                 }),
         };
 
