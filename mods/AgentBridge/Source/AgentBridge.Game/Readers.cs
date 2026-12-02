@@ -161,7 +161,7 @@ namespace AgentBridge.Game
                     Drafted = pawn.Drafted,
                     Downed = pawn.Downed,
                     MentalState = pawn.InMentalState ? pawn.MentalStateDef.defName : null,
-                    HealthFraction = pawn.health.summaryHealth.SummaryHealthPercent / 100f,
+                    HealthFraction = pawn.health.summaryHealth.SummaryHealthPercent,
                     PainFraction = System.Math.Min(1f, pawn.health.hediffSet.PainTotal),
                     MoveSpeedCellsPerSecond = pawn.GetStatValue(StatDefOf.MoveSpeed),
                     BleedRatePerDay = pawn.health.hediffSet.BleedRateTotal,
