@@ -7,7 +7,7 @@ using Verse;
 
 namespace ColonyTools
 {
-    public class ColonyBridgeTools
+    public partial class ColonyBridgeTools
     {
         private const float SmallestBleedRate = 0.0001f;
 
