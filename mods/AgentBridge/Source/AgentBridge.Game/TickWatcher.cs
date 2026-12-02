@@ -74,6 +74,19 @@ namespace AgentBridge.Game
             StartAdvance(newRun, whenStopped);
         }
 
+        public void StopCurrentForUnload()
+        {
+            if (run != null && answer != null)
+            {
+                AdvanceStop stopped = run.Stop(StopReason.GameUnloaded, Find.TickManager.TicksGame, Now(), Json.Object());
+                Action<ToolResult> answerNow = answer;
+                run = null;
+                answer = null;
+                events.Add(stopped.AtTick, "advance_stopped", "advance stopped: " + StopReason.GameUnloaded);
+                answerNow(ToolResult.Done(stopped.ToJson()));
+            }
+        }
+
         public void StopCurrent(string because)
         {
             if (run == null || answer == null)
@@ -93,12 +106,6 @@ namespace AgentBridge.Game
 
         // Defers the save answer until the file checks pass (RimWorld writes
         // the save over several frames).
-        public void WatchSave(string name, DateTime callStart)
-        {
-            pendingSaveName = name;
-            pendingSaveStart = callStart;
-        }
-
         public void NoteGameUnloadIncoming()
         {
             // nothing extra: FinalizeInit answers a running advance; the save
@@ -133,11 +140,16 @@ namespace AgentBridge.Game
 
         private Action<ToolResult>? pendingSaveAnswer;
 
-        public void WatchSave(string name, DateTime callStart, Action<ToolResult> answer)
+        public bool WatchSave(string name, DateTime callStart, Action<ToolResult> answer)
         {
+            if (pendingSaveName != null)
+            {
+                return false;
+            }
             pendingSaveName = name;
             pendingSaveStart = callStart;
             pendingSaveAnswer = answer;
+            return true;
         }
 
         private void AnswerSaveIfReady()

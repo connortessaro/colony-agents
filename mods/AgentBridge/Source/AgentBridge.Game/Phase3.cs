@@ -107,9 +107,15 @@ namespace AgentBridge.Game
             {
                 return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No colonist has id " + id + ".", "Call snapshot and read the ids."));
             }
-            var before = new Dictionary<string, Json>();
-            var after = new Dictionary<string, Json>();
+            if (Find.CurrentMap == null)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No map is loaded.", "Load a save first."));
+            }
+
+            // validate everything before the first mutation, so a refusal
+            // never leaves half-applied settings (rule 2)
             Json? work = arguments.Get("work");
+            var workPairs = new List<(WorkTypeDef Type, int Priority)>();
             if (work != null)
             {
                 if (pawn.workSettings == null)
@@ -118,82 +124,88 @@ namespace AgentBridge.Game
                 }
                 foreach (KeyValuePair<string, Json> pair in work.Fields)
                 {
+                    if (pair.Value.Kind != JsonKind.Number || pair.Value.AsNumber is < 0 or > 4)
+                    {
+                        return ToolResult.Refused(new Refusal(RefusalCode.WrongType, "`work." + pair.Key + "` must be a priority from 0 to 4.", "0 is off, 4 is lowest, 1 is highest."));
+                    }
                     WorkTypeDef? workType = DefDatabase<WorkTypeDef>.GetNamedSilentFail(pair.Key);
-                    int priority = (int)pair.Value.AsNumber;
                     if (workType == null)
                     {
                         return ToolResult.Refused(new Refusal(RefusalCode.NotInList, "`work." + pair.Key + "` is not a work type.", "Use a defName such as Cooking or Doctor."));
                     }
-                    int before0 = pawn.workSettings.GetPriority(workType);
-                    pawn.workSettings.SetPriority(workType, priority);
-                    before["work." + pair.Key] = before0;
-                    after["work." + pair.Key] = pawn.workSettings.GetPriority(workType);
+                    workPairs.Add((workType, (int)pair.Value.AsNumber));
                 }
             }
-            if (arguments.Get("selfTend") != null)
+            string? allowedArea = arguments.TextOrNull("allowedArea");
+            Area? resolvedArea = null;
+            if (allowedArea != null && allowedArea != "unrestricted")
             {
-                bool selfTend = arguments.Get("selfTend")!.AsBool;
-                if (pawn.playerSettings != null)
+                resolvedArea = Find.CurrentMap.areaManager.AllAreas.FirstOrDefault(candidate => candidate.Label == allowedArea);
+                if (resolvedArea == null)
                 {
-                    before["selfTend"] = pawn.playerSettings.selfTend;
-                    pawn.playerSettings.selfTend = selfTend;
-                    after["selfTend"] = pawn.playerSettings.selfTend;
+                    return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No allowed area is named " + allowedArea + ".", "Create the area first, or check the label in the game."));
                 }
             }
-            if (arguments.TextOrNull("hostilityResponse") != null)
+            string? wantedResponse = arguments.TextOrNull("hostilityResponse");
+            HostilityResponseMode responseMode = HostilityResponseMode.Attack;
+            if (wantedResponse != null)
             {
-                string wanted = arguments.TextOrNull("hostilityResponse")!;
                 var modes = new Dictionary<string, HostilityResponseMode>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["attack"] = HostilityResponseMode.Attack,
                     ["flee"] = HostilityResponseMode.Flee,
                     ["ignore"] = HostilityResponseMode.Ignore,
                 };
-                if (!modes.TryGetValue(wanted, out HostilityResponseMode mode))
+                if (!modes.TryGetValue(wantedResponse, out responseMode))
                 {
                     return ToolResult.Refused(new Refusal(RefusalCode.NotInList, "`hostilityResponse` is not a response mode.", "Use attack, flee, or ignore."));
                 }
-                if (pawn.playerSettings != null)
+            }
+
+            // apply and read back
+            var before = new Dictionary<string, Json>();
+            var after = new Dictionary<string, Json>();
+            if (pawn.workSettings != null)
+            {
+                foreach ((WorkTypeDef Type, int Priority) pair in workPairs)
                 {
-                    before["hostilityResponse"] = pawn.playerSettings.hostilityResponse.ToString();
-                    pawn.playerSettings.hostilityResponse = mode;
-                    after["hostilityResponse"] = pawn.playerSettings.hostilityResponse.ToString();
+                    int before0 = pawn.workSettings.GetPriority(pair.Type);
+                    pawn.workSettings.SetPriority(pair.Type, pair.Priority);
+                    int readBack = pawn.workSettings.GetPriority(pair.Type);
+                    before["work." + pair.Type.defName] = before0;
+                    after["work." + pair.Type.defName] = readBack;
                 }
             }
-            string? allowedArea = arguments.TextOrNull("allowedArea");
+            if (arguments.Get("selfTend") != null && pawn.playerSettings != null)
+            {
+                bool selfTend = arguments.Get("selfTend")!.AsBool;
+                before["selfTend"] = pawn.playerSettings.selfTend;
+                pawn.playerSettings.selfTend = selfTend;
+                after["selfTend"] = pawn.playerSettings.selfTend;
+            }
+            if (wantedResponse != null && pawn.playerSettings != null)
+            {
+                before["hostilityResponse"] = pawn.playerSettings.hostilityResponse.ToString();
+                pawn.playerSettings.hostilityResponse = responseMode;
+                after["hostilityResponse"] = pawn.playerSettings.hostilityResponse.ToString();
+            }
             if (allowedArea != null && pawn.playerSettings != null)
             {
-                Map? map = Find.CurrentMap;
-                if (map == null)
-                {
-                    return ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No map is loaded.", "Load a save first."));
-                }
-                if (allowedArea == "unrestricted")
-                {
-                    before["allowedArea"] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap?.Label ?? "unrestricted";
-                    pawn.playerSettings.AreaRestrictionInPawnCurrentMap = null;
-                    after["allowedArea"] = "unrestricted";
-                }
-                else
-                {
-                    Area? area = map.areaManager.AllAreas.FirstOrDefault(candidate => candidate.Label == allowedArea);
-                    if (area == null)
-                    {
-                        return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No allowed area is named " + allowedArea + ".", "Create the area first, or check the label in the game."));
-                    }
-                    before["allowedArea"] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap?.Label ?? "unrestricted";
-                    pawn.playerSettings.AreaRestrictionInPawnCurrentMap = area;
-                    after["allowedArea"] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap?.Label ?? "unrestricted";
-                }
+                before["allowedArea"] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap?.Label ?? "unrestricted";
+                pawn.playerSettings.AreaRestrictionInPawnCurrentMap = allowedArea == "unrestricted" ? null : resolvedArea;
+                after["allowedArea"] = pawn.playerSettings.AreaRestrictionInPawnCurrentMap?.Label ?? "unrestricted";
             }
+            bool changed = before.Count > 0 && before.Any(pair => !JsonEquals(pair.Value, after.TryGetValue(pair.Key, out Json? value) ? value ?? Json.Null : Json.Null));
             var beforeFields = before.Select(pair => (pair.Key, (Json)pair.Value)).ToArray();
             var afterFields = after.Select(pair => (pair.Key, (Json)pair.Value)).ToArray();
             return ToolResult.Done(Json.Object(
                 ("id", id),
-                ("changed", before.Count > 0),
+                ("changed", changed),
                 ("before", Json.Object(beforeFields)),
                 ("after", Json.Object(afterFields))));
         }
+
+        private static bool JsonEquals(Json a, Json b) => a.ToString() == b.ToString();
 
         // ---- forbid ----
 
@@ -274,8 +286,14 @@ namespace AgentBridge.Game
             {
                 return ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No game is loaded.", "Load a save first."));
             }
+            if (TickWatcher.Current == null || !TickWatcher.Current.WatchSave(name, callStart, answer))
+            {
+                return ToolResult.Refused(new Refusal(
+                    RefusalCode.NotNow,
+                    "A save is already being written and verified.",
+                    "Wait a few seconds, then call save again."));
+            }
             GameDataSaveLoader.SaveGame(name);
-            TickWatcher.Current?.WatchSave(name, callStart, answer);
             // the answer comes from WatchSave once the file checks pass
             return null;
         }
@@ -305,7 +323,7 @@ namespace AgentBridge.Game
             return ToolResult.Done(Json.Object(
                 ("saved", name),
                 ("path", path),
-                ("verified", Json.Object(("bytes", file.Length), ("writtenSecondsAgo", Math.Round(NowSeconds() - UnixSeconds(callStart) - (NowSeconds() - UnixSeconds(file.LastWriteTimeUtc)), 0))))));
+                ("verified", Json.Object(("bytes", file.Length), ("writtenSecondsAgo", Math.Round(NowSeconds() - UnixSeconds(file.LastWriteTimeUtc), 0))))));
         }
 
         private static ToolResult SaveNotWritten(string name, string why)
@@ -336,7 +354,7 @@ namespace AgentBridge.Game
             {
                 return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No save is named " + name + ".", "Call saves to list the saves on disk."));
             }
-            TickWatcher.Current?.NoteGameUnloadIncoming();
+            TickWatcher.Current?.StopCurrentForUnload();
             GameDataSaveLoader.LoadGame(name);
             return ToolResult.Done(Json.Object(("loaded", name)));
         }

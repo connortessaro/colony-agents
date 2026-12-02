@@ -162,7 +162,7 @@ namespace AgentBridge.Core
                     Arg.Text("id", "The pawn id, as snapshot reports it.", required: true),
                     Arg.Object("work", "Work type defName to priority, e.g. {\"Cooking\": 1}."),
                     Arg.Bool("selfTend", "Let the pawn tend their own wounds."),
-                    Arg.Text("hostilityResponse", "attack, defense, or hide."),
+                    Arg.Text("hostilityResponse", "attack, flee, or ignore."),
                     Arg.Text("allowedArea", "An allowed-area label, or unrestricted."),
                 }),
             new ToolSpec(

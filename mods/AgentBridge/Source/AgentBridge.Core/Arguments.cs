@@ -330,6 +330,13 @@ namespace AgentBridge.Core
             {
                 return WrongType(path, "an object", value);
             }
+            foreach (KeyValuePair<string, Json> pair in value.Fields)
+            {
+                if (pair.Value.Kind != JsonKind.Number)
+                {
+                    return WrongType(path + "." + pair.Key, "a number", pair.Value);
+                }
+            }
             return null;
         }
 
