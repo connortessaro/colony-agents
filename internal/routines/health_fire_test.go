@@ -152,3 +152,55 @@ func TestTickAndStatusPrintOneFireLineOnlyWhenSomethingBurns(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusSkipsTheFireScanWhenNoFireAlertExists(t *testing.T) {
+	colony := burningColony()
+	colony.alerts = `{"alerts":[{"priority":"High","label":"Low food"}]}`
+	scans := 0
+	fake := gabstest.New(t)
+	fake.GameTool = func(call gabstest.GameCall) gabstest.Reply {
+		if call.Tool == "rimworld/get_cells_info" {
+			scans++
+		}
+		if call.Tool == "rimbridge/run_lua_file" {
+			return gabstest.Reply{Text: `{"success":true,"result":{"people":"","alerts":"","letters":"","food":""}}`}
+		}
+		return colony.reply(call)
+	}
+
+	result := runRoutine(t, fake, "status")
+
+	if !result.OK {
+		t.Fatalf("status failed: %q", result.Lines)
+	}
+	if scans != 0 {
+		t.Errorf("ran %d fire scans with no fire alert", scans)
+	}
+	if got := fireLines(result.Lines); len(got) != 0 {
+		t.Errorf("fire lines without a fire alert: %q", got)
+	}
+}
+
+func TestStatusScansForFireWhenTheFireAlertExists(t *testing.T) {
+	colony := burningColony()
+	scans := 0
+	fake := gabstest.New(t)
+	fake.GameTool = func(call gabstest.GameCall) gabstest.Reply {
+		if call.Tool == "rimworld/get_cells_info" {
+			scans++
+		}
+		if call.Tool == "rimbridge/run_lua_file" {
+			return gabstest.Reply{Text: `{"success":true,"result":{"people":"","alerts":"","letters":"","food":""}}`}
+		}
+		return colony.reply(call)
+	}
+
+	result := runRoutine(t, fake, "status")
+
+	if !result.OK {
+		t.Fatalf("status failed: %q", result.Lines)
+	}
+	if scans == 0 {
+		t.Errorf("no fire scan despite an active fire alert")
+	}
+}

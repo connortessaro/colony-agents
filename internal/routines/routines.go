@@ -156,6 +156,9 @@ func formatAlerts(alerts []Alert) []string {
 }
 
 func fireReport(ctx context.Context, c *gabs.Client, colonists []Colonist, alerts []Alert) ([]string, error) {
+	if !hasFireAlert(alerts) {
+		return nil, nil
+	}
 	fires, err := FindFires(ctx, c, colonists, alerts)
 	if err != nil {
 		return nil, err

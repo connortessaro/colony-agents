@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 
 	"rimworld-colony/internal/gabs"
 )
@@ -190,4 +191,13 @@ func fireCellsIn(ctx context.Context, c *gabs.Client, block Area) ([]Position, e
 		}
 		offset = *reply.Page.NextOffset
 	}
+}
+
+func hasFireAlert(alerts []Alert) bool {
+	for _, alert := range alerts {
+		if strings.Contains(strings.ToLower(alert.Label), "fire") {
+			return true
+		}
+	}
+	return false
 }
