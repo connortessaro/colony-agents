@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>RimMoltGuard</AssemblyName>
+    <RootNamespace>RimMoltGuard</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <SteamApps Condition="'$(SteamApps)' == ''">$(HOME)/Library/Application Support/Steam/steamapps</SteamApps>
+    <RimWorldManaged Condition="'$(RimWorldManaged)' == ''">$(SteamApps)/common/RimWorld/RimWorldMac.app/Contents/Resources/Data/Managed</RimWorldManaged>
+    <RimMoltAssemblies Condition="'$(RimMoltAssemblies)' == ''">$(SteamApps)/workshop/content/294100/3796006886/Assemblies</RimMoltAssemblies>
+    <HarmonyAssemblies Condition="'$(HarmonyAssemblies)' == ''">$(SteamApps)/workshop/content/294100/2009463077/1.6/Assemblies</HarmonyAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(RimWorldManaged)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(RimWorldManaged)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="RimMolt">
+      <HintPath>$(RimMoltAssemblies)/RimMolt.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyAssemblies)/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CheckGameFiles" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(RimWorldManaged)/Assembly-CSharp.dll')" Text="Assembly-CSharp.dll is not in $(RimWorldManaged). Set RimWorldManaged to the game's Managed folder." />
+    <Error Condition="!Exists('$(RimMoltAssemblies)/RimMolt.dll')" Text="RimMolt.dll is not in $(RimMoltAssemblies). Set RimMoltAssemblies to RimMolt's Assemblies folder." />
+    <Error Condition="!Exists('$(HarmonyAssemblies)/0Harmony.dll')" Text="0Harmony.dll is not in $(HarmonyAssemblies). Set HarmonyAssemblies to the Harmony mod's 1.6/Assemblies folder." />
+  </Target>
+
+</Project>
