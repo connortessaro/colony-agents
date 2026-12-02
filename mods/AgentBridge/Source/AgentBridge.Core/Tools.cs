@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AgentBridge.Core
+{
+    public sealed class ToolSpec
+    {
+        public ToolSpec(string name, string title, string description, bool changesGame, IReadOnlyList<Arg> arguments)
+        {
+            Name = name;
+            Title = title;
+            Description = description;
+            ChangesGame = changesGame;
+            Arguments = arguments;
+        }
+
+        public string Name { get; }
+
+        public string Title { get; }
+
+        public string Description { get; }
+
+        public bool ChangesGame { get; }
+
+        public IReadOnlyList<Arg> Arguments { get; }
+
+        public Json ToListEntry()
+        {
+            return Json.Object(
+                ("name", Name),
+                ("title", Title),
+                ("description", Description),
+                ("inputSchema", ArgumentChecker.ObjectSchema(Arguments)),
+                ("annotations", Json.Object(
+                    ("title", Title),
+                    ("readOnlyHint", !ChangesGame),
+                    ("destructiveHint", false),
+                    ("openWorldHint", false))));
+        }
+    }
+
+    public static class Tools
+    {
+        public const string ServerInfo = "server_info";
+        public const string Snapshot = "snapshot";
+        public const string Advance = "advance";
+        public const string Pause = "pause";
+
+        public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
+        {
+            new ToolSpec(
+                ServerInfo,
+                "Server info",
+                "Shows the mod version, the RimWorld version, the active mods, the self-check result, and any disabled tools. Never changes the game.",
+                false,
+                new Arg[0]),
+            new ToolSpec(
+                Snapshot,
+                "Snapshot",
+                "Returns the colony in one call: colonists with derived facts such as move speed and hours to bleed out, hostiles with the nearest colonist, and open dialogs. Never changes the game, and never pauses it.",
+                false,
+                new[]
+                {
+                    Arg.ChoiceList("sections", "The parts to return. Leave it out to get all.", SnapshotReply.SectionNames),
+                }),
+            new ToolSpec(
+                Advance,
+                "Advance time",
+                "Lets game time run, checks the stop conditions on every tick, and pauses the game when one fires, when the hours run out, or when maxRealSeconds runs out. Leave out stopWhen to get every default stop condition. A dialog that force-pauses the game always stops it. A new advance replaces a running one.",
+                true,
+                new[]
+                {
+                    Arg.Number("hours", "Game hours to run, from 0.01 to 24.", required: true, min: 0.01, max: 24),
+                    Arg.Choice("speed", "Game speed. Default fast.", new[] { "normal", "fast", "superfast" }),
+                    Arg.KindList("stopWhen", "Stop conditions. Leave it out to get the default list.", StopKinds.Variants()),
+                    Arg.Number("maxRealSeconds", "Real seconds before the advance stops. Default 90.", min: 5, max: 100),
+                }),
+            new ToolSpec(
+                Pause,
+                "Pause",
+                "Pauses the game and stops a running advance. Replies with changed false when the game was already paused.",
+                true,
+                new Arg[0]),
+        };
+
+        public static ToolSpec? Named(string name) => All.FirstOrDefault(tool => tool.Name == name);
+    }
+}
