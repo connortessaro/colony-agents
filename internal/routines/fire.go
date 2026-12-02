@@ -32,8 +32,9 @@ type cellsInfoReply struct {
 		X      int `json:"x"`
 		Z      int `json:"z"`
 		Things []struct {
-			DefName string `json:"defName"`
-			Label   string `json:"label"`
+			DefName   string `json:"defName"`
+			Label     string `json:"label"`
+			HitPoints int    `json:"hitPoints"`
 		} `json:"things"`
 	} `json:"cells"`
 	Page struct {
