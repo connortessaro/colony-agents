@@ -100,7 +100,7 @@ func foodReport(ctx context.Context, c *gabs.Client, colonists []Colonist, paddi
 
 	byLabel := map[string]*FoodItem{}
 	var order []string
-	err = scanAreaThings(ctx, c, area, func(cell struct{ X, Z int }, thing struct{ DefName, Label string }) {
+	err = scanAreaThings(ctx, c, area, func(thing sightedThing) {
 		if !isFoodDef(thing.DefName) {
 			return
 		}
@@ -171,7 +171,14 @@ func areaAround(colonists []Colonist, padding int) (Area, bool) {
 	return areaAroundColony(colonists, nil, padding)
 }
 
-type thingVisitor func(cell struct{ X, Z int }, thing struct{ DefName, Label string })
+type sightedThing struct {
+	X, Z      int
+	DefName   string
+	Label     string
+	HitPoints int
+}
+
+type thingVisitor func(thing sightedThing)
 
 func scanAreaThings(ctx context.Context, c *gabs.Client, area Area, visit thingVisitor) error {
 	for blockZ := area.MinZ; blockZ <= area.MaxZ; blockZ += cellsInfoBlockSide {
@@ -212,7 +219,7 @@ func scanBlockThings(ctx context.Context, c *gabs.Client, block Area, visit thin
 		}
 		for _, cell := range reply.Cells {
 			for _, thing := range cell.Things {
-				visit(struct{ X, Z int }{cell.X, cell.Z}, struct{ DefName, Label string }{thing.DefName, thing.Label})
+				visit(sightedThing{X: cell.X, Z: cell.Z, DefName: thing.DefName, Label: thing.Label, HitPoints: thing.HitPoints})
 			}
 		}
 		if reply.Page.NextOffset == nil {
