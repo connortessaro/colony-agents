@@ -11,6 +11,7 @@ type Position struct {
 }
 
 type Colonist struct {
+	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	Job      string   `json:"job"`
 	Downed   bool     `json:"downed"`

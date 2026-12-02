@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 STOP
 reference/RimMolt/
+colony-state.json

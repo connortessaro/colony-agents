@@ -2,6 +2,8 @@ package routines_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,11 +15,34 @@ import (
 
 func runRoutine(t *testing.T, fake *gabstest.Fake, command string, args ...string) routines.Result {
 	t.Helper()
+	sessionFileForTest(t)
 	client, err := gabs.Connect(context.Background(), fake.URL)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 	return routines.Registry()[command](context.Background(), client, args)
+}
+
+var sessionFileDirs = map[*testing.T]string{}
+
+func sessionFileForTest(t *testing.T) string {
+	t.Helper()
+	dir, seen := sessionFileDirs[t]
+	if !seen {
+		var err error
+		dir, err = os.MkdirTemp("", "rw-session-*")
+		if err != nil {
+			t.Fatalf("temp dir: %v", err)
+		}
+		sessionFileDirs[t] = dir
+		t.Cleanup(func() {
+			os.RemoveAll(dir)
+			delete(sessionFileDirs, t)
+		})
+	}
+	path := filepath.Join(dir, "colony-state.json")
+	routines.SessionFilePath = path
+	return path
 }
 
 func replyFor(replies map[string]string) func(gabstest.GameCall) gabstest.Reply {
@@ -165,6 +190,7 @@ func TestBadArgumentsPrintUsageWithoutCallingTheGame(t *testing.T) {
 	}
 	for _, args := range cases {
 		fake := gabstest.New(t)
+		sessionFileForTest(t)
 		result := runRoutine(t, fake, args[0], args[1:]...)
 		if result.OK || !strings.HasPrefix(result.Lines[len(result.Lines)-1], "usage: rw "+args[0]) {
 			t.Errorf("%v: %v %q", args, result.OK, result.Lines)

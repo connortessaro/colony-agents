@@ -213,23 +213,29 @@ func TestRescueOfAPawnThatIsNotDownedStartsNothing(t *testing.T) {
 	if !result.OK {
 		t.Errorf("rescue failed: %q", result.Lines)
 	}
-	if got := toolsCalled(fake); !reflect.DeepEqual(got, []string{"rimworld/list_colonists"}) {
-		t.Errorf("tools %v", got)
+	if got := toolsCalled(fake); !reflect.DeepEqual(got, []string{"rimworld/list_colonists", "rimworld/list_colonists"}) {
+		t.Errorf("tools %v, want one live lookup per pawn while no session file exists", got)
 	}
 }
 
 func TestRescueFailsWhenThePatientOrRescuerIsNotAColonist(t *testing.T) {
-	for _, args := range [][]string{{"Bob", "-rescuer", "Tayz"}, {"Smith", "-rescuer", "Bob"}} {
+	for _, testCase := range []struct {
+		args      []string
+		wantTools []string
+	}{
+		{[]string{"Bob", "-rescuer", "Tayz"}, []string{"rimworld/list_colonists"}},
+		{[]string{"Smith", "-rescuer", "Bob"}, []string{"rimworld/list_colonists", "rimworld/list_colonists"}},
+	} {
 		fake := gabstest.New(t)
 		fake.GameTool = replyFor(map[string]string{"rimworld/list_colonists": tayzAndDownedSmith})
 
-		result := runRoutine(t, fake, "rescue", args...)
+		result := runRoutine(t, fake, "rescue", testCase.args...)
 
 		if result.OK {
-			t.Errorf("%v succeeded: %q", args, result.Lines)
+			t.Errorf("%v succeeded: %q", testCase.args, result.Lines)
 		}
-		if got := toolsCalled(fake); !reflect.DeepEqual(got, []string{"rimworld/list_colonists"}) {
-			t.Errorf("%v: tools %v", args, got)
+		if got := toolsCalled(fake); !reflect.DeepEqual(got, testCase.wantTools) {
+			t.Errorf("%v: tools %v, want %v", testCase.args, got, testCase.wantTools)
 		}
 	}
 }
@@ -247,8 +253,8 @@ func TestRescueSendsExactNamesAndThePatientCellThenWaitsWithoutSaving(t *testing
 	if !result.OK {
 		t.Fatalf("rescue failed: %q", result.Lines)
 	}
-	if got := toolsCalled(fake); !reflect.DeepEqual(got, []string{"rimworld/list_colonists", "rimbridge/run_lua_file", "rimbridge/run_script"}) {
-		t.Errorf("tools %v", got)
+	if got := toolsCalled(fake); !reflect.DeepEqual(got, []string{"rimworld/list_colonists", "rimworld/list_colonists", "rimbridge/run_lua_file", "rimbridge/run_script"}) {
+		t.Errorf("tools %v, want one live lookup per pawn then the lua and the wait", got)
 	}
 	parameters := callsTo(fake, "rimbridge/run_lua_file")[0].Arguments["parameters"]
 	want := map[string]any{"patient": "Smith", "rescuer": "Tayz", "x": float64(120), "z": float64(113)}

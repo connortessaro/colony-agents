@@ -75,11 +75,20 @@ func status(ctx context.Context, c *gabs.Client, args []string) Result {
 	if err != nil {
 		return failed(err)
 	}
-	fireLines, err := fireReport(ctx, c, alerts)
+	colonists, err := listColonists(ctx, c)
 	if err != nil {
 		return failed(err)
 	}
-	return success(append(FormatAudit(audit), fireLines...)...)
+	fireLines, err := fireReport(ctx, c, colonists, alerts)
+	if err != nil {
+		return failed(err)
+	}
+	lines := FormatAudit(audit)
+	lines = append(lines, fireLines...)
+	if err := WriteSessionFile(SessionFilePath, sessionFromColonists(colonists)); err != nil {
+		lines = append(lines, "session file: "+err.Error())
+	}
+	return success(lines...)
 }
 
 func tick(ctx context.Context, c *gabs.Client, args []string) Result {
@@ -112,7 +121,11 @@ func tick(ctx context.Context, c *gabs.Client, args []string) Result {
 		return failed(err)
 	}
 	lines = append(lines, formatAlerts(alerts)...)
-	fireLines, err := fireReport(ctx, c, alerts)
+	colonists, err := listColonists(ctx, c)
+	if err != nil {
+		return failed(err)
+	}
+	fireLines, err := fireReport(ctx, c, colonists, alerts)
 	if err != nil {
 		return failed(err)
 	}
@@ -142,11 +155,7 @@ func formatAlerts(alerts []Alert) []string {
 	return lines
 }
 
-func fireReport(ctx context.Context, c *gabs.Client, alerts []Alert) ([]string, error) {
-	colonists, err := listColonists(ctx, c)
-	if err != nil {
-		return nil, err
-	}
+func fireReport(ctx context.Context, c *gabs.Client, colonists []Colonist, alerts []Alert) ([]string, error) {
 	fires, err := FindFires(ctx, c, colonists, alerts)
 	if err != nil {
 		return nil, err
@@ -194,11 +203,7 @@ func order(ctx context.Context, c *gabs.Client, args []string) Result {
 		return usage(help, err)
 	}
 
-	colonists, err := listColonists(ctx, c)
-	if err != nil {
-		return failed(err)
-	}
-	pawn, err := colonistNamed(colonists, positional[0])
+	pawn, err := resolvePawn(ctx, c, positional[0])
 	if err != nil {
 		return failed(err)
 	}
@@ -289,15 +294,11 @@ func rescue(ctx context.Context, c *gabs.Client, args []string) Result {
 		return usage(help, errors.New("-rescuer is required"))
 	}
 
-	colonists, err := listColonists(ctx, c)
+	patient, err := resolvePawn(ctx, c, positional[0])
 	if err != nil {
 		return failed(err)
 	}
-	patient, err := colonistNamed(colonists, positional[0])
-	if err != nil {
-		return failed(err)
-	}
-	rescuer, err := colonistNamed(colonists, *rescuerName)
+	rescuer, err := resolvePawn(ctx, c, *rescuerName)
 	if err != nil {
 		return failed(err)
 	}
