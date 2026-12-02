@@ -142,7 +142,7 @@ namespace AgentBridge.Game
                 ("Verse.TickManager.TicksGame", Tools.Advance),
                 ("Verse.TickManager.ForcePaused", Tools.Advance),
                 ("Verse.HealthUtility.TicksUntilDeathDueToBloodLoss", Tools.Snapshot),
-                ("RimWorld.GenHostility.IsHostileTo", Tools.Snapshot),
+                ("RimWorld.GenHostility.HostileTo", Tools.Snapshot),
                 ("RimWorld.StatDefOf.MoveSpeed", Tools.Snapshot),
                 ("Verse.WindowStack.WindowsForcePause", Tools.Snapshot),
                 ("RimWorld.VersionControl.CurrentVersionStringWithRev", Tools.ServerInfo),
