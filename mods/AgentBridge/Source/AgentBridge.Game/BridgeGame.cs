@@ -101,6 +101,12 @@ namespace AgentBridge.Game
                 case Tools.AddBill:
                     answer(BillTools.AddBill(arguments));
                     return;
+                case Tools.TraderStock:
+                    answer(TradeTools.TraderStock(arguments));
+                    return;
+                case Tools.Trade:
+                    answer(TradeTools.Trade(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -231,6 +237,15 @@ namespace AgentBridge.Game
                 ("RimWorld.BillUtility.MakeNewBill", Tools.AddBill),
                 ("RimWorld.Bill_Production.repeatMode", Tools.AddBill),
                 ("RimWorld.BillRepeatModeDefOf.TargetCount", Tools.AddBill),
+                ("RimWorld.TradeSession.SetupWith", Tools.TraderStock),
+                ("RimWorld.TradeSession.Close", Tools.TraderStock),
+                ("RimWorld.Tradeable.GetPriceFor", Tools.TraderStock),
+                ("RimWorld.Tradeable.CountHeldBy", Tools.TraderStock),
+                ("RimWorld.TradeSession.SetupWith", Tools.Trade),
+                ("RimWorld.Tradeable.AdjustTo", Tools.Trade),
+                ("RimWorld.TradeDeal.UpdateCurrencyCount", Tools.Trade),
+                ("RimWorld.TradeDeal.DoesTraderHaveEnoughSilver", Tools.Trade),
+                ("RimWorld.TradeDeal.TryExecute", Tools.Trade),
             };
 
             public int PassedCount { get; private set; }

@@ -70,6 +70,8 @@ namespace AgentBridge.Core
         public const string Order = "order";
         public const string ListBills = "list_bills";
         public const string AddBill = "add_bill";
+        public const string TraderStock = "trader_stock";
+        public const string Trade = "trade";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -283,6 +285,28 @@ namespace AgentBridge.Core
                     Arg.Text("recipe", "Recipe defName or label, any case, such as CookMealSimple or \"cook simple meal\".", required: true),
                     Arg.Choice("repeatMode", "forever (default), count (make count items), or untilYouHave (keep count items in stock).", BillRepeatModes.Names),
                     Arg.Number("count", "How many, for count and untilYouHave.", min: 1),
+                }),
+            new ToolSpec(
+                TraderStock,
+                "Trader stock",
+                "Lists what a trader on the map sells and buys, priced for this negotiator, without opening the trade window and without walking to the trader. colonyCount and colonySilver count only what the trader can see: items in the home area or a stockpile. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Text("negotiator", "The colonist who negotiates: id or name. Their social skill sets the prices.", required: true),
+                    Arg.Text("trader", "The trader pawn: id or name. Default any, the first trader on the map that will trade now."),
+                }),
+            new ToolSpec(
+                Trade,
+                "Trade",
+                "Buys or sells one kind of item with a trader on the map, as the trade window's Accept button does, without opening the window and without running time. A positive quantity buys, a negative one sells. Checks silver on both sides first. Bought goods drop near the trader or its pack animal. The reply has the colony's silver and item count before and after, read from the game.",
+                true,
+                new[]
+                {
+                    Arg.Text("negotiator", "The colonist who negotiates: id or name.", required: true),
+                    Arg.Text("item", "Item defName or label, any case, such as MedicineHerbal or \"herbal medicine\".", required: true),
+                    Arg.Number("quantity", "How many. Positive buys, negative sells.", required: true),
+                    Arg.Text("trader", "The trader pawn: id or name. Default any, the first trader on the map that will trade now."),
                 }),
         };
 
