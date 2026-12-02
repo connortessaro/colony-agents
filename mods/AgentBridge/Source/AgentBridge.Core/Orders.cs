@@ -85,6 +85,49 @@ namespace AgentBridge.Core
         }
     }
 
+    public sealed class JobTargetSeen
+    {
+        public string? ThingId;
+        public Cell? Cell;
+    }
+
+    public enum JobTargetSlot
+    {
+        A,
+        B,
+    }
+
+    public static class JobTargets
+    {
+        private static readonly (JobTargetSlot Thing, JobTargetSlot Cell) FirstTargetOnly = (JobTargetSlot.A, JobTargetSlot.A);
+
+        public static readonly IReadOnlyDictionary<string, (JobTargetSlot Thing, JobTargetSlot Cell)> SlotsByJobDef =
+            new Dictionary<string, (JobTargetSlot Thing, JobTargetSlot Cell)>
+            {
+                ["Goto"] = (JobTargetSlot.A, JobTargetSlot.A),
+                ["HaulToCell"] = (JobTargetSlot.A, JobTargetSlot.B),
+                ["HaulToContainer"] = (JobTargetSlot.A, JobTargetSlot.B),
+                ["Rescue"] = (JobTargetSlot.A, JobTargetSlot.B),
+                ["AttackStatic"] = (JobTargetSlot.A, JobTargetSlot.A),
+                ["AttackMelee"] = (JobTargetSlot.A, JobTargetSlot.A),
+                ["Equip"] = (JobTargetSlot.A, JobTargetSlot.A),
+                ["TendPatient"] = (JobTargetSlot.A, JobTargetSlot.A),
+            };
+
+        public static JobSeen Read(string jobDef, JobTargetSeen targetA, JobTargetSeen targetB)
+        {
+            (JobTargetSlot Thing, JobTargetSlot Cell) slots = SlotsByJobDef.TryGetValue(jobDef, out var listed) ? listed : FirstTargetOnly;
+            JobTargetSeen thingTarget = slots.Thing == JobTargetSlot.A ? targetA : targetB;
+            JobTargetSeen cellTarget = slots.Cell == JobTargetSlot.A ? targetA : targetB;
+            return new JobSeen
+            {
+                Def = jobDef,
+                TargetId = thingTarget.ThingId,
+                TargetCell = cellTarget.Cell,
+            };
+        }
+    }
+
     public sealed class OrderDone
     {
         public string PawnId = "";

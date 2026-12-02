@@ -154,12 +154,15 @@ namespace AgentBridge.Game
             {
                 return null;
             }
-            LocalTargetInfo target = job.targetA;
-            return new JobSeen
+            return JobTargets.Read(job.def.defName, ReadTarget(job.targetA), ReadTarget(job.targetB));
+        }
+
+        private static JobTargetSeen ReadTarget(LocalTargetInfo target)
+        {
+            return new JobTargetSeen
             {
-                Def = job.def.defName,
-                TargetId = target.Thing?.ThingID,
-                TargetCell = !target.HasThing && target.IsValid ? new Cell(target.Cell.x, target.Cell.z) : (Cell?)null,
+                ThingId = target.Thing?.ThingID,
+                Cell = target.IsValid ? new Cell(target.Cell.x, target.Cell.z) : (Cell?)null,
             };
         }
 
