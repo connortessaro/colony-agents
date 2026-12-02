@@ -126,6 +126,12 @@ func TestNightDismissesJunkLettersAndRunsToDawn(t *testing.T) {
 		"rimbridge/run_lua_file",
 		"rimworld/list_alerts",
 		"rimworld/list_colonists",
+		"rimworld/get_cells_info",
+		"rimworld/get_cells_info",
+		"rimworld/get_cells_info",
+		"rimworld/get_cells_info",
+		"rimworld/get_cells_info",
+		"rimworld/get_cells_info",
 	}
 	if got := toolsCalled(fake); !reflect.DeepEqual(got, wantTools) {
 		t.Errorf("tools\n got %v\nwant %v", got, wantTools)

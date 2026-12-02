@@ -36,7 +36,6 @@ func FormatAudit(audit AuditSummary) []string {
 		"people: " + listOrNone(audit.People),
 		"alerts: " + listOrNone(audit.Alerts),
 		"letters: " + listOrNone(audit.Letters),
-		"food: " + listOrNone(FoodSummary(audit.FoodDefNames, audit.FoodLabels, defaultFoodDefs)),
 	}
 }
 

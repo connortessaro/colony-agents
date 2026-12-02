@@ -74,9 +74,22 @@ func assertLines(t *testing.T, result routines.Result, wantOK bool, want ...stri
 
 func TestStatusPrintsOneLinePerAuditPart(t *testing.T) {
 	fake := gabstest.New(t)
-	fake.GameTool = replyFor(map[string]string{
-		"rimbridge/run_lua_file": `{"success":true,"result":{"bursts":0,"people":"Tayz(Goto downed:false) ","alerts":"High:Low food; Medium:Need research project; ","letters":"","foodDefNames":"MealSimple; Meat_Muffalo; ","foodLabels":"Simple meal; Muffalo meat; "}}`,
-	})
+	fake.GameTool = func(call gabstest.GameCall) gabstest.Reply {
+		switch call.Tool {
+		case "rimbridge/run_lua_file":
+			return gabstest.Reply{Text: `{"success":true,"result":{"bursts":0,"people":"Tayz(Goto downed:false) ","alerts":"High:Low food; Medium:Need research project; ","letters":""}}`}
+		case "rimworld/list_colonists":
+			return gabstest.Reply{Text: healthy}
+		case "rimworld/get_cells_info":
+			// the food scan runs in 32-cell blocks; only the block covering
+			// Tayz's cell (110,100) carries the meal, every other cell is empty
+			if callCovers(call, 110, 100) {
+				return gabstest.Reply{Text: `{"success":true,"cells":[{"x":110,"z":100,"things":[{"defName":"MealSimple","label":"Simple meal x5"}]}],"page":{"total":1}}`}
+			}
+			return gabstest.Reply{Text: `{"success":true,"cells":[],"page":{"total":0}}`}
+		}
+		return gabstest.Reply{Text: `{"success":true}`}
+	}
 
 	result := runRoutine(t, fake, "status")
 
@@ -84,7 +97,8 @@ func TestStatusPrintsOneLinePerAuditPart(t *testing.T) {
 		"people: Tayz(Goto downed:false)",
 		"alerts: High:Low food; Medium:Need research project",
 		"letters: none",
-		"food: Simple meal; Muffalo meat",
+		"food: 2.8 days (4.5 nutrition for 1 pawns at 1.6/day)",
+		"  Simple meal x5 (0.90 each)",
 	)
 	call := fake.GameCalls()[0]
 	if !strings.HasSuffix(call.Arguments["scriptPath"].(string), "/daily_audit.lua") {

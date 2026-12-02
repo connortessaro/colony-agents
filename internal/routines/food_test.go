@@ -1,55 +1,100 @@
 package routines_test
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 
+	"rimworld-colony/internal/gabs/gabstest"
 	"rimworld-colony/internal/routines"
 )
 
-var foodDefs = []string{"MealSimple", "MealFine", "MealLavish", "MealSurvivalPack", "MealNutrientPaste", "Pemmican", "RawRice", "RawPotatoes", "Meat_Muffalo"}
-
-func TestFoodSummaryListsMatchedLabelsOnceInFirstSeenOrder(t *testing.T) {
-	defNames := "Wall; MealSimple; RawRice; Meat_Muffalo; RawRice; MealSimple; Meat_Muffalo; "
-	labels := "Wall; Simple meal; Rice; Muffalo meat x33; Rice; Simple meal; Muffalo meat x1; "
-
-	got := routines.FoodSummary(defNames, labels, foodDefs)
-	want := "Simple meal; Rice; Muffalo meat x33; Muffalo meat x1"
-	if got != want {
-		t.Errorf("FoodSummary = %q, want %q", got, want)
+func TestStackCountReadsLabelStacks(t *testing.T) {
+	cases := []struct {
+		label string
+		want  int
+	}{
+		{"Muffalo meat x33", 33},
+		{"Rice x1", 1},
+		{"Simple meal", 1},
+		{"meat x0", 1},
+		{"meat xjunk", 1},
 	}
-}
-
-func TestFoodSummaryDenseScanKeepsOnlyFoodAndStaysShort(t *testing.T) {
-	var defNames, labels strings.Builder
-	for i := range 300 {
-		if i%2 == 0 {
-			defNames.WriteString("RawRice; ")
-			labels.WriteString("Rice; ")
-		} else {
-			defNames.WriteString("ChunkDirt; ")
-			labels.WriteString("dirt chunk; ")
+	for _, testCase := range cases {
+		if got := routines.StackCount(testCase.label); got != testCase.want {
+			t.Errorf("StackCount(%q) = %d, want %d", testCase.label, got, testCase.want)
 		}
 	}
+}
 
-	got := routines.FoodSummary(defNames.String(), labels.String(), foodDefs)
-
-	if got != "Rice" {
-		t.Errorf("dense scan summary = %q", got)
+func TestIsFoodDefMatchesMealsAndRawFood(t *testing.T) {
+	foodDefs := []string{"MealSimple", "Meat_Muffalo", "RawRice", "RawBerries"}
+	for _, defName := range foodDefs {
+		if !routines.IsFoodDef(defName) {
+			t.Errorf("IsFoodDef(%q) = false, want true", defName)
+		}
 	}
-	if strings.Count(got, ";") > 12 {
-		t.Errorf("summary %q is too long to print", got)
+	nonFood := []string{"Wall", "ChunkDirt", "Plant_Rice", "Corpse_Hare"}
+	for _, defName := range nonFood {
+		if routines.IsFoodDef(defName) {
+			t.Errorf("IsFoodDef(%q) = true, want false", defName)
+		}
 	}
 }
 
-func TestFoodSummaryHandlesBlankItemsAndMissingLabels(t *testing.T) {
-	if got := routines.FoodSummary("", "", foodDefs); got != "" {
-		t.Errorf("empty scan = %q", got)
+func TestNutritionForMealsIsNearFullAndRawFoodSmall(t *testing.T) {
+	if got := routines.NutritionFor("MealSimple"); got < 0.8 || got > 1.0 {
+		t.Errorf("NutritionFor(MealSimple) = %.2f, want about 0.9", got)
 	}
-	got := routines.FoodSummary("RawRice; MealFine; RawPotatoes; ", "Rice; ", foodDefs)
-	want := "Rice"
-	if !reflect.DeepEqual([]string{got}, []string{want}) {
-		t.Errorf("missing trailing labels = %q, want %q", got, want)
+	if got := routines.NutritionFor("Meat_Muffalo"); got > 0.2 {
+		t.Errorf("NutritionFor(Meat_Muffalo) = %.2f, want a raw-scale value", got)
 	}
+}
+
+func TestFormatFoodReportsDaysAndItems(t *testing.T) {
+	sighting := routines.FoodSighting{
+		Items: []routines.FoodItem{
+			{Label: "Simple meal x4", Count: 4, Nutrition: 0.9},
+			{Label: "Muffalo meat x33", Count: 33, Nutrition: 0.05},
+		},
+		TotalFood:     4*0.9 + 33*0.05,
+		ColonistCount: 2,
+		Days:          (4*0.9 + 33*0.05) / (routines.ColonistDailyFood * 2),
+	}
+	lines := routines.FormatFood(sighting)
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(joined, "days") {
+		t.Errorf("FormatFood missing days estimate: %q", joined)
+	}
+	if !strings.Contains(joined, "Simple meal x4") || !strings.Contains(joined, "Muffalo meat x33") {
+		t.Errorf("FormatFood missing item lines: %q", joined)
+	}
+}
+
+func TestAlertStopReasonStopsOnCriticalAndKeepsGoingOnMinor(t *testing.T) {
+	critical := []routines.Alert{
+		{Priority: "Critical", Label: "Fire!"},
+		{Priority: "High", Label: "Low food"},
+	}
+	if got := routines.AlertStopReason(critical); got == "" {
+		t.Errorf("AlertStopReason(critical) = \"\", want a stop reason")
+	}
+	minor := []routines.Alert{{Priority: "Medium", Label: "Need research project"}}
+	if got := routines.AlertStopReason(minor); got != "" {
+		t.Errorf("AlertStopReason(minor) = %q, want \"\"", got)
+	}
+	breakRisk := []routines.Alert{{Priority: "Critical", Label: "Extreme break risk"}}
+	if got := routines.AlertStopReason(breakRisk); got != "" {
+		t.Errorf("AlertStopReason(break risk) = %q, want \"\" (breaks are handled, not panicked on)", got)
+	}
+}
+
+func callCovers(call gabstest.GameCall, x, z int) bool {
+	number := func(name string) int {
+		if value, ok := call.Arguments[name].(float64); ok {
+			return int(value)
+		}
+		return 0
+	}
+	minX, minZ, width, height := number("x"), number("z"), number("width"), number("height")
+	return x >= minX && x < minX+width && z >= minZ && z < minZ+height
 }

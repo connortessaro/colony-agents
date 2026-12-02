@@ -33,6 +33,7 @@ type cellsInfoReply struct {
 		Z      int `json:"z"`
 		Things []struct {
 			DefName string `json:"defName"`
+			Label   string `json:"label"`
 		} `json:"things"`
 	} `json:"cells"`
 	Page struct {
@@ -41,7 +42,7 @@ type cellsInfoReply struct {
 }
 
 func FindFires(ctx context.Context, c *gabs.Client, colonists []Colonist, alerts []Alert) (FireSighting, error) {
-	area, found := areaAroundColony(colonists, alerts)
+	area, found := areaAroundColony(colonists, alerts, fireSearchPadding)
 	if !found {
 		return FireSighting{}, nil
 	}
@@ -80,7 +81,7 @@ func FindFires(ctx context.Context, c *gabs.Client, colonists []Colonist, alerts
 	return sighting, nil
 }
 
-func areaAroundColony(colonists []Colonist, alerts []Alert) (Area, bool) {
+func areaAroundColony(colonists []Colonist, alerts []Alert, padding int) (Area, bool) {
 	var points []Position
 	for _, colonist := range colonists {
 		points = append(points, colonist.Position)
@@ -103,10 +104,10 @@ func areaAroundColony(colonists []Colonist, alerts []Alert) (Area, bool) {
 		area.MaxZ = max(area.MaxZ, point.Z)
 	}
 	return Area{
-		MinX: max(0, area.MinX-fireSearchPadding),
-		MinZ: max(0, area.MinZ-fireSearchPadding),
-		MaxX: area.MaxX + fireSearchPadding,
-		MaxZ: area.MaxZ + fireSearchPadding,
+		MinX: max(0, area.MinX-padding),
+		MinZ: max(0, area.MinZ-padding),
+		MaxX: area.MaxX + padding,
+		MaxZ: area.MaxZ + padding,
 	}, true
 }
 

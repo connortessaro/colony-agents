@@ -36,11 +36,9 @@ type Letter struct {
 }
 
 type AuditSummary struct {
-	People       string `json:"people"`
-	Alerts       string `json:"alerts"`
-	Letters      string `json:"letters"`
-	FoodDefNames string `json:"foodDefNames"`
-	FoodLabels   string `json:"foodLabels"`
+	People  string `json:"people"`
+	Alerts  string `json:"alerts"`
+	Letters string `json:"letters"`
 }
 
 type State struct {

@@ -1,10 +1,6 @@
 local bursts = params.bursts or 3
 local durationMs = params.durationMs or 9000
 local speed = params.speed or 1
-local scanX = params.scanX or 128
-local scanZ = params.scanZ or 106
-local scanW = params.scanW or 12
-local scanH = params.scanH or 14
 
 local i = 0
 local jobs = ""
@@ -42,23 +38,9 @@ for k, l in ipairs(letterList) do
   letterSummary = letterSummary .. l.label .. "; "
 end
 
-local scan = rb.call("rimworld/get_cells_info", { x = scanX, z = scanZ, width = scanW, height = scanH })
-local foodDefNames = ""
-local foodLabels = ""
-for k, cell in ipairs(scan.result.cells) do
-  if cell.thingCount > 0 then
-    for j, thing in ipairs(cell.things) do
-      foodDefNames = foodDefNames .. thing.defName .. "; "
-      foodLabels = foodLabels .. thing.label .. "; "
-    end
-  end
-end
-
 return {
   bursts = bursts,
   people = people,
   alerts = alertSummary,
-  letters = letterSummary,
-  foodDefNames = foodDefNames,
-  foodLabels = foodLabels
+  letters = letterSummary
 }

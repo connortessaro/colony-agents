@@ -25,6 +25,7 @@ func Registry() map[string]Routine {
 	return map[string]Routine{
 		"status":   status,
 		"tick":     tick,
+		"watch":    watch,
 		"order":    order,
 		"rescue":   rescue,
 		"draft":    draft,
@@ -33,6 +34,9 @@ func Registry() map[string]Routine {
 		"research": research,
 		"letters":  letters,
 		"ack":      ack,
+		"food":     food,
+		"hunt":     hunt,
+		"bills":    bills,
 		"night":    night,
 	}
 }
@@ -96,7 +100,12 @@ func colonyAudit(ctx context.Context, c *gabs.Client) ([]string, []Colonist, err
 	if err != nil {
 		return nil, nil, err
 	}
-	return append(lines, fireLines...), colonists, nil
+	lines = append(lines, fireLines...)
+	foodLines, err := foodReportLines(ctx, c, colonists)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(lines, foodLines...), colonists, nil
 }
 
 func tick(ctx context.Context, c *gabs.Client, args []string) Result {
