@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 940" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L9,3 L0,6 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="940" fill="#ffffff"/>
+
+  <text x="48" y="44" font-size="20" font-weight="bold" fill="#111827">rimworld-colony: who talks to whom</text>
+  <text x="48" y="68" font-size="12" fill="#6b7280">Top row: the live play loop. Middle: the repo files that feed each part. Bottom: the RimMolt legacy.</text>
+
+  <!-- ============ LIVE SYSTEM (top) ============ -->
+
+  <rect x="40" y="100" width="280" height="170" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="56" y="126" font-size="14" font-weight="bold" fill="#1e3a8a">AI agent (OpenCode session)</text>
+  <text x="56" y="148" font-size="11" fill="#1f2937">plays the colony only through GABS tools<tspan x="56" dy="15">raw calls: select_pawn · play_for</tspan><tspan x="56" dy="15">click_ui_target · get_ui_state …</tspan><tspan x="56" dy="15">found via .mcp.json,</tspan><tspan x="56" dy="15">gabs at localhost:8765/mcp</tspan><tspan x="56" dy="15">the real mouse stays with Connor</tspan></text>
+
+  <line x1="325" y1="165" x2="452" y2="165" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="338" y="152" font-size="10.5" fill="#475569">MCP calls &amp; replies</text>
+
+  <rect x="460" y="100" width="290" height="160" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="476" y="126" font-size="14" font-weight="bold" fill="#78350f">GABS server</text>
+  <text x="476" y="148" font-size="11" fill="#1f2937">process: ~/.gabs/gabs server<tspan x="476" dy="15">HTTP MCP on localhost:8765</tspan><tspan x="476" dy="15">config: ~/.gabs/config.json</tspan><tspan x="476" dy="15">game id: rimworld</tspan><tspan x="476" dy="15">starts &amp; loads saves</tspan><tspan x="476" dy="15">(games_start · load_game_ready)</tspan></text>
+
+  <line x1="755" y1="165" x2="872" y2="165" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="762" y="152" font-size="10.5" fill="#475569">drives the game</text>
+  <text x="760" y="183" font-size="10.5" fill="#475569">via bridge :8788</text>
+
+  <rect x="880" y="90" width="360" height="250" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="896" y="116" font-size="14" font-weight="bold" fill="#14532d">RimWorld (the game)</text>
+  <text x="896" y="132" font-size="11" fill="#166534">Steam, with the RimBridgeServer mod set</text>
+
+  <rect x="896" y="142" width="328" height="64" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="908" y="162" font-size="12" font-weight="bold" fill="#14532d">Agent Bridge mod</text>
+  <text x="908" y="178" font-size="10.5" fill="#1f2937">HTTP MCP server on 127.0.0.1:8788<tspan x="908" dy="14">runs Lua scripts · reports state</tspan></text>
+
+  <rect x="896" y="214" width="328" height="56" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="908" y="234" font-size="12" font-weight="bold" fill="#14532d">ColonyTools mod (C#)</text>
+  <text x="908" y="250" font-size="10.5" fill="#1f2937">pawn_status · set_work_priority<tspan x="908" dy="14">start_research</tspan></text>
+
+  <text x="896" y="292" font-size="11" fill="#166534">saves: warpath-1 … warpath-18, naked-1</text>
+  <text x="896" y="308" font-size="10.5" fill="#4b5563">pre-agentbridge-smoke (the Erourlia save)</text>
+
+  <!-- ============ CLI & SCRIPTS (middle) ============ -->
+
+  <line x1="200" y1="274" x2="200" y2="394" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="208" y="336" font-size="10.5" fill="#475569">agent runs<tspan x="208" dy="14">one-word commands</tspan></text>
+
+  <rect x="40" y="400" width="320" height="130" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+  <text x="56" y="426" font-size="14" font-weight="bold" fill="#0f172a">bin/rw, the operator CLI</text>
+  <text x="56" y="446" font-size="11" fill="#1f2937">status · health · tick · watch · night<tspan x="56" dy="15">food · hunt · bill · trade · rescue</tspan><tspan x="56" dy="15">map · path · act · letters · ack</tspan><tspan x="56" dy="15">work · research · draft · order · ab</tspan><tspan x="56" dy="15">rebuild when cmd/ or internal/ change</tspan></text>
+
+  <polyline points="360,440 440,440 440,215 452,215" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="430" y="316" font-size="10.5" fill="#475569" text-anchor="end">HTTP JSON</text>
+  <text x="430" y="332" font-size="10.5" fill="#475569" text-anchor="end">localhost:8765</text>
+
+  <rect x="460" y="400" width="290" height="130" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+  <text x="476" y="426" font-size="14" font-weight="bold" fill="#0f172a">scripts/*.lua, in-game sequences</text>
+  <text x="476" y="446" font-size="11" fill="#1f2937">daily_audit · letter_triage<tspan x="476" dy="15">bait_cycle · move_pawn</tspan><tspan x="476" dy="15">colony_status</tspan><tspan x="476" dy="15">run by the bridge inside the game</tspan></text>
+
+  <line x1="605" y1="396" x2="605" y2="264" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="615" y="326" font-size="10.5" fill="#475569">run_lua_file<tspan x="615" dy="14">agent sends the file</tspan></text>
+
+  <!-- ============ SOURCE (lower) ============ -->
+
+  <rect x="40" y="570" width="400" height="150" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="56" y="596" font-size="13.5" font-weight="bold" fill="#0f172a">Go source, about 8,000 lines</text>
+  <text x="56" y="616" font-size="11" fill="#1f2937">cmd/rw/main.go, CLI entry and dispatch<tspan x="56" dy="15">internal/routines, one file per command:</tspan><tspan x="56" dy="15">watch · fire · food · hunt · bills · night …</tspan><tspan x="56" dy="15">internal/gabs, HTTP client to GABS</tspan><tspan x="56" dy="15">*_test.go, tests alongside each file</tspan></text>
+
+  <line x1="200" y1="566" x2="200" y2="535" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="208" y="558" font-size="10.5" fill="#475569">go build -o bin/rw ./cmd/rw</text>
+
+  <rect x="470" y="570" width="360" height="150" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="486" y="596" font-size="13.5" font-weight="bold" fill="#0f172a">tools/ColonyTools, the C# mod source</text>
+  <text x="486" y="616" font-size="11" fill="#1f2937">ColonyTools.cs · ColonyTools.csproj<tspan x="486" dy="15">build.sh compiles the mod</tspan><tspan x="486" dy="15">feeds rw health · rw work · rw research</tspan></text>
+
+  <polyline points="830,630 862,630 862,330 872,330" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="852" y="450" font-size="10.5" fill="#475569" text-anchor="end">build.sh compiles</text>
+  <text x="852" y="466" font-size="10.5" fill="#475569" text-anchor="end">the mod; the game</text>
+  <text x="852" y="482" font-size="10.5" fill="#475569" text-anchor="end">loads it at start</text>
+
+  <!-- ============ MEMORY & STATE (right) ============ -->
+
+  <rect x="880" y="390" width="360" height="300" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="896" y="416" font-size="13.5" font-weight="bold" fill="#4c1d95">Agent memory &amp; state</text>
+
+  <rect x="896" y="428" width="328" height="84" rx="6" fill="#ede9fe" stroke="#a78bfa"/>
+  <text x="908" y="448" font-size="12" font-weight="bold" fill="#4c1d95">notes.md, the colony memory</text>
+  <text x="908" y="464" font-size="10.5" fill="#1f2937">colony history · goal ladder<tspan x="908" dy="14">verified lessons · tool requests</tspan><tspan x="908" dy="14">agent reads at start, writes back</tspan></text>
+
+  <rect x="896" y="522" width="156" height="64" rx="6" fill="#ede9fe" stroke="#a78bfa"/>
+  <text x="908" y="540" font-size="11" font-weight="bold" fill="#4c1d95">colony-state.json</text>
+  <text x="908" y="554" font-size="10" fill="#1f2937">pawn snapshot,<tspan x="908" dy="12">written by rw</tspan></text>
+
+  <rect x="1068" y="522" width="156" height="64" rx="6" fill="#ede9fe" stroke="#a78bfa"/>
+  <text x="1080" y="540" font-size="11" font-weight="bold" fill="#4c1d95">traces/</text>
+  <text x="1080" y="554" font-size="10" fill="#1f2937">JSONL session<tspan x="1080" dy="12">recordings</tspan></text>
+
+  <rect x="896" y="596" width="328" height="56" rx="6" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="908" y="616" font-size="12" font-weight="bold" fill="#7f1d1d">STOP, the kill switch</text>
+  <text x="908" y="632" font-size="10.5" fill="#1f2937">the file exists, so the agent stops playing</text>
+
+  <text x="896" y="674" font-size="10.5" fill="#6d28d9">AGENTS.md at the repo root defines the loop</text>
+
+  <!-- ============ LEGACY (bottom) ============ -->
+
+  <rect x="40" y="750" width="1200" height="150" rx="10" fill="#f9fafb" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="56" y="778" font-size="13" font-weight="bold" fill="#6b7280">RimMolt era: the bridge this repo replaced on Dec 1 and 2</text>
+  <text x="56" y="800" font-size="11" fill="#6b7280">RimMolt is a third-party bridge on port 8787 with its own skill pack; it drove the game before Agent Bridge. Removed from the repo; a copy sits git-ignored at reference/RimMolt/.<tspan x="56" dy="16">RimMoltGuard, a Harmony patch mod written here to stop RimMolt's wait for downed colonists, manhunters mid-raid and fire; removed with it.</tspan><tspan x="56" dy="16">The rw design docs from that period (issues, MCP plans, refactor) stay in git history.</tspan><tspan x="56" dy="16">Only traces left in the working tree: .gitignore line 7 and a stale note in notes.md line 82 about port 8787.</tspan></text>
+</svg>

@@ -84,6 +84,7 @@ Eliminate ALL other settlements on the planet. War footing from day one.
 ## Tool requests
 
 - Bridge cannot select workbenches: click_cell / drag_cell select pawns, animals and corpses but never buildings (butcher table, stove). Without selection there is no Bills tab, so bills cannot be added by bridge. `rw bills` can read once selection works. Ask tab 2 for a `workbench_select` / `bill_add` capability (select by cell + recipe label, e.g. "Butcher creature", "Cook simple meal (xN)").
+- New-game flow: GABS and Agent Bridge cannot pick a world tile or press Select random site, Next and Start on the starting-site pages (raw GUI calls, so get_ui_layout lists no targets and click_ui_target has nothing to click). Scenario, storyteller, difficulty and Generate work through get_ui_layout. Need a tool that selects a tile by biome and presses Next through landing.
 
 ## Lessons (Dec 11 session)
 - `rimworld/set_draft` and `get_map_target_info` take `pawnName`/`pawnId` (not `pawn`). `get_map_target_info` cannot find a downed-and-unselected pawn by name sometimes — verify death via `colony_pawn_status` colonist list instead.
