@@ -69,8 +69,14 @@ namespace AgentBridge.Game
                     answer(Phase3.Saves(arguments));
                     return;
                 case Tools.Save:
-                    Phase3.Save(arguments, DateTime.UtcNow, answer);
+                {
+                    ToolResult? saveResult = Phase3.Save(arguments, DateTime.UtcNow, answer);
+                    if (saveResult != null)
+                    {
+                        answer(saveResult);
+                    }
                     return;
+                }
                 case Tools.Load:
                     answer(Phase3.Load(arguments));
                     return;
