@@ -39,6 +39,8 @@ func Registry() map[string]Routine {
 		"hunt":     hunt,
 		"bills":    bills,
 		"night":    night,
+		"map":      showMap,
+		"path":     showPath,
 	}
 }
 
