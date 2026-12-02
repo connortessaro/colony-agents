@@ -13,6 +13,7 @@ import (
 
 const (
 	ticksPerDay       = 60000
+	ticksPerHour      = 2500
 	dawnTickOfDay     = 15000
 	stallTickFloor    = 25
 	stallChunkLimit   = 3
@@ -21,18 +22,22 @@ const (
 
 const defaultJunkLetter = "Ancient danger"
 
+type timeRun struct {
+	ctx       context.Context
+	client    *gabs.Client
+	speed     string
+	chunkMs   int
+	started   time.Time
+	stall     int
+	target    int64
+	targetSet bool
+}
+
 type nightRun struct {
-	ctx         context.Context
-	client      *gabs.Client
-	speed       string
-	chunkMs     int
+	timeRun
 	save        bool
 	junk        []string
-	started     time.Time
 	lettersLine string
-	target      int64
-	targetSet   bool
-	stall       int
 }
 
 func night(ctx context.Context, c *gabs.Client, args []string) Result {
@@ -58,13 +63,15 @@ func night(ctx context.Context, c *gabs.Client, args []string) Result {
 		return usage(help, err)
 	}
 	run := &nightRun{
-		ctx:         ctx,
-		client:      c,
-		speed:       speedName,
-		chunkMs:     *chunkMs,
+		timeRun: timeRun{
+			ctx:     ctx,
+			client:  c,
+			speed:   speedName,
+			chunkMs: *chunkMs,
+			started: time.Now(),
+		},
 		save:        *save,
 		junk:        junkLabels(defaultJunkLetter, *junk),
-		started:     time.Now(),
 		lettersLine: "letters: dismissed 0, blocking: none",
 	}
 	return run.execute(*maxRealMin)
@@ -92,7 +99,7 @@ func pastDawn(tick int64) bool {
 	return tick%ticksPerDay >= dawnTickOfDay
 }
 
-func (r *nightRun) chunkTicks() int64 {
+func (r *timeRun) chunkTicks() int64 {
 	estimate := int64(r.chunkMs) * normalTicksPerSec / 1000
 	if estimate < 1 {
 		return 1
@@ -100,7 +107,7 @@ func (r *nightRun) chunkTicks() int64 {
 	return estimate
 }
 
-func (r *nightRun) capped(maxRealMin int) bool {
+func (r *timeRun) capped(maxRealMin int) bool {
 	return time.Since(r.started) >= time.Duration(maxRealMin)*time.Minute
 }
 
@@ -195,7 +202,7 @@ func (r *nightRun) playChunk() *Result {
 	return nil
 }
 
-func (r *nightRun) wakeTick(played PlayUntilLetterReply) (int64, error) {
+func (r *timeRun) wakeTick(played PlayUntilLetterReply) (int64, error) {
 	if played.CurrentGameTick != nil {
 		return *played.CurrentGameTick, nil
 	}
@@ -205,25 +212,19 @@ func (r *nightRun) wakeTick(played PlayUntilLetterReply) (int64, error) {
 	return r.currentTick()
 }
 
-func (r *nightRun) currentTick() (int64, error) {
+func (r *timeRun) currentTick() (int64, error) {
 	raw, err := r.client.CallGame(r.ctx, "rimworld/list_alerts", map[string]any{}, 15)
 	if err != nil {
 		return 0, err
 	}
-	var reply struct {
-		CurrentGameTick *int64 `json:"currentGameTick"`
-		State           *State `json:"state"`
-	}
-	if err := json.Unmarshal(raw, &reply); err != nil {
+	_, tick, hasTick, err := decodeAlertsTick(raw)
+	if err != nil {
 		return 0, fmt.Errorf("list_alerts reply: %w", err)
 	}
-	if reply.CurrentGameTick != nil {
-		return *reply.CurrentGameTick, nil
+	if !hasTick {
+		return 0, errors.New("list_alerts reply carries no game tick")
 	}
-	if reply.State != nil && reply.State.Tick != nil {
-		return *reply.State.Tick, nil
-	}
-	return 0, errors.New("list_alerts reply carries no game tick")
+	return tick, nil
 }
 
 func (r *nightRun) triageWake() *Result {

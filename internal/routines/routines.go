@@ -23,6 +23,7 @@ type Routine func(ctx context.Context, c *gabs.Client, args []string) Result
 
 func Registry() map[string]Routine {
 	return map[string]Routine{
+		"advance":  advance,
 		"status":   status,
 		"tick":     tick,
 		"watch":    watch,

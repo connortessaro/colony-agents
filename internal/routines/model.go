@@ -123,6 +123,24 @@ func decodeAlerts(raw json.RawMessage) ([]Alert, error) {
 	return reply.Alerts, err
 }
 
+func decodeAlertsTick(raw json.RawMessage) ([]Alert, int64, bool, error) {
+	var reply struct {
+		Alerts          []Alert `json:"alerts"`
+		CurrentGameTick *int64  `json:"currentGameTick"`
+		State           *State  `json:"state"`
+	}
+	if err := json.Unmarshal(raw, &reply); err != nil {
+		return nil, 0, false, err
+	}
+	if reply.CurrentGameTick != nil {
+		return reply.Alerts, *reply.CurrentGameTick, true, nil
+	}
+	if reply.State != nil && reply.State.Tick != nil {
+		return reply.Alerts, *reply.State.Tick, true, nil
+	}
+	return reply.Alerts, 0, false, nil
+}
+
 func decodeLetters(raw json.RawMessage) ([]Letter, error) {
 	var reply struct {
 		Letters []Letter `json:"letters"`
