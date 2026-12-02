@@ -121,7 +121,10 @@ public class ArgumentTests
     [Fact]
     public void OnlyAdvanceAndPauseChangeTheGame()
     {
-        Assert.Equal(new[] { "advance", "pause" }, Tools.All.Where(tool => tool.ChangesGame).Select(tool => tool.Name));
+        Assert.Equal(new[]
+        {
+            "draft", "set_pawn", "forbid", "save", "load", "answer_dialog", "advance", "pause",
+        }, Tools.All.Where(tool => tool.ChangesGame).Select(tool => tool.Name));
         Assert.All(Tools.All, tool => Assert.Equal(!tool.ChangesGame, tool.ToListEntry().Get("annotations")!.Get("readOnlyHint")!.AsBool));
     }
 }
