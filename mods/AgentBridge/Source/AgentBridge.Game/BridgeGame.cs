@@ -35,6 +35,10 @@ namespace AgentBridge.Game
                 case Tools.Snapshot:
                     answer(ToolResult.Done(SnapshotReply.ToJson(Readers.ReadSnapshot(), SnapshotReply.SectionNames)));
                     return;
+                case Tools.Events:
+                    answer(ToolResult.Done(TickWatcher.Current?.EventsReply(arguments)
+                        ?? Json.Object(("events", Json.List()), ("lastSeq", 0), ("missed", 0))));
+                    return;
                 case Tools.Advance:
                     AdvanceTool(arguments, answer);
                     return;

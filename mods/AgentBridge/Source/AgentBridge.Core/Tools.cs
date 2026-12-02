@@ -39,10 +39,20 @@ namespace AgentBridge.Core
         }
     }
 
+        public static class EventsKinds
+    {
+        public static readonly IReadOnlyList<string> All = new[]
+        {
+            "new_hostile", "injury", "downed", "mental_break", "mental_break_ended",
+            "fire", "force_pause_window", "letter", "advance_started", "advance_stopped", "game_loaded",
+        };
+    }
+
     public static class Tools
     {
         public const string ServerInfo = "server_info";
         public const string Snapshot = "snapshot";
+        public const string Events = "events";
         public const string Advance = "advance";
         public const string Pause = "pause";
 
@@ -62,6 +72,18 @@ namespace AgentBridge.Core
                 new[]
                 {
                     Arg.ChoiceList("sections", "The parts to return. Leave it out to get all.", SnapshotReply.SectionNames),
+                }),
+            new ToolSpec(
+                Events,
+                "Events",
+                "Reads the event log since a sequence number: new hostiles, injuries, downed pawns, mental breaks, fires, force-pausing windows, letters, and advance stops. Nothing is forgotten between calls; the reply says how many events fell out of the ring. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("since", "Return events after this sequence number. 0 returns the newest events.", required: true, min: 0),
+                    Arg.ChoiceList("kinds", "Keep only these kinds. Leave it out to keep all.", EventsKinds.All),
+                    Arg.Text("pawnId", "Keep only events naming this pawn."),
+                    Arg.Number("limit", "Cap the reply. Default 100.", min: 1, max: 5000),
                 }),
             new ToolSpec(
                 Advance,
