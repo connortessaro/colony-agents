@@ -183,12 +183,12 @@ func TestOrderFallsBackToLiveLookupWhenTheFileIsMissing(t *testing.T) {
 	}
 }
 
-func TestRescueResolvesBothPawnsFromTheSessionFile(t *testing.T) {
+func TestRescueResolvesThePatientFromTheSessionFile(t *testing.T) {
 	writeSessionFile(t, sessionFileWithAllPawns)
 	fake := gabstest.New(t)
 	fake.GameTool = replyFor(map[string]string{
-		"rimbridge/run_lua_file": `{"success":true,"returned":true,"result":{"executed":"Rescue Smith"}}`,
-		"rimbridge/run_script":   `{"success":true,"returned":true,"result":{"matched":true,"ticks":1800,"colonists":[{"id":"1002","name":"Smith","job":"LayDown","downed":true,"position":{"x":130,"z":120}}]}}`,
+		"colony/order":         `{"success":true,"message":"carrying","pawn":"Tayz","action":"rescue","job":"Rescue","drafted":false}`,
+		"rimbridge/run_script": `{"success":true,"returned":true,"result":{"matched":true,"ticks":1800,"colonists":[{"id":"1002","name":"Smith","job":"LayDown","downed":true,"position":{"x":130,"z":120}}]}}`,
 	})
 
 	result := runRoutine(t, fake, "rescue", "smith", "-rescuer", "TAYZ")
@@ -198,13 +198,11 @@ func TestRescueResolvesBothPawnsFromTheSessionFile(t *testing.T) {
 	}
 	for _, call := range fake.GameCalls() {
 		if call.Tool == "rimworld/list_colonists" {
-			t.Errorf("rescue hit live list_colonists although the session file knows both pawns: %v", toolsCalled(fake))
+			t.Errorf("rescue hit live list_colonists although the session file knows the patient: %v", toolsCalled(fake))
 		}
 	}
-	parameters := callsTo(fake, "rimbridge/run_lua_file")[0].Arguments["parameters"]
-	want := map[string]any{"patient": "Smith", "rescuer": "Tayz", "x": float64(120), "z": float64(113)}
-	if !reflect.DeepEqual(parameters, want) {
-		t.Errorf("rescue parameters %v", parameters)
+	if got := callsTo(fake, "colony/order")[0].Arguments["targetName"]; got != "Smith" {
+		t.Errorf("rescue target %v, want the exact name Smith from the session file", got)
 	}
 }
 

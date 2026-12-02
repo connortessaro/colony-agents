@@ -59,12 +59,6 @@ type PlayUntilReport struct {
 	Colonists []Colonist `json:"colonists"`
 }
 
-type RescueOutcome struct {
-	Executed string `json:"executed"`
-	Error    string `json:"error"`
-	Options  string `json:"options"`
-}
-
 type MoveOutcome struct {
 	Executed string `json:"executed"`
 	Pawn     string `json:"pawn"`

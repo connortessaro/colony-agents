@@ -37,8 +37,10 @@ func Registry() map[string]Routine {
 		"ack":      ack,
 		"food":     food,
 		"hunt":     hunt,
-		"bills":    bills,
 		"night":    night,
+		"act":      act,
+		"bill":     bill,
+		"trade":    trade,
 	}
 }
 
@@ -289,75 +291,6 @@ func draft(ctx context.Context, c *gabs.Client, args []string) Result {
 		return success(pawn.Name + " drafted")
 	}
 	return success(pawn.Name + " undrafted")
-}
-
-func rescue(ctx context.Context, c *gabs.Client, args []string) Result {
-	const help = "rescue <patient> -rescuer <name> [-save name] [-wait-ticks 5000]"
-	flags := newFlags("rescue")
-	rescuerName := flags.String("rescuer", "", "")
-	saveName := flags.String("save", "", "")
-	waitTicks := flags.Int("wait-ticks", 5000, "")
-	positional, err := parseArgs(flags, args)
-	if err != nil || len(positional) != 1 {
-		return usage(help, err)
-	}
-	if *rescuerName == "" {
-		return usage(help, errors.New("-rescuer is required"))
-	}
-
-	patient, err := resolvePawn(ctx, c, positional[0])
-	if err != nil {
-		return failed(err)
-	}
-	rescuer, err := resolvePawn(ctx, c, *rescuerName)
-	if err != nil {
-		return failed(err)
-	}
-	if rescuer.Downed {
-		return failed(fmt.Errorf("rescuer %s is downed", rescuer.Name))
-	}
-	if !patient.Downed {
-		return success(fmt.Sprintf("%s is not downed (job=%s), nothing to rescue", patient.Name, patient.Job))
-	}
-
-	raw, err := runLuaFile(ctx, c, "rescue_pawn.lua", map[string]any{
-		"patient": patient.Name,
-		"rescuer": rescuer.Name,
-		"x":       patient.Position.X,
-		"z":       patient.Position.Z,
-	}, 30)
-	if err != nil {
-		return failed(err)
-	}
-	var outcome RescueOutcome
-	if err := json.Unmarshal(raw, &outcome); err != nil {
-		return failed(fmt.Errorf("rescue result: %w", err))
-	}
-	if outcome.Executed == "" {
-		return Result{Lines: []string{"rescue not started: " + outcome.Error, "menu options: " + listOrNone(outcome.Options)}}
-	}
-
-	lines := []string{"executed: " + outcome.Executed}
-	report, err := playUntil(ctx, c, PawnInBed(patient.Name), WaitLimit{GameTicks: *waitTicks, RealSeconds: 40})
-	if err != nil {
-		return Result{Lines: append(lines, failed(err).Lines...)}
-	}
-	patientNow, _ := findColonist(report.Colonists, patient.Name)
-	rescuerNow, _ := findColonist(report.Colonists, rescuer.Name)
-	if report.Matched {
-		lines = append(lines, fmt.Sprintf("in bed after %d ticks: %s", report.Ticks, FormatColonist(patientNow)))
-	} else {
-		lines = append(lines, fmt.Sprintf("not in bed after %d ticks: %s", report.Ticks, FormatColonist(patientNow)))
-	}
-	lines = append(lines, "rescuer: "+FormatColonist(rescuerNow))
-
-	if *saveName != "" {
-		if err := saveGame(ctx, c, *saveName); err != nil {
-			return Result{Lines: append(lines, failed(err).Lines...)}
-		}
-		lines = append(lines, "saved as "+*saveName)
-	}
-	return Result{OK: report.Matched, Lines: lines}
 }
 
 func saveGame(ctx context.Context, c *gabs.Client, saveName string) error {
