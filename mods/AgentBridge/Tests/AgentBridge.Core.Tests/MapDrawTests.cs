@@ -25,7 +25,7 @@ public class MapDrawTests
         grid["2,1"] = "^";
         var pawns = new List<MapPawnMark> { new MapPawnMark { Mark = "@", Id = "Human1", X = 2, Z = 1 } };
         var drawn = MapDraw.Draw(grid, 0, 0, 5, 3, pawns, new List<MapDoor>(), new List<MapTrap>());
-        var rows = drawn.Get("rowStrings")!.Items.Select(item => item.AsText).ToArray();
+        var rows = drawn.Get("rows")!.Items.Select(item => item.AsText).ToArray();
         Assert.Equal("..@..", rows[1]);
     }
 
@@ -36,7 +36,7 @@ public class MapDrawTests
         var drawn = MapDraw.Draw(grid, 0, 0, 4, 2, new List<MapPawnMark>(), new List<MapDoor>(), new List<MapTrap>());
         Assert.Equal(0, drawn.Get("firstX")!.AsNumber);
         Assert.Equal(0, drawn.Get("topZ")!.AsNumber);
-        var rowStrings = drawn.Get("rowStrings")!.Items.Select(item => item.AsText).ToArray();
+        var rowStrings = drawn.Get("rows")!.Items.Select(item => item.AsText).ToArray();
         Assert.Equal(2, rowStrings.Length);
         Assert.All(rowStrings, row => Assert.Equal("....", row));
     }

@@ -133,7 +133,7 @@ namespace AgentBridge.Core
                     Arg.Number("radius", "Search radius with x and z. Default 40."),
                     Arg.Choice("faction", "Keep only things of this side.", new[] { "player", "hostile", "none" }),
                     Arg.Bool("forbidden", "Keep only forbidden things."),
-                    Arg.Number("limit", "Cap the reply. Default 50."),
+                    Arg.Number("limit", "Cap the reply. Default 50.", min: 1, max: 5000),
                 }),
             new ToolSpec(
                 Advance,

@@ -22,10 +22,18 @@ namespace AgentBridge.Game
                 return ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No map is loaded.", "Load a save first."));
             }
 
-            int firstX = Math.Max(0, x - radius);
-            int topZ = Math.Max(0, z - radius);
-            int width = Math.Min(x + radius, map.Size.x - 1) - firstX + 1;
-            int height = Math.Min(z + radius, map.Size.z - 1) - topZ + 1;
+            int clampedX = Math.Max(0, Math.Min(x, map.Size.x - 1));
+            int clampedZ = Math.Max(0, Math.Min(z, map.Size.z - 1));
+            int firstX = Math.Max(0, clampedX - radius);
+            int topZ = Math.Max(0, clampedZ - radius);
+            int width = Math.Min(clampedX + radius, map.Size.x - 1) - firstX + 1;
+            int height = Math.Min(clampedZ + radius, map.Size.z - 1) - topZ + 1;
+            if (width <= 0 || height <= 0)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.OutOfRange,
+                    "The requested rect is outside the map.",
+                    "Pick a center inside the map, e.g. the middle of the colony."));
+            }
 
             var baseMarks = new Dictionary<string, string>();
             var doors = new List<MapDoor>();
@@ -58,7 +66,7 @@ namespace AgentBridge.Game
                 {
                     baseMarks[cell] = "b";
                 }
-                else if (thing.def.building != null && thing.def.building.isWall)
+                else if (thing.def.building != null && (thing.def.building.isWall || thing.def.building.isNaturalRock))
                 {
                     baseMarks[cell] = "#";
                 }
@@ -70,7 +78,9 @@ namespace AgentBridge.Game
             }
             foreach (MapTrap trap in traps)
             {
-                trap.OnColonistPath = NeighborCells(trap.X, trap.Z).Any(cell => doorByCell.ContainsKey(cell.X + "," + cell.Z));
+                                    bool doorAdjacent = NeighborCells(trap.X, trap.Z).Any(cell => doorByCell.ContainsKey(cell.X + "," + cell.Z));
+                    trap.OnColonistPath = doorAdjacent;
+                    trap.AdjacentToDoor = doorAdjacent;
             }
 
             var pawns = new List<MapPawnMark>();
@@ -144,25 +154,39 @@ namespace AgentBridge.Game
             body.Set("injuries", Json.List(pawn.Injuries.Select(injury => Json.Object(
                 ("part", injury.Part),
                 ("label", injury.Label),
-                ("severity", Facts.Round(injury.Severity, 2))))));
+                ("severity", Facts.Round(injury.Severity, 2)),
+                ("bleeding", injury.Bleeding),
+                ("tended", injury.Tended)))));
             body.Set("skills", Json.Object(pawn.Skills.Select(pair => (pair.Key, (Json)Facts.Round(pair.Value, 0))).ToArray()));
             body.Set("work", Json.Object(pawn.Work.Select(pair => (pair.Key, (Json)pair.Value)).ToArray()));
             return ToolResult.Done(body);
         }
 
-        public static ToolResult ComparePawns(Json arguments, IEnumerable<ColonistRecord> colonists)
+        public static ToolResult ComparePawns(Json arguments, IEnumerable<ColonistRecord> colonists, IEnumerable<FighterSeen> hostiles)
         {
             string idA = arguments.TextOrNull("a") ?? "";
             string idB = arguments.TextOrNull("b") ?? "";
+            if (idA == idB)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.NotInList, "a and b are the same pawn (" + idA + ").", "Pick two different pawns."));
+            }
             ColonistRecord? recordA = colonists.FirstOrDefault(record => record.Id == idA);
             ColonistRecord? recordB = colonists.FirstOrDefault(record => record.Id == idB);
-            if (recordA == null || recordB == null)
+            FighterSeen? hostileA = hostiles.FirstOrDefault(record => record.Id == idA);
+            FighterSeen? hostileB = hostiles.FirstOrDefault(record => record.Id == idB);
+            if (recordA == null && hostileA == null)
             {
-                return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "Missing colonist: " + (recordA == null ? idA : idB) + ".", "Call snapshot and read the ids."));
+                return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No pawn has id " + idA + ".", "Call snapshot and read the ids."));
             }
-            double cells = Facts.Cells(recordA.X, recordA.Z, recordB.X, recordB.Z);
-            var a = ToFighter(recordA);
-            var b = ToFighter(recordB);
+            if (recordB == null && hostileB == null)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No pawn has id " + idB + ".", "Call snapshot and read the ids."));
+            }
+            double cells = Facts.Cells(
+                recordA?.X ?? hostileA!.X, recordA?.Z ?? hostileA!.Z,
+                recordB?.X ?? hostileB!.X, recordB?.Z ?? hostileB!.Z);
+            FighterSeen a = recordA != null ? ToFighter(recordA) : hostileA!;
+            FighterSeen b = recordB != null ? ToFighter(recordB) : hostileB!;
             return ToolResult.Done(FightEstimate.Compare(a, b, cells));
         }
 
@@ -250,6 +274,7 @@ namespace AgentBridge.Game
                     if (kind == "corpse" && thing is not Corpse) continue;
                     if (kind == "plant" && thing is not Plant) continue;
                     if (kind == "building" && thing.def.building == null) continue;
+                    if (kind == "item" && (thing is Corpse || thing is Plant || thing is Building || thing.def.building != null)) continue;
                     if (faction == "player" && thing.Faction != player) continue;
                     if (faction == "hostile" && (thing.Faction == null || !thing.Faction.HostileTo(player))) continue;
                     if (faction == "none" && thing.Faction != null) continue;

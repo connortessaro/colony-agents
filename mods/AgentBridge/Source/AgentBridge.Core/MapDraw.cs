@@ -31,6 +31,7 @@ namespace AgentBridge.Core
         public int X;
         public int Z;
         public bool OnColonistPath;
+        public bool AdjacentToDoor;
     }
 
     // The base marks come from the game reader: # wall, D door, ^ trap,
@@ -50,7 +51,6 @@ namespace AgentBridge.Core
                 pawnByCell[pawn.X + "," + pawn.Z] = pawn;
             }
 
-            var rows = new List<Json>();
             var rowTexts = new List<string>();
             for (int row = 0; row < height; row++)
             {
@@ -67,12 +67,10 @@ namespace AgentBridge.Core
                     chars[column] = mark;
                 }
                 rowTexts.Add(new string(chars));
-                rows.Add(Json.Object(("z", topZ + row), ("row", rowTexts[rowTexts.Count - 1])));
             }
 
             return Json.Object(
-                ("rows", Json.List(rows)),
-                ("rowStrings", Json.TextList(rowTexts)),
+                ("rows", Json.TextList(rowTexts)),
                 ("firstX", firstX),
                 ("topZ", topZ),
                 ("legend", Json.Object(

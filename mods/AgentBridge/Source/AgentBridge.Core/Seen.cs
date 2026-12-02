@@ -8,6 +8,8 @@ namespace AgentBridge.Core
         public string Label = "";
         public string Part = "";
         public double Severity;
+        public bool Bleeding;
+        public bool Tended;
     }
 
     public sealed class ColonistSeen

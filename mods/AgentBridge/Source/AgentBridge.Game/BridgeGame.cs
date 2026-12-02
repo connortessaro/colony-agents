@@ -36,6 +36,11 @@ namespace AgentBridge.Game
                     answer(ToolResult.Done(SnapshotReply.ToJson(Readers.ReadSnapshot(), SnapshotReply.SectionNames)));
                     return;
                 case Tools.Events:
+                    if (Current.Game == null)
+                    {
+                        answer(ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No game is loaded.", "Load a save first.")));
+                        return;
+                    }
                     answer(ToolResult.Done(TickWatcher.Current?.EventsReply(arguments)
                         ?? Json.Object(("events", Json.List()), ("lastSeq", 0), ("missed", 0))));
                     return;
@@ -46,7 +51,7 @@ namespace AgentBridge.Game
                     answer(Phase2.PawnDetail(arguments, Readers.ReadSnapshot().Colonists));
                     return;
                 case Tools.ComparePawns:
-                    answer(Phase2.ComparePawns(arguments, Readers.ReadSnapshot().Colonists));
+                    answer(Phase2.ComparePawns(arguments, Readers.ReadSnapshot().Colonists, Readers.ReadHostileFighters()));
                     return;
                 case Tools.FindThings:
                     answer(Phase2.FindThings(arguments));
@@ -60,8 +65,8 @@ namespace AgentBridge.Game
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
-                        "The tool " + tool + " is not part of phase 1.",
-                        "Phase 1 offers server_info, snapshot, advance and pause.")));
+                        "The tool " + tool + " is registered but this build has no implementation for it.",
+                        "Implemented tools: " + string.Join(", ", Tools.All.Select(spec => spec.Name).ToList()) + ".")));
                     return;
             }
         }
@@ -76,10 +81,10 @@ namespace AgentBridge.Game
         private void AdvanceTool(Json arguments, Action<ToolResult> answer)
         {
             TickWatcher? watcher = TickWatcher.Current;
-            if (watcher == null)
+            if (Current.Game == null || watcher == null)
             {
                 answer(ToolResult.Refused(new Refusal(
-                    RefusalCode.NotNow,
+                    RefusalCode.NoGame,
                     "No game is loaded, so nothing can watch the clock.",
                     "Load a save first.")));
                 return;

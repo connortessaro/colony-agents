@@ -5,6 +5,8 @@ namespace AgentBridge.Core
     public sealed class FighterSeen
     {
         public string Id = "";
+        public int X;
+        public int Z;
         public double MoveSpeedCellsPerSecond;
         public double HealthFraction = 1.0;
         public double? HoursToBleedOut;
@@ -62,7 +64,7 @@ namespace AgentBridge.Core
                 : (secondsToDownA < secondsToDownB ? "a" : "b");
             string basis = "a takes " + Format(dpsOnA) + " damage per second against " + Math.Round(healthA, 0)
                 + " hp; b takes " + Format(dpsOnB) + " against " + Math.Round(healthB, 0)
-                + " hp; contact in " + (secondsUntilBReachesA == null ? "never (a is faster)" : secondsUntilBReachesA + " s") + ".";
+                + " hp; contact in " + (secondsUntilBReachesA == null ? "never (b does not close the gap)" : secondsUntilBReachesA + " s") + ".";
 
             return Json.Object(
                 ("a", Fighter(a)),

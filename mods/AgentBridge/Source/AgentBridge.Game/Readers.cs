@@ -142,6 +142,61 @@ namespace AgentBridge.Game
         }
 
 
+        // fighters for compare_pawns: colonists plus standing hostiles, so a
+        // colonist can be compared against a raider (the design's own example)
+        public static List<FighterSeen> ReadHostileFighters()
+        {
+            var fighters = new List<FighterSeen>();
+            Map? map = Find.CurrentMap;
+            if (map == null)
+            {
+                return fighters;
+            }
+            Faction player = Faction.OfPlayer;
+            foreach (Pawn pawn in map.mapPawns.AllPawnsSpawned)
+            {
+                if (pawn.Dead || pawn.Downed || pawn.Faction == player || !pawn.HostileTo(player))
+                {
+                    continue;
+                }
+                var hostile = ReadHostile(pawn);
+                fighters.Add(new FighterSeen
+                {
+                    Id = hostile.Id,
+                    X = hostile.X,
+                    Z = hostile.Z,
+                    MoveSpeedCellsPerSecond = hostile.MoveSpeedCellsPerSecond,
+                    HealthFraction = pawn.health.summaryHealth.SummaryHealthPercent,
+                    HoursToBleedOut = Facts.HoursToBleedOut(HealthUtility.TicksUntilDeathDueToBloodLoss(pawn)),
+                    WeaponLabel = pawn.equipment?.Primary?.Label,
+                    RangeCells = pawn.equipment?.Primary == null ? null : WeaponRangeCells(pawn.equipment.Primary),
+                    RangedDamagePerSecond = pawn.equipment?.Primary == null ? null : DamagePerSeconds(pawn, pawn.equipment.Primary).Ranged,
+                    MeleeDamagePerSecond = MeleeDamagePerSecond(pawn),
+                });
+            }
+            return fighters;
+        }
+
+        private static double? MeleeDamagePerSecond(Pawn pawn)
+        {
+            double? best = null;
+            foreach (Verb verb in pawn.VerbTracker.AllVerbs)
+            {
+                if (!verb.IsMeleeAttack)
+                {
+                    continue;
+                }
+                double seconds = verb.verbProps.warmupTime + verb.verbProps.AdjustedCooldownTicks(verb, pawn) / 60f;
+                if (seconds <= 0)
+                {
+                    seconds = 1;
+                }
+                double perSecond = verb.verbProps.AdjustedMeleeDamageAmount(verb, pawn) / seconds;
+                best = best == null ? perSecond : Math.Max(best.Value, perSecond);
+            }
+            return best;
+        }
+
         public static SnapshotSeen ReadSnapshot()
         {
             var seen = new SnapshotSeen();
@@ -208,6 +263,8 @@ namespace AgentBridge.Game
                         Label = hediff.Label,
                         Part = hediff.Part?.LabelShort ?? "",
                         Severity = hediff.Severity,
+                        Bleeding = hediff.Bleeding,
+                        Tended = TendedState(hediff),
                     });
                 }
                 if (pawn.skills != null)
@@ -272,6 +329,12 @@ namespace AgentBridge.Game
                 melee = melee == null ? perSecond : Math.Max(melee.Value, perSecond);
             }
             return (ranged, melee);
+        }
+
+        private static bool TendedState(Hediff hediff)
+        {
+            var tendComp = hediff.TryGetComp<HediffComp_TendDuration>();
+            return tendComp == null || tendComp.IsTended;
         }
 
         private static double? WeaponRangeCells(ThingWithComps weapon)

@@ -10,7 +10,9 @@ namespace AgentBridge.Game
     // Runs once per game tick while an advance is active. Compares this tick
     // with the last one, feeds the stop rules, pauses the game when a rule
     // fires, and answers the waiting advance call. Also records the event
-    // log on every frame, paused or not.
+    // log on every frame, paused or not. Everything here is on the main
+    // thread; a crash in the recording path must never stop the clock, so
+    // both overrides are guarded.
     public class TickWatcher : GameComponent
     {
         private AdvanceRun? run;
@@ -19,18 +21,17 @@ namespace AgentBridge.Game
         private bool pausedByAgent;
         private Verse.Game? lastGame;
 
-        private readonly EventStore events = new EventStore();
+        // static: the sequence counter survives save loads, per design §6
+        private static readonly EventStore events = new EventStore();
 
-        // the last cheap diff state, for event recording
-        private readonly Dictionary<string, string> colonistState = new Dictionary<string, string>();
+        private readonly Dictionary<string, DiffInput> colonistState = new Dictionary<string, DiffInput>();
         private readonly HashSet<string> hostileIds = new HashSet<string>();
-        private readonly HashSet<int> injuryIds = new HashSet<int>();
-        private readonly HashSet<string> manhunterIds = new HashSet<string>();
         private int fireCells;
         private bool lastForcePause;
         private readonly HashSet<string> archiveSeen = new HashSet<string>();
-        private int lettersSinceScan;
         private int ticksSinceLetterScan;
+        private int ticksSinceFireScan;
+        private long lastRecordTick = -1;
 
         public static TickWatcher? Current { get; private set; }
 
@@ -102,7 +103,18 @@ namespace AgentBridge.Game
 
         public override void GameComponentUpdate()
         {
-            // runs every frame, paused or not: the event log must not forget
+            try
+            {
+                RecordFrame();
+            }
+            catch (Exception crash)
+            {
+                FailSafely("event recording crashed: " + crash.Message);
+            }
+        }
+
+        private void RecordFrame()
+        {
             if (Current != this)
             {
                 Current = this;
@@ -132,11 +144,27 @@ namespace AgentBridge.Game
                 ticksSinceLetterScan = 0;
                 RecordLetters();
             }
+            ticksSinceFireScan++;
+            if (ticksSinceFireScan >= 60)
+            {
+                ticksSinceFireScan = 0;
+                RecordFires();
+            }
         }
 
-        private long lastRecordTick = -1;
-
         public override void GameComponentTick()
+        {
+            try
+            {
+                Tick();
+            }
+            catch (Exception crash)
+            {
+                FailSafely("tick processing crashed: " + crash.Message);
+            }
+        }
+
+        private void Tick()
         {
             if (run == null || answer == null)
             {
@@ -191,65 +219,53 @@ namespace AgentBridge.Game
                 Action<ToolResult> answerNow = answer;
                 run = null;
                 answer = null;
+                events.Add(stopped.AtTick, "advance_stopped", "advance stopped: " + StopReason.GameUnloaded);
                 answerNow(ToolResult.Done(stopped.ToJson()));
             }
             Current = this;
             lastGame = Verse.Current.Game;
-            if (run == null)
-            {
-                events.Add(Find.TickManager.TicksGame, "game_loaded", "a game was loaded");
-            }
+            events.Add(Find.TickManager.TicksGame, "game_loaded", "a game was loaded");
         }
 
+        // Records the colonist and hostile diffs. Returns quietly on failure —
+        // the next tick retries.
         private void RecordDiffs(Observation now)
         {
             long tick = now.Tick;
-            foreach (ColonistSeen colonist in now.Colonists)
+            foreach ((long eventTick, string kind, string text, string pawnId) in EventDiffs.ColonistEvents(tick, colonistState, now.Colonists.Select(colonist => new DiffInput
             {
-                string key = colonist.Id + "|" + colonist.Name;
-                string state = colonist.Downed + "|" + colonist.MentalState + "|" + colonist.Injuries.Count;
-                if (colonistState.TryGetValue(key, out string previous) && previous != state)
-                {
-                    bool wasDowned = previous.Split('|')[0] == "True";
-                    if (colonist.Downed && !wasDowned)
-                    {
-                        events.Add(tick, "downed", colonist.Name + " is downed", colonist.Id);
-                    }
-                    bool hadBreak = previous.Split('|')[1] != "";
-                    if (colonist.MentalState != null && !hadBreak)
-                    {
-                        events.Add(tick, "mental_break", colonist.Name + " started " + colonist.MentalState, colonist.Id);
-                    }
-                    if (colonist.MentalState == null && hadBreak)
-                    {
-                        events.Add(tick, "mental_break_ended", colonist.Name + " ended the mental break", colonist.Id);
-                    }
-                    if (colonist.Injuries.Count > int.Parse(previous.Split('|')[2]))
-                    {
-                        InjurySeen? newest = colonist.Injuries.LastOrDefault();
-                        events.Add(tick, "injury", colonist.Name + " has a new injury: " + (newest?.Label ?? "injury"), colonist.Id);
-                    }
-                }
-                colonistState[key] = state;
+                Id = colonist.Id,
+                Name = colonist.Name,
+                Downed = colonist.Downed,
+                MentalState = colonist.MentalState,
+                InjuryCount = colonist.Injuries.Count,
+            })))
+            {
+                events.Add(eventTick, kind, text, pawnId);
+            }
+            Dictionary<string, DiffInput> fresh = EventDiffs.ToStateMap(now.Colonists);
+            colonistState.Clear();
+            foreach (KeyValuePair<string, DiffInput> pair in fresh)
+            {
+                colonistState[pair.Key] = pair.Value;
+            }
+
+            foreach ((long eventTick, string kind, string text, string pawnId) in EventDiffs.HostileEvents(
+                tick, hostileIds, now.Hostiles.Select(hostile => (hostile.Id, hostile.Label, hostile.Why))))
+            {
+                events.Add(eventTick, kind, text, pawnId);
             }
             foreach (HostileSeen hostile in now.Hostiles)
             {
-                if (hostileIds.Add(hostile.Id))
+                hostileIds.Add(hostile.Id);
+                if (hostile.Why == "manhunter")
                 {
-                    events.Add(tick, "new_hostile", hostile.Label + " is hostile (" + hostile.Why + ")", hostile.Id);
-                }
-                if (hostile.Why == "manhunter" && manhunterIds.Add(hostile.Id))
-                {
-                    events.Add(tick, "mental_break", hostile.Label + " went manhunter", hostile.Id);
+                    manhunterSeen.Add(hostile.Id);
                 }
             }
-            int fires = now.Fires?.Count ?? fireCells;
-            if (fires > fireCells)
-            {
-                events.Add(tick, "fire", fires - fireCells + " new fire cell(s) on the map");
-            }
-            fireCells = fires;
         }
+
+        private readonly HashSet<string> manhunterSeen = new HashSet<string>();
 
         private void RecordLetters()
         {
@@ -260,7 +276,6 @@ namespace AgentBridge.Game
                     string key = archivable.CreatedTicksGame + "|" + archivable.ArchivedLabel;
                     if (archiveSeen.Add(key))
                     {
-                        lettersSinceScan++;
                         events.Add(archivable.CreatedTicksGame, "letter", archivable.ArchivedLabel);
                     }
                 }
@@ -268,6 +283,41 @@ namespace AgentBridge.Game
             catch (Exception failed)
             {
                 AgentBridgeMod.Log("letter scan failed: " + failed.Message);
+            }
+        }
+
+        private void RecordFires()
+        {
+            Map? map = Find.CurrentMap;
+            if (map == null)
+            {
+                return;
+            }
+            int fires = map.listerThings.ThingsOfDef(ThingDefOf.Fire).Count;
+            if (EventDiffs.FireEvent(Find.TickManager.TicksGame, fireCells, fires) is (long tick, string kind, string text))
+            {
+                events.Add(tick, kind, text);
+            }
+            fireCells = fires;
+        }
+
+        private void FailSafely(string message)
+        {
+            AgentBridgeMod.Log(message);
+            if (run != null && answer != null)
+            {
+                AdvanceStop stopped = run.Stop(RefusalCode.InternalError, Find.TickManager.TicksGame, Now(), Json.Object(("crash", message)));
+                Action<ToolResult> answerNow = answer;
+                run = null;
+                answer = null;
+                if (!Find.TickManager.Paused)
+                {
+                    Find.TickManager.Pause();
+                }
+                answerNow(ToolResult.Refused(new Refusal(
+                    RefusalCode.InternalError,
+                    "The advance stopped because the tick watcher crashed: " + message,
+                    "The game is paused. Check the game log, then call advance again.")));
             }
         }
 
