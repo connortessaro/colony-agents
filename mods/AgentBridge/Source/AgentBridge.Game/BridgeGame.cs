@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using AgentBridge.Core;
+using RimWorld;
+using Verse;
+
+namespace AgentBridge.Game
+{
+    // The four phase-1 tools, dispatched on the main thread. The IGame contract
+    // lets Core stay free of RimWorld types.
+    public class BridgeGame : IGame
+    {
+        private readonly WorkQueue queue;
+        private readonly SelfCheck selfCheck = new SelfCheck();
+
+        public BridgeGame(WorkQueue queue)
+        {
+            this.queue = queue;
+        }
+
+        public ClockSeen ReadClock()
+        {
+            return Readers.ReadClock();
+        }
+
+        public void Run(string tool, Json arguments, Action<ToolResult> answer)
+        {
+            switch (tool)
+            {
+                case Tools.ServerInfo:
+                    answer(ServerInfoTool());
+                    return;
+                case Tools.Snapshot:
+                    answer(ToolResult.Done(SnapshotReply.ToJson(Readers.ReadSnapshot(), SnapshotReply.SectionNames)));
+                    return;
+                case Tools.Events:
+                    if (Current.Game == null)
+                    {
+                        answer(ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No game is loaded.", "Load a save first.")));
+                        return;
+                    }
+                    answer(ToolResult.Done(TickWatcher.Current?.EventsReply(arguments)
+                        ?? Json.Object(("events", Json.List()), ("lastSeq", 0), ("missed", 0))));
+                    return;
+                case Tools.MapView:
+                    answer(Phase2.MapView(arguments));
+                    return;
+                case Tools.Pawn:
+                    answer(Phase2.PawnDetail(arguments, Readers.ReadSnapshot().Colonists));
+                    return;
+                case Tools.ComparePawns:
+                    answer(Phase2.ComparePawns(arguments, Readers.ReadSnapshot().Colonists, Readers.ReadHostileFighters()));
+                    return;
+                case Tools.FindThings:
+                    answer(Phase2.FindThings(arguments));
+                    return;
+                case Tools.Draft:
+                    answer(Phase3.Draft(arguments));
+                    return;
+                case Tools.SetPawn:
+                    answer(Phase3.SetPawn(arguments));
+                    return;
+                case Tools.Forbid:
+                    answer(Phase3.Forbid(arguments));
+                    return;
+                case Tools.Saves:
+                    answer(Phase3.Saves(arguments));
+                    return;
+                case Tools.Save:
+                {
+                    ToolResult? saveResult = Phase3.Save(arguments, DateTime.UtcNow, answer);
+                    if (saveResult != null)
+                    {
+                        answer(saveResult);
+                    }
+                    return;
+                }
+                case Tools.Load:
+                    answer(Phase3.Load(arguments));
+                    return;
+                case Tools.AnswerDialog:
+                    answer(Phase3.AnswerDialog(arguments));
+                    return;
+                case Tools.Advance:
+                    AdvanceTool(arguments, answer);
+                    return;
+                case Tools.Pause:
+                    answer(PauseTool());
+                    return;
+                default:
+                    answer(ToolResult.Refused(new Refusal(
+                        RefusalCode.NotNow,
+                        "The tool " + tool + " is registered but this build has no implementation for it.",
+                        "Implemented tools: " + string.Join(", ", Tools.All.Select(spec => spec.Name).ToList()) + ".")));
+                    return;
+            }
+        }
+
+        private ToolResult ServerInfoTool()
+        {
+            List<string> disabled = selfCheck.DisabledToolsFor();
+            ServerInfoSeen seen = Readers.ReadServerInfo(disabled, selfCheck.PassedCount, selfCheck.Failed);
+            return ToolResult.Done(ServerInfoReply.ToJson(seen));
+        }
+
+        private void AdvanceTool(Json arguments, Action<ToolResult> answer)
+        {
+            TickWatcher? watcher = TickWatcher.Current;
+            if (Current.Game == null || watcher == null)
+            {
+                answer(ToolResult.Refused(new Refusal(
+                    RefusalCode.NoGame,
+                    "No game is loaded, so nothing can watch the clock.",
+                    "Load a save first.")));
+                return;
+            }
+            AdvanceRequest request = AdvanceRequest.FromArguments(arguments);
+            Observation start = Readers.ReadObservation(Find.TickManager.TicksGame, Sections.All);
+            List<DialogSeen> dialogs = Readers.ReadDialogs();
+            DialogSeen? openDialog = dialogs.Count > 0 ? dialogs[0] : null;
+            AdvanceRun? run = AdvanceRun.Start(request, start, openDialog, RealSeconds(), out Refusal? refusal);
+            if (run == null)
+            {
+                answer(ToolResult.Refused(refusal!));
+                return;
+            }
+            if (!SetSpeed(run.Speed))
+            {
+                answer(ToolResult.Refused(new Refusal(
+                    RefusalCode.NotNow,
+                    "The game is force-paused by a dialog or loading screen.",
+                    "Answer the dialog first, then call advance again.",
+                    Json.Object(("dialogs", Json.List(dialogs.Select(Dialogs.ToJson)))))));
+                return;
+            }
+            watcher.Replace(run, answer); // the advance answers later, when a stop rule fires
+        }
+        private ToolResult PauseTool()
+        {
+            bool wasPaused = Find.TickManager.Paused;
+            if (!wasPaused)
+            {
+                Find.TickManager.Pause();
+                TickWatcher.NoteAgentPause();
+            }
+            TickWatcher.Current?.StopCurrent("pause_called");
+            return ToolResult.Done(Json.Object(("changed", !wasPaused)));
+        }
+
+        private static bool SetSpeed(string speed)
+        {
+            if (Find.TickManager.ForcePaused)
+            {
+                return false;
+            }
+            switch (speed)
+            {
+                case "normal":
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+                    return true;
+                case "fast":
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Fast;
+                    return true;
+                case "superfast":
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Superfast;
+                    return true;
+                default:
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+                    return true;
+            }
+        }
+
+        private static double RealSeconds()
+        {
+            return (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+        }
+
+        // Self-check: the RimWorld members every tool touches, looked up by
+        // reflection. A missing member disables the tools that need it instead
+        // of crashing mid-call.
+        private sealed class SelfCheck
+        {
+            private readonly (string Member, string Tool)[] members =
+            {
+                ("Verse.TickManager.Pause", Tools.Advance),
+                ("Verse.TickManager.Paused", Tools.Advance),
+                ("Verse.TickManager.CurTimeSpeed", Tools.Advance),
+                ("Verse.TickManager.TicksGame", Tools.Advance),
+                ("Verse.TickManager.ForcePaused", Tools.Advance),
+                ("Verse.HealthUtility.TicksUntilDeathDueToBloodLoss", Tools.Snapshot),
+                ("RimWorld.GenHostility.HostileTo", Tools.Snapshot),
+                ("RimWorld.StatDefOf.MoveSpeed", Tools.Snapshot),
+                ("Verse.WindowStack.WindowsForcePause", Tools.Snapshot),
+                ("RimWorld.VersionControl.CurrentVersionStringWithRev", Tools.ServerInfo),
+                ("Verse.ModsConfig.ActiveModsInLoadOrder", Tools.ServerInfo),
+            };
+
+            public int PassedCount { get; private set; }
+
+            public List<string> Failed { get; } = new List<string>();
+
+            public SelfCheck()
+            {
+                foreach ((string member, string tool) in members)
+                {
+                    if (Exists(member))
+                    {
+                        PassedCount++;
+                    }
+                    else
+                    {
+                        Failed.Add(member);
+                    }
+                }
+            }
+
+            public List<string> DisabledToolsFor()
+            {
+                var disabled = new List<string>();
+                foreach ((string member, string tool) in members)
+                {
+                    if (Failed.Contains(member) && !disabled.Contains(tool))
+                    {
+                        disabled.Add(tool);
+                    }
+                }
+                return disabled;
+            }
+
+            private static bool Exists(string path)
+            {
+                string[] parts = path.Split('.');
+                var type = ResolveType(parts);
+                if (type == null)
+                {
+                    return false;
+                }
+                int index = type.FullName == parts[0] + "." + parts[1] || (parts.Length > 1 && ("Verse." + parts[1] == type.FullName || "RimWorld." + parts[1] == type.FullName)) ? 2 : 1;
+                if (index >= parts.Length)
+                {
+                    return type != null;
+                }
+                const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+                while (index < parts.Length)
+                {
+                    MemberInfo[] matches = type.GetMember(parts[index], all);
+                    if (matches.Length == 0)
+                    {
+                        return false;
+                    }
+                    MemberInfo next = matches[0];
+                    type = next is PropertyInfo property ? property.PropertyType
+                        : next is FieldInfo field ? field.FieldType
+                        : next is MethodInfo method ? method.ReturnType
+                        : type;
+                    index++;
+                }
+                return true;
+            }
+
+            private static Type? ResolveType(string[] parts)
+            {
+                for (int take = parts.Length; take >= 1; take--)
+                {
+                    string name = string.Join(".", parts, 0, take);
+                    var found = Type.GetType(name + ", Assembly-CSharp", false)
+                        ?? typeof(Verse.TickManager).Assembly.GetType(name, false);
+                    if (found != null)
+                    {
+                        return found;
+                    }
+                }
+                return null;
+            }
+        }
+    }
+}
