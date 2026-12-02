@@ -78,6 +78,9 @@ Eliminate ALL other settlements on the planet. War footing from day one.
 - The right-click option to rescue a downed pawn reads exactly "Rescue <name>", for example "Rescue Smith" (game text `Rescue {1_labelShort}`). (untested)
 - A failed game call inside a Lua script (for example get_map_target_info with a missing thingId) stops the script and opens a blocking attention item. Ack it at once: another agent may be blocked by it.
 
+## State note (smoke test, after the last entry)
+- The game was restarted with Agent Bridge enabled (its server answers on 127.0.0.1:8788) and is paused on the smoke-test debug save. The Erourlia colony is saved in `pre-agentbridge-smoke` (10.3 MB); reload that with `ignoreModCompatibility:true` to keep playing. RimMolt is still active on 8787. Smoke results live in the bridge worktree journal.
+
 ## Tool requests
 
 - Bridge cannot select workbenches: click_cell / drag_cell select pawns, animals and corpses but never buildings (butcher table, stove). Without selection there is no Bills tab, so bills cannot be added by bridge. `rw bills` can read once selection works. Ask tab 2 for a `workbench_select` / `bill_add` capability (select by cell + recipe label, e.g. "Butcher creature", "Cook simple meal (xN)").
