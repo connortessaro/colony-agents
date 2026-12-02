@@ -14,6 +14,43 @@ namespace AgentBridge.Game
     {
         private const int MinimumSaveBytes = 10 * 1024;
 
+        // GenFilePaths.SaveDataFolderPath does not always match the folder the
+        // game writes saves into on macOS, so both candidates are checked.
+        public static IReadOnlyList<string> SaveFolderCandidates()
+        {
+            string personal = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+            return new[]
+            {
+                GenFilePaths.SaveDataFolderPath,
+                Path.Combine(personal, "Library", "Application Support", "RimWorld", "Saves"),
+            };
+        }
+
+        public static string? ExistingSavePath(string name)
+        {
+            foreach (string folder in SaveFolderCandidates())
+            {
+                string path = Path.Combine(folder, name + ".rws");
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+            return null;
+        }
+
+        public static string SaveFolderForWrite()
+        {
+            foreach (string folder in SaveFolderCandidates())
+            {
+                if (Directory.Exists(folder) && Directory.GetFiles(folder, "*.rws").Length > 0)
+                {
+                    return folder;
+                }
+            }
+            return GenFilePaths.SaveDataFolderPath;
+        }
+
         // ---- draft ----
 
         public static ToolResult Draft(Json arguments)
@@ -196,11 +233,11 @@ namespace AgentBridge.Game
         public static ToolResult Saves(Json arguments)
         {
             int limit = (int)(arguments.NumberOrNull("limit") ?? 20);
-            string folder = GenFilePaths.SaveDataFolderPath;
+            string folder = SaveFolderForWrite();
             var directory = new DirectoryInfo(folder);
             if (!directory.Exists)
             {
-                return ToolResult.Done(Json.Object(("saves", Json.List())));
+                return ToolResult.Done(Json.Object(("saves", Json.List()), ("folder", folder)));
             }
             var saves = directory.GetFiles("*.rws")
                 .OrderByDescending(file => file.LastWriteTimeUtc)
@@ -210,16 +247,10 @@ namespace AgentBridge.Game
                     ("writtenAt", file.LastWriteTimeUtc.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)),
                     ("bytes", file.Length)))
                 .ToList();
-            return ToolResult.Done(Json.Object(("saves", Json.List(saves))));
+            return ToolResult.Done(Json.Object(("saves", Json.List(saves)), ("folder", folder)));
         }
 
         // ---- save ----
-
-        public static string? ExistingSavePath(string name)
-        {
-            string path = Path.Combine(GenFilePaths.SaveDataFolderPath, name + ".rws");
-            return File.Exists(path) ? path : null;
-        }
 
         public static ToolResult? Save(Json arguments, DateTime callStart, Action<ToolResult> answer)
         {
@@ -252,7 +283,11 @@ namespace AgentBridge.Game
         // Called from the tick watcher each frame until the save checks pass.
         public static ToolResult? SaveChecks(string name, DateTime callStart)
         {
-            string path = Path.Combine(GenFilePaths.SaveDataFolderPath, name + ".rws");
+            string? path = ExistingSavePath(name);
+            if (path == null)
+            {
+                path = Path.Combine(SaveFolderForWrite(), name + ".rws");
+            }
             var file = new FileInfo(path);
             if (!file.Exists)
             {
