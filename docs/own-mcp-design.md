@@ -116,7 +116,7 @@ Each failure the agent had becomes one requirement. The table names the failure,
 | A wait stepped in big jumps. A pirate crossed the whole bow range in 0.1 game hours. | [notes.md line 50](file:///Users/tessaro/rimworld-agent/notes.md#L50), [waits.py](file:///Users/tessaro/rimworld-agent/rimworld_agent/waits.py#L176) | Check stop conditions on every tick, inside the game. | `advance` |
 | A refused call looked like a success. A save failed, and a retry loaded an 11-day-old save. | [notes.md line 74](file:///Users/tessaro/rimworld-agent/notes.md#L74), [plan item 1](file:///Users/tessaro/rimworld-agent/docs/mcp-improvement-plan.md#L22) | Every refusal has `ok: false` and `isError: true`. | the reply rules in section 3 |
 | A tool ignored an unknown argument, such as `action` in place of `op`. | [notes.md line 35](file:///Users/tessaro/rimworld-agent/notes.md#L35), [plan item 8](file:///Users/tessaro/rimworld-agent/docs/mcp-improvement-plan.md#L24) | The server refuses unknown arguments and names the closest known one. | the schema check in section 3 |
-| No map showed pawns. The agent put traps on the wrong side of a door. | [notes.md line 81](file:///Users/tessaro/rimworld-agent/notes.md#L81), [plan item 2](file:///Users/tessaro/rimworld-agent/docs/mcp-improvement-plan.md#L21) | A text map shows pawns, traps, doors, and which side of each door is inside. | `map_view` |
+| No map showed pawns. The agent put traps on the wrong side of a door. | [notes.md line 81](file:///Users/tessaro/rimworld-agent/notes.md#L81), [plan item 2](file:///Users/tessaro/rimworld-agent/docs/mcp-improvement-plan.md#L21) | A text map shows pawns, traps, doors, and which side of each door is inside. | `map_grid` |
 | Derived facts were hidden. The agent guessed that Smith outran a raider. He was slower. | [notes.md line 78](file:///Users/tessaro/rimworld-agent/notes.md#L78), [fixture: move speed is the string "3.53 c/s"](file:///Users/tessaro/rimworld-agent/tests/fixtures/pawn_facts_replies.json) | Replies carry move speed, hours to bleed out, and fight numbers as numbers. | `snapshot`, `pawn`, `compare_pawns` |
 | Every order restarted the pawn's job, so aim timers reset. | [notes.md line 102](file:///Users/tessaro/rimworld-agent/notes.md#L102), [journal.md line 66](file:///Users/tessaro/rimworld-agent/journal.md#L66) | An order that matches the current job changes nothing and says so. | `order` |
 | A dialog force-paused the game. The wait returned after 0 ticks with no word about it. Time stood still for about 30 loops. | [notes.md line 72](file:///Users/tessaro/rimworld-agent/notes.md#L72), [notes.md line 91](file:///Users/tessaro/rimworld-agent/notes.md#L91) | The clock stamp says `pausedBy: "dialog"`. `advance` stops with the dialog's text and choices. | clock stamp, `advance`, `answer_dialog` |
@@ -204,7 +204,7 @@ It is 15:00 on 1 Septober. One raider comes.
 
 2. `save {"name": "pre-raid-day44"}`. The reply has `"verified": {"bytes": 2914002, "writtenSecondsAgo": 1}`.
 3. `compare_pawns {"a": "Human997", "b": "Human105790"}`. The reply says Wasp is faster by 0.49 cells per second, so Smith cannot outrun him. Section 4 shows the shape.
-4. `map_view {"x": 121, "z": 110, "radius": 8}`. The reply shows the barracks door at (121,109), inside to the north, and the traps at (121,108) and (121,110).
+4. `map_grid {"minX": 113, "minZ": 102, "maxX": 129, "maxZ": 118}`. The reply shows the barracks door at (121,109), inside to the north, and the traps at (121,108) and (121,110).
 5. `draft {"pawnIds": ["Human997"], "drafted": true}`.
 6. `move {"pawnId": "Human997", "x": 121, "z": 110}` is refused, because (121,110) holds Smith's own spike trap.
 
@@ -452,19 +452,23 @@ The registry gives the MCP tool list, the schema check, and the rule 1 test. A n
 
 - Fixes: the wrong speed claim, and fights the agent took without numbers ([notes.md line 78](file:///Users/tessaro/rimworld-agent/notes.md#L78)).
 
-#### `map_view`
+#### `map_grid`
 
-- Arguments: `x`, `z`, `radius?` (default 8, max 30).
-- Reply:
+`map_grid` replaced the first `map_view`. Both drew the map, with different symbols, so one tool now draws it with one cell classifier.
+
+- Arguments: `minX?`, `minZ?`, `maxX?`, `maxZ?`. Each defaults to the map edge and is clamped to the map.
+- Reply. `rows[0]` is the north row, `maxZ`. Pawns are listed, not drawn.
 
 	```json
-	{"rows": ["...#######...", "...#..@.^#...", "...###D###..."],
-	 "firstX": 115, "topZ": 116,
-	 "legend": {"#": "wall", "D": "door", "^": "own trap", "@": "colonist", "!": "hostile", "&": "animal", "F": "fire", "b": "bed"},
-	 "pawns": [{"mark": "@", "id": "Human997", "x": 121, "z": 111, "drafted": true}],
+	{"mapWidth": 250, "mapHeight": 250, "minX": 115, "minZ": 106, "maxX": 127, "maxZ": 112,
+	 "rows": ["...#######...", "...#.....x#..", "...###+###..."],
+	 "legend": {" ": "fogged", "!": "fire", "+": "door", "%": "natural rock", "#": "wall or other impassable building",
+	            "~": "impassable terrain", "x": "trap", "T": "tree", "=": "passable building", ",": "slow ground", ".": "open ground"},
+	 "pawns": [{"id": "Human997", "name": "Smith", "kind": "colonist", "x": 121, "z": 111, "downed": false, "drafted": true,
+	            "mentalState": null, "job": "standing", "lordJob": null, "lordToil": null, "destination": null, "path": []}],
 	 "doors": [{"id": "Door38163", "x": 121, "z": 109, "inside": {"x": 121, "z": 110}, "outside": {"x": 121, "z": 108},
 	            "forbiddenToColonists": true}],
-	 "traps": [{"id": "TrapSpike1", "x": 121, "z": 110, "onColonistPath": true}]}
+	 "traps": [{"id": "TrapSpike1", "x": 121, "z": 110, "nextToDoor": true}]}
 	```
 
 - Fixes: no map with pawns, and traps on the wrong side of a door.
@@ -900,7 +904,7 @@ Today `rw` does the work. It makes about 20 kinds of call, computes the facts, r
 | `rw call TOOL JSON` | checks arguments, calls RimMolt | same, against whichever server owns the tool |
 | `rw order` | lists options, matches the text, sends the index | `order` with `option` text |
 | `rw save` | `save_game`, then `load_game {}` to check the time | `save` |
-| `rw map` | three calls plus drawing in Python | `map_view` |
+| `rw map` | three calls plus drawing in Python | `map_grid` |
 | `rw fight` | eight calls | `compare_pawns` |
 | `rw log` | the 30-line log tab | `events` with `pawnId` and `kinds` |
 
@@ -924,7 +928,7 @@ Effort: S is under half a day, M is one or two days, and L is a week or more. Ea
 | Phase | What it builds | Effort | What Connor sees |
 | --- | --- | --- | --- |
 | 1 | The two projects, the JSON layer, the listener, the queue, `Pump`, `TickWatcher`, the self-check, `server_info`, `snapshot` with colonists, hostiles, dialogs, and derived facts but no problem list, `advance` with every stop condition, and `pause` | L | In a test save, a manhunter muffalo arrives while a raider is on the map. `rw call --server own advance` stops within 1 tick and names it. |
-| 2 | The event log, `events`, `map_view`, `pawn`, `compare_pawns`, and `find_things` | M | `rw log` shows the combat lines from the day-44 raid replay, and `rw map` shows the door's inside cell. |
+| 2 | The event log, `events`, `map_grid`, `pawn`, `compare_pawns`, and `find_things` | M | `rw log` shows the combat lines from the day-44 raid replay, and `rw map` shows the door's inside cell. |
 | 3 | `order` without job restarts, `move` with the trap check, `draft`, `set_pawn`, `forbid`, `answer_dialog`, `order_options`, `save`, `load`, and `saves` | M | A second "Fire at" does not reset the aim. A move onto a trap is refused. A save over an old name is refused. |
 | 4 | The problem rules in Core, thin `rw state` and `rw wait`, the routing table, and `rw compare` | M | `uv run rw state` makes one call and prints the same problems as before. |
 | 5 | `designate`, `build`, `area`, `bill`, `trade_offer`, `trade`, and `screenshot` | M | The agent plays one full game day with RimMolt's tools turned off in the routing table. |

@@ -53,7 +53,8 @@ namespace AgentBridge.Core
         public const string ServerInfo = "server_info";
         public const string Snapshot = "snapshot";
         public const string Events = "events";
-        public const string MapView = "map_view";
+        public const string MapGrid = "map_grid";
+        public const string FindPath = "find_path";
         public const string Pawn = "pawn";
         public const string ComparePawns = "compare_pawns";
         public const string FindThings = "find_things";
@@ -97,15 +98,29 @@ namespace AgentBridge.Core
                     Arg.Number("limit", "Cap the reply. Default 100.", min: 1, max: 5000),
                 }),
             new ToolSpec(
-                MapView,
-                "Map view",
-                "Draws a small text map around a cell: walls, doors with their inside and outside cells, own traps, colonists, hostiles, animals, fires, and beds. Never changes the game.",
+                MapGrid,
+                "Map grid",
+                "Reads a rectangle of the map as one character per cell, north row first, plus every visible pawn with its kind, job, lord job, lord toil, destination and the cells it still has to walk, every door with its inside and outside cell, and every trap. rows[0] is maxZ; rows[i][j] is cell (minX + j, maxZ - i). The legend names each character. Never changes the game.",
                 false,
                 new[]
                 {
-                    Arg.Number("x", "Center cell x.", required: true),
-                    Arg.Number("z", "Center cell z.", required: true),
-                    Arg.Number("radius", "Cells from the center. Default 8, max 30.", min: 2, max: 30),
+                    Arg.Number("minX", "West edge. Default 0. Clamped to the map.", min: 0),
+                    Arg.Number("minZ", "South edge. Default 0. Clamped to the map.", min: 0),
+                    Arg.Number("maxX", "East edge. Default the map's east edge. Clamped to the map.", min: 0),
+                    Arg.Number("maxZ", "North edge. Default the map's north edge. Clamped to the map.", min: 0),
+                }),
+            new ToolSpec(
+                FindPath,
+                "Find path",
+                "Asks the game's path finder for the route between two cells and lists the traps on it. Modes: normal (default) treats your closed doors as walls, as an ordinary raider walks, because a hostile cannot open your doors; doors walks through doors and bashes them, as manhunters and berserk pawns do; walls breaks through anything destroyable, as sappers and breachers do. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("fromX", "Start cell x.", required: true),
+                    Arg.Number("fromZ", "Start cell z.", required: true),
+                    Arg.Number("toX", "End cell x.", required: true),
+                    Arg.Number("toZ", "End cell z.", required: true),
+                    Arg.Choice("mode", "normal (default), doors, or walls.", Routes.PathModes),
                 }),
             new ToolSpec(
                 Pawn,

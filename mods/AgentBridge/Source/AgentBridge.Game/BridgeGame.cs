@@ -44,8 +44,11 @@ namespace AgentBridge.Game
                     answer(ToolResult.Done(TickWatcher.Current?.EventsReply(arguments)
                         ?? Json.Object(("events", Json.List()), ("lastSeq", 0), ("missed", 0))));
                     return;
-                case Tools.MapView:
-                    answer(Phase2.MapView(arguments));
+                case Tools.MapGrid:
+                    answer(MapTools.MapGrid(arguments));
+                    return;
+                case Tools.FindPath:
+                    answer(MapTools.FindPath(arguments));
                     return;
                 case Tools.Pawn:
                     answer(Phase2.PawnDetail(arguments, Readers.ReadSnapshot().Colonists));
@@ -195,6 +198,13 @@ namespace AgentBridge.Game
                 ("Verse.WindowStack.WindowsForcePause", Tools.Snapshot),
                 ("RimWorld.VersionControl.CurrentVersionStringWithRev", Tools.ServerInfo),
                 ("Verse.ModsConfig.ActiveModsInLoadOrder", Tools.ServerInfo),
+                ("Verse.AI.Pawn_PathFollower.curPath", Tools.MapGrid),
+                ("Verse.AI.Pawn_PathFollower.Destination", Tools.MapGrid),
+                ("Verse.AI.Group.Lord.CurLordToil", Tools.MapGrid),
+                ("Verse.Map.pathing", Tools.MapGrid),
+                ("Verse.Region.Room", Tools.MapGrid),
+                ("Verse.PathFinder.FindPathNow", Tools.FindPath),
+                ("Verse.AI.PawnPath.NodesReversed", Tools.FindPath),
             };
 
             public int PassedCount { get; private set; }
@@ -232,15 +242,10 @@ namespace AgentBridge.Game
             private static bool Exists(string path)
             {
                 string[] parts = path.Split('.');
-                var type = ResolveType(parts);
+                (Type? type, int index) = ResolveType(parts);
                 if (type == null)
                 {
                     return false;
-                }
-                int index = type.FullName == parts[0] + "." + parts[1] || (parts.Length > 1 && ("Verse." + parts[1] == type.FullName || "RimWorld." + parts[1] == type.FullName)) ? 2 : 1;
-                if (index >= parts.Length)
-                {
-                    return type != null;
                 }
                 const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
                 while (index < parts.Length)
@@ -260,7 +265,7 @@ namespace AgentBridge.Game
                 return true;
             }
 
-            private static Type? ResolveType(string[] parts)
+            private static (Type? Type, int PartsUsed) ResolveType(string[] parts)
             {
                 for (int take = parts.Length; take >= 1; take--)
                 {
@@ -269,10 +274,10 @@ namespace AgentBridge.Game
                         ?? typeof(Verse.TickManager).Assembly.GetType(name, false);
                     if (found != null)
                     {
-                        return found;
+                        return (found, take);
                     }
                 }
-                return null;
+                return (null, 0);
             }
         }
     }

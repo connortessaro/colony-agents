@@ -13,16 +13,18 @@ namespace AgentBridge.Core
         public const string GameBusy = "game_busy";
         public const string InternalError = "internal_error";
         public const string SaveNotWritten = "save_not_written";
+        public const string RefusedByGame = "refused_by_game";
     }
 
     public sealed class Refusal
     {
-        public Refusal(string code, string message, string hint, Json? facts = null)
+        public Refusal(string code, string message, string hint, Json? facts = null, bool nothingChanged = true)
         {
             Code = code;
             Message = message;
             Hint = hint;
             Facts = facts;
+            NothingChanged = nothingChanged;
         }
 
         public string Code { get; }
@@ -33,13 +35,15 @@ namespace AgentBridge.Core
 
         public Json? Facts { get; }
 
+        public bool NothingChanged { get; }
+
         public Json ToJson()
         {
             return Json.Object(
                 ("code", Code),
                 ("message", Message),
                 ("hint", Hint),
-                ("nothingChanged", true));
+                ("nothingChanged", NothingChanged));
         }
     }
 }
