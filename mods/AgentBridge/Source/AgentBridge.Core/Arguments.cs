@@ -34,6 +34,11 @@ namespace AgentBridge.Core
             return new TextArg(name, description, required);
         }
 
+        public static Arg Bool(string name, string description)
+        {
+            return new BoolArg(name, description);
+        }
+
         public static Arg Choice(string name, string description, IReadOnlyList<string> choices, bool required = false)
         {
             return new ChoiceArg(name, description, choices, required);
@@ -258,6 +263,24 @@ namespace AgentBridge.Core
         }
 
         public override Json Schema() => WithDescription(Json.Object(("type", "string"), ("minLength", 1)));
+    }
+
+    internal sealed class BoolArg : Arg
+    {
+        public BoolArg(string name, string description) : base(name, description, false)
+        {
+        }
+
+        public override Refusal? Check(Json value, string path)
+        {
+            if (value.Kind != JsonKind.Bool)
+            {
+                return WrongType(path, "a true/false value", value);
+            }
+            return null;
+        }
+
+        public override Json Schema() => WithDescription(Json.Object(("type", "boolean")));
     }
 
     internal sealed class ChoiceArg : Arg

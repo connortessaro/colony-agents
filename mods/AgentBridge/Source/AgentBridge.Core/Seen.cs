@@ -140,6 +140,12 @@ namespace AgentBridge.Core
         public List<string> Traits = new List<string>();
         public string? WeaponLabel;
         public double? WeaponRangeCells;
+        public double? RangedDamagePerSecond;
+        public double? MeleeDamagePerSecond;
+        public double? BloodLossFraction;
+        public List<InjurySeen> Injuries = new List<InjurySeen>();
+        public Dictionary<string, double> Skills = new Dictionary<string, double>();
+        public Dictionary<string, int> Work = new Dictionary<string, int>();
     }
 
     public sealed class SnapshotSeen

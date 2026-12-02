@@ -53,6 +53,10 @@ namespace AgentBridge.Core
         public const string ServerInfo = "server_info";
         public const string Snapshot = "snapshot";
         public const string Events = "events";
+        public const string MapView = "map_view";
+        public const string Pawn = "pawn";
+        public const string ComparePawns = "compare_pawns";
+        public const string FindThings = "find_things";
         public const string Advance = "advance";
         public const string Pause = "pause";
 
@@ -84,6 +88,52 @@ namespace AgentBridge.Core
                     Arg.ChoiceList("kinds", "Keep only these kinds. Leave it out to keep all.", EventsKinds.All),
                     Arg.Text("pawnId", "Keep only events naming this pawn."),
                     Arg.Number("limit", "Cap the reply. Default 100.", min: 1, max: 5000),
+                }),
+            new ToolSpec(
+                MapView,
+                "Map view",
+                "Draws a small text map around a cell: walls, doors with their inside and outside cells, own traps, colonists, hostiles, animals, fires, and beds. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("x", "Center cell x.", required: true),
+                    Arg.Number("z", "Center cell z.", required: true),
+                    Arg.Number("radius", "Cells from the center. Default 8, max 30.", min: 2, max: 30),
+                }),
+            new ToolSpec(
+                Pawn,
+                "Pawn",
+                "Everything about one colonist: injuries, blood loss, hours to bleed out, move speed, skills, work priorities, self-tend. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Text("id", "The pawn id, as snapshot reports it.", required: true),
+                }),
+            new ToolSpec(
+                ComparePawns,
+                "Compare pawns",
+                "Two pawns side by side: speed, health, hours to bleed out, weapon, range, damage per second, and a labelled estimate of who goes down first. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Text("a", "First pawn id.", required: true),
+                    Arg.Text("b", "Second pawn id.", required: true),
+                }),
+            new ToolSpec(
+                FindThings,
+                "Find things",
+                "Lists things on the map by kind, with ids, cells, forbidden state, and stack counts. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Choice("kind", "What to look for.", new[] { "pawn", "item", "building", "plant", "corpse" }, required: true),
+                    Arg.Text("def", "Keep only this defName."),
+                    Arg.Number("x", "Search around this cell."),
+                    Arg.Number("z", "Search around this cell."),
+                    Arg.Number("radius", "Search radius with x and z. Default 40."),
+                    Arg.Choice("faction", "Keep only things of this side.", new[] { "player", "hostile", "none" }),
+                    Arg.Bool("forbidden", "Keep only forbidden things."),
+                    Arg.Number("limit", "Cap the reply. Default 50."),
                 }),
             new ToolSpec(
                 Advance,

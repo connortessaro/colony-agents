@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Linq;
@@ -193,6 +194,35 @@ namespace AgentBridge.Game
                 {
                     record.WeaponLabel = weapon.Label;
                     record.WeaponRangeCells = WeaponRangeCells(weapon);
+                    (record.RangedDamagePerSecond, record.MeleeDamagePerSecond) = DamagePerSeconds(pawn, weapon);
+                }
+                foreach (Hediff hediff in pawn.health.hediffSet.hediffs)
+                {
+                    if (hediff.def == HediffDefOf.BloodLoss)
+                    {
+                        record.BloodLossFraction = hediff.Severity;
+                    }
+                    record.Injuries.Add(new InjurySeen
+                    {
+                        Id = hediff.loadID,
+                        Label = hediff.Label,
+                        Part = hediff.Part?.LabelShort ?? "",
+                        Severity = hediff.Severity,
+                    });
+                }
+                if (pawn.skills != null)
+                {
+                    foreach (SkillRecord skill in pawn.skills.skills)
+                    {
+                        record.Skills[skill.def.defName] = skill.Level;
+                    }
+                }
+                if (pawn.workSettings != null)
+                {
+                    foreach (WorkTypeDef workType in DefDatabase<WorkTypeDef>.AllDefs)
+                    {
+                        record.Work[workType.defName] = pawn.workSettings.GetPriority(workType);
+                    }
                 }
                 seen.Colonists.Add(record);
             }
@@ -206,6 +236,42 @@ namespace AgentBridge.Game
             }
             seen.Dialogs = ReadDialogs();
             return seen;
+        }
+
+        private static (double? Ranged, double? Melee) DamagePerSeconds(Pawn pawn, ThingWithComps weapon)
+        {
+            double? ranged = null;
+            foreach (VerbProperties verb in weapon.def.Verbs)
+            {
+                if (!verb.Ranged || verb.defaultProjectile == null || verb.defaultProjectile.projectile == null)
+                {
+                    continue;
+                }
+                double seconds = verb.warmupTime + verb.defaultCooldownTime + verb.ticksBetweenBurstShots * verb.burstShotCount / 60f;
+                if (seconds <= 0)
+                {
+                    seconds = 1;
+                }
+                double damage = verb.defaultProjectile.projectile.GetDamageAmount(weapon, new System.Text.StringBuilder());
+                double perSecond = damage * verb.burstShotCount / seconds;
+                ranged = ranged == null ? perSecond : Math.Max(ranged.Value, perSecond);
+            }
+            double? melee = null;
+            foreach (Verb verb in pawn.VerbTracker.AllVerbs)
+            {
+                if (!verb.IsMeleeAttack)
+                {
+                    continue;
+                }
+                double seconds = verb.verbProps.warmupTime + verb.verbProps.AdjustedCooldownTicks(verb, pawn) / 60f;
+                if (seconds <= 0)
+                {
+                    seconds = 1;
+                }
+                double perSecond = verb.verbProps.AdjustedMeleeDamageAmount(verb, pawn) / seconds;
+                melee = melee == null ? perSecond : Math.Max(melee.Value, perSecond);
+            }
+            return (ranged, melee);
         }
 
         private static double? WeaponRangeCells(ThingWithComps weapon)

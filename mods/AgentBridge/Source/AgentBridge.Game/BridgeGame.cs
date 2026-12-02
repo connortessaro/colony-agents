@@ -39,6 +39,18 @@ namespace AgentBridge.Game
                     answer(ToolResult.Done(TickWatcher.Current?.EventsReply(arguments)
                         ?? Json.Object(("events", Json.List()), ("lastSeq", 0), ("missed", 0))));
                     return;
+                case Tools.MapView:
+                    answer(Phase2.MapView(arguments));
+                    return;
+                case Tools.Pawn:
+                    answer(Phase2.PawnDetail(arguments, Readers.ReadSnapshot().Colonists));
+                    return;
+                case Tools.ComparePawns:
+                    answer(Phase2.ComparePawns(arguments, Readers.ReadSnapshot().Colonists));
+                    return;
+                case Tools.FindThings:
+                    answer(Phase2.FindThings(arguments));
+                    return;
                 case Tools.Advance:
                     AdvanceTool(arguments, answer);
                     return;
