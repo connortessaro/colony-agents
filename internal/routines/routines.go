@@ -210,14 +210,17 @@ func order(ctx context.Context, c *gabs.Client, args []string) Result {
 	if pawn.Downed {
 		return failed(fmt.Errorf("%s is downed and cannot walk", pawn.Name))
 	}
-	if _, err := c.CallGame(ctx, "rimworld/set_draft", map[string]any{"pawnName": pawn.Name, "drafted": true}, 15); err != nil {
+	raw, err := runLuaFile(ctx, c, "move_pawn.lua", map[string]any{
+		"pawnName": pawn.Name,
+		"x":        x,
+		"z":        z,
+	}, 30)
+	if err != nil {
 		return failed(err)
 	}
-	if _, err := c.CallGame(ctx, "rimworld/select_pawn", map[string]any{"pawnName": pawn.Name}, 15); err != nil {
-		return failed(err)
-	}
-	if err := rightClickCellOnScreen(ctx, c, x, z); err != nil {
-		return failed(err)
+	var outcome MoveOutcome
+	if err := json.Unmarshal(raw, &outcome); err != nil {
+		return failed(fmt.Errorf("move result: %w", err))
 	}
 
 	report, err := playUntil(ctx, c, PawnAt(pawn.Name, x, z), WaitLimit{GameTicks: *waitTicks, RealSeconds: 20})
@@ -229,19 +232,6 @@ func order(ctx context.Context, c *gabs.Client, args []string) Result {
 		return success(fmt.Sprintf("arrived after %d ticks: %s", report.Ticks, FormatColonist(now)))
 	}
 	return Result{Lines: []string{fmt.Sprintf("not at (%d,%d) after %d ticks: %s", x, z, report.Ticks, FormatColonist(now))}}
-}
-
-const cameraJumpsUntilTheCellIsOnScreen = 2
-
-func rightClickCellOnScreen(ctx context.Context, c *gabs.Client, x, z int) error {
-	cell := map[string]any{"x": x, "z": z}
-	for range cameraJumpsUntilTheCellIsOnScreen {
-		if _, err := c.CallGame(ctx, "rimworld/jump_camera_to_cell", cell, 15); err != nil {
-			return err
-		}
-	}
-	_, err := c.CallGame(ctx, "rimworld/right_click_cell", cell, 15)
-	return err
 }
 
 func draft(ctx context.Context, c *gabs.Client, args []string) Result {

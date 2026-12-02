@@ -20,6 +20,8 @@ const colonistsWithIDs = `{"success":true,"colonists":[
 	{"id":"2001","name":"Tayz","job":"Goto","downed":false,"position":{"x":110,"z":100}},
 	{"id":"2002","name":"Smith","job":"Wait_Downed","downed":true,"position":{"x":120,"z":113}}]}`
 
+const moveReply = `{"success":true,"result":{"executed":"move","pawn":"Tayz","x":120,"z":113}}`
+
 func writeSessionFile(t *testing.T, content string) string {
 	t.Helper()
 	path := sessionFileForTest(t)
@@ -109,7 +111,8 @@ func TestOrderResolvesThePawnFromTheSessionFile(t *testing.T) {
 	writeSessionFile(t, sessionFileWithAllPawns)
 	fake := gabstest.New(t)
 	fake.GameTool = replyFor(map[string]string{
-		"rimbridge/run_script": arrived,
+		"rimbridge/run_lua_file": moveReply,
+		"rimbridge/run_script":   arrived,
 	})
 
 	result := runRoutine(t, fake, "order", "tayz", "120", "113", "-wait-ticks", "3000")
@@ -122,7 +125,7 @@ func TestOrderResolvesThePawnFromTheSessionFile(t *testing.T) {
 			t.Errorf("order hit live list_colonists although the session file knows Tayz: %v", toolsCalled(fake))
 		}
 	}
-	wantTools := []string{"rimworld/set_draft", "rimworld/select_pawn", "rimworld/jump_camera_to_cell", "rimworld/jump_camera_to_cell", "rimworld/right_click_cell", "rimbridge/run_script"}
+	wantTools := []string{"rimbridge/run_lua_file", "rimbridge/run_script"}
 	if got := toolsCalled(fake); !reflect.DeepEqual(got, wantTools) {
 		t.Errorf("tools %v", got)
 	}
@@ -148,6 +151,7 @@ func TestOrderFallsBackToLiveLookupWhenTheNameIsAbsentFromTheSessionFile(t *test
 	fake := gabstest.New(t)
 	fake.GameTool = replyFor(map[string]string{
 		"rimworld/list_colonists": colonistsWithIDs,
+		"rimbridge/run_lua_file":  moveReply,
 		"rimbridge/run_script":    arrived,
 	})
 
@@ -165,6 +169,7 @@ func TestOrderFallsBackToLiveLookupWhenTheFileIsMissing(t *testing.T) {
 	fake := gabstest.New(t)
 	fake.GameTool = replyFor(map[string]string{
 		"rimworld/list_colonists": colonistsWithIDs,
+		"rimbridge/run_lua_file":  moveReply,
 		"rimbridge/run_script":    arrived,
 	})
 

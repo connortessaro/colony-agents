@@ -61,6 +61,13 @@ type RescueOutcome struct {
 	Options  string `json:"options"`
 }
 
+type MoveOutcome struct {
+	Executed string `json:"executed"`
+	Pawn     string `json:"pawn"`
+	X        int    `json:"x"`
+	Z        int    `json:"z"`
+}
+
 type Hediff struct {
 	Label    string  `json:"label"`
 	Part     string  `json:"part"`

@@ -3,6 +3,7 @@ package routines_test
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"rimworld-colony/internal/gabs/gabstest"
@@ -120,10 +121,11 @@ func TestWaitScriptStopsAtTheTickBudgetOrTheRealTimeCap(t *testing.T) {
 	}
 }
 
-func TestOrderDraftsTheColonistByExactNameThenClicksAndWaits(t *testing.T) {
+func TestOrderSendsOneMoveCallForTheExactColonistThenWaits(t *testing.T) {
 	fake := gabstest.New(t)
 	fake.GameTool = replyFor(map[string]string{
 		"rimworld/list_colonists": tayzAndDownedSmith,
+		"rimbridge/run_lua_file":  `{"success":true,"result":{"executed":"move","pawn":"Tayz","x":120,"z":113}}`,
 		"rimbridge/run_script":    arrived,
 	})
 
@@ -132,15 +134,21 @@ func TestOrderDraftsTheColonistByExactNameThenClicksAndWaits(t *testing.T) {
 	if !result.OK {
 		t.Fatalf("order failed: %q", result.Lines)
 	}
-	wantTools := []string{"rimworld/list_colonists", "rimworld/set_draft", "rimworld/select_pawn", "rimworld/jump_camera_to_cell", "rimworld/jump_camera_to_cell", "rimworld/right_click_cell", "rimbridge/run_script"}
+	wantTools := []string{"rimworld/list_colonists", "rimbridge/run_lua_file", "rimbridge/run_script"}
 	if got := toolsCalled(fake); !reflect.DeepEqual(got, wantTools) {
 		t.Errorf("tools %v", got)
 	}
-	if got := callsTo(fake, "rimworld/set_draft")[0].Arguments; !reflect.DeepEqual(got, map[string]any{"pawnName": "Tayz", "drafted": true}) {
-		t.Errorf("set_draft arguments %v", got)
+	move := callsTo(fake, "rimbridge/run_lua_file")
+	if len(move) != 1 {
+		t.Fatalf("move calls %v", move)
 	}
-	if got := callsTo(fake, "rimworld/right_click_cell")[0].Arguments; !reflect.DeepEqual(got, map[string]any{"x": float64(120), "z": float64(113)}) {
-		t.Errorf("right_click_cell arguments %v", got)
+	if path := move[0].Arguments["scriptPath"].(string); !strings.HasSuffix(path, "/move_pawn.lua") {
+		t.Errorf("script path %v", path)
+	}
+	parameters := move[0].Arguments["parameters"]
+	want := map[string]any{"pawnName": "Tayz", "x": float64(120), "z": float64(113)}
+	if !reflect.DeepEqual(parameters, want) {
+		t.Errorf("move parameters %v", parameters)
 	}
 	script := decodedScript(t, callsTo(fake, "rimbridge/run_script")[0])
 	for _, name := range namesInConditions(script) {
