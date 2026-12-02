@@ -44,8 +44,11 @@ namespace AgentBridge.Game
                     answer(ToolResult.Done(TickWatcher.Current?.EventsReply(arguments)
                         ?? Json.Object(("events", Json.List()), ("lastSeq", 0), ("missed", 0))));
                     return;
-                case Tools.MapView:
-                    answer(Phase2.MapView(arguments));
+                case Tools.MapGrid:
+                    answer(MapTools.MapGrid(arguments));
+                    return;
+                case Tools.FindPath:
+                    answer(MapTools.FindPath(arguments));
                     return;
                 case Tools.Pawn:
                     answer(Phase2.PawnDetail(arguments, Readers.ReadSnapshot().Colonists));
@@ -88,6 +91,24 @@ namespace AgentBridge.Game
                     return;
                 case Tools.Pause:
                     answer(PauseTool());
+                    return;
+                case Tools.Order:
+                    answer(OrderTools.Order(arguments));
+                    return;
+                case Tools.ListBills:
+                    answer(BillTools.ListBills(arguments));
+                    return;
+                case Tools.AddBill:
+                    answer(BillTools.AddBill(arguments));
+                    return;
+                case Tools.TraderStock:
+                    answer(TradeTools.TraderStock(arguments));
+                    return;
+                case Tools.Trade:
+                    answer(TradeTools.Trade(arguments));
+                    return;
+                case Tools.StartResearch:
+                    answer(ResearchTools.StartResearch(arguments));
                     return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
@@ -195,6 +216,43 @@ namespace AgentBridge.Game
                 ("Verse.WindowStack.WindowsForcePause", Tools.Snapshot),
                 ("RimWorld.VersionControl.CurrentVersionStringWithRev", Tools.ServerInfo),
                 ("Verse.ModsConfig.ActiveModsInLoadOrder", Tools.ServerInfo),
+                ("Verse.AI.Pawn_PathFollower.curPath", Tools.MapGrid),
+                ("Verse.AI.Pawn_PathFollower.Destination", Tools.MapGrid),
+                ("Verse.AI.Group.Lord.CurLordToil", Tools.MapGrid),
+                ("Verse.Map.pathing", Tools.MapGrid),
+                ("Verse.Region.Room", Tools.MapGrid),
+                ("Verse.PathFinder.FindPathNow", Tools.FindPath),
+                ("Verse.AI.PawnPath.NodesReversed", Tools.FindPath),
+                ("Verse.AI.Pawn_JobTracker.TryTakeOrderedJob", Tools.Order),
+                ("Verse.AI.Job.JobIsSameAs", Tools.Order),
+                ("RimWorld.RCellFinder.BestOrderedGotoDestNear", Tools.Order),
+                ("RimWorld.FloatMenuUtility.GetAttackAction", Tools.Order),
+                ("RimWorld.FloatMenuUtility.UseRangedAttack", Tools.Order),
+                ("RimWorld.HealthAIUtility.CanRescueNow", Tools.Order),
+                ("RimWorld.HealthAIUtility.FindBestMedicine", Tools.Order),
+                ("RimWorld.RestUtility.FindBedFor", Tools.Order),
+                ("RimWorld.EquipmentUtility.CanEquip", Tools.Order),
+                ("RimWorld.EquipmentUtility.GetPersonaWeaponConfirmationText", Tools.Order),
+                ("Verse.AI.HaulAIUtility.HaulToStorageJob", Tools.Order),
+                ("RimWorld.BillStack.Bills", Tools.ListBills),
+                ("Verse.RecipeDef.AvailableOnNow", Tools.ListBills),
+                ("RimWorld.BillStack.AddBill", Tools.AddBill),
+                ("RimWorld.BillUtility.MakeNewBill", Tools.AddBill),
+                ("RimWorld.Bill_Production.repeatMode", Tools.AddBill),
+                ("RimWorld.BillRepeatModeDefOf.TargetCount", Tools.AddBill),
+                ("RimWorld.TradeSession.SetupWith", Tools.TraderStock),
+                ("RimWorld.TradeSession.Close", Tools.TraderStock),
+                ("RimWorld.Tradeable.GetPriceFor", Tools.TraderStock),
+                ("RimWorld.Tradeable.CountHeldBy", Tools.TraderStock),
+                ("RimWorld.TradeSession.SetupWith", Tools.Trade),
+                ("RimWorld.Transferable.AdjustTo", Tools.Trade),
+                ("RimWorld.TradeDeal.UpdateCurrencyCount", Tools.Trade),
+                ("RimWorld.TradeDeal.DoesTraderHaveEnoughSilver", Tools.Trade),
+                ("RimWorld.TradeDeal.TryExecute", Tools.Trade),
+                ("RimWorld.ResearchManager.SetCurrentProject", Tools.StartResearch),
+                ("RimWorld.ResearchManager.GetProject", Tools.StartResearch),
+                ("Verse.ResearchProjectDef.CanStartNow", Tools.StartResearch),
+                ("Verse.ResearchProjectDef.TechprintRequirementMet", Tools.StartResearch),
             };
 
             public int PassedCount { get; private set; }
@@ -232,15 +290,10 @@ namespace AgentBridge.Game
             private static bool Exists(string path)
             {
                 string[] parts = path.Split('.');
-                var type = ResolveType(parts);
+                (Type? type, int index) = ResolveType(parts);
                 if (type == null)
                 {
                     return false;
-                }
-                int index = type.FullName == parts[0] + "." + parts[1] || (parts.Length > 1 && ("Verse." + parts[1] == type.FullName || "RimWorld." + parts[1] == type.FullName)) ? 2 : 1;
-                if (index >= parts.Length)
-                {
-                    return type != null;
                 }
                 const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
                 while (index < parts.Length)
@@ -260,7 +313,7 @@ namespace AgentBridge.Game
                 return true;
             }
 
-            private static Type? ResolveType(string[] parts)
+            private static (Type? Type, int PartsUsed) ResolveType(string[] parts)
             {
                 for (int take = parts.Length; take >= 1; take--)
                 {
@@ -269,10 +322,10 @@ namespace AgentBridge.Game
                         ?? typeof(Verse.TickManager).Assembly.GetType(name, false);
                     if (found != null)
                     {
-                        return found;
+                        return (found, take);
                     }
                 }
-                return null;
+                return (null, 0);
             }
         }
     }

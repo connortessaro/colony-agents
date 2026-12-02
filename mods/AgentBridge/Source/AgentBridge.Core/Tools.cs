@@ -53,7 +53,8 @@ namespace AgentBridge.Core
         public const string ServerInfo = "server_info";
         public const string Snapshot = "snapshot";
         public const string Events = "events";
-        public const string MapView = "map_view";
+        public const string MapGrid = "map_grid";
+        public const string FindPath = "find_path";
         public const string Pawn = "pawn";
         public const string ComparePawns = "compare_pawns";
         public const string FindThings = "find_things";
@@ -66,6 +67,12 @@ namespace AgentBridge.Core
         public const string AnswerDialog = "answer_dialog";
         public const string Advance = "advance";
         public const string Pause = "pause";
+        public const string Order = "order";
+        public const string ListBills = "list_bills";
+        public const string AddBill = "add_bill";
+        public const string TraderStock = "trader_stock";
+        public const string Trade = "trade";
+        public const string StartResearch = "start_research";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -97,15 +104,29 @@ namespace AgentBridge.Core
                     Arg.Number("limit", "Cap the reply. Default 100.", min: 1, max: 5000),
                 }),
             new ToolSpec(
-                MapView,
-                "Map view",
-                "Draws a small text map around a cell: walls, doors with their inside and outside cells, own traps, colonists, hostiles, animals, fires, and beds. Never changes the game.",
+                MapGrid,
+                "Map grid",
+                "Reads a rectangle of the map as one character per cell, north row first, plus every visible pawn with its kind, job, lord job, lord toil, destination and the cells it still has to walk, every door with its inside and outside cell, and every trap. rows[0] is maxZ; rows[i][j] is cell (minX + j, maxZ - i). The legend names each character. Never changes the game.",
                 false,
                 new[]
                 {
-                    Arg.Number("x", "Center cell x.", required: true),
-                    Arg.Number("z", "Center cell z.", required: true),
-                    Arg.Number("radius", "Cells from the center. Default 8, max 30.", min: 2, max: 30),
+                    Arg.Number("minX", "West edge. Default 0. Clamped to the map.", min: 0),
+                    Arg.Number("minZ", "South edge. Default 0. Clamped to the map.", min: 0),
+                    Arg.Number("maxX", "East edge. Default the map's east edge. Clamped to the map.", min: 0),
+                    Arg.Number("maxZ", "North edge. Default the map's north edge. Clamped to the map.", min: 0),
+                }),
+            new ToolSpec(
+                FindPath,
+                "Find path",
+                "Asks the game's path finder for the route between two cells and lists the traps on it. Modes: normal (default) treats your closed doors as walls, as an ordinary raider walks, because a hostile cannot open your doors; doors walks through doors and bashes them, as manhunters and berserk pawns do; walls breaks through anything destroyable, as sappers and breachers do. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("fromX", "Start cell x.", required: true),
+                    Arg.Number("fromZ", "Start cell z.", required: true),
+                    Arg.Number("toX", "End cell x.", required: true),
+                    Arg.Number("toZ", "End cell z.", required: true),
+                    Arg.Choice("mode", "normal (default), doors, or walls.", Routes.PathModes),
                 }),
             new ToolSpec(
                 Pawn,
@@ -230,6 +251,73 @@ namespace AgentBridge.Core
                 "Pauses the game and stops a running advance. Replies with changed false when the game was already paused.",
                 true,
                 new Arg[0]),
+            new ToolSpec(
+                Order,
+                "Order",
+                "Gives one colonist a direct order, the same job the right-click menu makes. move walks to a cell; attack shoots with a gun or hits in melee a pawn or the thing on a cell; rescue carries a downed pawn to a bed; tend treats a pawn with the medicine the game picks; equip picks up the weapon on a cell; haul carries the item on a cell to a stockpile. move and attack draft the colonist; the others keep the drafted state. The reply is a success only when the colonist's current job is the ordered one; before and after are read from the game. move also lists the traps on the planned route, and does not refuse them. When the colonist already does the same job on the same target, nothing is sent.",
+                true,
+                new[]
+                {
+                    Arg.Text("pawn", "The colonist: id as snapshot reports it, or name.", required: true),
+                    Arg.Choice("action", "What to do.", OrderActions.Names, required: true),
+                    Arg.Number("x", "Target cell x. move, equip and haul need a cell."),
+                    Arg.Number("z", "Target cell z."),
+                    Arg.Text("target", "Target pawn id or name, for attack, rescue and tend, instead of a cell."),
+                }),
+            new ToolSpec(
+                ListBills,
+                "List bills",
+                "Reads the bills of the workbench on a cell and the recipes it offers now. Any cell of a multi-cell bench works, and a butcher spot counts. Needs no selection and no open tab. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Number("x", "Any cell the workbench covers, x.", required: true),
+                    Arg.Number("z", "Any cell the workbench covers, z.", required: true),
+                }),
+            new ToolSpec(
+                AddBill,
+                "Add bill",
+                "Adds a bill to the workbench on a cell, as the Bills tab's Add bill button does, and replies with the bill list before and after, read from the game. Needs no selection and no open tab.",
+                true,
+                new[]
+                {
+                    Arg.Number("x", "Any cell the workbench covers, x.", required: true),
+                    Arg.Number("z", "Any cell the workbench covers, z.", required: true),
+                    Arg.Text("recipe", "Recipe defName or label, any case, such as CookMealSimple or \"cook simple meal\".", required: true),
+                    Arg.Choice("repeatMode", "forever (default), count (make count items), or untilYouHave (keep count items in stock).", BillRepeatModes.Names),
+                    Arg.Number("count", "How many, for count and untilYouHave.", min: 1),
+                }),
+            new ToolSpec(
+                TraderStock,
+                "Trader stock",
+                "Lists what a trader on the map sells and buys, priced for this negotiator, without opening the trade window and without walking to the trader. colonyCount and colonySilver count only what the trader can see: items in the home area or a stockpile. Never changes the game.",
+                false,
+                new[]
+                {
+                    Arg.Text("negotiator", "The colonist who negotiates: id or name. Their social skill sets the prices.", required: true),
+                    Arg.Text("trader", "The trader pawn: id or name. Default any, the first trader on the map that will trade now."),
+                }),
+            new ToolSpec(
+                Trade,
+                "Trade",
+                "Buys or sells one kind of item with a trader on the map, as the trade window's Accept button does, without opening the window and without running time. A positive quantity buys, a negative one sells. Checks silver on both sides first. Bought goods drop near the trader or its pack animal. The reply has the colony's silver and item count before and after, read from the game.",
+                true,
+                new[]
+                {
+                    Arg.Text("negotiator", "The colonist who negotiates: id or name.", required: true),
+                    Arg.Text("item", "Item defName or label, any case, such as MedicineHerbal or \"herbal medicine\".", required: true),
+                    Arg.Number("quantity", "How many. Positive buys, negative sells.", required: true),
+                    Arg.Text("trader", "The trader pawn: id or name. Default any, the first trader on the map that will trade now."),
+                }),
+            new ToolSpec(
+                StartResearch,
+                "Start research",
+                "Makes a research project the current project, as the Start button in the Research tab does, and replies with the current project before and after, read from the game.",
+                true,
+                new[]
+                {
+                    Arg.Text("project", "Research project defName or label, any case, such as Electricity.", required: true),
+                }),
         };
 
         public static ToolSpec? Named(string name) => All.FirstOrDefault(tool => tool.Name == name);
