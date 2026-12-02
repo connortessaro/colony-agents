@@ -33,6 +33,7 @@ func Registry() map[string]Routine {
 		"research": research,
 		"letters":  letters,
 		"ack":      ack,
+		"night":    night,
 	}
 }
 
@@ -63,32 +64,39 @@ func status(ctx context.Context, c *gabs.Client, args []string) Result {
 	if len(args) > 0 {
 		return usage("status", nil)
 	}
-	raw, err := runLuaFile(ctx, c, "daily_audit.lua", map[string]any{"bursts": 0}, 30)
+	lines, colonists, err := colonyAudit(ctx, c)
 	if err != nil {
 		return failed(err)
 	}
-	var audit AuditSummary
-	if err := json.Unmarshal(raw, &audit); err != nil {
-		return failed(fmt.Errorf("daily_audit result: %w", err))
-	}
-	alerts, err := listAlerts(ctx, c)
-	if err != nil {
-		return failed(err)
-	}
-	colonists, err := listColonists(ctx, c)
-	if err != nil {
-		return failed(err)
-	}
-	fireLines, err := fireReport(ctx, c, colonists, alerts)
-	if err != nil {
-		return failed(err)
-	}
-	lines := FormatAudit(audit)
-	lines = append(lines, fireLines...)
 	if err := WriteSessionFile(SessionFilePath, sessionFromColonists(colonists)); err != nil {
 		lines = append(lines, "session file: "+err.Error())
 	}
 	return success(lines...)
+}
+
+func colonyAudit(ctx context.Context, c *gabs.Client) ([]string, []Colonist, error) {
+	raw, err := runLuaFile(ctx, c, "daily_audit.lua", map[string]any{"bursts": 0}, 30)
+	if err != nil {
+		return nil, nil, err
+	}
+	var audit AuditSummary
+	if err := json.Unmarshal(raw, &audit); err != nil {
+		return nil, nil, fmt.Errorf("daily_audit result: %w", err)
+	}
+	lines := FormatAudit(audit)
+	alerts, err := listAlerts(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	colonists, err := listColonists(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	fireLines, err := fireReport(ctx, c, colonists, alerts)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(lines, fireLines...), colonists, nil
 }
 
 func tick(ctx context.Context, c *gabs.Client, args []string) Result {

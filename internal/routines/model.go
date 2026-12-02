@@ -43,10 +43,16 @@ type AuditSummary struct {
 	FoodLabels   string `json:"foodLabels"`
 }
 
+type State struct {
+	Tick *int64 `json:"tick"`
+}
+
 type PlayUntilLetterReply struct {
 	AdvancedTicks    int     `json:"advancedTicks"`
 	CompletionReason string  `json:"completionReason"`
 	Letter           *Letter `json:"letter"`
+	CurrentGameTick  *int64  `json:"currentGameTick"`
+	State            *State  `json:"state"`
 }
 
 type PlayUntilReport struct {
