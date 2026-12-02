@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "gabs": {
+      "url": "http://localhost:8765/mcp",
+      "description": "GABS: launch and control the RimWorld game through RimBridgeServer."
+    }
+  }
+}

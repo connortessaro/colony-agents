@@ -5,5 +5,11 @@ __pycache__/
 .pytest_cache/
 STOP
 reference/RimMolt/
+bin/
+tools/ColonyTools/bin/
+tools/ColonyTools/obj/
+tools/ColonyTools/artifacts/
 colony-state.json
 traces/
+tools/ColonyTools/obj/
+tools/ColonyTools/artifacts/
