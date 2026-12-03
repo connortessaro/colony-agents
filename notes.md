@@ -81,9 +81,19 @@ Eliminate ALL other settlements on the planet. War footing from day one.
 ## State note (smoke test, after the last entry)
 - The game was restarted with Agent Bridge enabled (its server answers on 127.0.0.1:8788) and is paused on the smoke-test debug save. The Erourlia colony is saved in `pre-agentbridge-smoke` (10.3 MB); reload that with `ignoreModCompatibility:true` to keep playing. RimMolt is still active on 8787. Smoke results live in the bridge worktree journal.
 
-## Tool requests
+## Lessons (Dec 3 session)
+- `rw tick` runs the old GABS `rimworld/play_until_letter` at ultrafast, and its timeout stop leaves time RUNNING unattended (no pause on that path). The Agent Bridge `advance` is the safe driver: both its stop paths call `Pausing.PauseTheSpeed` (TickWatcher.cs), so every stop pauses. Use `rw ab advance` for time; pause by hand if `rw tick` is ever used.
+- A lone colonist eating raw meat gets food poisoning (major) — Mena: pain 40%, mood collapse, a full night lost. Cook before eating, or accept raw only when starving.
+- Campfires hold limited fuel and burn out; the stockpile wood does not move to the fire on its own, and a burnt-out fire's bills stop running. Watch the fuel; rebuild or refuel from the Architect menu. (untested as a mechanic — observed: fire lit at 50%, cooking never ran, wood pile untouched)
+- `rw hunt` now skips animals that fight back unless `-include-fighters` (branch 478546a, live-verified: "designated 2 animals (Iguana x2); skipped 1 that fight back (Ostrich x1)"). A naked colonist with a short bow cannot win an ostrich chase — it outruns her (5.76 vs 4.32 cells/s) and needs ~12+ arrow hits.
+- The Alcor-0 landing (this planet's arid-shrubland tiles) is all sand at 10% fertility: every growing-zone placement is refused, so no crops, ever. Verified by live designator refusals across 10 rectangles.
 
-- Bridge cannot select workbenches: click_cell / drag_cell select pawns, animals and corpses but never buildings (butcher table, stove). Without selection there is no Bills tab, so bills cannot be added by bridge. `rw bills` can read once selection works. Ask tab 2 for a `workbench_select` / `bill_add` capability (select by cell + recipe label, e.g. "Butcher creature", "Cook simple meal (xN)").
+## Tool requests (Dec 3)
+
+## Tool requests (Dec 3)
+
+- SOLVED: `main_tabs` (bridge) lists and clicks the bottom bar. SOLVED (in flight): `world_tile` picks the landing tile by biome and presses Next — the old request "a tool that selects a tile by biome and presses Next through landing".
+- Bridge cannot select workbenches: click_cell / drag_cell select pawns, animals and corpses but never buildings (butcher table, stove). Without selection there is no Bills tab and no gizmos, so a campfire cannot be refuelled by bridge (fire went out, cooking died). Still want a `building_select` capability (select by cell, expose gizmos).
 - New-game flow: GABS and Agent Bridge cannot pick a world tile or press Select random site, Next and Start on the starting-site pages (raw GUI calls, so get_ui_layout lists no targets and click_ui_target has nothing to click). Scenario, storyteller, difficulty and Generate work through get_ui_layout. Need a tool that selects a tile by biome and presses Next through landing.
 
 ## Lessons (Dec 11 session)

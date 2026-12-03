@@ -113,6 +113,9 @@ namespace AgentBridge.Game
                 case Tools.MainTabs:
                     answer(MainTabTools.MainTabs(arguments));
                     return;
+                case Tools.WorldTile:
+                    answer(WorldTileTools.WorldTile(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -256,6 +259,14 @@ namespace AgentBridge.Game
                 ("RimWorld.MainButtonWorker.Activate", Tools.MainTabs),
                 ("RimWorld.MainButtonWorker.Visible", Tools.MainTabs),
                 ("RimWorld.MainButtonWorker.Disabled", Tools.MainTabs),
+                ("Verse.Find.World", Tools.WorldTile),
+                ("RimWorld.Planet.WorldGrid.TilesCount", Tools.WorldTile),
+                ("RimWorld.Planet.WorldGrid.Tiles", Tools.WorldTile),
+                ("RimWorld.Planet.WorldGrid.Item", Tools.WorldTile),
+                ("RimWorld.Planet.WorldSelector.SelectFirstOrNextAt", Tools.WorldTile),
+                ("RimWorld.Planet.WorldSelector.SelectedTile", Tools.WorldTile),
+                ("RimWorld.Page_SelectStartingSite.CanDoNext", Tools.WorldTile),
+                ("RimWorld.Page_SelectStartingSite.DoNext", Tools.WorldTile),
             };
 
             public int PassedCount { get; private set; }

@@ -74,6 +74,7 @@ namespace AgentBridge.Core
         public const string Trade = "trade";
         public const string StartResearch = "start_research";
         public const string MainTabs = "main_tabs";
+        public const string WorldTile = "world_tile";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -327,6 +328,18 @@ namespace AgentBridge.Core
                 new[]
                 {
                     Arg.Text("click", "The button to click: defName or label, any case, such as Quests or Architect."),
+                }),
+            new ToolSpec(
+                WorldTile,
+                "World tile",
+                "Reads the generated planet or picks the landing tile on the starting-site page. With no arguments it summarizes the planet by biome when no biome is named, or ranks tiles of one biome best-first when biome is set, with temperature range, rainfall, animal density, hilliness and coast per tile. select picks a tile by id as a click on the world map does; next presses the landing page's Next button once a livable tile is selected. Works on the new-colony pages before any save is loaded.",
+                true,
+                new[]
+                {
+                    Arg.Text("biome", "Only tiles of this biome, any case, such as temperate forest."),
+                    Arg.Number("limit", "Tiles to return when biome is set. Default 15.", min: 1, max: 200),
+                    Arg.Number("select", "Select this tile id on the landing-site page.", min: 0),
+                    Arg.Bool("next", "Press the landing page's Next button."),
                 }),
         };
 
