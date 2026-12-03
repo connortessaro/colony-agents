@@ -272,7 +272,7 @@ namespace AgentBridge.Game
                 ("RimWorld.Page_SelectStartingSite.DoNext", Tools.WorldTile),
                 ("RimWorld.Planet.CaravanExitMapUtility.ExitMapAndCreateCaravan", Tools.Caravan),
                 ("RimWorld.Planet.Caravan_PathFollower.StartPath", Tools.Caravan),
-                ("RimWorld.Planet.CaravanArrivalAction_DefinitelyEntersTile", Tools.Caravan),
+                ("RimWorld.Planet.CaravanArrivalAction_Enter", Tools.Caravan),
                 ("RimWorld.Planet.Caravan.pather", Tools.Caravan),
                 ("Verse.Find.WorldObjects", Tools.Caravan),
                 ("Verse.Map.Tile", Tools.Caravan),
