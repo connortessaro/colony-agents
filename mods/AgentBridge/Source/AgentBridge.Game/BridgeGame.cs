@@ -119,6 +119,15 @@ namespace AgentBridge.Game
                 case Tools.Caravan:
                     answer(CaravanTools.Caravan(arguments));
                     return;
+                case Tools.Designate:
+                    answer(WorldUiTools.Designate(arguments));
+                    return;
+                case Tools.Alerts:
+                    answer(WorldUiTools.Alerts(arguments));
+                    return;
+                case Tools.Letters:
+                    answer(WorldUiTools.Letters(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -282,6 +291,19 @@ namespace AgentBridge.Game
                 ("RimWorld.Planet.Caravan.pather", Tools.Caravan),
                 ("Verse.Find.WorldObjects", Tools.Caravan),
                 ("Verse.Map.Tile", Tools.Caravan),
+                ("Verse.DesignationCategoryDef.resolvedDesignators", Tools.Designate),
+                ("Verse.Designator.DesignateMultiCell", Tools.Designate),
+                ("Verse.Designator.CanDesignateCell", Tools.Designate),
+                ("Verse.DesignationManager.AllDesignationsAt", Tools.Designate),
+                ("Verse.DesignationManager.RemoveDesignation", Tools.Designate),
+                ("RimWorld.UIRoot_Play.alerts", Tools.Alerts),
+                ("RimWorld.AlertsReadout.activeAlerts", Tools.Alerts),
+                ("RimWorld.Alert.Active", Tools.Alerts),
+                ("RimWorld.Alert.Label", Tools.Alerts),
+                ("RimWorld.Alert.Priority", Tools.Alerts),
+                ("Verse.Find.LetterStack", Tools.Letters),
+                ("RimWorld.LetterStack.LettersListForReading", Tools.Letters),
+                ("RimWorld.LetterStack.RemoveLetter", Tools.Letters),
             };
 
             public int PassedCount { get; private set; }

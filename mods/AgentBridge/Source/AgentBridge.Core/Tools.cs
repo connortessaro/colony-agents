@@ -76,6 +76,9 @@ namespace AgentBridge.Core
         public const string MainTabs = "main_tabs";
         public const string WorldTile = "world_tile";
         public const string Caravan = "caravan";
+        public const string Designate = "designate";
+        public const string Alerts = "alerts";
+        public const string Letters = "letters";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -354,6 +357,35 @@ namespace AgentBridge.Core
                     Arg.Bool("form", "Leave the map and form a caravan holding every standing colonist, without moving yet."),
                     Arg.Number("moveTo", "Walk the caravan to this tile id, forming it first when needed.", min: 0),
                     Arg.Bool("enter", "Set up camp on the tile the arrived caravan is holding, generating its map."),
+                }),
+            new ToolSpec(
+                Designate,
+                "Designate",
+                "Lists every architect designator label per category, or applies one to a rectangle of cells: hunt animals, chop wood, harvest, place blueprints such as the crafting spot or campfire, or cancel cut, hunt, harvest and chop designations with cancel. Labels match any case, such as hunt, chop wood or crafting spot. Cell after cell the designator's own CanDesignateCell gate decides, so refused cells come back in rejectedCells with the game's reason.",
+                true,
+                new[]
+                {
+                    Arg.Text("designator", "The designator label, any case. Call with no x/z to list them all."),
+                    Arg.Number("x", "Target cell x."),
+                    Arg.Number("z", "Target cell z."),
+                    Arg.Number("width", "Rectangle width. Default 1.", min: 1, max: 250),
+                    Arg.Number("height", "Rectangle height. Default 1.", min: 1, max: 250),
+                    Arg.Bool("cancel", "Remove cut, hunt, harvest and chop designations on the cells instead."),
+                }),
+            new ToolSpec(
+                Alerts,
+                "Alerts",
+                "Lists the game's active alerts with label, priority and the first line of the explanation. Never changes the game.",
+                false,
+                new Arg[0]),
+            new ToolSpec(
+                Letters,
+                "Letters",
+                "Lists the letter stack with index, label and whether each letter is dismissible, or dismiss removes one dismissible letter by label or index.",
+                true,
+                new[]
+                {
+                    Arg.Text("dismiss", "The letter label or index to remove."),
                 }),
         };
 

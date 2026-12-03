@@ -177,3 +177,28 @@ public class CaravanTests
         Assert.Equal(RefusalCode.NotInList, CaravanRules.UnknownDestination(5).Code);
     }
 }
+
+public class WorldUiTests
+{
+    [Fact]
+    public void TheDesignateReplyCarriesCountsAndRejections()
+    {
+        Json reply = WorldUiRules.DesignateReply("hunt", 3, 3, new[] { "(5, 5): blocked" });
+
+        Assert.True(reply.Get("changed")!.AsBool);
+        Assert.Equal("hunt", reply.TextOrNull("designator"));
+        Assert.Equal(3, reply.NumberOrNull("acceptedCells"));
+        Assert.Contains("(5, 5): blocked", reply.Get("rejectedCells")!.Items!.Select(item => item.AsText));
+    }
+
+    [Fact]
+    public void TheAlertsAndLettersRepliesShapeTheRows()
+    {
+        Json alerts = WorldUiRules.AlertsReply(new[] { ("starvation", "high", (string?)"Mena is starving.") });
+        Assert.Equal("starvation", alerts.Get("alerts")!.Items![0].TextOrNull("label"));
+
+        Json letters = WorldUiRules.LettersReply(new[] { (0, "raid", "RaidBE", false) });
+        Assert.Equal("raid", letters.Get("letters")!.Items![0].TextOrNull("label"));
+        Assert.False(letters.Get("letters")!.Items![0].Get("dismissible")!.AsBool);
+    }
+}
