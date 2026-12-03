@@ -361,11 +361,12 @@ namespace AgentBridge.Core
             new ToolSpec(
                 Designate,
                 "Designate",
-                "Lists every architect designator label per category, or applies one to a rectangle of cells: hunt animals, chop wood, harvest, place blueprints such as the crafting spot or campfire, or cancel cut, hunt, harvest and chop designations with cancel. Labels match any case, such as hunt, chop wood or crafting spot. Cell after cell the designator's own CanDesignateCell gate decides, so refused cells come back in rejectedCells with the game's reason.",
+                "Lists every architect designator label per category, or applies one to a rectangle of cells: hunt animals, chop wood, harvest, place blueprints such as the crafting spot or campfire, or cancel cut, hunt, harvest and chop designations with cancel. Labels match any case, such as hunt, chop wood or crafting spot. Cell after cell the designator's own CanDesignateCell gate decides, so refused cells come back in rejectedCells with the game's reason. Hunt also takes target (an animal id from find_things kind pawn) instead of x/z and marks that animal directly.",
                 true,
                 new[]
                 {
                     Arg.Text("designator", "The designator label, any case. Call with no x/z to list them all."),
+                    Arg.Text("target", "An animal thing id for the hunt designator, from find_things kind pawn. Takes the place of x/z."),
                     Arg.Number("x", "Target cell x."),
                     Arg.Number("z", "Target cell z."),
                     Arg.Number("width", "Rectangle width. Default 1.", min: 1, max: 250),

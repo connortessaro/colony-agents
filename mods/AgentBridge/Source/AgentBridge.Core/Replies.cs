@@ -78,7 +78,9 @@ namespace AgentBridge.Core
                     ("label", item.Label),
                     ("where", item.Where),
                     ("count", item.Count),
-                    ("def", item.Def))))),
+                    ("def", item.Def),
+                    ("loadedAmmo", item.LoadedAmmo == null ? Json.Null : Json.Text(item.LoadedAmmo)),
+                    ("ammoCount", item.AmmoCount == null ? Json.Null : (Json)Facts.Round(item.AmmoCount.Value, 0)))))),
                 ("weapon", colonist.WeaponLabel == null ? Json.Null : Json.Object(
                     ("label", colonist.WeaponLabel),
                     ("rangeCells", colonist.WeaponRangeCells.HasValue ? Facts.Round(colonist.WeaponRangeCells.Value, 1) : (double?)null))));

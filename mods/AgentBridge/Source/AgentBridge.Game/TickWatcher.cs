@@ -129,12 +129,31 @@ namespace AgentBridge.Game
         {
             try
             {
+                StopRunPastRealTimeLimit();
                 RecordFrame();
                 AnswerSaveIfReady();
             }
             catch (Exception crash)
             {
                 FailSafely("event recording crashed: " + crash.Message);
+            }
+        }
+
+        // The real-time limit lives in OnFrame, which the tick path only
+        // reaches while ticks advance. If the game pauses mid-advance (a
+        // threat letter, a dialog), ticks stop and the run would hang forever
+        // with the game paused, so the deadline is checked every frame.
+        private void StopRunPastRealTimeLimit()
+        {
+            if (run == null || answer == null)
+            {
+                return;
+            }
+            AdvanceStop? stop = run.OnFrame(new FrameSeen(), Find.TickManager.TicksGame, Now(),
+                () => Readers.ReadObservation(Find.TickManager.TicksGame, Sections.All));
+            if (stop != null)
+            {
+                Finish(stop);
             }
         }
 
@@ -257,13 +276,19 @@ namespace AgentBridge.Game
             }
             if (stop != null)
             {
-                run = null;
-                answer = null;
-                Pausing.PauseTheSpeed(GameClock.Instance);
-                events.Add(stop.AtTick, "advance_stopped", "advance stopped: " + stop.Because);
-                answerNow(ToolResult.Done(stop.ToJson()));
-                AgentBridgeMod.Log("advance stopped: " + stop.Because + " at tick " + stop.AtTick);
+                Finish(stop);
             }
+        }
+
+        private void Finish(AdvanceStop stop)
+        {
+            Action<ToolResult>? answerNow = answer;
+            run = null;
+            answer = null;
+            Pausing.PauseTheSpeed(GameClock.Instance);
+            events.Add(stop.AtTick, "advance_stopped", "advance stopped: " + stop.Because);
+            answerNow?.Invoke(ToolResult.Done(stop.ToJson()));
+            AgentBridgeMod.Log("advance stopped: " + stop.Because + " at tick " + stop.AtTick);
         }
 
         public override void FinalizeInit()

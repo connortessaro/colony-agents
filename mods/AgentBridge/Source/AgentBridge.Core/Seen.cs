@@ -120,6 +120,8 @@ namespace AgentBridge.Core
         public string Where = "";
         public int Count;
         public string Def = "";
+        public string? LoadedAmmo;
+        public int? AmmoCount;
     }
 
     public sealed class ColonistRecord

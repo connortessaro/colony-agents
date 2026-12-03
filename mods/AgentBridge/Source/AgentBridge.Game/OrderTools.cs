@@ -19,6 +19,7 @@ namespace AgentBridge.Game
             public Refusal? Refusal;
             public Func<string?>? ReasonAfterDraft;
             public Thing? ThingToAllow;
+            public bool Instantly;
 
             public static OrderPlan Refuse(string code, string message, string hint) => new OrderPlan { Refusal = new Refusal(code, message, hint) };
 
@@ -58,6 +59,11 @@ namespace AgentBridge.Game
             {
                 return ToolResult.Refused(cannotAct);
             }
+            // Combat Extended patches LabelShort and reads the current job in
+            // its postfix; job surgery below (ClearQueuedJobs) can leave the
+            // pawn between jobs, where that getter throws. Capture the name
+            // while the pawn's job state is untouched.
+            string label = ReadOrderer(orderer).Name;
             Map map = orderer.Map;
             IntVec3 cell = arguments.Has("x") ? MapTools.CellArgument(arguments, "x", "z") : IntVec3.Invalid;
             if (cell.IsValid && !cell.InBounds(map))
@@ -75,7 +81,7 @@ namespace AgentBridge.Game
             var done = new OrderDone
             {
                 PawnId = Readers.PawnId(orderer),
-                PawnName = orderer.LabelShort,
+                PawnName = label,
                 Action = action.Name,
                 Message = plan.Message,
                 JobBefore = jobBefore,
@@ -85,11 +91,13 @@ namespace AgentBridge.Game
             };
             if (plan.Job == null)
             {
+                done.Changed = plan.Instantly;
+                done.Message = plan.Message;
                 return ToolResult.Done(OrderRules.Reply(done));
             }
             if (orderer.CurJob != null && orderer.CurJob.JobIsSameAs(orderer, plan.Job))
             {
-                done.Message = orderer.LabelShort + " already does " + plan.Job.def.defName + " on the same target. Nothing was sent.";
+                done.Message = label + " already does " + plan.Job.def.defName + " on the same target. Nothing was sent.";
                 return ToolResult.Done(OrderRules.Reply(done));
             }
 
@@ -104,7 +112,7 @@ namespace AgentBridge.Game
                 return ToolResult.Refused(OrderRules.GameRefusedAfterDraft(refusedAfterDraft, jobBefore, ReadJob(orderer.CurJob), orderer.Drafted));
             }
             bool allowedThing = false;
-            if (plan.ThingToAllow != null && plan.ThingToAllow.IsForbidden(Faction.OfPlayer))
+            if (plan.ThingToAllow != null && plan.ThingToAllow.Spawned && plan.ThingToAllow.IsForbidden(Faction.OfPlayer))
             {
                 plan.ThingToAllow.SetForbidden(false, warnOnFail: false);
                 allowedThing = true;
@@ -118,7 +126,7 @@ namespace AgentBridge.Game
                     plan.ThingToAllow!.SetForbidden(true, warnOnFail: false);
                 }
                 UndoDraft(orderer, action, draftedBefore);
-                return ToolResult.Refused(OrderRules.JobNotTaken(orderer.LabelShort, plan.Job.def.defName, jobBefore, ReadJob(orderer.CurJob), orderer.Drafted));
+                return ToolResult.Refused(OrderRules.JobNotTaken(label, plan.Job.def.defName, jobBefore, ReadJob(orderer.CurJob), orderer.Drafted));
             }
 
             done.Changed = true;
@@ -160,10 +168,14 @@ namespace AgentBridge.Game
 
         private static JobTargetSeen ReadTarget(LocalTargetInfo target)
         {
+            // target.Cell asks PositionHeld, which throws on things held in
+            // comp containers (Combat Extended inventory packs); their id is
+            // answer enough
+            bool hasCell = target.Thing == null || target.Thing.Spawned;
             return new JobTargetSeen
             {
                 ThingId = target.Thing?.ThingID,
-                Cell = target.IsValid ? new Cell(target.Cell.x, target.Cell.z) : (Cell?)null,
+                Cell = hasCell && target.IsValid ? new Cell(target.Cell.x, target.Cell.z) : (Cell?)null,
             };
         }
 
@@ -421,6 +433,24 @@ namespace AgentBridge.Game
             Thing? gear = cell.GetThingList(map).FirstOrDefault(thing => thing.HasComp<CompEquippable>());
             if (gear == null)
             {
+                // Combat Extended parks the hunter's weapon in inventory packs
+                // across caravan trips, where the vanilla hunt workgiver never
+                // looks. Equipping from a pack is an immediate swap, not a job:
+                // a job targeting an unspawned thing errors instantly.
+                gear = orderer.inventory?.innerContainer.FirstOrDefault(thing => thing.HasComp<CompEquippable>());
+                if (gear is ThingWithComps packGear && orderer.inventory != null)
+                {
+                    orderer.inventory.innerContainer.Remove(packGear);
+                    orderer.equipment.AddEquipment(packGear);
+                    if (orderer.equipment.Primary != packGear)
+                    {
+                        return OrderPlan.Refuse(RefusalCode.InternalError, "The pack weapon did not reach the equipment slot.", "Check the game log, then call again.");
+                    }
+                    return new OrderPlan { Message = orderer.LabelShort + " equipped " + packGear.LabelShort + " from the pack.", Instantly = true };
+                }
+            }
+            if (gear == null)
+            {
                 return OrderPlan.Refuse(RefusalCode.NotFound, "No weapon or equipment on " + CellText(cell) + ".", "find_things kind item lists items and their cells.");
             }
             string name = orderer.LabelShort;
@@ -434,7 +464,7 @@ namespace AgentBridge.Game
             {
                 why = name + " is incapable of shooting and cannot equip " + gearName + ".";
             }
-            else if (!orderer.CanReach(gear, PathEndMode.ClosestTouch, Danger.Deadly))
+            else if (gear.Spawned && !orderer.CanReach(gear, PathEndMode.ClosestTouch, Danger.Deadly))
             {
                 why = name + " has no path to " + gearName + ".";
             }
@@ -464,7 +494,9 @@ namespace AgentBridge.Game
                 message += " " + name + " is a brawler and will lose mood carrying a ranged weapon.";
             }
             OrderPlan plan = OrderPlan.Take(JobMaker.MakeJob(JobDefOf.Equip, gear), message);
-            plan.ThingToAllow = gear;
+            // gear from a pack is not spawned, and the forbid checks crash on
+            // unspawned things; ground loot is the only case needing this
+            plan.ThingToAllow = gear.Spawned ? gear : null;
             return plan;
         }
 

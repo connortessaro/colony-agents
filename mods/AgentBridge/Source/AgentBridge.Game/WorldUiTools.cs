@@ -17,6 +17,11 @@ namespace AgentBridge.Game
                 return ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No map is loaded.", "Load a save first."));
             }
             bool cancel = arguments.Get("cancel")?.AsBool ?? false;
+            string? targetId = arguments.TextOrNull("target");
+            if (targetId != null)
+            {
+                return HuntByTarget(map, targetId);
+            }
             if (!arguments.Has("x") || !arguments.Has("z"))
             {
                 return ToolResult.Done(WorldUiRules.DesignatorListReply(ListDesignators()));
@@ -88,8 +93,38 @@ namespace AgentBridge.Game
             return ToolResult.Done(WorldUiRules.DesignateReply(designator.LabelCap, accepted, acceptedCells.Count, rejected));
         }
 
-        private static IEnumerable<(string Category, string Label, bool Visible)> ListDesignators()
+        // The Hunt designator's cell check rejects wild animals under some
+        // mod combos, so hunting by thing id adds the designation directly
+        // with the same wild-animal rules, and verifies it landed.
+        private static ToolResult HuntByTarget(Map map, string targetId)
         {
+            Thing? thing = map.listerThings.AllThings.FirstOrDefault(t => t.ThingID == targetId);
+            Pawn? animal = thing as Pawn;
+            if (animal == null || !animal.RaceProps.Animal)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.NotFound, "No wild animal has id " + targetId + ".", "Call find_things kind pawn and read animal ids."));
+            }
+            if (animal.Faction != null)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.NotInList, animal.LabelShort + " belongs to a faction and cannot be hunted.", "Only wild animals can be hunt-designated."));
+            }
+            if (map.designationManager.DesignationOn(animal, DesignationDefOf.Hunt) != null)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.NotNow, animal.LabelShort + " is already marked for hunting.", "Wait for the hunter to kill it."));
+            }
+            map.designationManager.AddDesignation(new Designation(animal, DesignationDefOf.Hunt));
+            if (map.designationManager.DesignationOn(animal, DesignationDefOf.Hunt) == null)
+            {
+                return ToolResult.Refused(new Refusal(RefusalCode.InternalError, "The hunt designation did not land on " + animal.LabelShort + ".", "Check the game log, then call again."));
+            }
+            return ToolResult.Done(Json.Object(
+                ("designated", animal.LabelShort),
+                ("animalId", animal.ThingID),
+                ("x", animal.Position.x),
+                ("z", animal.Position.z)));
+        }
+
+        private static IEnumerable<(string Category, string Label, bool Visible)> ListDesignators()        {
             foreach (DesignationCategoryDef category in DefDatabase<DesignationCategoryDef>.AllDefsListForReading)
             {
                 foreach (Designator designator in DesignatorsOf(category))

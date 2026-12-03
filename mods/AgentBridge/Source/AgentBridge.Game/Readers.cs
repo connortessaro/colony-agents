@@ -151,12 +151,14 @@ namespace AgentBridge.Game
                     AddHeld(held, seen, pawn, thing, "inventory");
                 }
             }
-            foreach (ThingComp comp in pawn.AllComps)
+            // mod containers (Combat Extended packs, quivers) hang things off
+            // the pawn's holder tree; the vanilla recursive walk reads them
+            // all without knowing each mod's storage layout
+            var packThings = new List<Thing>();
+            ThingOwnerUtility.GetAllThingsRecursively(pawn, packThings);
+            foreach (Thing thing in packThings)
             {
-                foreach (Thing thing in CompHeldThings(comp))
-                {
-                    AddHeld(held, seen, pawn, thing, comp.GetType().Name);
-                }
+                AddHeld(held, seen, pawn, thing, "pack");
             }
             return held;
         }
@@ -178,62 +180,34 @@ namespace AgentBridge.Game
                 Count = thing.stackCount,
                 Def = thing.def.defName,
             });
-            if (thing is ThingWithComps withComps)
-            {
-                foreach (ThingComp comp in withComps.AllComps)
-                {
-                    foreach (Thing inner in CompHeldThings(comp))
-                    {
-                        AddHeld(held, seen, pawn, inner, comp.GetType().Name);
-                    }
-                }
-            }
+            AddLoadedAmmo(held[held.Count - 1], thing);
         }
 
-        private static IEnumerable<Thing> CompHeldThings(ThingComp comp)
+        // Combat Extended keeps loaded rounds as a count on the weapon's
+        // CompAmmoUser, not as inventory items; read it by member name so the
+        // bridge never hard-depends on the mod
+        private static void AddLoadedAmmo(HeldItemSeen item, Thing thing)
         {
-            var found = new List<Thing>();
-            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
-            foreach (var field in comp.GetType().GetFields(flags))
+            if (!(thing is ThingWithComps withComps))
             {
-                CollectThings(field.GetValue(comp), found);
+                return;
             }
-            foreach (var property in comp.GetType().GetProperties(flags))
+            foreach (ThingComp comp in withComps.AllComps)
             {
-                if (property.GetIndexParameters().Length > 0)
+                if (comp.GetType().Name != "CompAmmoUser")
                 {
                     continue;
                 }
-                try
+                var type = comp.GetType();
+                var countProperty = type.GetProperty("CurMagCount");
+                var ammoProperty = type.GetProperty("CurrentAmmo");
+                if (countProperty != null)
                 {
-                    CollectThings(property.GetValue(comp), found);
+                    item.AmmoCount = (int)countProperty.GetValue(comp);
                 }
-                catch
+                if (ammoProperty != null && ammoProperty.GetValue(comp) is ThingDef ammo)
                 {
-                }
-            }
-            return found;
-        }
-
-        private static void CollectThings(object? value, List<Thing> found)
-        {
-            if (value is Thing thing)
-            {
-                found.Add(thing);
-                return;
-            }
-            if (value == null || value is string)
-            {
-                return;
-            }
-            if (value is System.Collections.IEnumerable sequence)
-            {
-                foreach (object? element in sequence)
-                {
-                    if (element is Thing elementThing)
-                    {
-                        found.Add(elementThing);
-                    }
+                    item.LoadedAmmo = ammo.label;
                 }
             }
         }
