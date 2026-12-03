@@ -108,20 +108,23 @@ namespace AgentBridge.Game
             CaravanSeen before = ReadCaravan(caravan);
             MapParent? camp = Find.WorldObjects.AllWorldObjects
                 .OfType<MapParent>()
-                .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile);
+                .FirstOrDefault(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId);
             if (camp == null)
             {
                 SettleInEmptyTileUtility.SetupCamp(caravan);
                 camp = Find.WorldObjects.AllWorldObjects
                     .OfType<MapParent>()
-                    .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile);
+                    .FirstOrDefault(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId);
             }
             if (camp == null)
             {
+                string nearby = string.Join("; ", Find.WorldObjects.AllWorldObjects
+                    .Where(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId)
+                    .Select(worldObject => worldObject.GetType().Name + " " + worldObject.Label));
                 return ToolResult.Refused(new Refusal(
                     RefusalCode.RefusedByGame,
-                    "The game did not create a camp on tile " + caravan.Tile + ".",
-                    "Try again; if it keeps failing the caravan may be mid-walk."));
+                    "The game did not create a camp on tile " + caravan.Tile.tileId + ".",
+                    nearby.Length == 0 ? "No world object sits on the tile; try again." : "World objects on the tile: " + nearby + "."));
             }
             caravan.pather.StartPath(caravan.Tile, new CaravanArrivalAction_Enter(camp), repathImmediately: false, resetPauseStatus: true);
             return ToolResult.Done(CaravanRules.EnterReply(before));
