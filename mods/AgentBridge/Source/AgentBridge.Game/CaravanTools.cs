@@ -107,45 +107,21 @@ namespace AgentBridge.Game
         private static ToolResult Camp(Caravan caravan)
         {
             CaravanSeen before = ReadCaravan(caravan);
-            MapParent? camp = Find.WorldObjects.AllWorldObjects
-                .OfType<MapParent>()
-                .FirstOrDefault(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId);
-            if (camp == null)
+            if (caravan.PawnsListForReading.Count == 0)
             {
-                AbandonDistantCamp();
-                SettleInEmptyTileUtility.SetupCamp(caravan);
-                camp = Find.WorldObjects.AllWorldObjects
-                    .OfType<MapParent>()
-                    .FirstOrDefault(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId);
+                return ToolResult.Refused(CaravanRules.NoColonists());
             }
-            if (camp == null)
-            {
-                bool canCreate = SettleInEmptyTileUtility.CanCreateMapAt(caravan.Tile, false);
-                int camps = Find.WorldObjects.AllWorldObjects.OfType<MapParent>().Count(worldObject => worldObject is Camp);
-                string nearby = string.Join("; ", Find.WorldObjects.AllWorldObjects
-                    .Where(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId)
-                    .Select(worldObject => worldObject.GetType().Name + " " + worldObject.Label));
-                return ToolResult.Refused(new Refusal(
-                    RefusalCode.RefusedByGame,
-                    "The game did not create a camp on tile " + caravan.Tile.tileId + ".",
-                    "CanCreateMapAt says " + canCreate + "; camps on the planet: " + camps
-                    + (nearby.Length == 0 ? "; nothing else on the tile." : "; on the tile: " + nearby + ".")));
-            }
-            caravan.pather.StartPath(caravan.Tile, new CaravanArrivalAction_Enter(camp), repathImmediately: false, resetPauseStatus: true);
+            Map map = GetOrGenerateMapUtility.GetOrGenerateMap(
+                caravan.Tile,
+                WorldObjectDefOf.Camp.overrideMapSize ?? Find.World.info.initialMapSize,
+                WorldObjectDefOf.Camp);
+            map.Parent.SetFaction(caravan.Faction);
+            CaravanEnterMapUtility.Enter(
+                caravan, map, CaravanEnterMode.Center, CaravanDropInventoryMode.DoNotDrop,
+                draftColonists: false, cell =>
+                    cell.GetRoom(map).CellCount >= 600 && !cell.GetTerrain(map).IsWater);
+            map.Parent.GetComponent<TimedDetectionRaids>()?.StartDetectionCountdown(240000, 60000);
             return ToolResult.Done(CaravanRules.EnterReply(before));
-        }
-
-        private static void AbandonDistantCamp()
-        {
-            MapParent? oldCamp = Find.WorldObjects.AllWorldObjects
-                .OfType<MapParent>()
-                .FirstOrDefault(worldObject => worldObject is Camp);
-            if (oldCamp == null)
-            {
-                return;
-            }
-            MethodInfo? abandon = typeof(SettlementAbandonUtility).GetMethod("Abandon", BindingFlags.Static | BindingFlags.NonPublic);
-            abandon?.Invoke(null, new object[] { oldCamp });
         }
 
         private static List<Pawn> StandingColonists(Map map)
