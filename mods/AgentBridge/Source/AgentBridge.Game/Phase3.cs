@@ -272,6 +272,11 @@ namespace AgentBridge.Game
             {
                 return ToolResult.Refused(new Refusal(RefusalCode.MissingArgument, "`name` is required.", "Send a save name such as pre-raid."));
             }
+            ToolResult? booting = RefuseWhileBooting("save");
+            if (booting != null)
+            {
+                return booting;
+            }
             string? existing = ExistingSavePath(name);
             if (existing != null && !overwrite)
             {
@@ -346,8 +351,25 @@ namespace AgentBridge.Game
 
         // ---- load ----
 
+        private static ToolResult? RefuseWhileBooting(string tool)
+        {
+            if (LongEventHandler.AnyEventNowOrWaiting)
+            {
+                return ToolResult.Refused(new Refusal(
+                    RefusalCode.NotNow,
+                    "The game is starting up or running a long event, so " + tool + " would deadlock inside it.",
+                    "Wait until the main menu or the colony view is up, then call again."));
+            }
+            return null;
+        }
+
         public static ToolResult Load(Json arguments)
         {
+            ToolResult? booting = RefuseWhileBooting("load");
+            if (booting != null)
+            {
+                return booting;
+            }
             string name = arguments.TextOrNull("name") ?? "";
             string? path = ExistingSavePath(name);
             if (path == null)
