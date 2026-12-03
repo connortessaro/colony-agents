@@ -14,6 +14,7 @@ namespace AgentBridge.Game
         {
             bool status = arguments.Get("status")?.AsBool ?? false;
             bool form = arguments.Get("form")?.AsBool ?? false;
+            bool enter = arguments.Get("enter")?.AsBool ?? false;
             int? moveTo = (int?)arguments.NumberOrNull("moveTo");
             if (status)
             {
@@ -23,6 +24,12 @@ namespace AgentBridge.Game
             if (form && !moveTo.HasValue)
             {
                 return FormAtCurrentTile();
+            }
+            if (enter)
+            {
+                return caravan == null
+                    ? ToolResult.Refused(CaravanRules.NoCaravan())
+                    : Enter(caravan);
             }
             if (moveTo.HasValue)
             {
@@ -94,6 +101,13 @@ namespace AgentBridge.Game
             PlanetTile destination = Find.WorldGrid[destinationTileId].tile;
             caravan.pather.StartPath(destination, new CaravanArrivalAction_Enter(), repathImmediately: false, resetPauseStatus: true);
             return ToolResult.Done(CaravanRules.MoveReply(ReadCaravan(caravan), destinationTileId));
+        }
+
+        private static ToolResult Enter(Caravan caravan)
+        {
+            CaravanSeen before = ReadCaravan(caravan);
+            new CaravanArrivalAction_Enter().Arrived(caravan);
+            return ToolResult.Done(CaravanRules.EnterReply(before));
         }
 
         private static List<Pawn> StandingColonists(Map map)

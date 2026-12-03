@@ -73,5 +73,14 @@ namespace AgentBridge.Core
                 ("destinationTile", Json.Number(destinationTile)),
                 ("message", Json.Text("Caravan walking to tile " + destinationTile + ".")));
         }
+
+        public static Json EnterReply(CaravanSeen caravan)
+        {
+            return Json.Object(
+                ("changed", Json.Bool(true)),
+                ("tile", Json.Number(caravan.Tile)),
+                ("pawns", Json.TextList(caravan.Pawns)),
+                ("message", Json.Text("Caravan entered tile " + caravan.Tile + "; the new map is loading.")));
+        }
     }
 }
