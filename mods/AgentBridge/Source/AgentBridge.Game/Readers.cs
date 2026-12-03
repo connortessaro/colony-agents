@@ -126,8 +126,119 @@ namespace AgentBridge.Game
             return seen;
         }
 
-        private static HostileSeen ReadHostile(Pawn pawn)
-        {            bool manhunter = pawn.InAggroMentalState && pawn.MentalStateDef != null && pawn.MentalStateDef.IsAggro;
+        private static List<HeldItemSeen> ReadHeld(Pawn pawn)
+        {
+            var held = new List<HeldItemSeen>();
+            var seen = new HashSet<string>();
+            if (pawn.equipment != null)
+            {
+                foreach (ThingWithComps thing in pawn.equipment.AllEquipmentListForReading)
+                {
+                    AddHeld(held, seen, pawn, thing, "equipment");
+                }
+            }
+            if (pawn.apparel != null)
+            {
+                foreach (Apparel thing in pawn.apparel.WornApparel)
+                {
+                    AddHeld(held, seen, pawn, thing, "apparel");
+                }
+            }
+            if (pawn.inventory != null)
+            {
+                foreach (Thing thing in pawn.inventory.innerContainer)
+                {
+                    AddHeld(held, seen, pawn, thing, "inventory");
+                }
+            }
+            foreach (ThingComp comp in pawn.AllComps)
+            {
+                foreach (Thing thing in CompHeldThings(comp))
+                {
+                    AddHeld(held, seen, pawn, thing, comp.GetType().Name);
+                }
+            }
+            return held;
+        }
+
+        private static void AddHeld(List<HeldItemSeen> held, HashSet<string> seen, Pawn pawn, Thing? thing, string where)
+        {
+            if (thing == null || thing is Pawn || thing == pawn)
+            {
+                return;
+            }
+            if (!seen.Add(thing.ThingID))
+            {
+                return;
+            }
+            held.Add(new HeldItemSeen
+            {
+                Label = thing.Label,
+                Where = where,
+                Count = thing.stackCount,
+                Def = thing.def.defName,
+            });
+            if (thing is ThingWithComps withComps)
+            {
+                foreach (ThingComp comp in withComps.AllComps)
+                {
+                    foreach (Thing inner in CompHeldThings(comp))
+                    {
+                        AddHeld(held, seen, pawn, inner, comp.GetType().Name);
+                    }
+                }
+            }
+        }
+
+        private static IEnumerable<Thing> CompHeldThings(ThingComp comp)
+        {
+            var found = new List<Thing>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            foreach (var field in comp.GetType().GetFields(flags))
+            {
+                CollectThings(field.GetValue(comp), found);
+            }
+            foreach (var property in comp.GetType().GetProperties(flags))
+            {
+                if (property.GetIndexParameters().Length > 0)
+                {
+                    continue;
+                }
+                try
+                {
+                    CollectThings(property.GetValue(comp), found);
+                }
+                catch
+                {
+                }
+            }
+            return found;
+        }
+
+        private static void CollectThings(object? value, List<Thing> found)
+        {
+            if (value is Thing thing)
+            {
+                found.Add(thing);
+                return;
+            }
+            if (value == null || value is string)
+            {
+                return;
+            }
+            if (value is System.Collections.IEnumerable sequence)
+            {
+                foreach (object? element in sequence)
+                {
+                    if (element is Thing elementThing)
+                    {
+                        found.Add(elementThing);
+                    }
+                }
+            }
+        }
+
+        private static HostileSeen ReadHostile(Pawn pawn)        {            bool manhunter = pawn.InAggroMentalState && pawn.MentalStateDef != null && pawn.MentalStateDef.IsAggro;
             return new HostileSeen
             {
                 Id = PawnId(pawn),
@@ -251,6 +362,7 @@ namespace AgentBridge.Game
                     record.WeaponRangeCells = WeaponRangeCells(weapon);
                     (record.RangedDamagePerSecond, record.MeleeDamagePerSecond) = DamagePerSeconds(pawn, weapon);
                 }
+                record.Held = ReadHeld(pawn);
                 foreach (Hediff hediff in pawn.health.hediffSet.hediffs)
                 {
                     if (hediff.def == HediffDefOf.BloodLoss)

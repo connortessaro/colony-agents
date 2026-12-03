@@ -74,6 +74,11 @@ namespace AgentBridge.Core
                     .Take(3)
                     .Select(thought => Json.Object(("label", thought.Label), ("mood", Facts.Round(thought.Mood, 1)))))),
                 ("traits", Json.TextList(colonist.Traits)),
+                ("inventory", Json.List(colonist.Held.Select(item => Json.Object(
+                    ("label", item.Label),
+                    ("where", item.Where),
+                    ("count", item.Count),
+                    ("def", item.Def))))),
                 ("weapon", colonist.WeaponLabel == null ? Json.Null : Json.Object(
                     ("label", colonist.WeaponLabel),
                     ("rangeCells", colonist.WeaponRangeCells.HasValue ? Facts.Round(colonist.WeaponRangeCells.Value, 1) : (double?)null))));

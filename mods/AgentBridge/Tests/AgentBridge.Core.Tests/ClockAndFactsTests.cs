@@ -111,4 +111,20 @@ public class ClockAndFactsTests
         Assert.Equal(35, reply.Get("breakAt")!.AsNumber);
         Assert.Equal("Ate raw food", reply.Get("worstThoughts")!.Items[0].TextOrNull("label"));
     }
+
+    [Fact]
+    public void SnapshotColonistsListHeldItems()
+    {
+        ColonistRecord mena = new ColonistRecord { Id = "Human976", Name = "Mena" };
+        mena.Held.Add(new HeldItemSeen { Label = "Short bow", Where = "CompInventory", Count = 1, Def = "Bow_Short" });
+        mena.Held.Add(new HeldItemSeen { Label = "Arrow (stone) x9", Where = "CompInventory", Count = 9, Def = "CE_Arrow_Stone" });
+
+        Json reply = SnapshotReply.Colonist(mena);
+
+        Assert.Equal(2, reply.Get("inventory")!.Items.Count);
+        Assert.Equal("Short bow", reply.Get("inventory")!.Items[0].TextOrNull("label"));
+        Assert.Equal("CompInventory", reply.Get("inventory")!.Items[0].TextOrNull("where"));
+        Assert.Equal(9, reply.Get("inventory")!.Items[1].NumberOrNull("count"));
+        Assert.Equal("CE_Arrow_Stone", reply.Get("inventory")!.Items[1].TextOrNull("def"));
+    }
 }

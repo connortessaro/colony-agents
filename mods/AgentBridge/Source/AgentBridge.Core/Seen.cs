@@ -114,6 +114,14 @@ namespace AgentBridge.Core
         public double Mood;
     }
 
+    public sealed class HeldItemSeen
+    {
+        public string Label = "";
+        public string Where = "";
+        public int Count;
+        public string Def = "";
+    }
+
     public sealed class ColonistRecord
     {
         public string Id = "";
@@ -140,6 +148,7 @@ namespace AgentBridge.Core
         public double? BreakThresholdFraction;
         public List<ThoughtSeen> Thoughts = new List<ThoughtSeen>();
         public List<string> Traits = new List<string>();
+        public List<HeldItemSeen> Held = new List<HeldItemSeen>();
         public string? WeaponLabel;
         public double? WeaponRangeCells;
         public double? RangedDamagePerSecond;
