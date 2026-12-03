@@ -18,11 +18,11 @@ namespace AgentBridge.Game
                 return ToolResult.Refused(new Refusal(RefusalCode.NoGame, "No map is loaded.", "Load a save first."));
             }
             bool cancel = arguments.Get("cancel")?.AsBool ?? false;
-            IntVec3 cell = MapTools.CellArgument(arguments, "x", "z");
-            if (!cell.IsValid)
+            if (!arguments.Has("x") || !arguments.Has("z"))
             {
                 return ToolResult.Done(WorldUiRules.DesignatorListReply(ListDesignators()));
             }
+            IntVec3 cell = MapTools.CellArgument(arguments, "x", "z");
             string? wanted = arguments.TextOrNull("designator");
             if (wanted == null)
             {
@@ -33,7 +33,7 @@ namespace AgentBridge.Game
             }
             int width = (int)(arguments.NumberOrNull("width") ?? 1);
             int height = (int)(arguments.NumberOrNull("height") ?? 1);
-            Designator? designator = FindDesignator(wanted);
+            Designator? designator = FindDesignator(wanted, map);
             if (designator == null)
             {
                 return ToolResult.Refused(new Refusal(
@@ -106,7 +106,7 @@ namespace AgentBridge.Game
             return field?.GetValue(category) as System.Collections.Generic.IEnumerable<Designator> ?? Enumerable.Empty<Designator>();
         }
 
-        private static Designator? FindDesignator(string wanted)
+        private static Designator? FindDesignator(string wanted, Map map)
         {
             foreach (DesignationCategoryDef category in DefDatabase<DesignationCategoryDef>.AllDefsListForReading)
             {
@@ -114,10 +114,25 @@ namespace AgentBridge.Game
                     .FirstOrDefault(designator => PawnNames.SameText(designator.LabelCap, wanted));
                 if (match != null)
                 {
+                    AttachMap(match, map);
                     return match;
                 }
             }
             return null;
+        }
+
+        private static void AttachMap(Designator designator, Map map)
+        {
+            var property = typeof(Designator).GetProperty("Map", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (property?.GetSetMethod(true) != null)
+            {
+                property.SetValue(designator, map);
+                return;
+            }
+            var backing = typeof(Designator).GetField("<Map>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? typeof(Designator).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                    .FirstOrDefault(field => field.FieldType.Name == "Map");
+            backing?.SetValue(designator, map);
         }
 
         public static ToolResult Alerts(Json arguments)

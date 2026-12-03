@@ -302,8 +302,8 @@ namespace AgentBridge.Game
                 ("RimWorld.Alert.Label", Tools.Alerts),
                 ("RimWorld.Alert.Priority", Tools.Alerts),
                 ("Verse.Find.LetterStack", Tools.Letters),
-                ("RimWorld.LetterStack.LettersListForReading", Tools.Letters),
-                ("RimWorld.LetterStack.RemoveLetter", Tools.Letters),
+                ("Verse.LetterStack.LettersListForReading", Tools.Letters),
+                ("Verse.LetterStack.RemoveLetter", Tools.Letters),
             };
 
             public int PassedCount { get; private set; }
