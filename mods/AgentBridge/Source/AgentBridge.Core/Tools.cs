@@ -353,7 +353,7 @@ namespace AgentBridge.Core
                 {
                     Arg.Bool("form", "Leave the map and form a caravan holding every standing colonist, without moving yet."),
                     Arg.Number("moveTo", "Walk the caravan to this tile id, forming it first when needed.", min: 0),
-                    Arg.Bool("enter", "Enter the tile the arrived caravan is holding on, generating its map."),
+                    Arg.Bool("enter", "Set up camp on the tile the arrived caravan is holding, generating its map."),
                 }),
         };
 

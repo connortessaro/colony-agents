@@ -29,7 +29,7 @@ namespace AgentBridge.Game
             {
                 return caravan == null
                     ? ToolResult.Refused(CaravanRules.NoCaravan())
-                    : Enter(caravan);
+                    : Camp(caravan);
             }
             if (moveTo.HasValue)
             {
@@ -103,10 +103,10 @@ namespace AgentBridge.Game
             return ToolResult.Done(CaravanRules.MoveReply(ReadCaravan(caravan), destinationTileId));
         }
 
-        private static ToolResult Enter(Caravan caravan)
+        private static ToolResult Camp(Caravan caravan)
         {
             CaravanSeen before = ReadCaravan(caravan);
-            new CaravanArrivalAction_Enter().Arrived(caravan);
+            SettleInEmptyTileUtility.SetupCamp(caravan);
             return ToolResult.Done(CaravanRules.EnterReply(before));
         }
 
