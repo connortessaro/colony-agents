@@ -21,6 +21,7 @@ namespace AgentBridge.Game
             WorldGrid grid = Find.WorldGrid;
             int? select = (int?)arguments.NumberOrNull("select");
             int? neighborsOf = (int?)arguments.NumberOrNull("neighborsOf");
+            int? nearTile = (int?)arguments.NumberOrNull("nearTile");
             bool next = arguments.Get("next")?.AsBool ?? false;
             string? biomeWanted = arguments.TextOrNull("biome");
             int limit = (int)(arguments.NumberOrNull("limit") ?? 15);
@@ -37,18 +38,28 @@ namespace AgentBridge.Game
             {
                 return NextPage();
             }
-            List<TileSeen> tiles = ReadTiles(grid);
+            List<TileSeen> tiles = ReadTiles(grid, nearTile);
+            if (nearTile != null && biomeWanted != null)
+            {
+                return ToolResult.Done(WorldTileRules.Summary(tiles, biomeWanted, limit, byDistance: true));
+            }
             return ToolResult.Done(WorldTileRules.Summary(tiles, biomeWanted, limit));
         }
 
-        private static List<TileSeen> ReadTiles(WorldGrid grid)
+        private static List<TileSeen> ReadTiles(WorldGrid grid, int? nearTile)
         {
+            UnityEngine.Vector3? homeCenter = nearTile == null ? null : grid.GetTileCenter(grid[nearTile.Value].tile);
             List<TileSeen> tiles = new List<TileSeen>();
             foreach (object tileObject in grid.Tiles)
             {
                 if (tileObject is Tile tile)
                 {
-                    tiles.Add(ReadTile(tile));
+                    TileSeen seen = ReadTile(tile);
+                    if (homeCenter != null)
+                    {
+                        seen.Distance = UnityEngine.Vector3.Distance(homeCenter.Value, grid.GetTileCenter(tile.tile));
+                    }
+                    tiles.Add(seen);
                 }
             }
             return tiles;

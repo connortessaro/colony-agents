@@ -17,6 +17,7 @@ namespace AgentBridge.Core
         public bool Coastal;
         public int Rivers;
         public bool WaterCovered;
+        public double Distance;
     }
 
     public static class WorldTileRules
@@ -70,7 +71,7 @@ namespace AgentBridge.Core
             return usable.OrderByDescending(Score).Take(limit);
         }
 
-        public static Json Summary(IEnumerable<TileSeen> tiles, string? biomeWanted, int limit)
+        public static Json Summary(IEnumerable<TileSeen> tiles, string? biomeWanted, int limit, bool byDistance = false)
         {
             if (string.IsNullOrWhiteSpace(biomeWanted))
             {
@@ -87,7 +88,10 @@ namespace AgentBridge.Core
                     .ToList();
                 return Json.Object(("biomes", Json.List(biomes)));
             }
-            List<TileSeen> ranked = Rank(tiles, biomeWanted, limit).ToList();
+            IEnumerable<TileSeen> usable = tiles.Where(tile => !tile.WaterCovered && PawnNames.SameText(tile.Biome, biomeWanted.Trim()));
+            List<TileSeen> ranked = (byDistance
+                ? usable.OrderBy(tile => tile.Distance).Take(limit)
+                : Rank(usable, biomeWanted, limit)).ToList();
             return Json.Object(
                 ("biomeWanted", Json.Text(biomeWanted)),
                 ("returned", Json.Number(ranked.Count)),
@@ -156,6 +160,7 @@ namespace AgentBridge.Core
                 ("swampiness", Json.Number(System.Math.Round(tile.Swampiness, 2))),
                 ("coastal", Json.Bool(tile.Coastal)),
                 ("rivers", Json.Number(tile.Rivers)),
+                ("distance", Json.Number(System.Math.Round(tile.Distance, 2))),
                 ("score", Json.Number(System.Math.Round(Score(tile), 1))));
         }
     }

@@ -340,6 +340,7 @@ namespace AgentBridge.Core
                     Arg.Text("biome", "Only tiles of this biome, any case, such as temperate forest."),
                     Arg.Number("limit", "Tiles to return when biome is set. Default 15.", min: 1, max: 200),
                     Arg.Number("neighborsOf", "List the tiles touching this tile id, scored best-first."),
+                    Arg.Number("nearTile", "With biome: rank that biome's tiles by distance from this tile id."),
                     Arg.Number("select", "Select this tile id on the landing-site page.", min: 0),
                     Arg.Bool("next", "Press the landing page's Next button."),
                 }),
