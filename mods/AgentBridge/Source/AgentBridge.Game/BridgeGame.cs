@@ -110,6 +110,9 @@ namespace AgentBridge.Game
                 case Tools.StartResearch:
                     answer(ResearchTools.StartResearch(arguments));
                     return;
+                case Tools.MainTabs:
+                    answer(MainTabTools.MainTabs(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -248,6 +251,11 @@ namespace AgentBridge.Game
                 ("RimWorld.ResearchManager.GetProject", Tools.StartResearch),
                 ("Verse.ResearchProjectDef.CanStartNow", Tools.StartResearch),
                 ("Verse.ResearchProjectDef.TechprintRequirementMet", Tools.StartResearch),
+                ("Verse.Find.MainButtonsRoot", Tools.MainTabs),
+                ("RimWorld.MainTabsRoot.OpenTab", Tools.MainTabs),
+                ("RimWorld.MainButtonWorker.Activate", Tools.MainTabs),
+                ("RimWorld.MainButtonWorker.Visible", Tools.MainTabs),
+                ("RimWorld.MainButtonWorker.Disabled", Tools.MainTabs),
             };
 
             public int PassedCount { get; private set; }

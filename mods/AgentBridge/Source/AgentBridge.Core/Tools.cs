@@ -73,6 +73,7 @@ namespace AgentBridge.Core
         public const string TraderStock = "trader_stock";
         public const string Trade = "trade";
         public const string StartResearch = "start_research";
+        public const string MainTabs = "main_tabs";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -317,6 +318,15 @@ namespace AgentBridge.Core
                 new[]
                 {
                     Arg.Text("project", "Research project defName or label, any case, such as Electricity.", required: true),
+                }),
+            new ToolSpec(
+                MainTabs,
+                "Main tabs",
+                "Reads the bottom button bar (Architect, Work, Manager, Schedule, Assign, Animals, Wildlife, Research, Quests, World, Menu, plus mod-added buttons) or clicks one button, exactly as a real click does: a closed tab opens, an open tab closes, World switches to the world view, Menu opens the main menu. With no arguments it lists every button with its state and never changes the game. Clicking World lands in the world view, where map calls fail until you click another tab. A click that opens a window may force-pause the game.",
+                true,
+                new[]
+                {
+                    Arg.Text("click", "The button to click: defName or label, any case, such as Quests or Architect."),
                 }),
         };
 
