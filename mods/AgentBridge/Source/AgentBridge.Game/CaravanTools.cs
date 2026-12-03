@@ -111,6 +111,7 @@ namespace AgentBridge.Game
                 .FirstOrDefault(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId);
             if (camp == null)
             {
+                AbandonDistantCamp();
                 SettleInEmptyTileUtility.SetupCamp(caravan);
                 camp = Find.WorldObjects.AllWorldObjects
                     .OfType<MapParent>()
@@ -128,6 +129,19 @@ namespace AgentBridge.Game
             }
             caravan.pather.StartPath(caravan.Tile, new CaravanArrivalAction_Enter(camp), repathImmediately: false, resetPauseStatus: true);
             return ToolResult.Done(CaravanRules.EnterReply(before));
+        }
+
+        private static void AbandonDistantCamp()
+        {
+            MapParent? oldCamp = Find.WorldObjects.AllWorldObjects
+                .OfType<MapParent>()
+                .FirstOrDefault(worldObject => worldObject is Camp);
+            if (oldCamp == null)
+            {
+                return;
+            }
+            MethodInfo? abandon = typeof(SettlementAbandonUtility).GetMethod("Abandon", BindingFlags.Static | BindingFlags.NonPublic);
+            abandon?.Invoke(null, new object[] { oldCamp });
         }
 
         private static List<Pawn> StandingColonists(Map map)
