@@ -19,7 +19,7 @@ Eliminate ALL other settlements on the planet. War footing from day one.
 - Letters mention: manhunter pack chased Shepard earlier, dromedaries joined, refugee quest available.
 
 ## Status log
-- Dec 3 (naked-4 → naked-6-camp, nomad move): Mena left the desert home tile by caravan (bridge `caravan` tool: form → moveTo 84379 → camp). She is now camping on temperate-forest tile 84379 (Alcor world, 2.8 units from the old tile): dense passive wildlife (alpacas, hares, turkeys — rw hunt designated 15 with zero fighters), trees for wood, a river. Hunt → butcher spot → campfire → cook simple meals all running. Food 0.6 days and rising, mood 58% (was 15%). The old desert camp (crafting spot, butcher spot, sleeping spot) is abandoned on tile 66638. A "Raid: Dagora Treaty" letter sits unanswered; no hostiles on the camp map so far. A "Cargo pods" letter arrived — unread.
+- Dec 2 (naked-4 → naked-6-camp, nomad move): Mena left the desert home tile by caravan (bridge `caravan` tool: form → moveTo 84379 → camp). She is now camping on temperate-forest tile 84379 (Alcor world, 2.8 units from the old tile): dense passive wildlife (alpacas, hares, turkeys — rw hunt designated 15 with zero fighters), trees for wood, a river. Hunt → butcher spot → campfire → cook simple meals all running. Food 0.6 days and rising, mood 58% (was 15%). The old desert camp (crafting spot, butcher spot, sleeping spot) is abandoned on tile 66638. A "Raid: Dagora Treaty" letter sits unanswered; no hostiles on the camp map so far. A "Cargo pods" letter arrived — unread.
 - Dec 11 (warpath-8, fire disaster): Smith AND Preston are dead (Death letters). Shepard dead earlier. Tayz is the LAST colonist: burn wounds everywhere + guinea pig manhunter scratches, downed, bleeds out in ~7h, mood 0%, food 8%. The food stockpile burned. 132-cell fire beaten down to 0 by Tayz alone (Fightfighter priority 1, undrafted → BeatFire works). A manhunter guinea pig attacked him while firefighting; drafted him and right-clicked the pig (auto-take order), pig gone after. Saved warpath-9. No one left to tend Tayz — colony is effectively lost unless debug help or Connor decides otherwise.
 - Dec 1 (game day Dec 8-10): difficulty raised to Blood and dust. 4 muffalos designated via Hunt gizmo; Shepard (brawler!) given Smith's short bow, hunted one → manhunter revenge → Shepard downed, muffalo shot down by Smith. Shepard rescued, bedded, tended (no medicine - low quality). Preston tended earlier. Sold eggs/furs/leathers/pants to bulk trader: 10 → 267 silver (medicine fund).
 - Muffalo corpse hauled + butchered automatically: 75 muffalo meat at (133,111). Cooking bills running.
@@ -82,16 +82,16 @@ Eliminate ALL other settlements on the planet. War footing from day one.
 ## State note (smoke test, after the last entry)
 - The game was restarted with Agent Bridge enabled (its server answers on 127.0.0.1:8788) and is paused on the smoke-test debug save. The Erourlia colony is saved in `pre-agentbridge-smoke` (10.3 MB); reload that with `ignoreModCompatibility:true` to keep playing. RimMolt is still active on 8787. Smoke results live in the bridge worktree journal.
 
-## Lessons (Dec 3 session)
+## Lessons (Dec 2 session)
 - `rw tick` runs the old GABS `rimworld/play_until_letter` at ultrafast, and its timeout stop leaves time RUNNING unattended (no pause on that path). The Agent Bridge `advance` is the safe driver: both its stop paths call `Pausing.PauseTheSpeed` (TickWatcher.cs), so every stop pauses. Use `rw ab advance` for time; pause by hand if `rw tick` is ever used.
 - A lone colonist eating raw meat gets food poisoning (major) — Mena: pain 40%, mood collapse, a full night lost. Cook before eating, or accept raw only when starving.
 - Campfires hold limited fuel and burn out; the stockpile wood does not move to the fire on its own, and a burnt-out fire's bills stop running. Watch the fuel; rebuild or refuel from the Architect menu. (untested as a mechanic — observed: fire lit at 50%, cooking never ran, wood pile untouched)
 - `rw hunt` now skips animals that fight back unless `-include-fighters` (branch 478546a, live-verified: "designated 2 animals (Iguana x2); skipped 1 that fight back (Ostrich x1)"). A naked colonist with a short bow cannot win an ostrich chase — it outruns her (5.76 vs 4.32 cells/s) and needs ~12+ arrow hits.
 - The Alcor-0 landing (this planet's arid-shrubland tiles) is all sand at 10% fertility: every growing-zone placement is refused, so no crops, ever. Verified by live designator refusals across 10 rectangles.
 
-## Tool requests (Dec 3)
+## Tool requests (Dec 2)
 
-## Tool requests (Dec 3)
+## Tool requests (Dec 2)
 
 - SOLVED: `main_tabs` (bridge) lists and clicks the bottom bar. SOLVED: `world_tile` reads the planet, ranks a biome by distance, and neighborsOf lists a tile's ring. SOLVED: `caravan` forms/walks/reads caravans and `{"enter": true}` camps the arrived caravan on its tile (runs the vanilla camp delegate: GetOrGenerateMap + CaravanEnterMapUtility.Enter; SetupCamp alone only builds the gizmo and does nothing).
 - NOTE: `advance` refuses while no colonist is on a map (caravan travel) — run travel time with short `rw tick` bursts and pause by hand after each, until the camp enter lands.

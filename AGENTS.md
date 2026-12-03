@@ -15,7 +15,6 @@ When told to play, keep going until the file STOP exists. When the user asks you
 7. Letters with `./bin/rw ab letters` and `./bin/rw ab letters '{"dismiss":"<label>"}'`.
 8. Save with `./bin/rw ab save '{"name":"..."}'` every few runs and before any raid. After any change to `mods/AgentBridge/` source, run `./bin/cycle <save-name>` before anything else touches the game.
 
-
 ## Rules
 
 - Food floor: if `rw food` reports under 2 days of food, food becomes priority 1 — no repairs, no research, no saves-first ceremony. Buy raw food, harvest, hunt (`rw hunt`), or butcher in that order.
@@ -37,7 +36,7 @@ When told to play, keep going until the file STOP exists. When the user asks you
 - If the GABS server is not up, start it: `~/.gabs/gabs server --http localhost:8765` (config `~/.gabs/config.json`, game id `rimworld`). A direct game launch needs `steam_appid.txt` (294100) next to the game executable or the mod list resets to core only.
 - A wrong argument name or a game log error opens a blocking attention item. Run `games_get_attention`, then `games_ack_attention` with its `attentionId`, then retry.
 - The Agent Bridge (`mods/AgentBridge/`, our own mod, loaded at game start) runs the MCP server inside the game at `http://127.0.0.1:8788/mcp`: `snapshot`, `advance` (runs time and stops on every tick a stop rule fires), `events`, `map_grid`, `find_path`, `pawn`, `compare_pawns`, `find_things`, `draft`, `set_pawn`, `order` (move, attack, rescue, tend, tame, equip, haul), `list_bills`, `add_bill`, `trader_stock`, `trade`, `start_research`, `forbid`, `saves`, `save`, `load`, `answer_dialog`, `pause`, `main_tabs`, `world_tile` (planet summary, biome ranking by distance, neighbors, landing-site select and next), `caravan` (form, walk, enter/camp), `designate` (list or apply architect designators), `alerts`, `letters`, `server_info`. `rw ab` wraps it. Design: `docs/own-mcp-design.md`; install and smoke test: `docs/agentbridge-smoke-test.md`; build history: `journal.md`.
-- RimBridgeServer and ColonyTools were removed on Dec 3: the Agent Bridge replaced both. The `rw` subcommands that called them (`rw status`, `rw health`, `rw act`, `rw bill`, `rw trade`, `rw map`, `rw path`, `rw hunt`, `rw food`, `rw letters`, `rw work`, `rw research`, `rw tick`, `rw watch`, `rw night`) are dead until the Go side migrates to the bridge client; use `rw ab` calls instead.
+- RimBridgeServer and ColonyTools were removed on Dec 2: the Agent Bridge replaced both. The `rw` subcommands that called them (`rw status`, `rw health`, `rw act`, `rw bill`, `rw trade`, `rw map`, `rw path`, `rw hunt`, `rw food`, `rw letters`, `rw work`, `rw research`, `rw tick`, `rw watch`, `rw night`) are dead until the Go side migrates to the bridge client; use `rw ab` calls instead.
 
 ## Lessons
 
