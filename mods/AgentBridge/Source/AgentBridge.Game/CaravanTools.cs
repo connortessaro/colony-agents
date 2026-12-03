@@ -106,7 +106,24 @@ namespace AgentBridge.Game
         private static ToolResult Camp(Caravan caravan)
         {
             CaravanSeen before = ReadCaravan(caravan);
-            SettleInEmptyTileUtility.SetupCamp(caravan);
+            MapParent? camp = Find.WorldObjects.AllWorldObjects
+                .OfType<MapParent>()
+                .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile && worldObject.HasMap);
+            if (camp == null)
+            {
+                SettleInEmptyTileUtility.SetupCamp(caravan);
+                camp = Find.WorldObjects.AllWorldObjects
+                    .OfType<MapParent>()
+                    .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile && worldObject.HasMap);
+            }
+            if (camp == null)
+            {
+                return ToolResult.Refused(new Refusal(
+                    RefusalCode.RefusedByGame,
+                    "The game did not create a camp on tile " + caravan.Tile + ".",
+                    "Try again; if it keeps failing the caravan may be mid-walk."));
+            }
+            caravan.pather.StartPath(caravan.Tile, new CaravanArrivalAction_Enter(camp), repathImmediately: false, resetPauseStatus: true);
             return ToolResult.Done(CaravanRules.EnterReply(before));
         }
 
