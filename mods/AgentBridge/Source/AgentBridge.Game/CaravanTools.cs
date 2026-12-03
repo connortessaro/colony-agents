@@ -108,13 +108,13 @@ namespace AgentBridge.Game
             CaravanSeen before = ReadCaravan(caravan);
             MapParent? camp = Find.WorldObjects.AllWorldObjects
                 .OfType<MapParent>()
-                .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile && worldObject.HasMap);
+                .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile);
             if (camp == null)
             {
                 SettleInEmptyTileUtility.SetupCamp(caravan);
                 camp = Find.WorldObjects.AllWorldObjects
                     .OfType<MapParent>()
-                    .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile && worldObject.HasMap);
+                    .FirstOrDefault(worldObject => worldObject.Tile == caravan.Tile);
             }
             if (camp == null)
             {
