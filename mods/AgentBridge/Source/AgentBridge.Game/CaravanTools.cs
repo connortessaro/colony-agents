@@ -120,13 +120,16 @@ namespace AgentBridge.Game
             }
             if (camp == null)
             {
+                bool canCreate = SettleInEmptyTileUtility.CanCreateMapAt(caravan.Tile, false);
+                int camps = Find.WorldObjects.AllWorldObjects.OfType<MapParent>().Count(worldObject => worldObject is Camp);
                 string nearby = string.Join("; ", Find.WorldObjects.AllWorldObjects
                     .Where(worldObject => worldObject.Tile.tileId == caravan.Tile.tileId)
                     .Select(worldObject => worldObject.GetType().Name + " " + worldObject.Label));
                 return ToolResult.Refused(new Refusal(
                     RefusalCode.RefusedByGame,
                     "The game did not create a camp on tile " + caravan.Tile.tileId + ".",
-                    nearby.Length == 0 ? "No world object sits on the tile; try again." : "World objects on the tile: " + nearby + "."));
+                    "CanCreateMapAt says " + canCreate + "; camps on the planet: " + camps
+                    + (nearby.Length == 0 ? "; nothing else on the tile." : "; on the tile: " + nearby + ".")));
             }
             caravan.pather.StartPath(caravan.Tile, new CaravanArrivalAction_Enter(camp), repathImmediately: false, resetPauseStatus: true);
             return ToolResult.Done(CaravanRules.EnterReply(before));
