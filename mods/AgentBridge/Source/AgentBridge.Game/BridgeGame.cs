@@ -116,6 +116,9 @@ namespace AgentBridge.Game
                 case Tools.WorldTile:
                     answer(WorldTileTools.WorldTile(arguments));
                     return;
+                case Tools.Caravan:
+                    answer(CaravanTools.Caravan(arguments));
+                    return;
                 default:
                     answer(ToolResult.Refused(new Refusal(
                         RefusalCode.NotNow,
@@ -267,6 +270,12 @@ namespace AgentBridge.Game
                 ("RimWorld.Planet.WorldSelector.SelectedTile", Tools.WorldTile),
                 ("RimWorld.Page_SelectStartingSite.CanDoNext", Tools.WorldTile),
                 ("RimWorld.Page_SelectStartingSite.DoNext", Tools.WorldTile),
+                ("RimWorld.Planet.CaravanExitMapUtility.ExitMapAndCreateCaravan", Tools.Caravan),
+                ("RimWorld.Planet.Caravan_PathFollower.StartPath", Tools.Caravan),
+                ("RimWorld.Planet.CaravanArrivalAction_DefinitelyEntersTile", Tools.Caravan),
+                ("RimWorld.Planet.Caravan.pather", Tools.Caravan),
+                ("Verse.Find.WorldObjects", Tools.Caravan),
+                ("Verse.Map.Tile", Tools.Caravan),
             };
 
             public int PassedCount { get; private set; }

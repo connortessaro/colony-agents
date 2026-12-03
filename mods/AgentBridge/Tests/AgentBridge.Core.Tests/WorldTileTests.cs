@@ -116,3 +116,64 @@ public class WorldTileTests
         Assert.Equal(RefusalCode.NotInList, WorldTileRules.UnknownTile(5).Code);
     }
 }
+
+public class CaravanTests
+{
+    private static CaravanSeen Caravan(int tile) => new CaravanSeen
+    {
+        Id = 3,
+        Tile = tile,
+        Pawns = new List<string> { "Mena" },
+        FoodDays = 0.4,
+    };
+
+    [Fact]
+    public void StatusNamesTheTilePawnsAndFood()
+    {
+        CaravanSeen caravan = Caravan(777);
+
+        Json reply = CaravanRules.StatusReply(caravan);
+
+        Assert.Equal(777, reply.NumberOrNull("tile"));
+        Assert.Null(reply.TextOrNull("destinationTile"));
+        Assert.Contains("Mena", reply.Get("pawns")!.Items!.Select(item => item.AsText));
+        Assert.True(reply.NumberOrNull("foodDays") < 1);
+    }
+
+    [Fact]
+    public void AFormedCaravanNamesTheDestinationWhenMoving()
+    {
+        Json reply = CaravanRules.FormedReply(Caravan(777), moved: true, 908);
+
+        Assert.True(reply.Get("changed")!.AsBool);
+        Assert.Equal("908", reply.TextOrNull("destinationTile"));
+        Assert.Contains("walking to tile 908", reply.TextOrNull("message"));
+    }
+
+    [Fact]
+    public void FormingWithoutAMoveNamesTheHomeTile()
+    {
+        Json reply = CaravanRules.FormedReply(Caravan(777), moved: false, null);
+
+        Assert.Null(reply.TextOrNull("destinationTile"));
+        Assert.Equal(777, reply.NumberOrNull("tile"));
+        Assert.Contains("formed on tile 777", reply.TextOrNull("message"));
+    }
+
+    [Fact]
+    public void AMoveReplyNamesTheDestination()
+    {
+        Json reply = CaravanRules.MoveReply(Caravan(777), 908);
+
+        Assert.True(reply.Get("changed")!.AsBool);
+        Assert.Equal(908, reply.NumberOrNull("destinationTile"));
+    }
+
+    [Fact]
+    public void MissingPiecesRefuseCleanly()
+    {
+        Assert.Equal(RefusalCode.NotNow, CaravanRules.NoCaravan().Code);
+        Assert.Equal(RefusalCode.NotNow, CaravanRules.NoColonists().Code);
+        Assert.Equal(RefusalCode.NotInList, CaravanRules.UnknownDestination(5).Code);
+    }
+}

@@ -94,6 +94,14 @@ namespace AgentBridge.Core
                 ("tiles", Json.List(ranked.Select(One))));
         }
 
+        public static Json NeighborsReply(int homeTile, TileSeen home, IEnumerable<TileSeen> neighbors)
+        {
+            return Json.Object(
+                ("homeTile", Json.Number(homeTile)),
+                ("homeBiome", Json.Text(home.Biome)),
+                ("neighbors", Json.List(neighbors.Select(One))));
+        }
+
         public static Json SelectReply(TileSeen tile, bool canDoNext)
         {
             return Json.Object(

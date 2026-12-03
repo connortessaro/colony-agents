@@ -75,6 +75,7 @@ namespace AgentBridge.Core
         public const string StartResearch = "start_research";
         public const string MainTabs = "main_tabs";
         public const string WorldTile = "world_tile";
+        public const string Caravan = "caravan";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
         {
@@ -338,8 +339,19 @@ namespace AgentBridge.Core
                 {
                     Arg.Text("biome", "Only tiles of this biome, any case, such as temperate forest."),
                     Arg.Number("limit", "Tiles to return when biome is set. Default 15.", min: 1, max: 200),
+                    Arg.Number("neighborsOf", "List the tiles touching this tile id, scored best-first."),
                     Arg.Number("select", "Select this tile id on the landing-site page.", min: 0),
                     Arg.Bool("next", "Press the landing page's Next button."),
+                }),
+            new ToolSpec(
+                Caravan,
+                "Caravan",
+                "Forms the player caravan from every standing colonist on the loaded map, walks it to another world tile, or reads it. With no arguments it reports tile, destination, pawns and food days. moveTo forms the caravan first when none exists and starts the walk to the tile id; arrival enters the destination tile, so hunting there works with the normal calls. The map view closes when the caravan forms; form before dark or with food packed.",
+                true,
+                new[]
+                {
+                    Arg.Bool("form", "Leave the map and form a caravan holding every standing colonist, without moving yet."),
+                    Arg.Number("moveTo", "Walk the caravan to this tile id, forming it first when needed.", min: 0),
                 }),
         };
 

@@ -20,10 +20,15 @@ namespace AgentBridge.Game
             }
             WorldGrid grid = Find.WorldGrid;
             int? select = (int?)arguments.NumberOrNull("select");
+            int? neighborsOf = (int?)arguments.NumberOrNull("neighborsOf");
             bool next = arguments.Get("next")?.AsBool ?? false;
             string? biomeWanted = arguments.TextOrNull("biome");
             int limit = (int)(arguments.NumberOrNull("limit") ?? 15);
 
+            if (neighborsOf != null)
+            {
+                return Neighbors(grid, neighborsOf.Value);
+            }
             if (select != null)
             {
                 return SelectTile(grid, select.Value);
@@ -67,6 +72,23 @@ namespace AgentBridge.Game
                 Rivers = asSurface.Rivers?.Count ?? 0,
                 WaterCovered = tile.WaterCovered,
             };
+        }
+
+        private static ToolResult Neighbors(WorldGrid grid, int tileId)
+        {
+            if (tileId < 0 || tileId >= grid.TilesCount)
+            {
+                return ToolResult.Refused(WorldTileRules.UnknownTile(tileId));
+            }
+            Tile home = grid[tileId];
+            List<PlanetTile> neighbors = new List<PlanetTile>();
+            grid.GetTileNeighbors(home.tile, neighbors);
+            List<TileSeen> facts = neighbors
+                .Select(neighbor => (Tile)grid[neighbor])
+                .Select(ReadTile)
+                .OrderByDescending(WorldTileRules.Score)
+                .ToList();
+            return ToolResult.Done(WorldTileRules.NeighborsReply(tileId, ReadTile(home), facts));
         }
 
         private static ToolResult SelectTile(WorldGrid grid, int tileId)
