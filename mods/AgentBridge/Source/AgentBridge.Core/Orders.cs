@@ -50,6 +50,7 @@ namespace AgentBridge.Core
             new OrderAction("attack", draftsPawn: true, needsHands: false, OrderTargetKind.PawnOrCell),
             new OrderAction("rescue", draftsPawn: false, needsHands: true, OrderTargetKind.PawnOrCell),
             new OrderAction("tend", draftsPawn: false, needsHands: true, OrderTargetKind.PawnOrCell),
+            new OrderAction("tame", draftsPawn: false, needsHands: true, OrderTargetKind.PawnOrCell),
             new OrderAction("equip", draftsPawn: false, needsHands: true, OrderTargetKind.Cell),
             new OrderAction("haul", draftsPawn: false, needsHands: true, OrderTargetKind.Cell),
         };
@@ -107,6 +108,7 @@ namespace AgentBridge.Core
                 ["Goto"] = (JobTargetSlot.A, JobTargetSlot.A),
                 ["HaulToCell"] = (JobTargetSlot.A, JobTargetSlot.B),
                 ["HaulToContainer"] = (JobTargetSlot.A, JobTargetSlot.B),
+                ["Tame"] = (JobTargetSlot.A, JobTargetSlot.A),
                 ["Rescue"] = (JobTargetSlot.A, JobTargetSlot.B),
                 ["AttackStatic"] = (JobTargetSlot.A, JobTargetSlot.A),
                 ["AttackMelee"] = (JobTargetSlot.A, JobTargetSlot.A),

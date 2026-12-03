@@ -33,6 +33,7 @@ namespace AgentBridge.Game
             ["attack"] = PlanAttack,
             ["rescue"] = PlanRescue,
             ["tend"] = PlanTend,
+            ["tame"] = PlanTame,
             ["equip"] = PlanEquip,
             ["haul"] = PlanHaul,
         };
@@ -332,6 +333,26 @@ namespace AgentBridge.Game
             Job job = JobMaker.MakeJob(JobDefOf.Rescue, patient, bed);
             job.count = 1;
             return OrderPlan.Take(job, name + " is carrying " + patientName + " to the " + bed.LabelShort + " at " + CellText(bed.Position) + ".");
+        }
+
+        private static OrderPlan PlanTame(Pawn orderer, Map map, IntVec3 cell, string? target)
+        {
+            Pawn? animal = TargetPawn(map, cell, target, out OrderPlan? missing);
+            if (animal == null)
+            {
+                return missing!;
+            }
+            string name = animal.LabelShort;
+            if (animal.Faction != null || !animal.RaceProps.Animal)
+            {
+                return OrderPlan.Refuse(RefusalCode.NotNow, name + " is not a wild animal.", "Only wild animals can be tamed.");
+            }
+            if (orderer.WorkTypeIsDisabled(WorkTypeDefOf.Handling))
+            {
+                return OrderPlan.Refuse(RefusalCode.NotNow, orderer.LabelShort + " is incapable of handling.", "Pick a colonist who can handle animals.");
+            }
+            Job job = JobMaker.MakeJob(JobDefOf.Tame, animal);
+            return OrderPlan.Take(job, orderer.LabelShort + " is taming " + name + ".");
         }
 
         private static OrderPlan PlanTend(Pawn orderer, Map map, IntVec3 cell, string? target)
