@@ -71,7 +71,7 @@ namespace ColonyAgents.Game
             IntVec3 center = Center(colonists);
             var facts = new OverseerFacts(
                 colonists.Select(Overseen).ToList(),
-                ColonyReader.Read(colonists[0]) with { WorkPriorities = Array.Empty<WorkPriorityReading>() },
+                ColonyReader.Read(colonists[0]),
                 center.x,
                 center.z)
             {

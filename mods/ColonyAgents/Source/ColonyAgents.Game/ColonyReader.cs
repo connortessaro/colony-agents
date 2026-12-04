@@ -18,14 +18,8 @@ namespace ColonyAgents.Game
             if (map == null)
                 return new ColonyFacts();
             List<Plant> harvestablePlants = map.listerThings.ThingsInGroup(ThingRequestGroup.HarvestablePlant).OfType<Plant>().ToList();
-            return new ColonyFacts
+            return TimeAndWeather(pawn) with
             {
-                Date = GenDate.DateFullStringAt(GenTicks.TicksAbs, Find.WorldGrid.LongLatOf(map.Tile)),
-                Hour = GenLocalDate.HourOfDay(map),
-                Season = GenLocalDate.Season(map).Label(),
-                DaysSinceLanding = GenDate.DaysPassedSinceSettle,
-                Weather = map.weatherManager.curWeather.LabelCap.ToString(),
-                OutdoorCelsius = (int)Math.Round(map.mapTemperature.OutdoorTemp, MidpointRounding.AwayFromZero),
                 Stock = Stock(map),
                 Trees = harvestablePlants
                     .Where(plant => plant.def.plant.IsTree)
@@ -54,9 +48,24 @@ namespace ColonyAgents.Game
                     .Select(bench => new BenchReading(Bills.BenchLabel(bench), bench.Position.x, bench.Position.z, Bills.OfferedRecipes(bench)))
                     .ToList(),
                 Bills = BillsOnBenches(map),
-                WorkPriorities = WorkSettings.Priorities(pawn),
                 NoGrowingZone = !map.zoneManager.AllZones.OfType<Zone_Growing>().Any(),
                 Alerts = Alerts(),
+            };
+        }
+
+        public static ColonyFacts TimeAndWeather(Pawn pawn)
+        {
+            Map? map = pawn.MapHeld;
+            if (map == null)
+                return new ColonyFacts();
+            return new ColonyFacts
+            {
+                Date = GenDate.DateFullStringAt(GenTicks.TicksAbs, Find.WorldGrid.LongLatOf(map.Tile)),
+                Hour = GenLocalDate.HourOfDay(map),
+                Season = GenLocalDate.Season(map).Label(),
+                DaysSinceLanding = GenDate.DaysPassedSinceSettle,
+                Weather = map.weatherManager.curWeather.LabelCap.ToString(),
+                OutdoorCelsius = (int)Math.Round(map.mapTemperature.OutdoorTemp, MidpointRounding.AwayFromZero),
             };
         }
 

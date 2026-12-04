@@ -24,7 +24,6 @@ namespace ColonyAgents.Core
         public const int MostBills = 10;
         public const int MostBenchKinds = 4;
         public const int MostRecipesPerBench = 12;
-        public const int MostWorkTypes = 25;
         public const int MostAlerts = 8;
         public const int MostSectionCharacters = 10000;
 
@@ -58,8 +57,6 @@ namespace ColonyAgents.Core
                 .GroupBy(bench => bench.Label)
                 .Select(group => FormatBench(group.First())), MostBenchKinds));
             AppendBlock(text, "Bills:", Capped(colony.Bills.Select(FormatBill), MostBills));
-            if (colony.WorkPriorities.Count > 0)
-                AppendBlock(text, "Your work priorities (1 is done first):", FormatWorkPriorities(colony.WorkPriorities.Take(MostWorkTypes).ToList()));
             List<string> problems = Problems(colony);
             if (problems.Count > 0)
                 AppendBlock(text, "Problems:", problems);
@@ -87,7 +84,7 @@ namespace ColonyAgents.Core
             return distance == 1 ? "1 cell away" : distance + " cells away";
         }
 
-        private static string TimeText(ColonyFacts colony)
+        public static string TimeText(ColonyFacts colony)
         {
             if (colony.Date.Length == 0)
                 return "unknown";
@@ -95,7 +92,7 @@ namespace ColonyAgents.Core
             return Shorten(colony.Date) + ", hour " + colony.Hour + ", " + Shorten(colony.Season) + ", " + days + " since landing";
         }
 
-        private static string WeatherText(ColonyFacts colony)
+        public static string WeatherText(ColonyFacts colony)
         {
             if (colony.Weather.Length == 0)
                 return "unknown";
@@ -160,24 +157,6 @@ namespace ColonyAgents.Core
             string recipes = string.Join(", ", bench.Recipes.Take(MostRecipesPerBench).Select(Shorten));
             int more = bench.Recipes.Count - MostRecipesPerBench;
             return where + recipes + (more > 0 ? ", and " + more + " more" : "");
-        }
-
-        private static IEnumerable<string> FormatWorkPriorities(List<WorkPriorityReading> workTypes)
-        {
-            var groups = new List<(string name, IEnumerable<WorkPriorityReading> members)>();
-            for (int priority = 1; priority <= WorkRules.LowestPriority; priority++)
-            {
-                int thisPriority = priority;
-                groups.Add((priority.ToString(), workTypes.Where(work => !work.CannotDo && work.Priority == thisPriority)));
-            }
-            groups.Add(("off", workTypes.Where(work => !work.CannotDo && work.Priority == 0)));
-            groups.Add(("cannot do", workTypes.Where(work => work.CannotDo)));
-            foreach (var (name, members) in groups)
-            {
-                List<string> names = members.Select(work => Shorten(work.WorkType)).ToList();
-                if (names.Count > 0)
-                    yield return name + ": " + string.Join(", ", names);
-            }
         }
 
         private static string NoneWithin(int cells)

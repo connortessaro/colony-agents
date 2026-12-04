@@ -38,7 +38,6 @@ namespace ColonyAgents.Core
         public IReadOnlyList<ZoneReading> Zones { get; init; } = Array.Empty<ZoneReading>();
         public IReadOnlyList<BenchReading> Benches { get; init; } = Array.Empty<BenchReading>();
         public IReadOnlyList<BillReading> Bills { get; init; } = Array.Empty<BillReading>();
-        public IReadOnlyList<WorkPriorityReading> WorkPriorities { get; init; } = Array.Empty<WorkPriorityReading>();
         public bool NoGrowingZone { get; init; }
         public IReadOnlyList<string> Alerts { get; init; } = Array.Empty<string>();
     }

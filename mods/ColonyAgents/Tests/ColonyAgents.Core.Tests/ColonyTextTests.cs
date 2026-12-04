@@ -109,15 +109,6 @@ namespace ColonyAgents.Core.Tests
                     new BillReading("Make club", "Crafting spot", "forever, suspended"),
                     new BillReading("Butcher creature", "Butcher spot", ""),
                 },
-                WorkPriorities = new[]
-                {
-                    new WorkPriorityReading("Firefighter", 1, false),
-                    new WorkPriorityReading("Doctor", 3, false),
-                    new WorkPriorityReading("Cooking", 1, false),
-                    new WorkPriorityReading("Hunting", 0, false),
-                    new WorkPriorityReading("Art", 0, true),
-                    new WorkPriorityReading("Hauling", 4, false),
-                },
                 Alerts = new[] { "Low food", "Need colonist beds" },
             };
         }
@@ -166,12 +157,6 @@ namespace ColonyAgents.Core.Tests
                 "  Make tribalwear at Crafting spot: 1 left, started",
                 "  Make club at Crafting spot: forever, suspended",
                 "  Butcher creature at Butcher spot",
-                "Your work priorities (1 is done first):",
-                "  1: Firefighter, Cooking",
-                "  3: Doctor",
-                "  4: Hauling",
-                "  off: Hunting",
-                "  cannot do: Art",
                 "Alerts:",
                 "  Low food",
                 "  Need colonist beds",
@@ -224,17 +209,6 @@ namespace ColonyAgents.Core.Tests
             ColonyFacts colony = SampleColony() with { DaysSinceLanding = 1 };
 
             Assert.Contains("Time: 5th of Aprimay, 5500, hour 14, spring, 1 day since landing\n", Format(colony));
-        }
-
-        [Fact]
-        public void PerceptionEndsWithTheColonySectionMeasuredFromTheColonistsCell()
-        {
-            var facts = new ColonistFacts("Snorton", 16, ColonistX, ColonistZ, "hauling steel", Array.Empty<NeedReading>())
-            {
-                Colony = SampleColony(),
-            };
-
-            Assert.EndsWith(Format(SampleColony()), PerceptionText.Format(facts).Replace("\r", ""));
         }
 
         [Fact]
@@ -449,7 +423,6 @@ namespace ColonyAgents.Core.Tests
                 Zones = Enumerable.Range(0, 100).Select(step => new ZoneReading(longLabel, 99999, 250, 250)).ToArray(),
                 Benches = Enumerable.Range(0, 100).Select(step => new BenchReading(longLabel + step, 250, 250, Enumerable.Range(0, 100).Select(recipe => longLabel).ToArray())).ToArray(),
                 Bills = Enumerable.Range(0, 100).Select(step => new BillReading(longLabel, longLabel, longLabel)).ToArray(),
-                WorkPriorities = Enumerable.Range(0, 100).Select(step => new WorkPriorityReading(longLabel, step % 5, step % 7 == 0)).ToArray(),
                 Alerts = Enumerable.Range(0, 100).Select(step => longLabel).ToArray(),
             };
 

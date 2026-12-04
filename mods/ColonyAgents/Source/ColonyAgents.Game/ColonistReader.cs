@@ -37,7 +37,7 @@ namespace ColonyAgents.Game
                 OtherColonists = OtherColonistsOnTheMap(pawn),
                 Gear = BodyReader.Gear(pawn),
                 InSight = SightReader.InSight(pawn),
-                Colony = ColonyReader.Read(pawn),
+                Colony = ColonyReader.TimeAndWeather(pawn),
                 Drafted = pawn.Drafted,
                 HoldsRangedWeapon = pawn.equipment?.Primary?.def.IsRangedWeapon == true,
             };

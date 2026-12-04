@@ -666,9 +666,44 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Equal(new[]
             {
-                "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Other", "Gear", "In",
-                "What", "Time", "Weather", "Stock", "Nearest", "Nearest", "Nearest", "Buildings", "Blueprints", "Designations", "Zones", "Recipes", "Bills", "Alerts",
+                "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Other", "Gear", "In", "Time", "Weather",
             }, headers);
+        }
+
+        [Fact]
+        public void TheColonistSeesTheTimeAndTheWeatherButNotTheColonysLists()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Colony = new ColonyFacts
+                {
+                    Date = "5th of Aprimay, 5500",
+                    Hour = 14,
+                    Season = "spring",
+                    DaysSinceLanding = 2,
+                    Weather = "Clear",
+                    OutdoorCelsius = 21,
+                    Stock = new[] { new StockReading("Wood", 45) },
+                    Zones = new[] { new ZoneReading("Growing zone 1", 36, 40, 100) },
+                    Bills = new[] { new BillReading("Make club", "Crafting spot", "forever") },
+                    NoGrowingZone = true,
+                },
+            };
+
+            string[] lines = Lines(PerceptionText.Format(facts));
+            string text = string.Join("\n", lines);
+
+            Assert.StartsWith("Time: ", lines[^2]);
+            Assert.Contains("5th of Aprimay, 5500", lines[^2]);
+            Assert.Contains("hour 14", lines[^2]);
+            Assert.Contains("spring", lines[^2]);
+            Assert.StartsWith("Weather: ", lines[^1]);
+            Assert.Contains("Clear", lines[^1]);
+            Assert.Contains("21C", lines[^1]);
+            Assert.DoesNotContain("Wood", text);
+            Assert.DoesNotContain("Growing zone 1", text);
+            Assert.DoesNotContain("Make club", text);
+            Assert.DoesNotContain("no growing zone", text);
         }
     }
 }

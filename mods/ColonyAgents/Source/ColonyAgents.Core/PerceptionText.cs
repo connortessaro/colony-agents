@@ -27,7 +27,8 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Other colonists:", OtherColonists.Lines(facts.OtherColonists, facts.CellX, facts.CellZ));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
             AppendBlock(text, "In sight:", InSightLines(facts));
-            text.Append(ColonyText.Format(facts.Colony, facts.CellX, facts.CellZ));
+            text.AppendLine("Time: " + ColonyText.TimeText(facts.Colony));
+            text.AppendLine("Weather: " + ColonyText.WeatherText(facts.Colony));
             return text.ToString();
         }
 

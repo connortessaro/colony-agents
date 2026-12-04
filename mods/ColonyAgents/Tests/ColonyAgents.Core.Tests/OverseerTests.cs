@@ -92,12 +92,11 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void TheMessageListsFertileSoilAndHasNoPersonalWorkBlock()
+        public void TheMessageListsFertileSoilAndEndsAskingForOrders()
         {
             string message = Message(Facts());
 
             Assert.Contains("(122,114) to (133,125), 144 cells, 10 cells from the colony center", message);
-            Assert.DoesNotContain("Your work priorities", message);
             Assert.EndsWith("Give your orders now by calling tools. Call several tools at once to give several orders.", message);
         }
 
