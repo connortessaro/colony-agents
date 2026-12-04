@@ -48,6 +48,23 @@ namespace ColonyAgents.Core.Tests
             Assert.True(NameMatching.AskedForThing(asked, new[] { "Gray, Vengeful", "Gray", "human" }));
         }
 
+        [Theory]
+        [InlineData("Lee-Enfield (normal)")]
+        [InlineData("Lee-Enfield (normal) (.303 British)")]
+        [InlineData("Lee-Enfield")]
+        public void AWeaponIsFoundWhenTheAskedLabelLeavesOffTrailingParts(string asked)
+        {
+            Assert.True(NameMatching.AskedForThing(asked, new[] { "Lee-Enfield (normal) (.303 British)", "Lee-Enfield (normal) (.303 British)", "Lee-Enfield" }));
+        }
+
+        [Theory]
+        [InlineData("Lee")]
+        [InlineData("Lee-Enfield (good)")]
+        public void APartOfAWordOrAnotherQualityDoesNotFindTheWeapon(string asked)
+        {
+            Assert.False(NameMatching.AskedForThing(asked, new[] { "Lee-Enfield (normal) (.303 British)", "Lee-Enfield (normal) (.303 British)", "Lee-Enfield" }));
+        }
+
         [Fact]
         public void AnotherRaidersLabelDoesNotFindThisRaider()
         {

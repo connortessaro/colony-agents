@@ -33,7 +33,8 @@ namespace ColonyAgents.Core
         public static bool AskedForThing(string asked, IEnumerable<string> namesOfThing)
         {
             string label = WithoutCellAndStackCount(asked);
-            return namesOfThing.Any(name => string.Equals(name, label, System.StringComparison.OrdinalIgnoreCase));
+            return namesOfThing.Any(name => string.Equals(name, label, System.StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith(label + " (", System.StringComparison.OrdinalIgnoreCase));
         }
 
         public static string WithoutCellAndStackCount(string label)
