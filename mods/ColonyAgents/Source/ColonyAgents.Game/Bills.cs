@@ -106,15 +106,26 @@ namespace ColonyAgents.Game
                 ?.workType;
         }
 
-        private static List<string> MissingIngredients(Pawn pawn, RecipeDef recipe)
+        private static List<MissingIngredient> MissingIngredients(Pawn pawn, RecipeDef recipe)
         {
             Map map = pawn.Map;
             List<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver);
-            return recipe.ingredients
-                .Where(ingredient => !items.Any(thing => !thing.IsForbidden(pawn) && !thing.Position.Fogged(map)
-                    && (ingredient.IsFixedIngredient || recipe.fixedIngredientFilter.Allows(thing)) && ingredient.filter.Allows(thing)))
-                .Select(ingredient => ingredient.filter.Summary)
-                .ToList();
+            var missing = new List<MissingIngredient>();
+            foreach (IngredientCount ingredient in recipe.ingredients)
+            {
+                List<Thing> matching = items
+                    .Where(thing => (ingredient.IsFixedIngredient || recipe.fixedIngredientFilter.Allows(thing)) && ingredient.filter.Allows(thing))
+                    .ToList();
+                if (matching.Any(thing => !thing.IsForbidden(pawn) && !thing.Position.Fogged(map)))
+                    continue;
+                List<Thing> forbidden = matching.Where(thing => thing.IsForbidden(pawn)).ToList();
+                missing.Add(new MissingIngredient(
+                    ingredient.filter.Summary,
+                    matching.Sum(thing => thing.stackCount),
+                    forbidden.Sum(thing => thing.stackCount),
+                    matching.Where(thing => !thing.IsForbidden(pawn)).Sum(thing => thing.stackCount)));
+            }
+            return missing;
         }
     }
 }

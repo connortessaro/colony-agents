@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ColonyAgents.Core
 {
+    public sealed record MissingIngredient(string Summary, int OnTheMap, int Forbidden, int InUnexploredGround);
+
     public sealed record BillFacts(
         string Recipe,
         string Bench,
@@ -16,7 +19,7 @@ namespace ColonyAgents.Core
         string Skill,
         int SkillNeeded,
         int SkillLevel,
-        IReadOnlyList<string> MissingIngredients);
+        IReadOnlyList<MissingIngredient> MissingIngredients);
 
     public static class BillRules
     {
@@ -56,8 +59,31 @@ namespace ColonyAgents.Core
             if (facts.SkillLevel < facts.SkillNeeded)
                 return "your " + facts.Skill + " skill is too low: " + facts.Recipe + " needs " + facts.SkillNeeded + ", you have " + facts.SkillLevel;
             if (facts.MissingIngredients.Count > 0)
-                return facts.Recipe + " needs " + string.Join(" and ", facts.MissingIngredients) + ", and the map has none you can use";
+                return MissingIngredientsRefusal(facts);
             return null;
+        }
+
+        private static string MissingIngredientsRefusal(BillFacts facts)
+        {
+            if (facts.MissingIngredients.All(ingredient => ingredient.OnTheMap == 0))
+                return facts.Recipe + " needs " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary)) + ", and the map has none you can use";
+            return facts.Recipe + " needs " + string.Join(" and ", facts.MissingIngredients.Select(DescribeMissing));
+        }
+
+        private static string DescribeMissing(MissingIngredient ingredient)
+        {
+            if (ingredient.OnTheMap == 0)
+                return ingredient.Summary + " (the map has none)";
+            return ingredient.Summary + " (the map has " + ingredient.OnTheMap + ", but " + WhyUnusable(ingredient) + ")";
+        }
+
+        private static string WhyUnusable(MissingIngredient ingredient)
+        {
+            if (ingredient.Forbidden == ingredient.OnTheMap)
+                return "all " + ingredient.OnTheMap + " are forbidden; use allow with their names";
+            if (ingredient.InUnexploredGround == ingredient.OnTheMap)
+                return "all " + ingredient.OnTheMap + " are in unexplored ground";
+            return ingredient.Forbidden + " are forbidden and " + ingredient.InUnexploredGround + " are in unexplored ground; use allow with the forbidden ones' names";
         }
 
         public static string Queued(BillFacts facts)
