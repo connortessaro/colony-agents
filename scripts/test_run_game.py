@@ -377,6 +377,33 @@ def test_every_chunk_passes_the_wrapper_guards():
         assert game.fast_run_refusal(chosen_speed, duration_ms) is None
 
 
+NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
+
+
+def test_a_naming_dialog_that_pauses_the_game_is_closed_and_the_run_goes_on(run_folders, capsys):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
+    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert reason == "the day limit passed: day 2 was the last day"
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
+    assert NAMING_DIALOG in capsys.readouterr().out
+
+
+def test_several_pausing_windows_are_all_closed(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, pausing_windows=["RimWorld.Dialog_Trade", NAMING_DIALOG])
+    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert reason == "the day limit passed: day 2 was the last day"
+    assert fake.windows == []
+
+
+def test_no_window_means_no_close_calls(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
+
+
 def test_ultrafast_is_not_a_choice():
     assert "Ultrafast" not in run_game.SPEEDS
     with pytest.raises(SystemExit):
@@ -384,8 +411,9 @@ def test_ultrafast_is_not_a_choice():
 
 
 class FakeGame:
-    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0):
+    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=()):
         self.log_path = log_path
+        self.windows = list(pausing_windows)
         self.empty_lists_after_load = empty_lists_after_load
         self.tick = start_tick
         self.ticks_per_chunk = ticks_per_chunk
@@ -415,11 +443,21 @@ class FakeGame:
             return {"success": True, **mod_settings_reply(self.agents_play, self.most_calls_per_day)}
         if tool == "rimworld_rimworld_get_mod_settings":
             return mod_settings_reply(self.agents_play, self.most_calls_per_day)
+        if tool == run_game.UI_STATE_TOOL:
+            return {
+                "success": True,
+                "windowsForcePause": bool(self.windows),
+                "windows": [{"type": window_type, "forcePause": True} for window_type in self.windows],
+            }
+        if tool == run_game.CLOSE_WINDOW_TOOL:
+            self.windows.remove(arguments["windowType"])
+            return {"success": True}
         if tool == game.PLAY_FOR_TOOL:
             with open(self.log_path, "a") as log_file:
                 for index in range(self.calls_per_chunk):
                     log_file.write(mind_log_line(self.tick + index) + "\n")
-            self.tick += self.ticks_per_chunk
+            if not self.windows:
+                self.tick += self.ticks_per_chunk
             return {"success": True, "state": self.state()}
         if tool == "rimworld_rimworld_list_colonists" and getattr(self, "empty_lists_left", 0) > 0:
             self.empty_lists_left -= 1

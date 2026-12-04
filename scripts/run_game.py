@@ -32,6 +32,9 @@ LIST_BUILDINGS_TOOL = "rimworld_rimworld_list_buildings"
 SAVE_TOOL = "rimworld_rimworld_save_game"
 PAUSE_TOOL = "rimworld_rimworld_pause_game"
 CELLS_INFO_TOOL = "rimworld_rimworld_get_cells_info"
+UI_STATE_TOOL = "rimworld_rimworld_get_ui_state"
+CLOSE_WINDOW_TOOL = "rimworld_rimworld_close_window"
+MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK = 5
 STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
 
 
@@ -252,6 +255,18 @@ def set_mod_switch(call_tool, agents_on, call_cap):
     return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
 
 
+def dismiss_pausing_windows(call_tool):
+    dismissed = []
+    for _ in range(MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK):
+        windows = call_tool(UI_STATE_TOOL, {}).get("windows", [])
+        pausing_types = [window["type"] for window in windows if window.get("forcePause")]
+        if not pausing_types:
+            break
+        call_tool(CLOSE_WINDOW_TOOL, {"windowType": pausing_types[0]})
+        dismissed.append(pausing_types[0])
+    return dismissed
+
+
 def play_chunk(call_tool, speed, duration_ms):
     arguments = {"durationMs": duration_ms, "speed": speed}
     refusal = game.long_run_refusal(game.PLAY_FOR_TOOL, arguments)
@@ -308,6 +323,8 @@ def run_game(call_tool, plan, log_path, run_folder):
     recent_ticks = [game_tick(colonists_reply)]
     while True:
         speed, duration_ms = chunk_speed_and_length(plan.speed)
+        for window_type in dismiss_pausing_windows(call_tool):
+            print(f"closed the pausing window {window_type} before the next run", flush=True)
         play_chunk(call_tool, speed, duration_ms)
         colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
         pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
