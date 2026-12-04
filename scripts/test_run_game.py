@@ -550,8 +550,6 @@ def make_plan(**changes):
         "run_id": "test",
         "save_name": "starting-save",
         "agents_on": False,
-        "personal_actions_only": False,
-        "filtered_tools": False,
         "days": 2,
         "speed": "Normal",
         "call_cap": None,
@@ -600,13 +598,7 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
     assert lines[-1]["stoppedBecause"] == reason
     assert lines[0]["modelCalls"] == 0
-    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
-        "AgentsPlay": False,
-        "PersonalActionsOnly": False,
-        "FilterToolsByWhatWorksNow": False,
-        "OfferLookSoil": False,
-        "OfferStartFarm": False,
-    }
+    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"AgentsPlay": False}
 
 
 GATE_RUN_NULL_REFERENCE_LINES = (
@@ -712,10 +704,6 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
         "AgentsPlay": True,
-        "PersonalActionsOnly": False,
-        "FilterToolsByWhatWorksNow": False,
-        "OfferLookSoil": False,
-        "OfferStartFarm": False,
         "MostCallsPerDay": 5,
     }
 
@@ -731,41 +719,8 @@ def update_values_sent_for_command_line(run_folders, monkeypatch, words):
     return fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"]
 
 
-def test_the_personal_tools_choice_turns_on_personal_actions_only(run_folders, monkeypatch):
-    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "personal"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": True, "FilterToolsByWhatWorksNow": False, "OfferLookSoil": False, "OfferStartFarm": False}
-
-
-def test_the_filtered_tools_choice_turns_on_filter_tools_by_what_works_now(run_folders, monkeypatch):
-    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "filtered"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": True, "OfferLookSoil": False, "OfferStartFarm": False}
-
-
-def test_the_all_tools_choice_leaves_both_tool_filters_off(run_folders, monkeypatch):
-    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "all"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False, "OfferLookSoil": False, "OfferStartFarm": False}
-
-
-def test_with_no_tools_flag_both_tool_filters_are_off(run_folders, monkeypatch):
-    values = update_values_sent_for_command_line(run_folders, monkeypatch, [])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False, "OfferLookSoil": False, "OfferStartFarm": False}
-
-
-def test_each_extra_tool_choice_turns_on_only_its_own_setting(run_folders, monkeypatch):
-    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--extra-tool", "start_farm"])
-    assert values["OfferStartFarm"] is True
-    assert values["OfferLookSoil"] is False
-
-
-def test_the_extra_tool_choice_takes_only_none_look_soil_or_start_farm():
-    assert run_game.parse_command_line([]).extra_tool == "none"
-    with pytest.raises(SystemExit):
-        run_game.parse_command_line(["--extra-tool", "dig"])
-
-
-def test_the_tools_choice_takes_only_all_personal_or_filtered():
-    with pytest.raises(SystemExit):
-        run_game.parse_command_line(["--tools", "vanilla"])
+def test_the_command_line_sends_only_the_agents_switch(run_folders, monkeypatch):
+    assert update_values_sent_for_command_line(run_folders, monkeypatch, ["--agents", "on"]) == {"AgentsPlay": True}
 
 
 def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):

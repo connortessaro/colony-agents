@@ -68,15 +68,5 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Null(FarmRules.BestGrower(new[] { new GrowerCandidate("Shad", 9, false) }));
         }
-
-        [Fact]
-        public void EachExtraToolIsOfferedOnlyWhenItsSwitchIsOn()
-        {
-            string[] offered = { "goto", "zone", "look_soil", "start_farm" };
-
-            Assert.Equal(new[] { "goto", "zone" }, ExperimentTools.Keep(offered, offerLookSoil: false, offerStartFarm: false));
-            Assert.Equal(new[] { "goto", "zone", "look_soil" }, ExperimentTools.Keep(offered, offerLookSoil: true, offerStartFarm: false));
-            Assert.Equal(new[] { "goto", "zone", "start_farm" }, ExperimentTools.Keep(offered, offerLookSoil: false, offerStartFarm: true));
-        }
     }
 }

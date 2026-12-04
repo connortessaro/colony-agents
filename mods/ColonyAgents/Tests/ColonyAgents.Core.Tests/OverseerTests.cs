@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using ColonyAgents.Core;
@@ -41,11 +42,12 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void SetWorkNamesAColonistAWorkTypeAndAPriority()
         {
-            Assert.True(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"), out ColonistAction? action, out _));
+            IReadOnlyList<string> overseerTools = ActionTools.OverseerNames();
+            Assert.True(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"), overseerTools, out ColonistAction? action, out _));
             Assert.Equal(new SetColonistWork("Anna", "Cooking", 1), action);
-            Assert.False(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":7}"), out _, out string error));
+            Assert.False(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":7}"), overseerTools, out _, out string error));
             Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", error);
-            Assert.True(ToolCallAction.TryMake(new ToolCall("wait", "{}"), out ColonistAction? wait, out _));
+            Assert.True(ToolCallAction.TryMake(new ToolCall("wait", "{}"), overseerTools, out ColonistAction? wait, out _));
             Assert.Equal(new Wait(), wait);
         }
 

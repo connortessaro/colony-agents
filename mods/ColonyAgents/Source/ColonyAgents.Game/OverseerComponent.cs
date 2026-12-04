@@ -121,7 +121,7 @@ namespace ColonyAgents.Game
                         planNote = riders.Plan;
                     string actionText;
                     string result;
-                    if (!ToolCallAction.TryMake(call, out ColonistAction? action, out string toolError, false, ActionTools.OverseerNames()))
+                    if (!ToolCallAction.TryMake(call, ActionTools.OverseerNames(), out ColonistAction? action, out string toolError))
                     {
                         actionText = call.Name + " " + call.ArgumentsJson;
                         result = "Refused: " + toolError;

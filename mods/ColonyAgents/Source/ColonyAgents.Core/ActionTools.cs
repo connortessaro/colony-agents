@@ -8,7 +8,7 @@ namespace ColonyAgents.Core
     {
         private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
-        private sealed record Tool(string Name, string Description, Parameter[] Parameters, bool Personal = false);
+        private sealed record Tool(string Name, string Description, Parameter[] Parameters);
 
         private static readonly Parameter X = new Parameter("x", "integer", "Cell x");
         private static readonly Parameter HuntLabel = new Parameter("label", "string", "For hunt only: the animal's label, exactly as written in the text", Required: false);
@@ -19,14 +19,14 @@ namespace ColonyAgents.Core
 
         private static readonly Tool[] All =
         {
-            new Tool("goto", "Walk to a cell.", new[] { X, Z }, Personal: true),
+            new Tool("goto", "Walk to a cell.", new[] { X, Z }),
             new Tool("haul", "Carry the item with this label at this cell to storage.",
-                new[] { new Parameter("label", "string", "The item label, exactly as written in the text"), X, Z }, Personal: true),
-            new Tool("eat", "Eat the best food you can reach.", new Parameter[0], Personal: true),
-            new Tool("rest", "Go to bed, or lie down on the ground.", new Parameter[0], Personal: true),
-            new Tool("flee", "Run away from the hostile creatures you can see.", new Parameter[0], Personal: true),
+                new[] { new Parameter("label", "string", "The item label, exactly as written in the text"), X, Z }),
+            new Tool("eat", "Eat the best food you can reach.", new Parameter[0]),
+            new Tool("rest", "Go to bed, or lie down on the ground.", new Parameter[0]),
+            new Tool("flee", "Run away from the hostile creatures you can see.", new Parameter[0]),
             new Tool("hunt", "Hunt a wild animal you can see. Needs a ranged weapon in your hands and ammo for it in your inventory, or the hunt ends without a shot.",
-                new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }, Personal: true),
+                new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }),
             new Tool("designate", "Mark at a cell: chop a tree, harvest a ripe plant, hunt a wild animal or mine rock. Your job goes on; colonists do the work later.",
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), HuntLabel, X, Z }),
             new Tool("build", "Place a building at a cell; colonists build later. Wood: campfire 20, wall 5, door 25, spots none. A sleeping_spot also covers the cell north of x,z.",
@@ -37,7 +37,7 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label") }),
             new Tool("work", "Set the priority of a work type listed under your work priorities.",
                 new[] { new Parameter("type", "string", "The work type"), new Parameter("priority", "integer", "1 first to 4 last, 0 off") }),
-            new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0], Personal: true),
+            new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
             new Tool("draft", "Draft yourself. Drafted, you stand still unless you choose an action; undraft gives control back to your routine.", new Parameter[0]),
             new Tool("undraft", "Stop being drafted. Your normal routine takes over again.", new Parameter[0]),
             new Tool("attack", "Attack a hostile or wild creature you can see. Shoots if your ranged weapon has ammo, else melee. Drafts you.",
@@ -77,7 +77,7 @@ namespace ColonyAgents.Core
         {
             var tools = new JsonArray();
             foreach (Tool tool in OverseerAll)
-                tools.Add(BuildTool(tool, false));
+                tools.Add(BuildTool(tool));
             return tools;
         }
 
@@ -86,37 +86,16 @@ namespace ColonyAgents.Core
             return OverseerAll.Select(tool => tool.Name).ToList();
         }
 
-        public static JsonArray Build(bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
+        public static JsonArray Build()
         {
             var tools = new JsonArray();
-            foreach (Tool tool in ChosenTools(personalActionsOnly, offeredNames))
-                tools.Add(BuildTool(tool, withUnlocks));
+            foreach (Tool tool in All)
+                tools.Add(BuildTool(tool));
             return tools;
         }
 
-        private static IEnumerable<Tool> ChosenTools(bool personalActionsOnly, IReadOnlyList<string>? offeredNames)
+        private static JsonObject BuildTool(Tool tool)
         {
-            if (offeredNames == null)
-            {
-                foreach (Tool tool in All)
-                {
-                    if (!personalActionsOnly || IsPersonalAction(tool.Name))
-                        yield return tool;
-                }
-                yield break;
-            }
-            foreach (string name in offeredNames)
-            {
-                Tool? tool = All.FirstOrDefault(candidate => candidate.Name == name);
-                if (tool != null && (!personalActionsOnly || IsPersonalAction(name)))
-                    yield return tool;
-            }
-        }
-
-        private static JsonObject BuildTool(Tool tool, bool withUnlocks)
-        {
-            string unlocks = withUnlocks ? OfferedTools.Unlocks(tool.Name) : "";
-            string description = unlocks.Length > 0 ? tool.Description + " " + unlocks : tool.Description;
             var properties = new JsonObject();
             var required = new JsonArray();
             foreach (Parameter parameter in WithRiders(tool))
@@ -134,7 +113,7 @@ namespace ColonyAgents.Core
                 ["function"] = new JsonObject
                 {
                     ["name"] = tool.Name,
-                    ["description"] = description,
+                    ["description"] = tool.Description,
                     ["parameters"] = new JsonObject
                     {
                         ["type"] = "object",
@@ -161,16 +140,6 @@ namespace ColonyAgents.Core
             foreach (Tool tool in All)
                 names.Add(tool.Name);
             return names;
-        }
-
-        public static bool IsPersonalAction(string name)
-        {
-            return All.Any(tool => tool.Name == name && tool.Personal);
-        }
-
-        public static bool IsKnownTool(string name)
-        {
-            return All.Any(tool => tool.Name == name);
         }
     }
 }

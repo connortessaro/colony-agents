@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
 namespace ColonyAgents.Core
@@ -7,9 +6,9 @@ namespace ColonyAgents.Core
     {
         public const int MostReplyTokens = 2048;
 
-        public static string Build(ModelSettings settings, string systemPrompt, string userMessage, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
+        public static string Build(ModelSettings settings, string systemPrompt, string userMessage)
         {
-            return BuildWithTools(settings, systemPrompt, userMessage, ActionTools.Build(personalActionsOnly, offeredNames, withUnlocks));
+            return BuildWithTools(settings, systemPrompt, userMessage, ActionTools.Build());
         }
 
         public static string BuildWithTools(ModelSettings settings, string systemPrompt, string userMessage, JsonArray tools)

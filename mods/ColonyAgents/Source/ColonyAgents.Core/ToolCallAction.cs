@@ -9,10 +9,15 @@ namespace ColonyAgents.Core
 {
     public static class ToolCallAction
     {
-        public static bool TryMake(ToolCall call, [NotNullWhen(true)] out ColonistAction? action, out string error, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null)
+        public static bool TryMake(ToolCall call, IReadOnlyList<string> offeredNames, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
             error = "";
+            if (!offeredNames.Contains(call.Name))
+            {
+                error = UnknownTool(call.Name, offeredNames);
+                return false;
+            }
             JsonDocument document;
             try
             {
@@ -27,7 +32,7 @@ namespace ColonyAgents.Core
             {
                 try
                 {
-                    return MakeFrom(call, document.RootElement, personalActionsOnly, offeredNames, out action, out error);
+                    return MakeFrom(call, document.RootElement, offeredNames, out action, out error);
                 }
                 catch (InvalidOperationException)
                 {
@@ -71,14 +76,10 @@ namespace ColonyAgents.Core
             }
         }
 
-        private static bool MakeFrom(ToolCall call, JsonElement arguments, bool personalActionsOnly, IReadOnlyList<string>? offeredNames, [NotNullWhen(true)] out ColonistAction? action, out string error)
+        private static bool MakeFrom(ToolCall call, JsonElement arguments, IReadOnlyList<string> offeredNames, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
             error = "";
-            if (personalActionsOnly && !ActionTools.IsPersonalAction(call.Name))
-                return Fail(call.Name, "is not offered while only personal actions are on", out error);
-            if (offeredNames != null && ActionTools.IsKnownTool(call.Name) && !offeredNames.Contains(call.Name))
-                return Fail(call.Name, "is not offered now: " + OfferedTools.Need(call.Name), out error);
             switch (call.Name)
             {
                 case "goto":
@@ -164,9 +165,14 @@ namespace ColonyAgents.Core
                     action = new Wear(apparelLabel);
                     return true;
                 default:
-                    error = "unknown tool \"" + call.Name + "\". Known: " + string.Join(", ", ActionTools.Names());
+                    error = UnknownTool(call.Name, offeredNames);
                     return false;
             }
+        }
+
+        private static string UnknownTool(string name, IReadOnlyList<string> offeredNames)
+        {
+            return "unknown tool \"" + name + "\". Known: " + string.Join(", ", offeredNames);
         }
 
         private static bool Fail(string name, string need, out string error)

@@ -46,17 +46,4 @@ namespace ColonyAgents.Core
             return "(" + patch.FromX + "," + patch.FromZ + ") to (" + patch.ToX + "," + patch.ToZ + ")";
         }
     }
-
-    public static class ExperimentTools
-    {
-        public const string LookSoil = "look_soil";
-        public const string StartFarm = "start_farm";
-
-        public static IReadOnlyList<string> Keep(IReadOnlyList<string> offered, bool offerLookSoil, bool offerStartFarm)
-        {
-            return offered
-                .Where(name => (name != LookSoil || offerLookSoil) && (name != StartFarm || offerStartFarm))
-                .ToList();
-        }
-    }
 }

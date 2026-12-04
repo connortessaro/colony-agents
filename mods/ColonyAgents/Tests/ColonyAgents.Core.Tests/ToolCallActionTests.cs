@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -8,18 +6,24 @@ namespace ColonyAgents.Core.Tests
 {
     public class ToolCallActionTests
     {
-        private static ColonistAction Made(string name, string arguments, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null)
+        private static ColonistAction Made(string name, string arguments, IReadOnlyList<string>? offeredNames = null)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly, offeredNames);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames ?? ActionTools.Names(), out ColonistAction? action, out string error);
             Assert.True(ok, error);
             return action!;
         }
 
-        private static string ErrorFor(string name, string arguments, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null)
+        private static string ErrorFor(string name, string arguments, IReadOnlyList<string>? offeredNames = null)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly, offeredNames);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames ?? ActionTools.Names(), out ColonistAction? action, out string error);
             Assert.False(ok);
             Assert.Null(action);
+            return error;
+        }
+
+        private static string ErrorOrNothing(string name, IReadOnlyList<string> offeredNames)
+        {
+            ToolCallAction.TryMake(new ToolCall(name, "{}"), offeredNames, out ColonistAction? _, out string error);
             return error;
         }
 
@@ -82,65 +86,25 @@ namespace ColonyAgents.Core.Tests
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ActionTools.Names())
-            {
-                ToolCallAction.TryMake(new ToolCall(name, "{}"), out ColonistAction? _, out string error);
-                Assert.DoesNotContain("unknown tool", error);
-            }
+                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ActionTools.Names()));
         }
 
         [Fact]
-        public void WithOnlyPersonalActionsOnDesignateIsRefusedAndHaulStillMaps()
+        public void EveryOverseerToolIsKnownToTheMapper()
         {
-            Assert.Equal("designate is not offered while only personal actions are on", ErrorFor("designate", @"{""work"":""chop"",""x"":127,""z"":114}", personalActionsOnly: true));
-            Assert.Equal(new Haul("Steel", 60, 95), Made("haul", @"{""label"":""Steel"",""x"":60,""z"":95}", personalActionsOnly: true));
+            foreach (string name in ActionTools.OverseerNames())
+                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ActionTools.OverseerNames()));
         }
 
         [Fact]
-        public void WithOnlyPersonalActionsOnEveryToolOutsideTheSevenIsRefused()
+        public void AToolOutsideTheOfferedTableIsRefusedAsUnknownAndTheRefusalListsTheTable()
         {
-            foreach (string name in ActionTools.Names().Where(name => !ActionTools.IsPersonalAction(name)))
-                Assert.Equal(name + " is not offered while only personal actions are on", ErrorFor(name, "{}", personalActionsOnly: true));
-        }
-
-        [Fact]
-        public void WithOnlyPersonalActionsOffDesignateMapsAsBefore()
-        {
-            Assert.Equal(new Designate(WorkToMark.Chop, 127, 114), Made("designate", @"{""work"":""chop"",""x"":127,""z"":114}"));
-        }
-
-        [Fact]
-        public void WithOfferedNamesAToolOutsideTheListIsRefusedWithWhatItNeeds()
-        {
-            string[] offered = { "goto", "eat", "keep_going" };
-
-            Assert.Equal("hunt is not offered now: a ranged weapon in your hands and a wild animal in sight", ErrorFor("hunt", @"{""label"":""Hare""}", offeredNames: offered));
-            Assert.Equal("equip is not offered now: a weapon in sight", ErrorFor("equip", @"{""label"":""Revolver""}", offeredNames: offered));
-        }
-
-        [Fact]
-        public void WithOfferedNamesAnOfferedToolMapsAsBefore()
-        {
-            string[] offered = { "goto", "eat", "keep_going" };
-
-            Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":62,""z"":94}", offeredNames: offered));
-            Assert.Equal(new Eat(), Made("eat", "{}", offeredNames: offered));
-            Assert.Equal(new KeepGoing(), Made("keep_going", "{}", offeredNames: offered));
-            Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1}", offeredNames: offered));
-        }
-
-        [Fact]
-        public void WithOfferedNamesEveryToolWithANeedIsRefusedWithThatNeed()
-        {
-            foreach (string name in ActionTools.Names().Where(name => OfferedTools.Need(name) != ""))
-                Assert.Equal(name + " is not offered now: " + OfferedTools.Need(name), ErrorFor(name, "{}", offeredNames: Array.Empty<string>()));
-        }
-
-        [Fact]
-        public void WithOfferedNamesAnUnknownToolStillSaysItIsUnknown()
-        {
-            string[] offered = { "goto" };
-
-            Assert.StartsWith("unknown tool \"dance\"", ErrorFor("dance", "{}", offeredNames: offered));
+            Assert.Equal(
+                "unknown tool \"eat\". Known: " + string.Join(", ", ActionTools.OverseerNames()),
+                ErrorFor("eat", "{}", ActionTools.OverseerNames()));
+            Assert.Equal(
+                "unknown tool \"set_work\". Known: " + string.Join(", ", ActionTools.Names()),
+                ErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"));
         }
 
         [Fact]

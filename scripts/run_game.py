@@ -13,11 +13,6 @@ import game
 TICKS_PER_DAY = 60000
 MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
 SWITCH_SETTING = "AgentsPlay"
-PERSONAL_ACTIONS_ONLY_SETTING = "PersonalActionsOnly"
-FILTERED_TOOLS_SETTING = "FilterToolsByWhatWorksNow"
-LOOK_SOIL_SETTING = "OfferLookSoil"
-START_FARM_SETTING = "OfferStartFarm"
-EXTRA_TOOLS = ("none", "look_soil", "start_farm")
 CALL_CAP_SETTING = "MostCallsPerDay"
 DEFAULT_CALL_CAP = 250
 SPEEDS = ("Normal", "Fast", "Superfast")
@@ -56,12 +51,9 @@ class RunPlan:
     run_id: str
     save_name: str
     agents_on: bool
-    personal_actions_only: bool
-    filtered_tools: bool
     days: int
     speed: str
     call_cap: int | None
-    extra_tool: str = "none"
 
 
 def day_number(tick):
@@ -295,14 +287,8 @@ def wait_for_colonist_then_pause(call_tool):
     raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
 
 
-def set_mod_switch(call_tool, agents_on, personal_actions_only, filtered_tools, call_cap, extra_tool="none"):
-    values = {
-        SWITCH_SETTING: agents_on,
-        PERSONAL_ACTIONS_ONLY_SETTING: personal_actions_only,
-        FILTERED_TOOLS_SETTING: filtered_tools,
-        LOOK_SOIL_SETTING: extra_tool == "look_soil",
-        START_FARM_SETTING: extra_tool == "start_farm",
-    }
+def set_mod_switch(call_tool, agents_on, call_cap):
+    values = {SWITCH_SETTING: agents_on}
     if call_cap is not None:
         values[CALL_CAP_SETTING] = call_cap
     reply = require_success(
@@ -388,9 +374,7 @@ def run_game(call_tool, plan, log_path, run_folder):
     os.makedirs(run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
-    call_cap = set_mod_switch(
-        call_tool, plan.agents_on, plan.personal_actions_only, plan.filtered_tools, plan.call_cap, plan.extra_tool
-    )
+    call_cap = set_mod_switch(call_tool, plan.agents_on, plan.call_cap)
     log_offset = log_size(log_path)
     records = []
     game_log_offset = log_size(PLAYER_LOG_PATH)
@@ -434,20 +418,8 @@ def parse_command_line(words):
     parser.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"), help="run name, used in the folder and save names")
     parser.add_argument("--save", default="starting-save-3", help="save to load first")
     parser.add_argument("--agents", choices=("on", "off"), default="off", help="the Colony Agents switch for this run")
-    parser.add_argument(
-        "--tools",
-        choices=("all", "personal", "filtered"),
-        default="all",
-        help="which tools the colonist-agents get: all of them, only the seven personal actions, or only the tools that can work now",
-    )
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
-    parser.add_argument(
-        "--extra-tool",
-        choices=EXTRA_TOOLS,
-        default="none",
-        help="offer one experimental farming tool: look_soil (where fertile soil is) or start_farm (code makes the farm)",
-    )
     parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per colonist per in-game day")
     return parser.parse_args(words)
 
@@ -458,12 +430,9 @@ def main():
         run_id=arguments.id,
         save_name=arguments.save,
         agents_on=arguments.agents == "on",
-        personal_actions_only=arguments.tools == "personal",
-        filtered_tools=arguments.tools == "filtered",
         days=arguments.days,
         speed=arguments.speed,
         call_cap=arguments.call_cap,
-        extra_tool=arguments.extra_tool,
     )
     run_game(game.call_game_tool_json, plan, MIND_LOG_PATH, os.path.join(RUNS_FOLDER, plan.run_id))
 
