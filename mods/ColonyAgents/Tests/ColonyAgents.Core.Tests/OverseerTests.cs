@@ -54,7 +54,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerGetsColonyToolsAndNoPersonalOnes()
         {
-            Assert.Equal(new[] { "zone", "start_farm", "build", "designate", "bill", "set_work", "wait" }, ActionTools.OverseerNames());
+            Assert.Equal(new[] { "zone", "start_farm", "build", "build_room", "designate", "bill", "set_work", "wait" }, ActionTools.OverseerNames());
             using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
             foreach (JsonElement tool in tools.RootElement.EnumerateArray())
             {
@@ -89,6 +89,15 @@ namespace ColonyAgents.Core.Tests
             Assert.Contains("Food: about 9 days left for 1 colonist", Message(Facts(51.3, 5.6)));
             Assert.Contains("Food: none left for 1 colonist", Message(Facts(0, 5.6)));
             Assert.Contains("Food: less than 1 day left for 1 colonist", Message(Facts(2, 5.6)));
+        }
+
+        [Fact]
+        public void TheMessageSaysWhetherTheColonyHasARoofedRoom()
+        {
+            Assert.Contains("no roofed room", Message(Facts()));
+            string sheltered = Message(Facts() with { EnclosedRooms = new[] { new RoomReading(9, 9, 11, 21, 13, 23) } });
+            Assert.DoesNotContain("no roofed room", sheltered);
+            Assert.Contains("9 cells", sheltered);
         }
 
         [Fact]

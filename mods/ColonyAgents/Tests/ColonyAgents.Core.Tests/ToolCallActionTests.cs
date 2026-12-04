@@ -199,6 +199,13 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void BuildRoomMapsToItsOrderAndNamesWhatIsMissing()
+        {
+            Assert.Equal(new PlaceRoom(10, 20, 3, 4), OrderMade("build_room", @"{""x"":10,""z"":20,""width"":3,""depth"":""4""}"));
+            Assert.Contains("depth", OrderErrorFor("build_room", @"{""x"":10,""z"":20,""width"":3}"));
+        }
+
+        [Fact]
         public void BillMapsToItsOrder()
         {
             Assert.Equal(new QueueBill("cook simple meal", "Campfire"), OrderMade("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire""}"));

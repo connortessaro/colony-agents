@@ -35,6 +35,7 @@ namespace ColonyAgents.Core
                 case "zone": return ParseZone(rest, out action, out error);
                 case "start_farm": return ParseNothingAfter(verb, rest, new StartFarm(), out action, out error);
                 case "build": return ParseBuild(rest, out action, out error);
+                case "build_room": return ParseBuildRoom(rest, out action, out error);
                 case "designate": return ParseDesignate(rest, out action, out error);
                 case "bill": return ParseBill(rest, out action, out error);
                 case "set_work": return ParseSetWork(rest, out action, out error);
@@ -93,6 +94,17 @@ namespace ColonyAgents.Core
             if (rest.Length != 3 || !BuildRules.TryReadKind(rest[0], out BuildingKind what) || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z))
                 return false;
             action = new PlaceBuilding(what, x, z);
+            error = "";
+            return true;
+        }
+
+        private static bool ParseBuildRoom(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "build_room needs four numbers: build_room <x> <z> <width> <depth>";
+            if (rest.Length != 4 || !TryNumber(rest[0], out int x) || !TryNumber(rest[1], out int z) || !TryNumber(rest[2], out int width) || !TryNumber(rest[3], out int depth))
+                return false;
+            action = new PlaceRoom(x, z, width, depth);
             error = "";
             return true;
         }

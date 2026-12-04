@@ -41,6 +41,12 @@ namespace ColonyAgents.Core
         public override bool StartsJob => false;
     }
 
+    public sealed record PlaceRoom(int CornerX, int CornerZ, int InnerWidth, int InnerDepth) : ColonistAction
+    {
+        public override string Line => "build_room " + CornerX + " " + CornerZ + " " + InnerWidth + " " + InnerDepth;
+        public override bool StartsJob => false;
+    }
+
     public enum ZoneKind { Stockpile, Growing }
 
     public sealed record PlaceZone(ZoneKind Kind, int FromX, int FromZ, int ToX, int ToZ) : ColonistAction
