@@ -70,7 +70,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Files: new `scripts/run_game.py` and `scripts/test_run_game.py`, `ColonyAgentsSettings.cs`, `ColonyAgentsMod.cs`, `MindsComponent.cs`.
 - [ ] Change. A script loads `starting-save`, sets the switch on or off through the bridge, and plays the game at a chosen speed in chunks of at most 25 seconds. At the end of each in-game day it appends one line to `~/colony-agents/runs/<id>/days.jsonl` and saves `run-<id>-day-<n>`. The line holds the day, whether the colonist is alive, food stock, mood, health, stocked items, buildings, model calls, tokens and errors. The run stops when the colonist dies, the day limit passes, or the call cap trips. It never reloads a save on its own. The fixed 400-call limit becomes a setting, "Most model calls per in-game day", default 250.
 - [ ] Result you see: a `days.jsonl` file and one save per day.
-- [ ] Unit: pytest for the scorecard line from a recorded status reply, and for each stop condition.
+- [x] Unit: pytest for the scorecard line from a recorded status reply, and for each stop condition. 76 pass, pyright 0 errors.
 - [ ] Live: two baseline runs of 5 in-game days each from `starting-save`. Baseline A has the switch off, so vanilla AI plays alone. Baseline B has the switch on with the seven personal actions only. Record days survived and the scorecard for each.
 - [ ] Perf: calls and tokens per in-game day from baseline B. Fail if calls per day pass the cap.
 
@@ -80,9 +80,9 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Files: new `Core/ColonyFacts.cs`, `Core/ColonyText.cs`, `Game/ColonyReader.cs`, `Core/PerceptionText.cs`, `Core/ColonistFacts.cs`, tests.
 - [ ] Change: a new section in the colonist's Perception, headed "What you know about the colony and the map". It holds the date, hour, season, temperature and weather. It lists stock counts by item, the nearest 10 trees, harvestable wild plants, wild animals with cells and distance (flagged predator or manhunter), buildings, blueprints, designations, zones, bills with progress, and open alerts. Each list is capped by count and distance. The existing sections, which cover the body, needs, mood and what is in sight, stay as they are.
 - [ ] Result you see: one prompt in `minds.jsonl` with the new section, matching what the game shows.
-- [ ] Unit: golden-text tests built from hand-made facts, and a test that each list respects its cap.
-- [ ] Live: check 10 facts from one prompt against `./game animals`, the map grid and the stock counts.
-- [ ] Perf: prompt tokens per call. Measure on `starting-save` and on a later save first. Fail above 4,000.
+- [x] Unit: golden-text tests built from hand-made facts, and a test that each list respects its cap. 26 new tests, 110 pass in all.
+- [x] Live: on `day7-48-break-watch`, checked against the bridge: nearest animal (ostrich, 105 to 106 cells, sleeping, `./game animals`), campfire, butcher spots (3), embrasures (3), crafting spots (2), sleeping spot, sandbags, the carried simple meal, and the stockpile zone. All match. The stock list leaves out items a colonist carries; the prompt lists those under what the colonist carries.
+- [x] Perf: prompt tokens per call. `starting-save` 1,622 to 1,692. `day7-48-break-watch` 2,171. Both under 4,000. The unit's worst-case text is 7,213 characters, not measured in tokens.
 
 ## U5. Mark work
 
