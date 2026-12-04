@@ -201,7 +201,7 @@ namespace ColonyAgents.Core
             return count > 1 ? label + " x" + count : label;
         }
 
-        private static string Shorten(string label)
+        internal static string Shorten(string label)
         {
             return label.Length <= MostLabelCharacters ? label : label.Substring(0, MostLabelCharacters - 3) + "...";
         }

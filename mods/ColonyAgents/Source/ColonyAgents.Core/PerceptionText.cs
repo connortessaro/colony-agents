@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -97,8 +98,18 @@ namespace ColonyAgents.Core
 
         private static string FormatRelation(RelationReading relation)
         {
-            string opinion = relation.OtherName + ": opinion " + Signed(relation.Opinion, plusForZero: true);
-            return relation.Relationship.Length > 0 ? opinion + ", " + relation.Relationship : opinion;
+            var parts = new List<string> { relation.OtherName + ": opinion " + Signed(relation.Opinion, plusForZero: true) };
+            if (relation.Relationship.Length > 0)
+                parts.Add(relation.Relationship);
+            if (!relation.InColony)
+                parts.Add("not in the colony");
+            OpinionReason? strongest = relation.Reasons
+                .Where(reason => reason.Offset != 0)
+                .OrderByDescending(reason => Math.Abs(reason.Offset))
+                .FirstOrDefault();
+            if (strongest != null)
+                parts.Add("top reason: " + ColonyText.Shorten(strongest.Label) + " " + Signed(strongest.Offset, plusForZero: true));
+            return string.Join(", ", parts);
         }
 
         private static string FormatSighted(ColonistFacts facts, SightedThing sighted)

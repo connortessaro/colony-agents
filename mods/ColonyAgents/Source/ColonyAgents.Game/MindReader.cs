@@ -41,8 +41,27 @@ namespace ColonyAgents.Game
             others.AddRange(pawn.relations.RelatedPawns.Where(other => other != pawn && !others.Contains(other) && other.RaceProps.Humanlike && !other.Dead));
             return others
                 .Take(MostRelationshipsListed)
-                .Select(other => new RelationReading(other.Name.ToStringShort, pawn.relations.OpinionOf(other), RelationshipLabels(pawn, other)))
+                .Select(other => new RelationReading(other.Name.ToStringShort, pawn.relations.OpinionOf(other), RelationshipLabels(pawn, other))
+                {
+                    InColony = other.IsColonist,
+                    Reasons = OpinionReasons(pawn, other),
+                })
                 .ToList();
+        }
+
+        private static IReadOnlyList<OpinionReason> OpinionReasons(Pawn pawn, Pawn other)
+        {
+            var reasons = pawn.GetRelations(other)
+                .Select(relation => new OpinionReason(relation.GetGenderSpecificLabelCap(other), relation.opinionOffset))
+                .ToList();
+            if (pawn.needs?.mood == null)
+                return reasons;
+            ThoughtHandler thoughts = pawn.needs.mood.thoughts;
+            var socialThoughtGroups = new List<ISocialThought>();
+            thoughts.GetDistinctSocialThoughtGroups(other, socialThoughtGroups);
+            foreach (ISocialThought group in socialThoughtGroups)
+                reasons.Add(new OpinionReason(((Thought)group).LabelCapSocial, thoughts.OpinionOffsetOfGroup(group, other)));
+            return reasons;
         }
 
         private static string RelationshipLabels(Pawn pawn, Pawn other)

@@ -272,6 +272,47 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ARelativeWhoIsNotInTheColonyIsMarkedSoAndAColonistIsNot()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Relationships = new[]
+                {
+                    new RelationReading("Olive", 12, "friend"),
+                    new RelationReading("Marge", 30, "mother") { InColony = false },
+                },
+            };
+
+            string[] relationships = Block(facts, "Relationships");
+
+            Assert.DoesNotContain("not in the colony", relationships[0]);
+            Assert.Contains("not in the colony", relationships[1]);
+        }
+
+        [Fact]
+        public void AnOpinionShowsOnlyItsStrongestReason()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Relationships = new[]
+                {
+                    new RelationReading("Duke", -7, "")
+                    {
+                        Reasons = new[] { new OpinionReason("Chitchat", 8), new OpinionReason("Insulted me", -15), new OpinionReason("Shared meal", 0) },
+                    },
+                    new RelationReading("Olive", 0, ""),
+                },
+            };
+
+            string[] relationships = Block(facts, "Relationships");
+
+            Assert.Contains("Insulted me -15", relationships[0]);
+            Assert.DoesNotContain("Chitchat", relationships[0]);
+            Assert.DoesNotContain("Shared meal", relationships[0]);
+            Assert.Equal("  Olive: opinion +0", relationships[1]);
+        }
+
+        [Fact]
         public void GearShowsWhereEachItemIsAndHowMany()
         {
             ColonistFacts facts = Snorton() with
