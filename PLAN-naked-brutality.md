@@ -37,9 +37,10 @@ Each unit lands as one commit with its own evidence. A unit is done only when it
 8. **U8** Memory and the plan note, saved in the game file. Waits for U5.
 9. **U9** Threat response and drafted play. Waits for U2 and U5.
 10. **U10** Survival runs and tuning. Waits for U3, U5, U6, U7, U8 and U9.
-11. **U11** A persistent pawn: voice, journal, intention, reflection and wants. Waits for U10, because each step runs as a new arm against the best U10 arm.
+11. **U11** A persistent pawn: journal and reflection. Waits for U10, because each step runs as a new arm against the best U10 arm.
+12. **U12** Fixes from the two code reviews. Three units: M (memory, voice, self) and P (perception) run side by side on separate files, then V (speech, verbs, waking) after M. All three land before U10's arms, so the arms test the fixed mind.
 
-The units that change what the model may do to the map or in a fight wait for Connor's review before they merge. They are **U5, U6, U7 and U9**. U11 also waits for Connor's review.
+The units that change what the model may do to the map or in a fight wait for Connor's review before they merge. They are **U5, U6, U7 and U9**. U11 and U12 unit V also wait for Connor's review.
 
 ## Numbers this plan rests on
 
@@ -158,11 +159,11 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Depends on: U10.
 - [ ] Files: `Core/Prompts.cs`, `Core/PerceptionText.cs`, `Core/PlanNote.cs`, `Core/RecentDecisions.cs`, `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Game/Mind.cs`, `Game/SavedMind.cs`, `Game/MindsComponent.cs`, `Game/ColonistReader.cs`, and new `Core/Journal.cs` and `Core/Intention.cs`.
 - [ ] Change. Five steps. Each is one commit and one new arm, run for 5 in-game days from `starting-save`. A step ships only if survival is not worse than the arm before it and calls and tokens stay under the cap.
-  1. Voice. The system prompt speaks to the colonist in the first person. Code writes an identity paragraph from the backstory and traits. Each call carries a required first-person `thought`. The last 3 thoughts return in the next prompt. About 150 tokens per call. Evidence for the need: of 41 thoughts logged in a 65-call sample, none starts with a first-person word.
+  1. Voice. Moved to U12. The system prompt speaks to the colonist in the first person. Code writes an identity paragraph from the backstory and traits. Each call carries a required first-person `thought`. The last 3 thoughts return in the next prompt. About 150 tokens per call. Evidence for the need: of 41 thoughts logged in a 65-call sample, none starts with a first-person word.
   2. Journal. A saved list of events. A new event comes from a vanilla memory thought the colonist gains (its importance is the size of the mood offset), a wound, or a job that finished or failed, found by comparing facts between wakes. No Harmony patch. The prompt shows the last 8 events and the 3 most important. About 200 tokens per call.
-  3. Intention. `note` becomes a plan with a reason and a drop condition. The model must keep the plan or drop it with a reason. Three refusals in a row, a failed job, or a need crossing a threshold forces that choice. About 100 tokens per call.
+  3. Intention. Dropped in the U12 review; the `plan` rider replaces it. `note` becomes a plan with a reason and a drop condition. The model must keep the plan or drop it with a reason. Three refusals in a row, a failed job, or a need crossing a threshold forces that choice. About 100 tokens per call.
   4. Reflection. Once per in-game day, when the colonist sleeps, one extra call reads the day's journal. It writes at most 5 lessons, each with its day and the evidence, and may rewrite the identity paragraph. It may use a larger model. One extra call per day. Before building it, feed the log of a dead run to one reflection call by hand and read the lessons.
-  5. Wants. When food is above 50% and nothing threatens, the prompt asks what the colonist wants, so it can set goals of its own. About 80 tokens, only while safe.
+  5. Wants. Dropped in the U12 review; the identity text and `plan` cover it. When food is above 50% and nothing threatens, the prompt asks what the colonist wants, so it can set goals of its own. About 80 tokens, only while safe.
 - [ ] Not built, on purpose: embeddings or a vector store, a second emotion model, a GOAP planner, ACT-R activation scores, numeric values, and models of other pawns (revisit with two or more colonists).
 - [ ] Result you see: a `days.jsonl` for each arm. After a load, the first prompt carries the identity paragraph, the intention, the journal and the lessons.
 - [ ] Unit: tests of journal selection and order, the intention rules, the lesson cap, the text limits, and the save and load round trip.
@@ -179,6 +180,37 @@ How U11 is judged. Every figure comes from `minds.jsonl` and the scorecards unle
 - Adaptability: the calls between a raid or a food loss and the first correct response. At most 2 calls to recover from a refusal.
 - Believability: Connor reads 20 sampled thoughts per arm, without knowing the arm. Reported, not a gate.
 - Cost: tokens per in-game day, under the cap.
+
+## U12. Fixes from the two code reviews
+
+- [ ] Source: two independent reviews of `81f457a` against the goals above. Every count is theirs and was not rerun. Out of scope: call volume (the 10 real-second wake floor and the cap). The system prompt line "Staying alive and fed comes first" stays as the survival control, and U10 tests an arm without it.
+- [ ] It takes over U11 step 1 (voice and identity). It drops U11 steps 3 and 5: the `plan` rider below replaces the intention step, and the identity text plus `plan` cover the wants step.
+- [ ] Unit M, memory, voice and self. Files: `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Core/ToolCall.cs`, `Core/Prompts.cs`, `Core/RecentDecisions.cs`, `Core/PlanNote.cs`, `Core/ActionText.cs`, `Core/MindLogLine.cs`, `Game/Mind.cs`, `Game/SavedMind.cs`, `Game/MindsComponent.cs`, and new `Core/FailureMemory.cs` and `Core/IdentityText.cs`.
+  1. Every tool takes a required `thought` (one first-person sentence), an optional `plan` (at most 600 characters) and an optional `about_me` (at most 400 characters). The `note` tool is removed and `plan` replaces it. All three are cleaned with `SafeText`, saved with the game, and written in full to `minds.jsonl`.
+  2. The prompt order is: about you, your plan note, your last 5 thoughts, what did not work lately, your last decisions.
+  3. The first `about_me` is written by code from the vanilla backstory description and the trait descriptions. After that the model owns it.
+  4. A refused action is remembered for one in-game day with its count and reason, for example "eat x9: there is no food you can reach", saved with the game. Consecutive identical decisions collapse ("keep_going x3"). `keep_going` no longer takes a slot in the decision window, and the window grows from 5 to 8.
+  5. The system prompt is rewritten in the first person.
+  6. The thought shows as text over the pawn.
+- [ ] Unit M tests: every tool schema requires `thought`; `note` is gone and `plan` writes the plan note; the riders are cleaned and capped; the failure memory counts, expires after a day, and survives a save and load; consecutive identical decisions collapse; `keep_going` takes no slot; the prompt section order; the identity seed text.
+- [ ] Unit P, perception. Files: `Game/ColonistReader.cs`, `Game/BodyReader.cs`, `Game/MindReader.cs`, `Game/SightReader.cs`, `Game/ColonyReader.cs`, `Core/ColonyText.cs`, `Core/PerceptionText.cs`, `Core/ColonyFacts.cs`, and new `Core/OtherColonists.cs` and `Core/ColonyState.cs`.
+  1. An "Other colonists" block: name, cell, current job, mood, food, health summary, drafted or downed, the 3 highest work priorities, and the first 120 characters of their plan note.
+  2. A colonist in sight shows its job and visible wounds.
+  3. A relative who is not on the map reads "not in the colony". An opinion shows its top reason.
+  4. The mood line shows the vanilla mental break thresholds.
+  5. Identical wounds group ("Bite (hare teeth) x15").
+  6. Stone chunks leave the sight list and the stock list.
+  7. A state file `~/colony-agents/state.json`, written every in-game hour whatever the switch says: tick, meals, medicine, silver, wood and steel counts. The run driver reads `foodStock` from it.
+- [ ] Unit P tests: the other-colonists text and its caps, the grouped wounds, the chunk filter, the thresholds line, the relative text, and the state file text.
+- [ ] Unit V, speech, verbs and waking. Waits for M. Files: `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Core/ColonistAction.cs`, `Core/ActionText.cs`, `Core/Prompts.cs`, `Game/Mind.cs`, `Game/MindsComponent.cs`, `Game/Hands.cs`, `Game/WorkSettings.cs`, and new `Core/Speech.cs`, `Core/WakeReasons.cs`, `Game/Speech.cs`, `Game/WakeWatcher.cs`.
+  1. `say <to> <text>`: the text is capped at 200 characters and refused if the hearer is not a free colonist on the same map within 20 cells. It lands in the hearer's next prompt as "Heard from <name>: ..." (at most 3, oldest dropped), shows as text over the speaker, and wakes the hearer early.
+  2. `equip <label>` for a weapon and `wear <label>` for apparel, each refused with a reason when the item is missing, unreachable or not allowed.
+  3. Early wake: a health drop, a new hostile in sight, a colonist downed, a mental state, a heard word, or a mood thought of 10 or more either way wakes that colonist ahead of the pacing floor, but never while a call is in flight and never twice within 2 real seconds.
+  4. Work priorities are seeded once per colonist from passions (major passion 1, minor passion 2, the rest unchanged), saved as a flag.
+  5. Colonists on every map wake, not only the current map.
+- [ ] Unit V tests: the speech rules and caps, the early wake reasons and the rate limit, the equip and wear refusal text, and the priority seed rule.
+- [ ] Live, for all three units, after baseline A ends: load `starting-save-3` with the new DLL and check that the first prompt of each colonist carries the new sections; `say` between two colonists reaches the hearer's next prompt; `equip` and `wear` start the job; the thought shows over a pawn; after a save and load the failure memory and `about_me` are intact.
+- [ ] Perf: prompt tokens per call. The three-colonist prompt stays under 4,000 tokens. Report the number.
 
 ## What stays unproven
 
