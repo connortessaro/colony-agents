@@ -30,6 +30,7 @@ namespace ColonyAgents.Core
             DesignateTool.Definition,
             BillTool.Definition,
             SetWorkTool.Definition,
+            ResearchTool.Definition,
             DefendTool.Definition,
             StandDownTool.Definition,
             ArmTool.Definition,

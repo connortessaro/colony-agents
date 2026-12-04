@@ -28,6 +28,7 @@ namespace ColonyAgents.Game
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
         private readonly RaidWatch raidWatch = new RaidWatch();
         private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
+        private readonly ResearchPace researchPace = new ResearchPace();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private string planNote = "";
         private bool turnInFlight;
@@ -134,6 +135,7 @@ namespace ColonyAgents.Game
                 RecentLetters = ChoiceLetters.RecentLetters(),
                 CanBuild = Buildables.CanBuildNow(map),
                 StuffOnMap = Buildables.StuffOnMap(map),
+                Research = Researching.Read(map, colonists, researchPace),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
