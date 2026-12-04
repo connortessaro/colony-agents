@@ -325,8 +325,9 @@ def test_ultrafast_is_not_a_choice():
 
 
 class FakeGame:
-    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0):
+    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0):
         self.log_path = log_path
+        self.empty_lists_after_load = empty_lists_after_load
         self.tick = start_tick
         self.ticks_per_chunk = ticks_per_chunk
         self.death_tick = death_tick
@@ -345,6 +346,7 @@ class FakeGame:
     def call(self, tool, arguments):
         self.calls.append((tool, arguments))
         if tool == game.LOAD_TOOL:
+            self.empty_lists_left = self.empty_lists_after_load
             return {"success": True, "state": self.state()}
         if tool == "rimworld_rimworld_pause_game":
             return {"success": True, "state": self.state()}
@@ -360,6 +362,9 @@ class FakeGame:
                     log_file.write(mind_log_line(self.tick + index) + "\n")
             self.tick += self.ticks_per_chunk
             return {"success": True, "state": self.state()}
+        if tool == "rimworld_rimworld_list_colonists" and getattr(self, "empty_lists_left", 0) > 0:
+            self.empty_lists_left -= 1
+            return json.loads(json.dumps(RECORDED_LIST_COLONISTS_NONE))
         if tool == "rimworld_rimworld_list_colonists":
             reply = json.loads(json.dumps(RECORDED_LIST_COLONISTS_ONE_ALIVE if self.alive() else RECORDED_LIST_COLONISTS_NONE))
             reply["state"] = self.state()
@@ -426,6 +431,24 @@ def test_the_driver_loads_the_save_once_and_never_again(run_folders):
     loads = fake.tools_called(game.LOAD_TOOL)
     assert len(loads) == 1
     assert loads[0]["saveName"] == "starting-save"
+
+
+def test_the_driver_waits_for_the_colonist_to_appear_after_a_load(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
+    fake = FakeGame(log_path, empty_lists_after_load=4)
+    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert reason == "the day limit passed: day 2 was the last day"
+    assert [line["alive"] for line in read_day_lines(run_folder)] == [True, True]
+
+
+def test_the_driver_gives_up_when_no_colonist_appears_after_a_load(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
+    fake = FakeGame(log_path, empty_lists_after_load=10**6)
+    with pytest.raises(SystemExit, match="no colonist appeared"):
+        run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
 
 
 def test_the_run_stops_and_saves_when_the_colonist_dies(run_folders):

@@ -18,6 +18,7 @@ SPEEDS = ("Normal", "Fast", "Superfast")
 LONGEST_CHUNK_MS = game.LONGEST_RUN_MS
 LONGEST_SUPERFAST_CHUNK_MS = game.LONGEST_SUPERFAST_RUN_MS
 CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
+SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
 MIND_LOG_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "minds.jsonl")
 RUNS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "runs")
 
@@ -219,6 +220,14 @@ def load_save(call_tool, save_name):
         os.remove(game.LOAD_PERMISSION_FILE)
 
 
+def wait_for_colonist_after_load(call_tool):
+    for _ in range(SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD):
+        if living_colonist_names(call_tool(LIST_COLONISTS_TOOL, {})):
+            return
+        time.sleep(1)
+    raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
+
+
 def set_mod_switch(call_tool, agents_on, call_cap):
     values = {SWITCH_SETTING: agents_on}
     if call_cap is not None:
@@ -274,6 +283,7 @@ def run_game(call_tool, plan, log_path, run_folder):
         raise SystemExit(f"STOPPED: {run_folder} already holds a run. Pick another --id.")
     os.makedirs(run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
+    wait_for_colonist_after_load(call_tool)
     call_cap = set_mod_switch(call_tool, plan.agents_on, plan.call_cap)
     log_offset = log_size(log_path)
     records = []
