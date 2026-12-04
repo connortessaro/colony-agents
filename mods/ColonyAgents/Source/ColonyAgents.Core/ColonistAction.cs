@@ -20,13 +20,17 @@ namespace ColonyAgents.Core
 
     public sealed record WritePlanNote(string Text) : ColonistAction;
 
-    public enum BuildingKind { Campfire, CraftingSpot, SleepingSpot, Wall, Door }
+    public enum BuildingKind { Campfire, CraftingSpot, SleepingSpot, ButcherSpot, Wall, Door }
 
     public sealed record PlaceBuilding(BuildingKind What, int CellX, int CellZ) : ColonistAction;
 
     public enum ZoneKind { Stockpile, Growing }
 
     public sealed record PlaceZone(ZoneKind Kind, int FromX, int FromZ, int ToX, int ToZ) : ColonistAction;
+
+    public sealed record QueueBill(string Recipe, string Bench) : ColonistAction;
+
+    public sealed record SetWorkPriority(string WorkType, int Priority) : ColonistAction;
 
     public sealed record KeepGoing : ColonistAction;
 

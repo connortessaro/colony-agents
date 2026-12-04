@@ -31,7 +31,7 @@ namespace ColonyAgents.Core.Tests
             JsonElement request = Request("https://api.openai.com/v1");
 
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
-            Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "designate", "note", "build", "zone", "keep_going", "draft", "undraft", "attack", "take_shelter" }, names);
+            Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "designate", "note", "build", "zone", "bill", "work", "keep_going", "draft", "undraft", "attack", "take_shelter" }, names);
             Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
             Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
         }

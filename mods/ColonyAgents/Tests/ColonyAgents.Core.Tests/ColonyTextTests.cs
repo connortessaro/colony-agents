@@ -96,11 +96,27 @@ namespace ColonyAgents.Core.Tests
                     new ZoneReading("Growing zone 1", 36, 40, 100),
                     new ZoneReading("Stockpile zone 1", 24, 56, 90),
                 },
+                Benches = new[]
+                {
+                    new BenchReading("Crafting spot", 70, 95, new[] { "make tribalwear", "make short bow" }),
+                    new BenchReading("Campfire", 60, 95, new[] { "cook simple meal", "burn apparel" }),
+                    new BenchReading("Campfire", 61, 95, new[] { "cook simple meal", "burn apparel" }),
+                    new BenchReading("Butcher spot", 58, 90, new string[0]),
+                },
                 Bills = new[]
                 {
                     new BillReading("Make tribalwear", "Crafting spot", "1 left, started"),
                     new BillReading("Make club", "Crafting spot", "forever, suspended"),
                     new BillReading("Butcher creature", "Butcher spot", ""),
+                },
+                WorkPriorities = new[]
+                {
+                    new WorkPriorityReading("Firefighter", 1, false),
+                    new WorkPriorityReading("Doctor", 3, false),
+                    new WorkPriorityReading("Cooking", 1, false),
+                    new WorkPriorityReading("Hunting", 0, false),
+                    new WorkPriorityReading("Art", 0, true),
+                    new WorkPriorityReading("Hauling", 4, false),
                 },
                 Alerts = new[] { "Low food", "Need colonist beds" },
             };
@@ -142,10 +158,20 @@ namespace ColonyAgents.Core.Tests
                 "Zones:",
                 "  Stockpile zone 1: 24 cells, at (56,90)",
                 "  Growing zone 1: 36 cells, at (40,100)",
+                "Recipes at benches:",
+                "  Campfire at (60,95): cook simple meal, burn apparel",
+                "  Butcher spot at (58,90): nothing you can make yet",
+                "  Crafting spot at (70,95): make tribalwear, make short bow",
                 "Bills:",
                 "  Make tribalwear at Crafting spot: 1 left, started",
                 "  Make club at Crafting spot: forever, suspended",
                 "  Butcher creature at Butcher spot",
+                "Your work priorities (1 is done first):",
+                "  1: Firefighter, Cooking",
+                "  3: Doctor",
+                "  4: Hauling",
+                "  off: Hunting",
+                "  cannot do: Art",
                 "Alerts:",
                 "  Low food",
                 "  Need colonist beds",
@@ -181,7 +207,11 @@ namespace ColonyAgents.Core.Tests
                 "  none",
                 "Zones:",
                 "  none",
+                "Recipes at benches:",
+                "  none",
                 "Bills:",
+                "  none",
+                "Your work priorities (1 is done first):",
                 "  none",
                 "Alerts:",
                 "  none",
@@ -343,6 +373,24 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void BenchesAndTheirRecipesAreCapped()
+        {
+            var colony = new ColonyFacts
+            {
+                Benches = Enumerable.Range(1, ColonyText.MostBenchKinds + 3)
+                    .Select(step => new BenchReading("Bench " + step, ColonistX + step, ColonistZ,
+                        Enumerable.Range(1, ColonyText.MostRecipesPerBench + 4).Select(recipe => "recipe " + recipe).ToArray()))
+                    .ToArray(),
+            };
+
+            string[] lines = Block(colony, "Recipes at benches:");
+
+            Assert.Equal(ColonyText.MostBenchKinds, lines.Length);
+            Assert.StartsWith("  Bench 1 at (60,95): recipe 1, recipe 2, ", lines[0]);
+            Assert.EndsWith(", recipe " + ColonyText.MostRecipesPerBench + ", and 4 more", lines[0]);
+        }
+
+        [Fact]
         public void LongLabelIsCutToTheLabelCap()
         {
             string longLabel = new string('a', ColonyText.MostLabelCharacters + 20);
@@ -379,7 +427,9 @@ namespace ColonyAgents.Core.Tests
                 Blueprints = CrowdedKinds(longLabel),
                 Designations = CrowdedKinds(longLabel),
                 Zones = Enumerable.Range(0, 100).Select(step => new ZoneReading(longLabel, 99999, 250, 250)).ToArray(),
+                Benches = Enumerable.Range(0, 100).Select(step => new BenchReading(longLabel + step, 250, 250, Enumerable.Range(0, 100).Select(recipe => longLabel).ToArray())).ToArray(),
                 Bills = Enumerable.Range(0, 100).Select(step => new BillReading(longLabel, longLabel, longLabel)).ToArray(),
+                WorkPriorities = Enumerable.Range(0, 100).Select(step => new WorkPriorityReading(longLabel, step % 5, step % 7 == 0)).ToArray(),
                 Alerts = Enumerable.Range(0, 100).Select(step => longLabel).ToArray(),
             };
 

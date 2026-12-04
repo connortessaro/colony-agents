@@ -94,7 +94,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, keep_going, draft, undraft, attack, take_shelter", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter", ErrorFor("dance", "{}"));
         }
 
         [Fact]
@@ -108,8 +108,26 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void BuildAndZoneWithMissingArgumentsSayWhatTheyNeed()
         {
-            Assert.Equal("build needs what (campfire, crafting_spot, sleeping_spot, wall or door) and integer x and z", ErrorFor("build", @"{""what"":""turret"",""x"":1,""z"":2}"));
+            Assert.Equal("build needs what (campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door) and integer x and z", ErrorFor("build", @"{""what"":""turret"",""x"":1,""z"":2}"));
             Assert.Equal("zone needs a kind (stockpile or growing) and integer x, z, x2 and z2", ErrorFor("zone", @"{""kind"":""growing"",""x"":1,""z"":2}"));
+        }
+
+        [Fact]
+        public void BillAndWorkMapToTheirActions()
+        {
+            Assert.Equal(new QueueBill("cook simple meal", "Campfire"), Made("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire""}"));
+            Assert.Equal(new SetWorkPriority("Cooking", 1), Made("work", @"{""type"":""Cooking"",""priority"":1}"));
+            Assert.Equal(new SetWorkPriority("Mining", 0), Made("work", @"{""type"":""Mining"",""priority"":""0""}"));
+        }
+
+        [Fact]
+        public void BillAndWorkWithMissingOrWrongArgumentsSayWhatTheyNeed()
+        {
+            Assert.Equal("bill needs a recipe and a bench", ErrorFor("bill", @"{""recipe"":""cook simple meal""}"));
+            Assert.Equal("bill needs a recipe and a bench", ErrorFor("bill", @"{""recipe"":"" "",""bench"":""Campfire""}"));
+            Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""type"":""Cooking"",""priority"":5}"));
+            Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""type"":""Cooking"",""priority"":-1}"));
+            Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""priority"":1}"));
         }
     }
 }

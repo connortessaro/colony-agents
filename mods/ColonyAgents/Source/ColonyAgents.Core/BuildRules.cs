@@ -19,7 +19,7 @@ namespace ColonyAgents.Core
 
     public static class BuildRules
     {
-        public const string KnownWords = "campfire, crafting_spot, sleeping_spot, wall or door";
+        public const string KnownWords = "campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door";
 
         public static string? Refusal(BuildFacts facts)
         {
@@ -59,6 +59,7 @@ namespace ColonyAgents.Core
                 case BuildingKind.Campfire: return "Campfire";
                 case BuildingKind.CraftingSpot: return "CraftingSpot";
                 case BuildingKind.SleepingSpot: return "SleepingSpot";
+                case BuildingKind.ButcherSpot: return "ButcherSpot";
                 case BuildingKind.Wall: return "Wall";
                 default: return "Door";
             }
@@ -71,6 +72,7 @@ namespace ColonyAgents.Core
                 case BuildingKind.Campfire: return "campfire";
                 case BuildingKind.CraftingSpot: return "crafting_spot";
                 case BuildingKind.SleepingSpot: return "sleeping_spot";
+                case BuildingKind.ButcherSpot: return "butcher_spot";
                 case BuildingKind.Wall: return "wall";
                 default: return "door";
             }
@@ -83,6 +85,7 @@ namespace ColonyAgents.Core
                 case "campfire": kind = BuildingKind.Campfire; return true;
                 case "crafting_spot": kind = BuildingKind.CraftingSpot; return true;
                 case "sleeping_spot": kind = BuildingKind.SleepingSpot; return true;
+                case "butcher_spot": kind = BuildingKind.ButcherSpot; return true;
                 case "wall": kind = BuildingKind.Wall; return true;
                 case "door": kind = BuildingKind.Door; return true;
                 default: kind = BuildingKind.Campfire; return false;

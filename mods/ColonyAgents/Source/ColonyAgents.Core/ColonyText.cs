@@ -22,8 +22,11 @@ namespace ColonyAgents.Core
         public const int MostCellsAwayForColonyThings = 100;
         public const int MostZones = 8;
         public const int MostBills = 10;
+        public const int MostBenchKinds = 4;
+        public const int MostRecipesPerBench = 12;
+        public const int MostWorkTypes = 25;
         public const int MostAlerts = 8;
-        public const int MostSectionCharacters = 9000;
+        public const int MostSectionCharacters = 10000;
 
         public static string Format(ColonyFacts colony, int fromX, int fromZ)
         {
@@ -50,7 +53,14 @@ namespace ColonyAgents.Core
                 .ThenBy(zone => zone.Label, StringComparer.Ordinal)
                 .Take(MostZones)
                 .Select(FormatZone));
+            AppendBlock(text, "Recipes at benches:", colony.Benches
+                .OrderBy(bench => CellsAway(fromX, fromZ, bench.CellX, bench.CellZ))
+                .ThenBy(bench => bench.Label, StringComparer.Ordinal)
+                .GroupBy(bench => bench.Label)
+                .Take(MostBenchKinds)
+                .Select(group => FormatBench(group.First())));
             AppendBlock(text, "Bills:", colony.Bills.Take(MostBills).Select(FormatBill));
+            AppendBlock(text, "Your work priorities (1 is done first):", FormatWorkPriorities(colony.WorkPriorities.Take(MostWorkTypes).ToList()));
             AppendBlock(text, "Alerts:", colony.Alerts.Take(MostAlerts).Select(Shorten));
             return text.ToString();
         }
@@ -131,6 +141,34 @@ namespace ColonyAgents.Core
         {
             string recipeAtBench = Shorten(bill.Recipe) + " at " + Shorten(bill.Bench);
             return bill.Progress.Length == 0 ? recipeAtBench : recipeAtBench + ": " + Shorten(bill.Progress);
+        }
+
+        private static string FormatBench(BenchReading bench)
+        {
+            string where = Shorten(bench.Label) + " at " + Cell(bench.CellX, bench.CellZ) + ": ";
+            if (bench.Recipes.Count == 0)
+                return where + "nothing you can make yet";
+            string recipes = string.Join(", ", bench.Recipes.Take(MostRecipesPerBench).Select(Shorten));
+            int more = bench.Recipes.Count - MostRecipesPerBench;
+            return where + recipes + (more > 0 ? ", and " + more + " more" : "");
+        }
+
+        private static IEnumerable<string> FormatWorkPriorities(List<WorkPriorityReading> workTypes)
+        {
+            var groups = new List<(string name, IEnumerable<WorkPriorityReading> members)>();
+            for (int priority = 1; priority <= WorkRules.LowestPriority; priority++)
+            {
+                int thisPriority = priority;
+                groups.Add((priority.ToString(), workTypes.Where(work => !work.CannotDo && work.Priority == thisPriority)));
+            }
+            groups.Add(("off", workTypes.Where(work => !work.CannotDo && work.Priority == 0)));
+            groups.Add(("cannot do", workTypes.Where(work => work.CannotDo)));
+            foreach (var (name, members) in groups)
+            {
+                List<string> names = members.Select(work => Shorten(work.WorkType)).ToList();
+                if (names.Count > 0)
+                    yield return name + ": " + string.Join(", ", names);
+            }
         }
 
         private static void AppendBlock(StringBuilder text, string header, IEnumerable<string> entries)
