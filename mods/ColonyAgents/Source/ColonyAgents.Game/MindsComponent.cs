@@ -50,16 +50,14 @@ namespace ColonyAgents.Game
             int tick = Find.TickManager.TicksGame;
             if (tick % 60 != 0 || !ColonyAgentsMod.Settings.AgentsPlay)
                 return;
-            IEnumerable<Pawn>? colonists = Find.CurrentMap?.mapPawns.FreeColonists;
-            if (colonists == null)
-                return;
-            if (!colonySettingsTurnedOn && colonists.Any())
+            List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
+            if (!colonySettingsTurnedOn && colonists.Count > 0)
             {
-                WorkSettings.TurnOnManualPrioritiesAndSelfTend(colonists.ToList());
+                WorkSettings.TurnOnManualPrioritiesAndSelfTend(colonists);
                 colonySettingsTurnedOn = true;
             }
             long nowMilliseconds = Environment.TickCount64;
-            foreach (Pawn pawn in colonists.ToList())
+            foreach (Pawn pawn in colonists)
             {
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
@@ -204,7 +202,7 @@ namespace ColonyAgents.Game
 
         private static Pawn? FindColonist(int pawnId)
         {
-            return Find.CurrentMap?.mapPawns.FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
+            return PawnsFinder.AllMaps_FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
         }
 
         private static void TurnOff(string reason)
@@ -241,7 +239,7 @@ namespace ColonyAgents.Game
                 return;
             }
             int mostCallsPerColonist = ColonyAgentsMod.Settings.MostCallsPerDay;
-            int colonistCount = Find.CurrentMap?.mapPawns.FreeColonists.Count ?? 1;
+            int colonistCount = PawnsFinder.AllMaps_FreeColonists.Count;
             int mostCallsPerDay = CallsPerDay.MostForColony(mostCallsPerColonist, colonistCount);
             if (callsPerDay.LimitReached(Find.TickManager.TicksGame, mostCallsPerDay))
             {
