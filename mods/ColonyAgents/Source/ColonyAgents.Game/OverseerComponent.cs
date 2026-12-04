@@ -26,6 +26,8 @@ namespace ColonyAgents.Game
 
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
+        private readonly RaidWatch raidWatch = new RaidWatch();
+        internal readonly HashSet<int> Defenders = new HashSet<int>();
         private string planNote = "";
         private bool turnInFlight;
         private int nextTurnTick;
@@ -44,9 +46,12 @@ namespace ColonyAgents.Game
         public override void GameComponentTick()
         {
             int tick = Find.TickManager.TicksGame;
-            if (tick % 60 != 0 || !ColonyAgentsMod.Settings.AgentsPlay || turnInFlight)
+            if (tick % 60 != 0)
                 return;
-            if (tick < nextTurnTick || Environment.TickCount64 < nextTurnRealMilliseconds)
+            WatchForRaids();
+            if (!ColonyAgentsMod.Settings.AgentsPlay)
+                return;
+            if (!raidWatch.TurnIsDue(turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -55,6 +60,29 @@ namespace ColonyAgents.Game
         {
             Scribe_Values.Look(ref planNote, "overseerPlanNote", "");
             planNote ??= "";
+            List<int>? defenderIds = Defenders.ToList();
+            Scribe_Collections.Look(ref defenderIds, "overseerDefenders", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                Defenders.Clear();
+                if (defenderIds != null)
+                    Defenders.UnionWith(defenderIds);
+            }
+        }
+
+        private void WatchForRaids()
+        {
+            Map? map = Find.AnyPlayerHomeMap;
+            if (map == null)
+                return;
+            int hostiles = Defense.ActiveHostiles(map).Count;
+            if (raidWatch.See(hostiles) == RaidChange.Began)
+                Log.Message("[ColonyAgents] Overseer wakes early: " + hostiles + " hostile(s) on the home map");
+            if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count))
+                return;
+            string result = ActionText.FormatResult(Defense.StandDown(map, Defenders));
+            orders.Add(new DecisionNote("stand_down (automatic: no hostile is left)", result));
+            Log.Message("[ColonyAgents] Overseer: no hostile is left -> stand_down -> " + result);
         }
 
         private void TakeTurn(int tick)
@@ -78,10 +106,13 @@ namespace ColonyAgents.Game
                 FoodNutrition = FoodOnMap(map),
                 FoodNutritionPerDay = colonists.Sum(DailyFood),
                 Soil = Farming.BestSoil(map, center, SoilPatchesShown),
+                Hostiles = Defense.Overseen(map),
+                Defenders = Defense.DraftedDefenders(map, Defenders).Select(pawn => pawn.Name.ToStringShort).ToList(),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ActionTools.BuildOverseer());
             turnInFlight = true;
+            raidWatch.TurnTaken();
             int turnLoadId = loadId;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, tick, message, settings, result)));
         }
@@ -176,6 +207,10 @@ namespace ColonyAgents.Game
                     return ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate));
                 case QueueBill bill:
                     return ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill));
+                case DefendCell defend:
+                    return Defense.Defend(map, colonists, defend, Current.Game.GetComponent<OverseerComponent>().Defenders);
+                case StandDown:
+                    return Defense.StandDown(map, Current.Game.GetComponent<OverseerComponent>().Defenders);
                 default:
                     return new Refused("the overseer cannot order " + action.Line);
             }

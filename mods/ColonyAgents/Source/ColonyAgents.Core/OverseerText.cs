@@ -17,6 +17,8 @@ namespace ColonyAgents.Core
         public double FoodNutrition { get; init; }
         public double FoodNutritionPerDay { get; init; }
         public IReadOnlyList<SoilPatch> Soil { get; init; } = Array.Empty<SoilPatch>();
+        public IReadOnlyList<OverseenHostile> Hostiles { get; init; } = Array.Empty<OverseenHostile>();
+        public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -28,11 +30,14 @@ namespace ColonyAgents.Core
             "\n" +
             "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note.\n" +
             "\n" +
-            "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.";
+            "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
+            "\n" +
+            "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {
             var text = new StringBuilder();
+            text.Append(HostileText.Section(facts.Hostiles, facts.Defenders, facts.CenterX, facts.CenterZ)).Append('\n');
             text.Append("Colonists:\n");
             foreach (OverseenColonist colonist in facts.Colonists)
                 AppendColonist(text, colonist);

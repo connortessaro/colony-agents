@@ -52,6 +52,9 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label"), new Parameter("keep", "integer", "How many of the product to keep in stock") }),
             new Tool("set_work", "Set one colonist's priority for a work type. Colonists do the work with the lowest number first; 0 means they never do it.",
                 new[] { new Parameter("colonist", "string", "The colonist's name"), new Parameter("type", "string", "The work type"), new Parameter("priority", "integer", "1 first to 4 last, 0 off") }),
+            new Tool("defend", "Draft every colonist who can fight and is not down, and send them all to cell x,z to fight there together. Drafted colonists do no work; they stay drafted until stand_down or until no hostile is left on the map.",
+                new[] { X, Z }),
+            new Tool("stand_down", "Undraft the colonists drafted by defend; they go back to their work.", new Parameter[0]),
             new Tool("wait", "Give no new orders now; the colony goes on as it is.", new Parameter[0]),
         };
 
