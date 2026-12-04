@@ -28,6 +28,7 @@ namespace ColonyAgents.Core
             DefendTool.Definition,
             StandDownTool.Definition,
             ArmTool.Definition,
+            AnswerEventTool.Definition,
             WaitTool.Definition,
         });
     }

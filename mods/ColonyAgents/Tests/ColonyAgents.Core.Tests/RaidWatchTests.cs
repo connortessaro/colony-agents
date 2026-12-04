@@ -13,7 +13,7 @@ namespace ColonyAgents.Core.Tests
 
         private static bool Due(RaidWatch watch, bool turnInFlight = false, int tick = Tick, long nextTurnRealMilliseconds = RealMinimumPassed)
         {
-            return watch.TurnIsDue(turnInFlight, tick, TimedTurnTick, Now, nextTurnRealMilliseconds);
+            return OverseerTurn.IsDue(watch.TurnOwed, turnInFlight, tick, TimedTurnTick, Now, nextTurnRealMilliseconds);
         }
 
         [Fact]

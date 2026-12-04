@@ -66,6 +66,7 @@ namespace ColonyAgents.Core.Tests
                 "defend",
                 "stand_down",
                 "arm",
+                "answer_event",
                 "wait",
             };
             Assert.Equal(colonyTools, ToolSets.Overseer.Names);

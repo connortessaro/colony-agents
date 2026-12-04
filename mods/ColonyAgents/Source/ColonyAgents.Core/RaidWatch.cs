@@ -28,12 +28,15 @@ namespace ColonyAgents.Core
         {
             TurnOwed = false;
         }
+    }
 
-        public bool TurnIsDue(bool turnInFlight, int tick, int nextTurnTick, long nowMilliseconds, long nextTurnRealMilliseconds)
+    public static class OverseerTurn
+    {
+        public static bool IsDue(bool earlyTurnOwed, bool turnInFlight, int tick, int nextTurnTick, long nowMilliseconds, long nextTurnRealMilliseconds)
         {
             if (turnInFlight || nowMilliseconds < nextTurnRealMilliseconds)
                 return false;
-            return TurnOwed || tick >= nextTurnTick;
+            return earlyTurnOwed || tick >= nextTurnTick;
         }
     }
 }
