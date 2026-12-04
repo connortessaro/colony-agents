@@ -21,6 +21,7 @@ The benchmark start changed from one Naked Brutality colonist to the vanilla Cra
 - No Overseer. One colonist-agent per colonist does everything.
 - The earlier rule "a drafted colonist obeys the Overseer" cannot hold without an Overseer. Unit U9 replaces it: a drafted colonist stays its own agent and gets combat verbs.
 - The longer goal is a pawn with five properties. It is sentient (vanilla mood and thoughts reach the prompt, and the colonist says how it feels), sapient (the model call reasons), self-aware (it keeps its own account of who it is), autonomous (it acts with no human input), and split between deliberate and instinctive (the model call decides, the vanilla think tree reacts). "Sentient" means believable feeling. Prompts and docs never claim consciousness. Unit U11 builds this.
+- No limit on `say`. Asked whether to cap how often one colonist's words wake another, Connor answered "no i dont want to ristrict my pawns" and gave the goal as "model society, indivduality, consciousness". Colonists may talk back and forth. Baseline B measures how much `say` raises call volume. The 250-call cap per colonist per day stays the only limit. The goal is a model: prompts and docs still never claim a colonist is conscious.
 - Survival on day 15 stays the regression gate for every U11 step. The prompt never mentions day 15. The colonist wants to stay alive because it is hungry, hurt or afraid.
 
 ## Landing order and dependencies
