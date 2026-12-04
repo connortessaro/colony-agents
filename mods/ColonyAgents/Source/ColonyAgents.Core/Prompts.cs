@@ -3,9 +3,14 @@ using System.Text;
 
 namespace ColonyAgents.Core
 {
-    public sealed record DecisionNote(string Action, string Result, string Ending = "");
+    public sealed record DecisionNote(string Action, string Result, string Ending = "", int Times = 1);
 
-    public sealed record MindMemory(string AboutMe, string PlanNote, IReadOnlyList<string> Thoughts, IReadOnlyList<DecisionNote> Decisions);
+    public sealed record MindMemory(
+        string AboutMe,
+        string PlanNote,
+        IReadOnlyList<string> Thoughts,
+        IReadOnlyList<RememberedFailure> Failures,
+        IReadOnlyList<DecisionNote> Decisions);
 
     public static class Prompts
     {
@@ -32,6 +37,13 @@ namespace ColonyAgents.Core
                     text.Append("  ").Append(thought).Append('\n');
                 text.Append('\n');
             }
+            if (memory.Failures.Count > 0)
+            {
+                text.Append("What did not work lately:\n");
+                foreach (RememberedFailure failure in memory.Failures)
+                    text.Append("  ").Append(WithTimes(failure.Action, failure.Count)).Append(": ").Append(failure.Reason).Append('\n');
+                text.Append('\n');
+            }
             if (memory.Decisions.Count == 0)
             {
                 text.Append("I have not decided anything yet.\n");
@@ -41,7 +53,7 @@ namespace ColonyAgents.Core
                 text.Append("My last decisions, oldest first:\n");
                 foreach (DecisionNote note in memory.Decisions)
                 {
-                    text.Append("  ").Append(note.Action).Append(": ").Append(note.Result);
+                    text.Append("  ").Append(WithTimes(note.Action, note.Times)).Append(": ").Append(note.Result);
                     if (note.Ending.Length > 0)
                         text.Append(". Outcome: ").Append(note.Ending);
                     text.Append('\n');
@@ -49,6 +61,11 @@ namespace ColonyAgents.Core
             }
             text.Append("\nChoose one action now by calling a tool.");
             return text.ToString();
+        }
+
+        private static string WithTimes(string action, int times)
+        {
+            return times > 1 ? action + " x" + times : action;
         }
     }
 }

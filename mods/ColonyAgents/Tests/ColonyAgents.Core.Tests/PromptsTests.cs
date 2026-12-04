@@ -7,7 +7,7 @@ namespace ColonyAgents.Core.Tests
 {
     public class PromptsTests
     {
-        private static readonly MindMemory NothingRemembered = new MindMemory("", "", Array.Empty<string>(), Array.Empty<DecisionNote>());
+        private static readonly MindMemory NothingRemembered = new MindMemory("", "", Array.Empty<string>(), Array.Empty<RememberedFailure>(), Array.Empty<DecisionNote>());
 
         private static string[] FilledLines(string message)
         {
@@ -15,17 +15,18 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void PerceptionComesFirstThenAboutMePlanThoughtsAndDecisionsInThatOrder()
+        public void PerceptionComesFirstThenAboutMePlanThoughtsFailuresAndDecisionsInThatOrder()
         {
             var memory = new MindMemory(
                 "ABOUT-ME-TEXT",
                 "PLAN-TEXT",
                 new[] { "THOUGHT-ONE", "THOUGHT-TWO" },
+                new[] { new RememberedFailure("FAILED-ACTION", "FAILED-REASON", 2, 100) },
                 new[] { new DecisionNote("DECISION-ACTION", "DECISION-RESULT") });
 
             string message = Prompts.UserMessage("PERCEPTION", memory);
 
-            string[] inOrder = { "PERCEPTION", "ABOUT-ME-TEXT", "PLAN-TEXT", "THOUGHT-ONE", "THOUGHT-TWO", "DECISION-ACTION" };
+            string[] inOrder = { "PERCEPTION", "ABOUT-ME-TEXT", "PLAN-TEXT", "THOUGHT-ONE", "THOUGHT-TWO", "FAILED-REASON", "DECISION-ACTION" };
             int[] places = inOrder.Select(text => message.IndexOf(text, StringComparison.Ordinal)).ToArray();
             Assert.All(places, place => Assert.True(place >= 0));
             Assert.Equal(places.OrderBy(place => place).ToArray(), places);
@@ -48,6 +49,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(empty + 2, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { AboutMe = "I am a cook." })).Length);
             Assert.Equal(empty + 3, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { PlanNote = "chop 3 trees\nthen build a campfire" })).Length);
             Assert.Equal(empty + 3, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { Thoughts = new[] { "I am cold.", "I am hungry." } })).Length);
+            Assert.Equal(empty + 2, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { Failures = new[] { new RememberedFailure("eat", "there is no food you can reach", 9, 100) } })).Length);
         }
 
         [Fact]
@@ -67,6 +69,28 @@ namespace ColonyAgents.Core.Tests
             Assert.Single(lines, line => line.Contains("goto 62 94") && line.Contains("Done: walking to (62,94)") && line.Contains("finished"));
             Assert.Single(lines, line => line.Contains("eat") && line.Contains("Refused: you are not hungry: Food 91%"));
             Assert.True(Array.FindIndex(lines, line => line.Contains("goto 62 94")) < Array.FindIndex(lines, line => line.Contains("Refused")));
+        }
+
+        [Fact]
+        public void ARefusalShowsItsActionCountAndReasonOnOneLine()
+        {
+            var memory = NothingRemembered with { Failures = new[] { new RememberedFailure("eat", "there is no food you can reach", 9, 100) } };
+
+            string[] lines = Prompts.UserMessage("PERCEPTION", memory).Split('\n');
+
+            Assert.Single(lines, line => line.Contains("eat") && line.Contains("9") && line.Contains("there is no food you can reach"));
+        }
+
+        [Fact]
+        public void ACollapsedDecisionShowsHowManyTimesItWasMade()
+        {
+            var memory = NothingRemembered with { Decisions = new[] { new DecisionNote("keep going", "Done: you keep doing what you were doing", "", 3) } };
+
+            string once = Prompts.UserMessage("PERCEPTION", NothingRemembered with { Decisions = new[] { new DecisionNote("keep going", "Done: you keep doing what you were doing") } });
+            string threeTimes = Prompts.UserMessage("PERCEPTION", memory);
+
+            Assert.DoesNotContain("3", once);
+            Assert.Single(threeTimes.Split('\n'), line => line.Contains("keep going") && line.Contains("3"));
         }
 
         [Fact]

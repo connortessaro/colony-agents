@@ -248,7 +248,7 @@ namespace ColonyAgents.Game
             string perception = PerceptionText.Format(ColonistReader.Read(pawn));
             if (mind.AboutMe.Length == 0)
                 mind.AboutMe = IdentityReader.SeedAboutMe(pawn);
-            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Recent.Notes);
+            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes);
             string userMessage = Prompts.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
@@ -307,6 +307,10 @@ namespace ColonyAgents.Game
                     else
                     {
                         ActionResult outcome = Offer(pawn, action);
+                        if (outcome is Refused refused)
+                            mind?.Failures.Remember(actionText, refused.Reason, Find.TickManager.TicksGame);
+                        else
+                            mind?.Failures.Forget(actionText);
                         changedSomething = outcome is Done && action is not KeepGoing;
                         startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft);
                         result = ActionText.FormatResult(outcome);

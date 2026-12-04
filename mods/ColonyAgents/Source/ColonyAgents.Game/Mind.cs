@@ -13,5 +13,6 @@ namespace ColonyAgents.Game
         public string PlanNote = "";
         public string AboutMe = "";
         public readonly RecentThoughts Thoughts = new RecentThoughts();
+        public readonly FailureMemory Failures = new FailureMemory();
     }
 }

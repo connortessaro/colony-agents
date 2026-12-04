@@ -1,12 +1,16 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ColonyAgents.Core
 {
     public sealed class RecentDecisions
     {
-        public const int MostRemembered = 5;
+        public const int MostRemembered = 8;
         public const int MostActionCharacters = 200;
         public const int MostResultCharacters = 300;
+
+        private static readonly string KeepGoingAction = ActionText.Format(new KeepGoing());
 
         private readonly List<DecisionNote> notes = new List<DecisionNote>();
 
@@ -14,13 +18,27 @@ namespace ColonyAgents.Core
 
         public void Add(DecisionNote note)
         {
-            notes.Add(note with
+            DecisionNote cleaned = note with
             {
                 Action = SafeText.Cap(SafeText.WithoutInvalidXml(note.Action), MostActionCharacters),
                 Result = SafeText.Cap(SafeText.WithoutInvalidXml(note.Result), MostResultCharacters),
-            });
-            while (notes.Count > MostRemembered)
+                Times = Math.Max(1, note.Times),
+            };
+            if (notes.Count > 0 && SameDecision(notes[^1], cleaned))
+            {
+                notes[^1] = notes[^1] with { Times = notes[^1].Times + cleaned.Times };
+                return;
+            }
+            if (cleaned.Action == KeepGoingAction)
+                notes.RemoveAll(kept => kept.Action == KeepGoingAction);
+            notes.Add(cleaned);
+            while (notes.Count(kept => kept.Action != KeepGoingAction) > MostRemembered)
                 notes.RemoveAt(0);
+        }
+
+        private static bool SameDecision(DecisionNote earlier, DecisionNote later)
+        {
+            return earlier.Action == later.Action && earlier.Result == later.Result && earlier.Ending == later.Ending;
         }
 
         public void AddSaved(IEnumerable<DecisionNote> saved)
