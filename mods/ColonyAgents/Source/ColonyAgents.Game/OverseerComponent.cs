@@ -108,6 +108,7 @@ namespace ColonyAgents.Game
                 Soil = Farming.BestSoil(map, center, SoilPatchesShown),
                 Hostiles = Defense.Overseen(map),
                 Defenders = Defense.DraftedDefenders(map, Defenders).Select(pawn => pawn.Name.ToStringShort).ToList(),
+                EnclosedRooms = Shelter.EnclosedRooms(map),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ActionTools.BuildOverseer());
@@ -203,6 +204,8 @@ namespace ColonyAgents.Game
                     return ByFirstAbleColonist(colonists, actor => Placing.MakeZone(actor, zone));
                 case PlaceBuilding building:
                     return ByFirstAbleColonist(colonists, actor => Placing.Build(actor, building));
+                case PlaceRoom room:
+                    return RoomPlacing.Build(map, room);
                 case Designate designate:
                     return ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate));
                 case QueueBill bill:

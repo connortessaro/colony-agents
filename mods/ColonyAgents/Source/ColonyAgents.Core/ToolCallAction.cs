@@ -95,6 +95,11 @@ namespace ColonyAgents.Core
                         return Fail(call.Name, "needs what (" + BuildRules.KnownWords + ") and integer x and z", out error);
                     action = new PlaceBuilding(what, bx, bz);
                     return true;
+                case "build_room":
+                    if (!TryInt(arguments, "x", out int rx) || !TryInt(arguments, "z", out int rz) || !TryInt(arguments, "width", out int width) || !TryInt(arguments, "depth", out int depth))
+                        return Fail(call.Name, "needs integer x, z, width and depth", out error);
+                    action = new PlaceRoom(rx, rz, width, depth);
+                    return true;
                 case "zone":
                     if (!TryText(arguments, "kind", out string kindWord) || !ZoneRules.TryReadKind(kindWord, out ZoneKind kind)
                         || !TryInt(arguments, "x", out int zx) || !TryInt(arguments, "z", out int zz) || !TryInt(arguments, "x2", out int zx2) || !TryInt(arguments, "z2", out int zz2))

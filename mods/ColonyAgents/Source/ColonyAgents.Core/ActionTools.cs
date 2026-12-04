@@ -46,6 +46,17 @@ namespace ColonyAgents.Core
             new Tool("start_farm", "Start the colony's farm: a growing zone of rice on the best fertile soil listed, and the colonist best at Plants gets Growing work first.", new Parameter[0]),
             new Tool("build", "Place a building at a cell; colonists with Construction work build it. Wood: campfire 20, wall 5, door 25, spots none. A sleeping_spot also covers the cell north of x,z.",
                 new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door"), X, Z }),
+            new Tool("build_room", "Lay out one closed room in one order: wall blueprints on every cell around the inner area and one door, in a material the colony has. "
+                + "x,z is the room's corner with the lowest x and z; the walls run from (x,z) to (x+width+1,z+depth+1) and the inner cells from (x+1,z+1) to (x+width,z+depth). "
+                + "Walls and doors already there are kept. Colonists with Construction work build it; once it is closed, the game marks its roof and they build that too. "
+                + "Wood: a 3x3 room needs 15 walls and a door, 100 wood.",
+                new[]
+                {
+                    new Parameter("x", "integer", "x of the room's corner wall with the lowest x and z"),
+                    new Parameter("z", "integer", "z of that corner wall"),
+                    new Parameter("width", "integer", "Inner cells along x, " + RoomRules.SmallestInnerSide + " to " + RoomRules.LargestInnerSide),
+                    new Parameter("depth", "integer", "Inner cells along z, " + RoomRules.SmallestInnerSide + " to " + RoomRules.LargestInnerSide),
+                }),
             new Tool("designate", "Mark at a cell: chop a tree, harvest a ripe plant, hunt a wild animal or mine rock. Colonists with the matching work do it.",
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), HuntLabel, X, Z }),
             new Tool("bill", "Set a standing bill at a bench, as listed under Recipes at benches. Colonists with the matching work make the recipe whenever the colony has fewer than keep of what it makes, and it waits while ingredients are missing. A recipe whose product the game cannot count, such as butchering, runs forever. A bill for the same recipe at the same bench changes its keep, and keep 0 stops and removes it.",

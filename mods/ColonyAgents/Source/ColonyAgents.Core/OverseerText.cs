@@ -19,6 +19,7 @@ namespace ColonyAgents.Core
         public IReadOnlyList<SoilPatch> Soil { get; init; } = Array.Empty<SoilPatch>();
         public IReadOnlyList<OverseenHostile> Hostiles { get; init; } = Array.Empty<OverseenHostile>();
         public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
+        public IReadOnlyList<RoomReading> EnclosedRooms { get; init; } = Array.Empty<RoomReading>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -43,6 +44,7 @@ namespace ColonyAgents.Core
                 AppendColonist(text, colonist);
             text.Append('\n');
             text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, facts.Colonists.Count)).Append("\n\n");
+            text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");

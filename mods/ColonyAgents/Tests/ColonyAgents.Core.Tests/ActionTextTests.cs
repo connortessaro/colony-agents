@@ -168,6 +168,15 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void BuildRoomTakesTheCornerThenTheInnerSidesAndFormatsBack()
+        {
+            Assert.Equal(new PlaceRoom(10, 20, 3, 4), Parsed("build_room 10 20 3 4"));
+            Assert.Equal("build_room 10 20 3 4", new PlaceRoom(10, 20, 3, 4).Line);
+            Assert.Contains("build_room", ErrorFor("build_room 10 20 3"));
+            Assert.Contains("build_room", ErrorFor("build_room 10 20 three 4"));
+        }
+
+        [Fact]
         public void ZoneTakesTheKindThenTwoCornersAndFormatsBack()
         {
             Assert.Equal(new PlaceZone(ZoneKind.Growing, 1, 2, 5, 6), Parsed("zone growing 1 2 5 6"));
