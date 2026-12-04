@@ -22,15 +22,31 @@ namespace ColonyAgents.Game
             if (cell.Fogged(map))
                 return new Refused(where + " is still unexplored");
 
-            ThingDef? def = DefDatabase<ThingDef>.GetNamedSilentFail(BuildRules.DefName(order.What));
-            if (def == null)
-                return new Refused("the game has no " + BuildRules.Word(order.What));
-            var designator = new Designator_Build(def);
-            if (!designator.Visible)
-                return new Refused("the game does not allow building a " + def.label + " yet");
+            List<(ThingDef Def, BuildableName Name)> candidates = Buildables.AllDefs()
+                .Select(each => (each, new BuildableName(each.label, Buildables.Lock(each, map))))
+                .ToList();
+            BuildingPick pick = BuildCatalog.PickBuilding(order.What, candidates.Select(each => each.Name).ToList());
+            if (pick is BuildingRefused refusedBuilding)
+                return new Refused(refusedBuilding.Reason);
+            string label = ((BuildingFound)pick).Label;
+            ThingDef def = candidates.First(each => each.Name.Label == label && each.Name.Lock == null).Def;
 
-            ThingDef? stuff = designator.StuffDef;
+            Buildable building = Buildables.Read(def, map, new Dictionary<ThingDef, int>());
+            MaterialPick materialPick = BuildCatalog.PickMaterial(building, order.Material);
+            if (materialPick is MaterialRefused refusedMaterial)
+                return new Refused(refusedMaterial.Reason);
+            MaterialChoice material = ((MaterialFound)materialPick).Choice;
+            ThingDef? stuff = def.MadeFromStuff ? Buildables.StuffCalled(def, material.Stuff) : null;
+
+            Rot4 rotation = order.Rotation is Facing facing && def.rotatable ? GameRotation(facing) : def.defaultPlacingRot;
+            var designator = new RotatedBuildDesignator(def, rotation);
+            if (!designator.Visible)
+                return new Refused(BuildCatalog.LockRefusal(def.label, new BuildLock(new string[0], new string[0])));
+            if (stuff != null)
+                designator.SetStuffDef(stuff);
+
             AcceptanceReport cellCheck = designator.CanDesignateCell(cell);
+            CellRect covers = GenAdj.OccupiedRect(cell, rotation, def.Size);
             List<Pawn> builders = map.mapPawns.FreeColonistsSpawned.Where(each => !each.WorkTypeIsDisabled(WorkTypeDefOf.Construction)).ToList();
             var facts = new BuildFacts(
                 Label: def.label,
@@ -42,7 +58,11 @@ namespace ColonyAgents.Game
                 NobodyHasConstructionOn: !builders.Any(each => each.workSettings?.WorkIsActive(WorkTypeDefOf.Construction) ?? false),
                 SkillNeeded: def.constructionSkillPrerequisite,
                 BestSkillLevel: builders.Count == 0 ? 0 : builders.Max(each => each.skills?.GetSkill(SkillDefOf.Construction)?.Level ?? 0),
-                Materials: MaterialsOnMap(pawn, def, stuff));
+                Materials: material.Materials)
+            {
+                Facing = def.rotatable ? FacingOf(rotation) : null,
+                Covers = covers.Area > 1 ? new CellSpan(covers.minX, covers.minZ, covers.maxX, covers.maxZ) : null,
+            };
             string? refusal = BuildRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
@@ -107,12 +127,26 @@ namespace ColonyAgents.Game
             return new Done(ZoneRules.Made(facts with { PlantLabel = plantLabel }));
         }
 
-        private static List<MaterialCount> MaterialsOnMap(Pawn pawn, ThingDef def, ThingDef? stuff)
+        private static Rot4 GameRotation(Facing facing)
         {
-            return def.CostListAdjusted(stuff)
-                .Select(cost => new MaterialCount(cost.thingDef.label, cost.count,
-                    pawn.Map.listerThings.ThingsOfDef(cost.thingDef).Sum(thing => thing.stackCount)))
-                .ToList();
+            switch (facing)
+            {
+                case Facing.East: return Rot4.East;
+                case Facing.South: return Rot4.South;
+                case Facing.West: return Rot4.West;
+                default: return Rot4.North;
+            }
+        }
+
+        private static Facing FacingOf(Rot4 rotation)
+        {
+            if (rotation == Rot4.East)
+                return Facing.East;
+            if (rotation == Rot4.South)
+                return Facing.South;
+            if (rotation == Rot4.West)
+                return Facing.West;
+            return Facing.North;
         }
     }
 }

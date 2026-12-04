@@ -30,6 +30,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
         public IReadOnlyList<RoomReading> EnclosedRooms { get; init; } = Array.Empty<RoomReading>();
         public IReadOnlyList<LooseWeapon> Weapons { get; init; } = Array.Empty<LooseWeapon>();
+        public IReadOnlyList<Buildable> CanBuild { get; init; } = Array.Empty<Buildable>();
+        public IReadOnlyList<MaterialAmount> StuffOnMap { get; init; } = Array.Empty<MaterialAmount>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -43,7 +45,7 @@ namespace ColonyAgents.Core
             "\n" +
             "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note.\n" +
             "\n" +
-            "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
+            "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. With build I can place any building listed under " + BuildCatalog.Header + ", from beds, stoves and coolers to research benches and turrets; I name a material only when I want a particular one. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
             "\n" +
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.";
 
@@ -67,6 +69,7 @@ namespace ColonyAgents.Core
                     .Append(patch.UsableCells).Append(" cells, ").Append(patch.CellsAway).Append(" cells from the colony center\n");
             text.Append('\n');
             text.Append(ColonyText.Format(facts.Colony, facts.CenterX, facts.CenterZ).TrimEnd('\n', '\r')).Append("\n\n");
+            text.Append(BuildCatalog.Section(facts.CanBuild, facts.StuffOnMap)).Append("\n\n");
             if (memory.PlanNote.Length > 0)
                 text.Append("My plan note:\n").Append(memory.PlanNote).Append("\n\n");
             if (memory.Orders.Count == 0)

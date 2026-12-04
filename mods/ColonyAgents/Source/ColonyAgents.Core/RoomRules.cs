@@ -3,7 +3,9 @@ using System.Linq;
 
 namespace ColonyAgents.Core
 {
-    public sealed record RoomCell(BuildingKind What, int X, int Z);
+    public enum RoomPiece { Wall, Door }
+
+    public sealed record RoomCell(RoomPiece What, int X, int Z);
 
     public sealed record CheckedRoomCell(RoomCell Cell, bool AlreadyStands, string? Refusal);
 
@@ -46,7 +48,7 @@ namespace ColonyAgents.Core
                     bool onTheRing = x == fromX || x == toX || z == fromZ || z == toZ;
                     if (!onTheRing)
                         continue;
-                    BuildingKind what = x == doorX && z == fromZ ? BuildingKind.Door : BuildingKind.Wall;
+                    RoomPiece what = x == doorX && z == fromZ ? RoomPiece.Door : RoomPiece.Wall;
                     cells.Add(new RoomCell(what, x, z));
                 }
             }
@@ -90,12 +92,12 @@ namespace ColonyAgents.Core
                 return "the walls and door around the room with inner cells " + inner + " already stand or are planned; " + roof;
 
             var placed = new List<string>();
-            int walls = toPlace.Count(cell => cell.What == BuildingKind.Wall);
+            int walls = toPlace.Count(cell => cell.What == RoomPiece.Wall);
             if (walls > 0)
                 placed.Add(walls + (walls == 1 ? " wall" : " walls"));
-            if (toPlace.Any(cell => cell.What == BuildingKind.Door))
+            if (toPlace.Any(cell => cell.What == RoomPiece.Door))
                 placed.Add("a door");
-            RoomCell door = facts.Cells.Select(cell => cell.Cell).First(cell => cell.What == BuildingKind.Door);
+            RoomCell door = facts.Cells.Select(cell => cell.Cell).First(cell => cell.What == RoomPiece.Door);
             string needing = facts.Materials.Count == 0 ? "" : " needing " + string.Join(" and ", facts.Materials.Select(material => material.Needed + " " + material.Label));
             int standing = facts.Cells.Count(cell => cell.AlreadyStands);
             string kept = standing == 0 ? "" : "; " + standing + " of its cells already had a wall or door";
@@ -112,7 +114,7 @@ namespace ColonyAgents.Core
         private static string CellRefusal(CheckedRoomCell cell)
         {
             string reason = (cell.Refusal ?? "").Trim().TrimEnd('.');
-            string place = "cannot place a " + BuildRules.Word(cell.Cell.What) + " at " + Cell(cell.Cell.X, cell.Cell.Z);
+            string place = "cannot place a " + (cell.Cell.What == RoomPiece.Door ? "door" : "wall") + " at " + Cell(cell.Cell.X, cell.Cell.Z);
             return reason.Length == 0 ? place : place + ": " + char.ToLowerInvariant(reason[0]) + reason.Substring(1);
         }
 

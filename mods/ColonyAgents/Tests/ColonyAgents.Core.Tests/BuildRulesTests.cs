@@ -16,33 +16,6 @@ namespace ColonyAgents.Core.Tests
             Materials: new MaterialCount[0]);
 
         [Fact]
-        public void EachBuildingWordNamesTheGameDef()
-        {
-            Assert.Equal("Campfire", BuildRules.DefName(BuildingKind.Campfire));
-            Assert.Equal("CraftingSpot", BuildRules.DefName(BuildingKind.CraftingSpot));
-            Assert.Equal("SleepingSpot", BuildRules.DefName(BuildingKind.SleepingSpot));
-            Assert.Equal("Wall", BuildRules.DefName(BuildingKind.Wall));
-            Assert.Equal("Door", BuildRules.DefName(BuildingKind.Door));
-            Assert.Equal("ButcherSpot", BuildRules.DefName(BuildingKind.ButcherSpot));
-        }
-
-        [Fact]
-        public void BuildingWordsAreReadWithSpacesUnderscoresOrAnyCase()
-        {
-            Assert.True(BuildRules.TryReadKind("Crafting spot", out BuildingKind crafting));
-            Assert.Equal(BuildingKind.CraftingSpot, crafting);
-            Assert.True(BuildRules.TryReadKind("sleeping_spot", out BuildingKind sleeping));
-            Assert.Equal(BuildingKind.SleepingSpot, sleeping);
-            Assert.True(BuildRules.TryReadKind("WALL", out BuildingKind wall));
-            Assert.Equal(BuildingKind.Wall, wall);
-            Assert.True(BuildRules.TryReadKind("butcher spot", out BuildingKind butcher));
-            Assert.Equal(BuildingKind.ButcherSpot, butcher);
-            Assert.Equal("butcher_spot", BuildRules.Word(BuildingKind.ButcherSpot));
-            Assert.False(BuildRules.TryReadKind("turret", out _));
-            Assert.Equal("crafting_spot", BuildRules.Word(BuildingKind.CraftingSpot));
-        }
-
-        [Fact]
         public void ACellTheGameRefusesGivesTheGameReason()
         {
             Assert.Equal("cannot place a wall at (3,4): space already occupied",
@@ -98,6 +71,25 @@ namespace ColonyAgents.Core.Tests
                 BuildRules.Placed(Wall(woodOnMap: 5)));
             Assert.Equal("placed a blueprint for a wall at (3,4) needing 5 wood; nobody has Construction work on yet; set_work turns it on",
                 BuildRules.Placed(Wall(woodOnMap: 5) with { NobodyHasConstructionOn = true }));
+        }
+
+        [Fact]
+        public void PlacedNamesTheFacingAndTheCellsABiggerBuildingCovers()
+        {
+            BuildFacts bed = Wall(woodOnMap: 50) with { Label = "bed", Facing = Facing.South, Covers = new CellSpan(3, 3, 3, 4) };
+
+            string placed = BuildRules.Placed(bed);
+
+            Assert.Contains("south", placed);
+            Assert.Contains("(3,3)", placed);
+            Assert.Contains("(3,4)", placed);
+            Assert.DoesNotContain("south", BuildRules.Placed(Wall(woodOnMap: 50)));
+        }
+
+        [Fact]
+        public void ALabelStartingWithAVowelTakesAn()
+        {
+            Assert.Contains("an electric stove", BuildRules.Placed(Wall(woodOnMap: 50) with { Label = "electric stove" }));
         }
     }
 }

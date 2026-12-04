@@ -160,14 +160,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void BuildTakesWhatThenTheCellAndFormatsBack()
-        {
-            Assert.Equal(new PlaceBuilding(BuildingKind.SleepingSpot, 40, 51), Parsed("build sleeping_spot 40 51"));
-            Assert.Equal("build crafting_spot 3 4", new PlaceBuilding(BuildingKind.CraftingSpot, 3, 4).Line);
-            Assert.Equal("build needs what and two numbers: build <campfire|crafting_spot|sleeping_spot|butcher_spot|wall|door> <x> <z>", ErrorFor("build turret 40 51"));
-        }
-
-        [Fact]
         public void BuildRoomTakesTheCornerThenTheInnerSidesAndFormatsBack()
         {
             Assert.Equal(new PlaceRoom(10, 20, 3, 4), Parsed("build_room 10 20 3 4"));

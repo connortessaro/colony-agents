@@ -110,6 +110,8 @@ namespace ColonyAgents.Game
                 Defenders = Defense.DraftedDefenders(map, Defenders).Select(pawn => pawn.Name.ToStringShort).ToList(),
                 EnclosedRooms = Shelter.EnclosedRooms(map),
                 Weapons = Arming.LooseWeapons(map, center),
+                CanBuild = Buildables.CanBuildNow(map),
+                StuffOnMap = Buildables.StuffOnMap(map),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
