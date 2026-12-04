@@ -321,13 +321,21 @@ def set_mod_switch(call_tool, agents_on, call_cap):
     return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
 
 
-def ok_button_target(call_tool, window_type):
+def button_target(call_tool, window_type, label):
     for surface in call_tool(UI_LAYOUT_TOOL, {}).get("surfaces", []):
         if surface.get("type") != window_type:
             continue
         for element in surface.get("elements", []):
-            if element.get("actionable") and element.get("label") == "OK":
+            if element.get("actionable") and element.get("label") == label:
                 return element["targetId"]
+    return None
+
+
+def button_that_dismisses(call_tool, window):
+    if window["type"] == NAMING_DIALOG_TYPE:
+        return button_target(call_tool, window["type"], "OK")
+    if window.get("closeOnCancel") is False:
+        return button_target(call_tool, window["type"], "Postpone")
     return None
 
 
@@ -335,16 +343,16 @@ def dismiss_pausing_windows(call_tool):
     dismissed = []
     for _ in range(MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK):
         windows = call_tool(UI_STATE_TOOL, {}).get("windows", [])
-        pausing_types = [window["type"] for window in windows if window.get("forcePause")]
-        if not pausing_types:
+        pausing_windows = [window for window in windows if window.get("forcePause")]
+        if not pausing_windows:
             break
-        window_type = pausing_types[0]
-        ok_target = ok_button_target(call_tool, window_type) if window_type == NAMING_DIALOG_TYPE else None
-        if ok_target:
-            call_tool(CLICK_UI_TARGET_TOOL, {"targetId": ok_target})
+        window = pausing_windows[0]
+        button = button_that_dismisses(call_tool, window)
+        if button:
+            call_tool(CLICK_UI_TARGET_TOOL, {"targetId": button})
         else:
-            call_tool(CLOSE_WINDOW_TOOL, {"windowType": window_type})
-        dismissed.append(window_type)
+            call_tool(CLOSE_WINDOW_TOOL, {"windowType": window["type"]})
+        dismissed.append(window["type"])
     return dismissed
 
 

@@ -470,6 +470,42 @@ def test_several_pausing_windows_are_all_closed(run_folders):
     assert fake.windows == []
 
 
+CHOICE_DIALOG = "RimWorld.Dialog_NodeTreeWithFactionInfo"
+
+
+def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, pausing_windows=[CHOICE_DIALOG])
+    original_call = fake.call
+    buttons = [
+        {"label": "Accept", "actionable": True, "targetId": "accept"},
+        {"label": "Reject", "actionable": True, "targetId": "reject"},
+        {"label": "Postpone", "actionable": True, "targetId": "postpone"},
+    ]
+
+    def call_with_a_choice_dialog(tool, arguments):
+        if tool == run_game.UI_STATE_TOOL:
+            reply = original_call(tool, arguments)
+            for window in reply["windows"]:
+                window["closeOnCancel"] = False
+            return reply
+        if tool == run_game.UI_LAYOUT_TOOL:
+            fake.calls.append((tool, arguments))
+            return {"success": True, "surfaces": [{"type": window_type, "elements": buttons} for window_type in fake.windows]}
+        if tool == run_game.CLOSE_WINDOW_TOOL:
+            fake.calls.append((tool, arguments))
+            return {"success": False, "error": "the window cannot be closed"}
+        if tool == run_game.CLICK_UI_TARGET_TOOL:
+            fake.calls.append((tool, arguments))
+            fake.windows.remove(CHOICE_DIALOG)
+            return {"success": True}
+        return original_call(tool, arguments)
+
+    reason = run_game.run_game(call_with_a_choice_dialog, make_plan(), log_path, run_folder)
+    assert reason == "the day limit passed: day 2 was the last day"
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "postpone"}]
+
+
 def test_no_window_means_no_close_calls(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path)
