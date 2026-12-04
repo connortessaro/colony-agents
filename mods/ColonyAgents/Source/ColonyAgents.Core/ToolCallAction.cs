@@ -1,21 +1,19 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
-using System.Linq;
 using System.Text.Json;
 
 namespace ColonyAgents.Core
 {
     public static class ToolCallAction
     {
-        public static bool TryMake(ToolCall call, IReadOnlyList<string> offeredNames, [NotNullWhen(true)] out ColonistAction? action, out string error)
+        public static bool TryMake(ToolCall call, ToolSet offered, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
             error = "";
-            if (!offeredNames.Contains(call.Name))
+            ToolDefinition? tool = offered.Find(call.Name);
+            if (tool == null)
             {
-                error = UnknownTool(call.Name, offeredNames);
+                error = "unknown tool \"" + call.Name + "\". Known: " + string.Join(", ", offered.Names);
                 return false;
             }
             JsonDocument document;
@@ -30,16 +28,23 @@ namespace ColonyAgents.Core
             }
             using (document)
             {
+                MakeResult result;
                 try
                 {
-                    return MakeFrom(call, document.RootElement, offeredNames, out action, out error);
+                    result = tool.Make(new JsonToolArguments(document.RootElement));
                 }
                 catch (InvalidOperationException)
                 {
-                    action = null;
                     error = call.Name + " arguments hold text that is not valid";
                     return false;
                 }
+                if (result is WrongArguments wrong)
+                {
+                    error = call.Name + " " + wrong.Need;
+                    return false;
+                }
+                action = ((Made)result).Action;
+                return true;
             }
         }
 
@@ -56,7 +61,7 @@ namespace ColonyAgents.Core
             }
             using (document)
             {
-                JsonElement arguments = document.RootElement;
+                var arguments = new JsonToolArguments(document.RootElement);
                 return new Riders(
                     RecentThoughts.Cut(RiderText(arguments, "thought")),
                     PlanNote.Cut(RiderText(arguments, "plan")),
@@ -64,135 +69,16 @@ namespace ColonyAgents.Core
             }
         }
 
-        private static string RiderText(JsonElement arguments, string name)
+        private static string RiderText(ToolArguments arguments, string name)
         {
             try
             {
-                return TryText(arguments, name, out string text) ? text : "";
+                return arguments.TryText(name, out string text) ? text : "";
             }
             catch (InvalidOperationException)
             {
                 return "";
             }
-        }
-
-        private static bool MakeFrom(ToolCall call, JsonElement arguments, IReadOnlyList<string> offeredNames, [NotNullWhen(true)] out ColonistAction? action, out string error)
-        {
-            action = null;
-            error = "";
-            switch (call.Name)
-            {
-                case "designate":
-                    if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
-                        return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
-                    TryText(arguments, "label", out string animalLabel);
-                    if (work == WorkToMark.Hunt && animalLabel.Length == 0)
-                        return Fail(call.Name + " hunt", "needs label, the animal's label exactly as written in the text", out error);
-                    action = new Designate(work, dx, dz, work == WorkToMark.Hunt ? animalLabel : "");
-                    return true;
-                case "build":
-                    if (!TryText(arguments, "what", out string whatWord) || !BuildRules.TryReadKind(whatWord, out BuildingKind what) || !TryInt(arguments, "x", out int bx) || !TryInt(arguments, "z", out int bz))
-                        return Fail(call.Name, "needs what (" + BuildRules.KnownWords + ") and integer x and z", out error);
-                    action = new PlaceBuilding(what, bx, bz);
-                    return true;
-                case "build_room":
-                    if (!TryInt(arguments, "x", out int rx) || !TryInt(arguments, "z", out int rz) || !TryInt(arguments, "width", out int width) || !TryInt(arguments, "depth", out int depth))
-                        return Fail(call.Name, "needs integer x, z, width and depth", out error);
-                    action = new PlaceRoom(rx, rz, width, depth);
-                    return true;
-                case "zone":
-                    if (!TryText(arguments, "kind", out string kindWord) || !ZoneRules.TryReadKind(kindWord, out ZoneKind kind)
-                        || !TryInt(arguments, "x", out int zx) || !TryInt(arguments, "z", out int zz) || !TryInt(arguments, "x2", out int zx2) || !TryInt(arguments, "z2", out int zz2))
-                        return Fail(call.Name, "needs a kind (stockpile or growing) and integer x, z, x2 and z2", out error);
-                    action = new PlaceZone(kind, zx, zz, zx2, zz2);
-                    return true;
-                case "bill":
-                    if (!TryText(arguments, "recipe", out string recipe) || !TryText(arguments, "bench", out string bench))
-                        return Fail(call.Name, "needs a recipe and a bench", out error);
-                    bool keepGiven = arguments.TryGetProperty("keep", out _);
-                    int keep = 0;
-                    if (keepGiven && (!TryInt(arguments, "keep", out keep) || keep < 0))
-                        return Fail(call.Name, "needs a recipe, a bench, and keep as a whole number: 0 stops the bill", out error);
-                    action = keepGiven && keep == 0 ? new StopBill(recipe, bench) : new QueueBill(recipe, bench, keep);
-                    return true;
-                case "eat": action = new Eat(); return true;
-                case "rest": action = new Rest(); return true;
-                case "flee": action = new Flee(); return true;
-                case "keep_going": action = new KeepGoing(); return true;
-                case "undraft": action = new Undraft(); return true;
-                case "attack":
-                    if (!TryText(arguments, "label", out string attackLabel))
-                        return Fail(call.Name, "needs a label", out error);
-                    action = new Attack(attackLabel);
-                    return true;
-                case "take_shelter": action = new TakeShelter(); return true;
-                case "start_farm": action = new StartFarm(); return true;
-                case "set_work":
-                    if (!TryText(arguments, "colonist", out string colonist) || !TryText(arguments, "type", out string setType) || !TryInt(arguments, "priority", out int setPriority) || !WorkRules.IsPriority(setPriority))
-                        return Fail(call.Name, "needs a colonist, a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
-                    action = new SetColonistWork(colonist, setType, setPriority);
-                    return true;
-                case "defend":
-                    if (!TryInt(arguments, "x", out int defendX) || !TryInt(arguments, "z", out int defendZ))
-                        return Fail(call.Name, "needs integer x and z", out error);
-                    action = new DefendCell(defendX, defendZ);
-                    return true;
-                case "stand_down": action = new StandDown(); return true;
-                case "arm":
-                    if (!TryText(arguments, "colonist", out string armColonist) || !TryText(arguments, "weapon", out string armWeapon))
-                        return Fail(call.Name, "needs a colonist and a weapon label", out error);
-                    action = new ArmColonist(armColonist, armWeapon);
-                    return true;
-                case "wait": action = new Wait(); return true;
-                case "say":
-                    if (!TryText(arguments, "to", out string hearer) || !TryText(arguments, "text", out string spoken))
-                        return Fail(call.Name, "needs to (a colonist name) and text", out error);
-                    action = new Say(hearer, spoken);
-                    return true;
-                case "equip":
-                    if (!TryText(arguments, "label", out string weaponLabel))
-                        return Fail(call.Name, "needs a label", out error);
-                    action = new Equip(weaponLabel);
-                    return true;
-                case "wear":
-                    if (!TryText(arguments, "label", out string apparelLabel))
-                        return Fail(call.Name, "needs a label", out error);
-                    action = new Wear(apparelLabel);
-                    return true;
-                default:
-                    error = UnknownTool(call.Name, offeredNames);
-                    return false;
-            }
-        }
-
-        private static string UnknownTool(string name, IReadOnlyList<string> offeredNames)
-        {
-            return "unknown tool \"" + name + "\". Known: " + string.Join(", ", offeredNames);
-        }
-
-        private static bool Fail(string name, string need, out string error)
-        {
-            error = name + " " + need;
-            return false;
-        }
-
-        private static bool TryInt(JsonElement arguments, string name, out int number)
-        {
-            number = 0;
-            if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty(name, out JsonElement value))
-                return false;
-            if (value.ValueKind == JsonValueKind.Number)
-                return value.TryGetInt32(out number);
-            return value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
-        }
-
-        private static bool TryText(JsonElement arguments, string name, out string text)
-        {
-            text = "";
-            if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
-                return false;
-            text = (value.GetString() ?? "").Trim();
-            return text.Length > 0;
         }
     }
 }

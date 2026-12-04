@@ -42,7 +42,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void SetWorkNamesAColonistAWorkTypeAndAPriority()
         {
-            IReadOnlyList<string> overseerTools = ActionTools.OverseerNames();
+            ToolSet overseerTools = ToolSets.Overseer;
             Assert.True(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"), overseerTools, out ColonistAction? action, out _));
             Assert.Equal(new SetColonistWork("Anna", "Cooking", 1), action);
             Assert.False(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":7}"), overseerTools, out _, out string error));
@@ -54,8 +54,22 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerGetsColonyToolsAndNoPersonalOnes()
         {
-            Assert.Equal(new[] { "zone", "start_farm", "build", "build_room", "designate", "bill", "set_work", "defend", "stand_down", "arm", "wait" }, ActionTools.OverseerNames());
-            using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
+            string[] colonyTools =
+            {
+                "zone",
+                "start_farm",
+                "build",
+                "build_room",
+                "designate",
+                "bill",
+                "set_work",
+                "defend",
+                "stand_down",
+                "arm",
+                "wait",
+            };
+            Assert.Equal(colonyTools, ToolSets.Overseer.Names);
+            using JsonDocument tools = JsonDocument.Parse(ToolSets.Overseer.Schema().ToJsonString());
             foreach (JsonElement tool in tools.RootElement.EnumerateArray())
             {
                 JsonElement parameters = tool.GetProperty("function").GetProperty("parameters");
@@ -67,7 +81,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseersBillAlwaysSaysHowManyToKeep()
         {
-            using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
+            using JsonDocument tools = JsonDocument.Parse(ToolSets.Overseer.Schema().ToJsonString());
             JsonElement bill = tools.RootElement.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "bill");
 
             Assert.Contains("keep", bill.GetProperty("function").GetProperty("parameters").GetProperty("required").EnumerateArray().Select(name => name.GetString()));
@@ -112,7 +126,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ArmNamesAColonistAndAWeapon()
         {
-            IReadOnlyList<string> overseerTools = ActionTools.OverseerNames();
+            ToolSet overseerTools = ToolSets.Overseer;
             Assert.True(ToolCallAction.TryMake(new ToolCall("arm", @"{""colonist"":""Stanley"",""weapon"":""Ruger Redhawk""}"), overseerTools, out ColonistAction? action, out _));
             Assert.Equal(new ArmColonist("Stanley", "Ruger Redhawk"), action);
             Assert.False(ToolCallAction.TryMake(new ToolCall("arm", @"{""colonist"":""Stanley""}"), overseerTools, out _, out string error));

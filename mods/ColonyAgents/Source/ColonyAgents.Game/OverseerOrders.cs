@@ -1,0 +1,57 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ColonyAgents.Core;
+using Verse;
+
+namespace ColonyAgents.Game
+{
+    public static class OverseerOrders
+    {
+        public static ActionResult Order(Map map, List<Pawn> colonists, ColonistAction action)
+        {
+            return action switch
+            {
+                PlaceZone zone => ByFirstAbleColonist(colonists, actor => Placing.MakeZone(actor, zone)),
+                StartFarm => Farming.StartFarmNear(map, OverseerComponent.Center(colonists)),
+                PlaceBuilding building => ByFirstAbleColonist(colonists, actor => Placing.Build(actor, building)),
+                PlaceRoom room => RoomPlacing.Build(map, room),
+                Designate designate => ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate)),
+                QueueBill bill => ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill)),
+                StopBill stop => Bills.Stop(map, OverseerComponent.Center(colonists), stop),
+                SetColonistWork setWork => SetWork(colonists, setWork),
+                DefendCell defend => Defense.Defend(map, colonists, defend, Defenders()),
+                StandDown => Defense.StandDown(map, Defenders()),
+                ArmColonist arm => Arming.Arm(colonists, arm),
+                Wait => new Done("no new orders"),
+                _ => new Refused("the overseer cannot order " + action.Line),
+            };
+        }
+
+        private static HashSet<int> Defenders()
+        {
+            return Current.Game.GetComponent<OverseerComponent>().Defenders;
+        }
+
+        private static ActionResult SetWork(List<Pawn> colonists, SetColonistWork setWork)
+        {
+            Pawn? colonist = colonists.FirstOrDefault(each => NameMatching.Same(setWork.Colonist, each.Name.ToStringShort));
+            if (colonist == null)
+                return new Refused("there is no colonist named " + setWork.Colonist + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
+            return WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
+        }
+
+        private static ActionResult ByFirstAbleColonist(List<Pawn> colonists, Func<Pawn, ActionResult> order)
+        {
+            ActionResult? firstRefusal = null;
+            foreach (Pawn actor in colonists.Where(each => Hands.CannotActNow(each) == null))
+            {
+                ActionResult result = order(actor);
+                if (result is Done)
+                    return result;
+                firstRefusal ??= result;
+            }
+            return firstRefusal ?? new Refused("no colonist can act now");
+        }
+    }
+}

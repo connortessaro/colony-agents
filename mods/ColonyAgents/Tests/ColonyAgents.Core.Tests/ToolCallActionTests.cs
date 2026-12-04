@@ -8,42 +8,42 @@ namespace ColonyAgents.Core.Tests
     {
         private static ColonistAction Made(string name, string arguments)
         {
-            return MadeFrom(name, arguments, ActionTools.Names());
+            return MadeFrom(name, arguments, ToolSets.Pawn);
         }
 
         private static ColonistAction OrderMade(string name, string arguments)
         {
-            return MadeFrom(name, arguments, ActionTools.OverseerNames());
+            return MadeFrom(name, arguments, ToolSets.Overseer);
         }
 
-        private static ColonistAction MadeFrom(string name, string arguments, IReadOnlyList<string> offeredNames)
+        private static ColonistAction MadeFrom(string name, string arguments, ToolSet offered)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames, out ColonistAction? action, out string error);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offered, out ColonistAction? action, out string error);
             Assert.True(ok, error);
             return action!;
         }
 
         private static string ErrorFor(string name, string arguments)
         {
-            return ErrorFrom(name, arguments, ActionTools.Names());
+            return ErrorFrom(name, arguments, ToolSets.Pawn);
         }
 
         private static string OrderErrorFor(string name, string arguments)
         {
-            return ErrorFrom(name, arguments, ActionTools.OverseerNames());
+            return ErrorFrom(name, arguments, ToolSets.Overseer);
         }
 
-        private static string ErrorFrom(string name, string arguments, IReadOnlyList<string> offeredNames)
+        private static string ErrorFrom(string name, string arguments, ToolSet offered)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames, out ColonistAction? action, out string error);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offered, out ColonistAction? action, out string error);
             Assert.False(ok);
             Assert.Null(action);
             return error;
         }
 
-        private static string ErrorOrNothing(string name, IReadOnlyList<string> offeredNames)
+        private static string ErrorOrNothing(string name, ToolSet offered)
         {
-            ToolCallAction.TryMake(new ToolCall(name, "{}"), offeredNames, out ColonistAction? _, out string error);
+            ToolCallAction.TryMake(new ToolCall(name, "{}"), offered, out ColonistAction? _, out string error);
             return error;
         }
 
@@ -91,32 +91,32 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
-            foreach (string name in ActionTools.Names())
-                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ActionTools.Names()));
+            foreach (string name in ToolSets.Pawn.Names)
+                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ToolSets.Pawn));
         }
 
         [Fact]
         public void EveryOverseerToolIsKnownToTheMapper()
         {
-            foreach (string name in ActionTools.OverseerNames())
-                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ActionTools.OverseerNames()));
+            foreach (string name in ToolSets.Overseer.Names)
+                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ToolSets.Overseer));
         }
 
         [Fact]
         public void AToolOutsideTheOfferedTableIsRefusedAsUnknownAndTheRefusalListsTheTable()
         {
             Assert.Equal(
-                "unknown tool \"eat\". Known: " + string.Join(", ", ActionTools.OverseerNames()),
+                "unknown tool \"eat\". Known: " + string.Join(", ", ToolSets.Overseer.Names),
                 OrderErrorFor("eat", "{}"));
             Assert.Equal(
-                "unknown tool \"set_work\". Known: " + string.Join(", ", ActionTools.Names()),
+                "unknown tool \"set_work\". Known: " + string.Join(", ", ToolSets.Pawn.Names),
                 ErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"));
         }
 
         [Fact]
         public void AColonistCannotCallAnOverseerTool()
         {
-            foreach (string name in ActionTools.OverseerNames())
+            foreach (string name in ToolSets.Overseer.Names)
                 Assert.StartsWith("unknown tool \"" + name + "\"", ErrorFor(name, "{}"));
         }
 
@@ -162,7 +162,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: " + string.Join(", ", ActionTools.Names()), ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: " + string.Join(", ", ToolSets.Pawn.Names), ErrorFor("dance", "{}"));
         }
 
         [Fact]

@@ -107,7 +107,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: " + string.Join(", ", ActionTools.Names().Concat(ActionTools.OverseerNames())), ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: " + string.Join(", ", ToolSets.Pawn.Names.Concat(ToolSets.Overseer.Names)), ErrorFor("dance 1 2"));
         }
 
         [Fact]
