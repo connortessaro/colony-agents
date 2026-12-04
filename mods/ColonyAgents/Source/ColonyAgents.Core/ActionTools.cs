@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear";
 
         private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
@@ -45,6 +45,10 @@ namespace ColonyAgents.Core
             new Tool("take_shelter", "Walk to the nearest cell in a roofed room, out of the open. If drafted, you stay there.", new Parameter[0]),
             new Tool("say", "Say something out loud to another colonist on your map, at most " + (int)SpeechRules.MostCellsAway + " cells away. They read it in their next turn. Your job goes on.",
                 new[] { new Parameter("to", "string", "The colonist's name"), new Parameter("text", "string", "What you say, at most " + SpeechRules.MostCharacters + " characters") }),
+            new Tool("equip", "Walk to a weapon on the map that you have seen and take it in your hands; the weapon you hold now is dropped. A ranged weapon also needs ammo for it in your inventory before hunt or attack can shoot with it.",
+                new[] { new Parameter("label", "string", "The weapon label, exactly as written in the text") }),
+            new Tool("wear", "Walk to a piece of clothing or armor on the map that you have seen and put it on; anything worn in the same place is taken off.",
+                new[] { new Parameter("label", "string", "The clothing label, exactly as written in the text") }),
         };
 
         public static JsonArray Build()

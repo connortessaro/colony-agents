@@ -8,7 +8,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -40,6 +40,8 @@ namespace ColonyAgents.Core
                 case "attack": return ParseAttack(rest, out action, out error);
                 case "take_shelter": return ParseNothingAfter(verb, rest, new TakeShelter(), out action, out error);
                 case "say": return ParseSay(rest, out action, out error);
+                case "equip": return ParseLabel(verb, rest, label => new Equip(label), out action, out error);
+                case "wear": return ParseLabel(verb, rest, label => new Wear(label), out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + KnownVerbs;
                     return false;
@@ -67,6 +69,8 @@ namespace ColonyAgents.Core
                 case Attack attack: return "attack " + attack.Label;
                 case TakeShelter: return "take_shelter";
                 case Say say: return "say " + say.To + " " + say.Text;
+                case Equip equip: return "equip " + equip.Label;
+                case Wear wear: return "wear " + wear.Label;
                 default: return action.ToString();
             }
         }
@@ -166,6 +170,17 @@ namespace ColonyAgents.Core
             if (rest.Length < 2)
                 return false;
             action = new Say(rest[0], string.Join(" ", rest[1..]));
+            error = "";
+            return true;
+        }
+
+        private static bool ParseLabel(string verb, string[] rest, Func<string, ColonistAction> make, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = verb + " needs an item label: " + verb + " <label>";
+            if (rest.Length == 0)
+                return false;
+            action = make(string.Join(" ", rest));
             error = "";
             return true;
         }
