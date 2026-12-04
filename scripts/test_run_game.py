@@ -443,6 +443,16 @@ class FakeGame:
         if tool == "rimworld_rimworld_save_game":
             self.saves.append(arguments["saveName"])
             return {"success": True}
+        if tool == "rimworld_rimworld_get_cells_info":
+            return {
+                "state": {
+                    "automationReady": True,
+                    "visualReady": True,
+                    "longEventPending": False,
+                    "playable": True,
+                    "paused": True,
+                }
+            }
         raise AssertionError("the driver called an unexpected tool: " + tool)
 
     def tools_called(self, tool):
@@ -562,6 +572,16 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
         "AgentsPlay": True,
         "MostCallsPerDay": 5,
     }
+
+
+def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, ticks_per_chunk=0)
+    reason = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+    assert reason.startswith("time stopped passing")
+    assert "longEventPending=False" in reason
+    assert "visualReady=True" in reason
+    assert read_day_lines(run_folder)[-1]["stoppedBecause"] == reason
 
 
 def test_the_driver_refuses_to_write_over_an_earlier_run(run_folders):

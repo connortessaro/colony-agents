@@ -31,6 +31,8 @@ MAP_SUMMARY_TOOL = "rimworld_rimworld_get_map_summary"
 LIST_BUILDINGS_TOOL = "rimworld_rimworld_list_buildings"
 SAVE_TOOL = "rimworld_rimworld_save_game"
 PAUSE_TOOL = "rimworld_rimworld_pause_game"
+CELLS_INFO_TOOL = "rimworld_rimworld_get_cells_info"
+STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
 
 
 @dataclass
@@ -213,6 +215,11 @@ def hungriest_colonist(pawn_status_reply):
     return hungriest["needs"]["Food"], hungriest.get("name")
 
 
+def stall_report(call_tool):
+    state = call_tool(CELLS_INFO_TOOL, {"x": 0, "z": 0}).get("state", {})
+    return ", ".join(f"{flag}={state.get(flag)}" for flag in STALL_FLAGS)
+
+
 def require_success(reply, what):
     if not reply.get("success"):
         raise SystemExit(f"STOPPED: {what} failed: {reply.get('message') or reply}")
@@ -320,6 +327,8 @@ def run_game(call_tool, plan, log_path, run_folder):
         tick = game_tick(colonists_reply)
         recent_ticks.append(tick)
         reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.agents_on, recent_ticks)
+        if reason and reason.startswith("time stopped passing"):
+            reason = f"{reason}; game flags: {stall_report(call_tool)}"
         if reason or day_number(tick) > day:
             finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason)
         if reason:
