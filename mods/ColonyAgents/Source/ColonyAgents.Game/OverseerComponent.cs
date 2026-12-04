@@ -26,7 +26,7 @@ namespace ColonyAgents.Game
 
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
-        private readonly RaidWatch raidWatch = new RaidWatch();
+        private readonly TroubleWatch troubleWatch = new TroubleWatch();
         private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private string planNote = "";
@@ -61,11 +61,11 @@ namespace ColonyAgents.Game
             int tick = Find.TickManager.TicksGame;
             if (tick % 60 != 0)
                 return;
-            WatchForRaids();
+            WatchForTrouble();
             WatchForChoices();
             if (!ColonyAgentsMod.Settings.AgentsPlay)
                 return;
-            if (!OverseerTurn.IsDue(raidWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))
+            if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -84,14 +84,15 @@ namespace ColonyAgents.Game
             }
         }
 
-        private void WatchForRaids()
+        private void WatchForTrouble()
         {
             Map? map = Find.AnyPlayerHomeMap;
             if (map == null)
                 return;
             int hostiles = Defense.ActiveHostiles(map).Count;
-            if (raidWatch.See(hostiles) == RaidChange.Began)
-                Log.Message("[ColonyAgents] Overseer wakes early: " + hostiles + " hostile(s) on the home map");
+            IReadOnlyList<Trouble> begun = troubleWatch.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
+            if (begun.Count > 0)
+                Log.Message("[ColonyAgents] Overseer wakes early: " + string.Join("; ", begun.Select(trouble => trouble.Cause)));
             if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count))
                 return;
             string result = ActionText.FormatResult(Defense.StandDown(map, Defenders));
@@ -134,11 +135,14 @@ namespace ColonyAgents.Game
                 RecentLetters = ChoiceLetters.RecentLetters(),
                 CanBuild = Buildables.CanBuildNow(map),
                 StuffOnMap = Buildables.StuffOnMap(map),
+                Troubles = troubleWatch.Active,
+                Medicine = MedicalCare.MedicineOnMap(map),
+                Beds = MedicalCare.Beds(map),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
             turnInFlight = true;
-            raidWatch.TurnTaken();
+            troubleWatch.TurnTaken();
             choiceWatch.TurnTaken();
             int turnLoadId = loadId;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, tick, message, settings, result)));
@@ -232,6 +236,10 @@ namespace ColonyAgents.Game
                 Weapon = Hands.Weapon(pawn),
                 CanDoViolence = !pawn.WorkTagIsDisabled(WorkTags.Violent),
                 CanShoot = !pawn.WorkTagIsDisabled(WorkTags.Shooting),
+                Downed = pawn.Downed,
+                Bed = BodyReader.Bed(pawn),
+                Conditions = BodyReader.CareConditions(pawn),
+                HoursUntilBleedingOut = BodyReader.HoursUntilBleedingOut(pawn),
             };
         }
 

@@ -20,6 +20,7 @@ namespace ColonyAgents.Game
                 QueueBill bill => ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill)),
                 StopBill stop => Bills.Stop(map, OverseerComponent.Center(colonists), stop),
                 SetColonistWork setWork => SetWork(colonists, setWork),
+                MarkMedicalBed bed => MedicalCare.MarkMedicalBed(map, bed),
                 DefendCell defend => Defense.Defend(map, colonists, defend, Defenders()),
                 StandDown => Defense.StandDown(map, Defenders()),
                 ArmColonist arm => Arming.Arm(colonists, arm),

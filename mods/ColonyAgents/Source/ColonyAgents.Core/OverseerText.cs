@@ -13,6 +13,10 @@ namespace ColonyAgents.Core
         public HeldWeapon? Weapon { get; init; }
         public bool CanDoViolence { get; init; } = true;
         public bool CanShoot { get; init; } = true;
+        public bool Downed { get; init; }
+        public BedKind Bed { get; init; }
+        public IReadOnlyList<CareCondition> Conditions { get; init; } = Array.Empty<CareCondition>();
+        public int? HoursUntilBleedingOut { get; init; }
     }
 
     public sealed record LooseWeapon(string Label, int CellX, int CellZ, bool IsRanged)
@@ -34,6 +38,9 @@ namespace ColonyAgents.Core
         public IReadOnlyList<RecentLetter> RecentLetters { get; init; } = Array.Empty<RecentLetter>();
         public IReadOnlyList<Buildable> CanBuild { get; init; } = Array.Empty<Buildable>();
         public IReadOnlyList<MaterialAmount> StuffOnMap { get; init; } = Array.Empty<MaterialAmount>();
+        public IReadOnlyList<Trouble> Troubles { get; init; } = Array.Empty<Trouble>();
+        public IReadOnlyList<MaterialAmount> Medicine { get; init; } = Array.Empty<MaterialAmount>();
+        public IReadOnlyList<BedReading> Beds { get; init; } = Array.Empty<BedReading>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -51,11 +58,14 @@ namespace ColonyAgents.Core
             "\n" +
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
             "\n" +
+            "A downed, hurt or sick colonist needs a colonist with Doctor work at a high priority to carry them to bed and tend them. I mark one or two beds as medical with medical_bed so patients lie there, and I keep medicine on hand, because tending without medicine heals poorly.\n" +
+            "\n" +
             "An event such as a stranger asking to join waits under Events waiting for my answer, and nobody answers it but me: I answer it with answer_event before it expires. Accepting a joiner gives the colony one more worker and one more colonist to feed.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {
             var text = new StringBuilder();
+            text.Append(TroubleRules.Section(facts.Troubles)).Append('\n');
             text.Append(HostileText.Section(facts.Hostiles, facts.Defenders, facts.CenterX, facts.CenterZ)).Append('\n');
             text.Append(EventsText.Section(facts.Events, facts.RecentLetters)).Append('\n');
             text.Append("Colonists:\n");
@@ -65,6 +75,8 @@ namespace ColonyAgents.Core
             AppendLooseWeapons(text, facts.Weapons);
             text.Append('\n');
             text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, facts.Colonists.Count)).Append("\n\n");
+            text.Append(MedicalText.MedicineLine(facts.Medicine)).Append('\n');
+            text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
@@ -122,6 +134,9 @@ namespace ColonyAgents.Core
             text.Append('\n');
             text.Append("    Work: ").Append(WorkLine(colonist.Work)).Append('\n');
             text.Append("    Weapon: ").Append(WeaponText(colonist.Weapon)).Append(". ").Append(FightText(colonist)).Append(".\n");
+            string? health = MedicalText.HealthLine(colonist);
+            if (health != null)
+                text.Append("    ").Append(health).Append('\n');
         }
 
         private static string WeaponText(HeldWeapon? weapon)
