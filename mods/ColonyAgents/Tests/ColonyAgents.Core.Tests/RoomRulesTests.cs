@@ -48,11 +48,11 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ExactlyOneCellIsADoorInTheMiddleOfTheLowZWall()
         {
-            List<RoomCell> doors = RoomRules.Cells(ThreeByThree).Where(cell => cell.What == BuildingKind.Door).ToList();
+            List<RoomCell> doors = RoomRules.Cells(ThreeByThree).Where(cell => cell.What == RoomPiece.Door).ToList();
 
             RoomCell door = Assert.Single(doors);
             Assert.Equal((12, 20), (door.X, door.Z));
-            Assert.All(RoomRules.Cells(ThreeByThree).Where(cell => cell.What != BuildingKind.Door), cell => Assert.Equal(BuildingKind.Wall, cell.What));
+            Assert.All(RoomRules.Cells(ThreeByThree).Where(cell => cell.What != RoomPiece.Door), cell => Assert.Equal(RoomPiece.Wall, cell.What));
         }
 
         [Fact]

@@ -132,6 +132,8 @@ namespace ColonyAgents.Game
                 Weapons = Arming.LooseWeapons(map, center),
                 Events = ChoiceLetters.OpenEvents(),
                 RecentLetters = ChoiceLetters.RecentLetters(),
+                CanBuild = Buildables.CanBuildNow(map),
+                StuffOnMap = Buildables.StuffOnMap(map),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());

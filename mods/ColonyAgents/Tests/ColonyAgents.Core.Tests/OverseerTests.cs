@@ -197,6 +197,18 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheMessageListsWhatTheColonyCanBuildAndItsStuff()
+        {
+            var bed = new Buildable("bed", "furniture", 45, Array.Empty<MaterialAmount>(), "wood",
+                new[] { new MaterialChoice("wood", true, new[] { new MaterialCount("wood", 45, 300) }) });
+
+            string message = Message(Facts() with { CanBuild = new[] { bed }, StuffOnMap = new[] { new MaterialAmount("wood", 300) } });
+
+            Assert.Contains("bed 45", message);
+            Assert.Contains("wood 300", message);
+        }
+
+        [Fact]
         public void TheMessageCarriesThePlanNoteAndTheLastOrders()
         {
             string message = OverseerText.UserMessage(Facts(), new OverseerMemory("Farm first.", new[] { new DecisionNote("start_farm", "Done: started the colony farm") }));

@@ -185,8 +185,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void BuildZoneAndStartFarmMapToTheirOrders()
         {
-            Assert.Equal(new PlaceBuilding(BuildingKind.Campfire, 60, 95), OrderMade("build", @"{""what"":""campfire"",""x"":60,""z"":95}"));
-            Assert.Equal(new PlaceBuilding(BuildingKind.CraftingSpot, 1, 2), OrderMade("build", @"{""what"":""crafting spot"",""x"":1,""z"":2}"));
+            Assert.Equal(new PlaceBuilding("crafting spot", 1, 2), OrderMade("build", @"{""what"":""crafting spot"",""x"":1,""z"":2}"));
             Assert.Equal(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6), OrderMade("zone", @"{""kind"":""stockpile"",""x"":1,""z"":2,""x2"":5,""z2"":6}"));
             Assert.Equal(new StartFarm(), OrderMade("start_farm", "{}"));
         }
@@ -194,7 +193,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void BuildAndZoneWithMissingArgumentsSayWhatTheyNeed()
         {
-            Assert.Equal("build needs what (campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door) and integer x and z", OrderErrorFor("build", @"{""what"":""turret"",""x"":1,""z"":2}"));
+            Assert.Contains("x and z", OrderErrorFor("build", @"{""what"":""turret"",""x"":1}"));
             Assert.Equal("zone needs a kind (stockpile or growing) and integer x, z, x2 and z2", OrderErrorFor("zone", @"{""kind"":""growing"",""x"":1,""z"":2}"));
         }
 

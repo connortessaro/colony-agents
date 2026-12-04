@@ -16,16 +16,14 @@ namespace ColonyAgents.Game
                 return new Refused(sizeRefusal);
             if (map != Find.CurrentMap)
                 return new Refused("the colony is not on the map in view, and only that map can be built on");
-            ThingDef? wallDef = DefDatabase<ThingDef>.GetNamedSilentFail(BuildRules.DefName(BuildingKind.Wall));
-            ThingDef? doorDef = DefDatabase<ThingDef>.GetNamedSilentFail(BuildRules.DefName(BuildingKind.Door));
-            if (wallDef == null || doorDef == null)
-                return new Refused("the game has no wall or no door");
+            ThingDef wallDef = ThingDefOf.Wall;
+            ThingDef doorDef = ThingDefOf.Door;
 
             IReadOnlyList<RoomCell> cells = RoomRules.Cells(order);
             HashSet<RoomCell> standing = cells.Where(cell => AlreadyStands(map, cell)).ToHashSet();
             List<RoomCell> notStanding = cells.Where(cell => !standing.Contains(cell)).ToList();
-            int wallCount = notStanding.Count(cell => cell.What == BuildingKind.Wall);
-            int doorCount = notStanding.Count(cell => cell.What == BuildingKind.Door);
+            int wallCount = notStanding.Count(cell => cell.What == RoomPiece.Wall);
+            int doorCount = notStanding.Count(cell => cell.What == RoomPiece.Door);
             ThingDef stuff = StuffWithEnoughOnMap(map, wallDef, doorDef, wallCount, doorCount);
 
             var wallDesignator = new Designator_Build(wallDef);
@@ -35,7 +33,7 @@ namespace ColonyAgents.Game
             List<CheckedRoomCell> checkedCells = cells
                 .Select(cell => standing.Contains(cell)
                     ? new CheckedRoomCell(cell, AlreadyStands: true, Refusal: null)
-                    : new CheckedRoomCell(cell, AlreadyStands: false, CellRefusal(map, cell, cell.What == BuildingKind.Door ? doorDesignator : wallDesignator)))
+                    : new CheckedRoomCell(cell, AlreadyStands: false, CellRefusal(map, cell, cell.What == RoomPiece.Door ? doorDesignator : wallDesignator)))
                 .ToList();
 
             List<Pawn> builders = map.mapPawns.FreeColonistsSpawned.Where(each => !each.WorkTypeIsDisabled(WorkTypeDefOf.Construction)).ToList();
@@ -53,7 +51,7 @@ namespace ColonyAgents.Game
 
             foreach (RoomCell cell in RoomRules.ToPlace(checkedCells))
             {
-                Designator_Build designator = cell.What == BuildingKind.Door ? doorDesignator : wallDesignator;
+                Designator_Build designator = cell.What == RoomPiece.Door ? doorDesignator : wallDesignator;
                 designator.DesignateSingleCell(new IntVec3(cell.X, 0, cell.Z));
             }
             return new Done(RoomRules.Placed(facts));
@@ -73,7 +71,7 @@ namespace ColonyAgents.Game
                     continue;
                 if (building.IsDoor)
                     return true;
-                if (cell.What == BuildingKind.Wall && building.holdsRoof && building.passability == Traversability.Impassable)
+                if (cell.What == RoomPiece.Wall && building.holdsRoof && building.passability == Traversability.Impassable)
                     return true;
             }
             return false;
