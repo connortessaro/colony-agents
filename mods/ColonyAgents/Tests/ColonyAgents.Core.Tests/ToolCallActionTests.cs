@@ -97,9 +97,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void WithOnlyPersonalActionsOnEveryToolOutsideTheSevenIsRefused()
         {
-            string[] personal = ActionTools.PersonalNames.Split(", ");
-
-            foreach (string name in ActionTools.Names().Where(name => !personal.Contains(name)))
+            foreach (string name in ActionTools.Names().Where(name => !ActionTools.IsPersonalAction(name)))
                 Assert.Equal(name + " is not offered while only personal actions are on", ErrorFor(name, "{}", personalActionsOnly: true));
         }
 
@@ -196,7 +194,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: " + string.Join(", ", ActionTools.Names()), ErrorFor("dance", "{}"));
         }
 
         [Fact]

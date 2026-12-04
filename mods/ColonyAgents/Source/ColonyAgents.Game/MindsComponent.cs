@@ -327,7 +327,7 @@ namespace ColonyAgents.Game
                 }
                 else
                 {
-                    actionText = ActionText.Format(action);
+                    actionText = action.Line;
                     if (pawn == null)
                         result = "Refused: the colonist is gone";
                     else if (!ColonyAgentsMod.Settings.AgentsPlay)
@@ -340,7 +340,7 @@ namespace ColonyAgents.Game
                         else
                             mind?.Failures.Forget(actionText);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say or LookSoil or StartFarm);
+                        startedJob = changedSomething && action.StartsJob;
                         result = ActionText.FormatResult(outcome);
                     }
                 }

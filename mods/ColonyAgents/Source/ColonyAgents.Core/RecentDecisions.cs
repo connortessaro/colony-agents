@@ -10,7 +10,7 @@ namespace ColonyAgents.Core
         public const int MostActionCharacters = 200;
         public const int MostResultCharacters = 300;
 
-        private static readonly string KeepGoingAction = ActionText.Format(new KeepGoing());
+        private static readonly string KeepGoingAction = new KeepGoing().Line;
 
         private readonly List<DecisionNote> notes = new List<DecisionNote>();
         private readonly int mostRemembered;

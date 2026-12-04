@@ -158,7 +158,7 @@ namespace ColonyAgents.Core
                     action = new Wear(apparelLabel);
                     return true;
                 default:
-                    error = "unknown tool \"" + call.Name + "\". Known: " + ActionTools.KnownNames;
+                    error = "unknown tool \"" + call.Name + "\". Known: " + string.Join(", ", ActionTools.Names());
                     return false;
             }
         }

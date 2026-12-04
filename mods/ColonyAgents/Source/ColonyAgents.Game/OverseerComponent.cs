@@ -128,7 +128,7 @@ namespace ColonyAgents.Game
                     }
                     else
                     {
-                        actionText = ActionText.Format(action);
+                        actionText = action.Line;
                         result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.AgentsPlay
                             ? "Refused: there is no colony to order now"
                             : ActionText.FormatResult(Order(map, colonists, action));
@@ -177,7 +177,7 @@ namespace ColonyAgents.Game
                 case QueueBill bill:
                     return ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill));
                 default:
-                    return new Refused("the overseer cannot order " + ActionText.Format(action));
+                    return new Refused("the overseer cannot order " + action.Line);
             }
         }
 

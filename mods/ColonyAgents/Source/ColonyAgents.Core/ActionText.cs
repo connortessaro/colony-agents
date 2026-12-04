@@ -8,8 +8,6 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm";
-
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
@@ -35,6 +33,7 @@ namespace ColonyAgents.Core
                 case "eat": return ParseNothingAfter(verb, rest, new Eat(), out action, out error);
                 case "rest": return ParseNothingAfter(verb, rest, new Rest(), out action, out error);
                 case "flee": return ParseNothingAfter(verb, rest, new Flee(), out action, out error);
+                case "keep_going": return ParseNothingAfter(verb, rest, new KeepGoing(), out action, out error);
                 case "draft": return ParseNothingAfter(verb, rest, new Draft(), out action, out error);
                 case "undraft": return ParseNothingAfter(verb, rest, new Undraft(), out action, out error);
                 case "attack": return ParseAttack(rest, out action, out error);
@@ -45,39 +44,8 @@ namespace ColonyAgents.Core
                 case "look_soil": return ParseNothingAfter(verb, rest, new LookSoil(), out action, out error);
                 case "start_farm": return ParseNothingAfter(verb, rest, new StartFarm(), out action, out error);
                 default:
-                    error = "unknown action \"" + verb + "\". Known: " + KnownVerbs;
+                    error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names());
                     return false;
-            }
-        }
-
-        public static string Format(ColonistAction action)
-        {
-            switch (action)
-            {
-                case GoTo goTo: return "goto " + goTo.CellX + " " + goTo.CellZ;
-                case Haul haul: return "haul " + haul.Label + " " + haul.CellX + " " + haul.CellZ;
-                case Hunt hunt: return "hunt " + hunt.Label;
-                case Designate designate: return "designate " + MarkRules.Word(designate.Work) + " " + designate.CellX + " " + designate.CellZ;
-                case PlaceBuilding building: return "build " + BuildRules.Word(building.What) + " " + building.CellX + " " + building.CellZ;
-                case PlaceZone zone: return "zone " + ZoneRules.Word(zone.Kind) + " " + zone.FromX + " " + zone.FromZ + " " + zone.ToX + " " + zone.ToZ;
-                case QueueBill bill: return "bill " + bill.Recipe + " at " + bill.Bench;
-                case SetWorkPriority work: return "work " + work.WorkType + " " + work.Priority;
-                case Eat: return "eat";
-                case Rest: return "rest";
-                case Flee: return "flee";
-                case KeepGoing: return "keep going";
-                case Draft: return "draft";
-                case Undraft: return "undraft";
-                case Attack attack: return "attack " + attack.Label;
-                case TakeShelter: return "take_shelter";
-                case Say say: return "say " + say.To + " " + say.Text;
-                case Equip equip: return "equip " + equip.Label;
-                case Wear wear: return "wear " + wear.Label;
-                case LookSoil: return "look_soil";
-                case StartFarm: return "start_farm";
-                case SetColonistWork setWork: return "set_work " + setWork.Colonist + " " + setWork.WorkType + " " + setWork.Priority;
-                case Wait: return "wait";
-                default: return action.ToString();
             }
         }
 

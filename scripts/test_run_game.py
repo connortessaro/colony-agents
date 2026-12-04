@@ -354,7 +354,7 @@ def test_stop_when_the_mod_turned_itself_off():
     reason = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, [1000, 2000]
     )
-    assert reason == "Colony Agents turned itself off: read the game log for the reason"
+    assert reason == f"Colony Agents turned itself off: the reason is on a [ColonyAgents] turned off line in {run_game.PLAYER_LOG_PATH}"
 
 
 def test_switch_off_is_expected_in_a_vanilla_run():
@@ -447,8 +447,9 @@ def test_ultrafast_is_not_a_choice():
 
 
 class FakeGame:
-    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=()):
+    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=(), game_log_lines_per_chunk=()):
         self.log_path = log_path
+        self.game_log_lines_per_chunk = game_log_lines_per_chunk
         self.windows = list(pausing_windows)
         self.empty_lists_after_load = empty_lists_after_load
         self.tick = start_tick
@@ -506,6 +507,9 @@ class FakeGame:
             with open(self.log_path, "a") as log_file:
                 for index in range(self.calls_per_chunk):
                     log_file.write(mind_log_line(self.tick + index) + "\n")
+            with open(run_game.PLAYER_LOG_PATH, "a") as game_log_file:
+                for line in self.game_log_lines_per_chunk:
+                    game_log_file.write(line + "\n")
             if not self.windows:
                 self.tick += self.ticks_per_chunk
             return {"success": True, "state": self.state()}
@@ -561,6 +565,7 @@ def run_folders(tmp_path, monkeypatch):
     monkeypatch.setenv("GAME_FORCE_LOAD", "1")
     monkeypatch.setattr(game, "LOAD_PERMISSION_FILE", str(tmp_path / ".allow-load"))
     monkeypatch.setattr(run_game, "STATE_FILE_PATH", str(tmp_path / "state.json"))
+    monkeypatch.setattr(run_game, "PLAYER_LOG_PATH", str(tmp_path / "Player.log"))
     log_path = tmp_path / "minds.jsonl"
     log_path.write_text(mind_log_line(1000) + "\n")
     return str(log_path), str(tmp_path / "runs" / "test")
@@ -569,6 +574,20 @@ def run_folders(tmp_path, monkeypatch):
 def read_day_lines(run_folder):
     with open(os.path.join(run_folder, "days.jsonl")) as days_file:
         return [json.loads(line) for line in days_file]
+
+
+def read_run_mind_lines(run_folder):
+    with open(os.path.join(run_folder, "minds.jsonl")) as minds_file:
+        return [json.loads(line) for line in minds_file]
+
+
+def test_the_run_folder_keeps_only_this_run_s_mind_lines_each_with_its_day(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, start_tick=59000, calls_per_chunk=1)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    lines = read_run_mind_lines(run_folder)
+    assert [(line["day"], line["tick"]) for line in lines] == [(1, 59000), (2, 84000), (2, 109000)]
+    assert all(line["result"] == "Done" for line in lines)
 
 
 def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day_limit(run_folders):
@@ -588,6 +607,30 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
         "OfferLookSoil": False,
         "OfferStartFarm": False,
     }
+
+
+GATE_RUN_NULL_REFERENCE_LINES = (
+    "2026-12-04 09:31:07.412 ERROR [Verse] System.NullReferenceException: Object reference not set to an instance of an object. [Ref 8BCAB1F1]",
+    "    at ColonyAgents.Game.MindReader.Thoughts(Pawn pawn) in ColonyAgents.Game.dll:token 0x6000085+0xb",
+    "2026-12-04 09:31:07.530  INFO [Verse] [ColonyAgents] Shad: eat -> Done: eating packaged survival meal",
+)
+
+
+def test_each_day_line_counts_the_game_s_error_lines_and_shows_the_first(run_folders, tmp_path):
+    log_path, run_folder = run_folders
+    (tmp_path / "Player.log").write_text("2026-12-04 08:57:00.000 ERROR [Verse] an error from before the run\n")
+    fake = FakeGame(log_path, game_log_lines_per_chunk=GATE_RUN_NULL_REFERENCE_LINES)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    lines = read_day_lines(run_folder)
+    assert [line["gameErrors"] for line in lines] == [3, 2]
+    assert lines[0]["firstGameError"].startswith("System.NullReferenceException")
+
+
+def test_a_day_with_no_game_errors_says_none(run_folders):
+    log_path, run_folder = run_folders
+    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
+    lines = read_day_lines(run_folder)
+    assert [(line["gameErrors"], line["firstGameError"]) for line in lines] == [(0, None), (0, None)]
 
 
 def test_each_day_line_takes_food_stock_from_the_state_file(run_folders, tmp_path):

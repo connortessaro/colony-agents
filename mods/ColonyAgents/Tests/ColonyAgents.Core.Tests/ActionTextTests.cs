@@ -39,11 +39,12 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void EatRestAndFleeTakeNothing()
+        public void EatRestFleeAndKeepGoingTakeNothing()
         {
             Assert.Equal(new Eat(), Parsed("eat"));
             Assert.Equal(new Rest(), Parsed("rest"));
             Assert.Equal(new Flee(), Parsed("flee"));
+            Assert.Equal(new KeepGoing(), Parsed("keep_going"));
         }
 
         [Fact]
@@ -81,7 +82,7 @@ namespace ColonyAgents.Core.Tests
         public void DraftUndraftAttackAndTakeShelterAreWrittenAsTheyAreRead()
         {
             foreach (string line in new[] { "draft", "undraft", "attack Wild boar", "take_shelter" })
-                Assert.Equal(line, ActionText.Format(Parsed(line)));
+                Assert.Equal(line, Parsed(line).Line);
         }
 
         [Fact]
@@ -89,7 +90,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(new Say("Anna", "let us build a fire"), Parsed("say Anna let us build a fire"));
             Assert.Equal("say needs a colonist name and words: say <name> <text>", ErrorFor("say Anna"));
-            Assert.Equal("say Anna let us build a fire", ActionText.Format(Parsed("say Anna let us build a fire")));
+            Assert.Equal("say Anna let us build a fire", Parsed("say Anna let us build a fire").Line);
         }
 
         [Fact]
@@ -100,7 +101,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("equip needs an item label: equip <label>", ErrorFor("equip"));
             Assert.Equal("wear needs an item label: wear <label>", ErrorFor("wear"));
             foreach (string line in new[] { "equip Assault rifle", "wear Flak vest" })
-                Assert.Equal(line, ActionText.Format(Parsed(line)));
+                Assert.Equal(line, Parsed(line).Line);
         }
 
         [Fact]
@@ -109,7 +110,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new LookSoil(), Parsed("look_soil"));
             Assert.Equal(new StartFarm(), Parsed("start_farm"));
             foreach (string line in new[] { "look_soil", "start_farm" })
-                Assert.Equal(line, ActionText.Format(Parsed(line)));
+                Assert.Equal(line, Parsed(line).Line);
         }
 
         [Fact]
@@ -127,7 +128,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: " + string.Join(", ", ActionTools.Names()), ErrorFor("dance 1 2"));
         }
 
         [Fact]
@@ -177,14 +178,14 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void FormatWritesEveryActionAsAReadableLine()
         {
-            Assert.Equal("goto 62 94", ActionText.Format(new GoTo(62, 94)));
-            Assert.Equal("haul Slate chunk 56 85", ActionText.Format(new Haul("Slate chunk", 56, 85)));
-            Assert.Equal("hunt Iguana", ActionText.Format(new Hunt("Iguana")));
-            Assert.Equal("designate mine 3 4", ActionText.Format(new Designate(WorkToMark.Mine, 3, 4)));
-            Assert.Equal("eat", ActionText.Format(new Eat()));
-            Assert.Equal("rest", ActionText.Format(new Rest()));
-            Assert.Equal("flee", ActionText.Format(new Flee()));
-            Assert.Equal("keep going", ActionText.Format(new KeepGoing()));
+            Assert.Equal("goto 62 94", new GoTo(62, 94).Line);
+            Assert.Equal("haul Slate chunk 56 85", new Haul("Slate chunk", 56, 85).Line);
+            Assert.Equal("hunt Iguana", new Hunt("Iguana").Line);
+            Assert.Equal("designate mine 3 4", new Designate(WorkToMark.Mine, 3, 4).Line);
+            Assert.Equal("eat", new Eat().Line);
+            Assert.Equal("rest", new Rest().Line);
+            Assert.Equal("flee", new Flee().Line);
+            Assert.Equal("keep going", new KeepGoing().Line);
         }
 
         [Fact]
@@ -206,7 +207,7 @@ namespace ColonyAgents.Core.Tests
         public void BuildTakesWhatThenTheCellAndFormatsBack()
         {
             Assert.Equal(new PlaceBuilding(BuildingKind.SleepingSpot, 40, 51), Parsed("build sleeping_spot 40 51"));
-            Assert.Equal("build crafting_spot 3 4", ActionText.Format(new PlaceBuilding(BuildingKind.CraftingSpot, 3, 4)));
+            Assert.Equal("build crafting_spot 3 4", new PlaceBuilding(BuildingKind.CraftingSpot, 3, 4).Line);
             Assert.Equal("build needs what and two numbers: build <campfire|crafting_spot|sleeping_spot|butcher_spot|wall|door> <x> <z>", ErrorFor("build turret 40 51"));
         }
 
@@ -214,7 +215,7 @@ namespace ColonyAgents.Core.Tests
         public void ZoneTakesTheKindThenTwoCornersAndFormatsBack()
         {
             Assert.Equal(new PlaceZone(ZoneKind.Growing, 1, 2, 5, 6), Parsed("zone growing 1 2 5 6"));
-            Assert.Equal("zone stockpile 1 2 5 6", ActionText.Format(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6)));
+            Assert.Equal("zone stockpile 1 2 5 6", new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6).Line);
             Assert.Equal("zone needs a kind and four numbers: zone <stockpile|growing> <x> <z> <x2> <z2>", ErrorFor("zone stockpile 1 2"));
         }
 
@@ -223,7 +224,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(new QueueBill("cook simple meal", "Campfire"), Parsed("bill cook simple meal at Campfire"));
             Assert.Equal(new QueueBill("make short bow", "Crafting spot"), Parsed("bill make short bow at Crafting spot"));
-            Assert.Equal("bill make tribalwear at Crafting spot", ActionText.Format(new QueueBill("make tribalwear", "Crafting spot")));
+            Assert.Equal("bill make tribalwear at Crafting spot", new QueueBill("make tribalwear", "Crafting spot").Line);
             Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench>", ErrorFor("bill cook simple meal"));
             Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench>", ErrorFor("bill at Campfire"));
         }
@@ -233,7 +234,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(new SetWorkPriority("Cooking", 1), Parsed("work Cooking 1"));
             Assert.Equal(new SetWorkPriority("plant cutting", 0), Parsed("work plant cutting 0"));
-            Assert.Equal("work Cooking 2", ActionText.Format(new SetWorkPriority("Cooking", 2)));
+            Assert.Equal("work Cooking 2", new SetWorkPriority("Cooking", 2).Line);
             Assert.Equal("work needs a work type and a priority from 0 to 4: work <type> <priority>", ErrorFor("work Cooking 5"));
             Assert.Equal("work needs a work type and a priority from 0 to 4: work <type> <priority>", ErrorFor("work Cooking"));
         }

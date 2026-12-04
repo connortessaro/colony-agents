@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -27,6 +28,10 @@ SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
 MIND_LOG_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "minds.jsonl")
 RUNS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "runs")
 STATE_FILE_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "state.json")
+PLAYER_LOG_PATH = os.path.join(
+    os.path.expanduser("~"), "Library", "Application Support", "Ludeon Studios", "RimWorld by Ludeon Studios", "Logs", "Player.log"
+)
+GAME_ERROR_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+ERROR \[[^\]]*\] (.*)$")
 
 LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
 PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
@@ -81,6 +86,33 @@ def read_new_log_records(log_path, offset):
         text = log_file.read().decode("utf-8")
     records, leftover = parse_log_text(text)
     return records, offset + len(text.encode("utf-8")) - len(leftover.encode("utf-8"))
+
+
+def read_new_game_errors(game_log_path, offset):
+    if not os.path.exists(game_log_path):
+        return [], 0
+    if os.path.getsize(game_log_path) < offset:
+        offset = 0
+    with open(game_log_path, "rb") as game_log_file:
+        game_log_file.seek(offset)
+        text = game_log_file.read().decode("utf-8", errors="replace")
+    *complete_lines, leftover = text.split("\n")
+    errors = []
+    for line in complete_lines:
+        found = GAME_ERROR_LINE.match(line)
+        if found:
+            errors.append(found.group(1))
+    return errors, offset + len(text.encode("utf-8")) - len(leftover.encode("utf-8"))
+
+
+def game_errors_line(errors):
+    return {"gameErrors": len(errors), "firstGameError": errors[0] if errors else None}
+
+
+def keep_run_mind_lines(run_folder, records):
+    with open(os.path.join(run_folder, "minds.jsonl"), "a") as run_minds_file:
+        for record in records:
+            run_minds_file.write(json.dumps({"day": day_number(record.get("tick", 0)), **record}) + "\n")
 
 
 def model_usage_for_day(records, day):
@@ -215,7 +247,7 @@ def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_c
         total = calls_allowed_for_colony(call_cap, colonist_count)
         return f"the call cap of {total} model calls on day {day} was reached ({call_cap} for each of {colonist_count} colonists)"
     if agents_turned_themselves_off(settings_reply, agents_wanted_on):
-        return "Colony Agents turned itself off: read the game log for the reason"
+        return f"Colony Agents turned itself off: the reason is on a [ColonyAgents] turned off line in {PLAYER_LOG_PATH}"
     if time_stopped(recent_ticks):
         return f"time stopped passing: the tick stayed at {tick} for {CHUNKS_WITHOUT_TIME_BEFORE_STOP} runs, a window may be open"
     return None
@@ -325,7 +357,7 @@ def read_all_buildings(call_tool):
     return replies
 
 
-def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, stopped_because):
+def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, stopped_because, game_errors):
     line = scorecard_line(
         day,
         colonists_reply,
@@ -337,13 +369,15 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
         meals_in_state_file(STATE_FILE_PATH),
     )
     line.update(farm_in_state_file(STATE_FILE_PATH))
+    line.update(game_errors_line(game_errors))
     with open(os.path.join(run_folder, "days.jsonl"), "a") as days_file:
         days_file.write(json.dumps(line) + "\n")
     save_name = f"run-{plan.run_id}-day-{day}"
     require_success(call_tool(SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
     print(
         f"day {day}: {line['livingColonists']} colonists living, model calls {line['modelCalls']}, "
-        f"tokens {line['promptTokens']}+{line['completionTokens']}, errors {line['errors']}, saved {save_name}",
+        f"tokens {line['promptTokens']}+{line['completionTokens']}, errors {line['errors']}, "
+        f"game errors {line['gameErrors']}, saved {save_name}",
         flush=True,
     )
 
@@ -359,6 +393,8 @@ def run_game(call_tool, plan, log_path, run_folder):
     )
     log_offset = log_size(log_path)
     records = []
+    game_log_offset = log_size(PLAYER_LOG_PATH)
+    game_errors = []
     colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
     pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
     day = day_number(game_tick(colonists_reply))
@@ -374,13 +410,17 @@ def run_game(call_tool, plan, log_path, run_folder):
         settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
         new_records, log_offset = read_new_log_records(log_path, log_offset)
         records.extend(new_records)
+        keep_run_mind_lines(run_folder, new_records)
+        new_game_errors, game_log_offset = read_new_game_errors(PLAYER_LOG_PATH, game_log_offset)
+        game_errors.extend(new_game_errors)
         tick = game_tick(colonists_reply)
         recent_ticks.append(tick)
         reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.agents_on, recent_ticks)
         if reason and reason.startswith("time stopped passing"):
             reason = f"{reason}; game flags: {stall_report(call_tool)}"
         if reason or day_number(tick) > day:
-            finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason)
+            finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason, game_errors)
+            game_errors = []
         if reason:
             print("STOPPED: " + reason, flush=True)
             return reason
