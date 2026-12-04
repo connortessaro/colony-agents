@@ -18,6 +18,8 @@ The goal is one colonist alive on in-game day 15 with no human input. Destroying
 - The model call cap is a setting, default 250 per in-game day. Cost is not a concern.
 - No Overseer. One colonist-agent per colonist does everything.
 - The earlier rule "a drafted colonist obeys the Overseer" cannot hold without an Overseer. Unit U9 replaces it: a drafted colonist stays its own agent and gets combat verbs.
+- The longer goal is a pawn with five properties. It is sentient (vanilla mood and thoughts reach the prompt, and the colonist says how it feels), sapient (the model call reasons), self-aware (it keeps its own account of who it is), autonomous (it acts with no human input), and split between deliberate and instinctive (the model call decides, the vanilla think tree reacts). "Sentient" means believable feeling. Prompts and docs never claim consciousness. Unit U11 builds this.
+- Survival on day 15 stays the regression gate for every U11 step. The prompt never mentions day 15. The colonist wants to stay alive because it is hungry, hurt or afraid.
 
 ## Landing order and dependencies
 
@@ -33,8 +35,9 @@ Each unit lands as one commit with its own evidence. A unit is done only when it
 8. **U8** Memory and the plan note, saved in the game file. Waits for U5.
 9. **U9** Threat response and drafted play. Waits for U2 and U5.
 10. **U10** Survival runs and tuning. Waits for U3, U5, U6, U7, U8 and U9.
+11. **U11** A persistent pawn: voice, journal, intention, reflection and wants. Waits for U10, because each step runs as a new arm against the best U10 arm.
 
-The units that change what the model may do to the map or in a fight wait for Connor's review before they merge. They are **U5, U6, U7 and U9**.
+The units that change what the model may do to the map or in a fight wait for Connor's review before they merge. They are **U5, U6, U7 and U9**. U11 also waits for Connor's review.
 
 ## Numbers this plan rests on
 
@@ -148,6 +151,33 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Live: pass is the colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing.
 - [ ] Perf: model calls per in-game day under the cap, and the token total per day recorded for the quota check.
 
+## U11. A persistent pawn: voice, journal, intention, reflection and wants
+
+- [ ] Depends on: U10.
+- [ ] Files: `Core/Prompts.cs`, `Core/PerceptionText.cs`, `Core/PlanNote.cs`, `Core/RecentDecisions.cs`, `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Game/Mind.cs`, `Game/SavedMind.cs`, `Game/MindsComponent.cs`, `Game/ColonistReader.cs`, and new `Core/Journal.cs` and `Core/Intention.cs`.
+- [ ] Change. Five steps. Each is one commit and one new arm, run for 5 in-game days from `starting-save`. A step ships only if survival is not worse than the arm before it and calls and tokens stay under the cap.
+  1. Voice. The system prompt speaks to the colonist in the first person. Code writes an identity paragraph from the backstory and traits. Each call carries a required first-person `thought`. The last 3 thoughts return in the next prompt. About 150 tokens per call. Evidence for the need: of 41 thoughts logged in a 65-call sample, none starts with a first-person word.
+  2. Journal. A saved list of events. A new event comes from a vanilla memory thought the colonist gains (its importance is the size of the mood offset), a wound, or a job that finished or failed, found by comparing facts between wakes. No Harmony patch. The prompt shows the last 8 events and the 3 most important. About 200 tokens per call.
+  3. Intention. `note` becomes a plan with a reason and a drop condition. The model must keep the plan or drop it with a reason. Three refusals in a row, a failed job, or a need crossing a threshold forces that choice. About 100 tokens per call.
+  4. Reflection. Once per in-game day, when the colonist sleeps, one extra call reads the day's journal. It writes at most 5 lessons, each with its day and the evidence, and may rewrite the identity paragraph. It may use a larger model. One extra call per day. Before building it, feed the log of a dead run to one reflection call by hand and read the lessons.
+  5. Wants. When food is above 50% and nothing threatens, the prompt asks what the colonist wants, so it can set goals of its own. About 80 tokens, only while safe.
+- [ ] Not built, on purpose: embeddings or a vector store, a second emotion model, a GOAP planner, ACT-R activation scores, numeric values, and models of other pawns (revisit with two or more colonists).
+- [ ] Result you see: a `days.jsonl` for each arm. After a load, the first prompt carries the identity paragraph, the intention, the journal and the lessons.
+- [ ] Unit: tests of journal selection and order, the intention rules, the lesson cap, the text limits, and the save and load round trip.
+- [ ] Live: for each step, a 5-day run. Plus the continuity probe (save and load mid-day, then read the first call) and a replay of a raid save.
+- [ ] Perf: tokens per call and calls per in-game day under the cap. Save size growth.
+- [ ] Review gate: yes.
+
+How U11 is judged. Every figure comes from `minds.jsonl` and the scorecards unless it says otherwise.
+
+- Survival, the gate: alive on day 15, and not worse than the previous arm.
+- Continuity: after a mid-day save and load, the first call keeps the intention, in 100% of loads. Report the share of thoughts written in the first person.
+- Autonomy: the share of calls that start something (`designate`, `build`, `zone`, `bill`, `note`) and do not answer hunger or a threat. Zero human input.
+- Memory: the repeat-refusal rate, meaning the same refused action again within the next 10 calls. A seeded event two in-game days old still shows in what the colonist does.
+- Adaptability: the calls between a raid or a food loss and the first correct response. At most 2 calls to recover from a refusal.
+- Believability: Connor reads 20 sampled thoughts per arm, without knowing the arm. Reported, not a gate.
+- Cost: tokens per in-game day, under the cap.
+
 ## What stays unproven
 
 - Whether the vanilla work AI feeds and houses a naked colonist from designations the model places. The old agent did it with hand-placed designations and many more tools.
@@ -159,3 +189,6 @@ The units that change what the model may do to the map or in a fight wait for Co
 - The bridge has no tool to start a new game. Every run starts from `starting-save`, one fixed colonist in a desert, so results may not carry to other pawns or biomes.
 - Raid frequency and strength against one colonist.
 - Everything about attacking other settlements.
+- Whether the model can write a useful lesson. Median completion is 36 tokens and the logged thoughts are terse.
+- Whether lessons help or harm. One bad run could teach a false rule that persists. Each lesson carries its day and evidence, and reflection may rewrite it.
+- Whether U11 can be measured at all. A 5-day run takes about 83 real minutes and survival is a yes or no, so three runs cannot show a small effect. U11 leans on save replays of one in-game day (about 17 real minutes) and on reading the first wrong decision.
