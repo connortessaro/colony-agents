@@ -27,6 +27,7 @@ namespace ColonyAgents.Game
                 case Flee: return FleeThreats(pawn);
                 case Hunt hunt: return HuntAnimal(pawn, hunt);
                 case KeepGoing: return new JobRefused("keeping going starts no job");
+                case Designate: return new JobRefused("marking work starts no job");
                 default: return new JobRefused("unknown action " + action);
             }
         }

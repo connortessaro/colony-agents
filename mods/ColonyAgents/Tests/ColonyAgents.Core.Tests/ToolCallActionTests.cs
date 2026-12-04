@@ -26,6 +26,8 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":62,""z"":94}"));
             Assert.Equal(new Haul("Steel", 60, 95), Made("haul", @"{""label"":""Steel"",""x"":60,""z"":95}"));
             Assert.Equal(new Hunt("Iguana"), Made("hunt", @"{""label"":""Iguana""}"));
+            Assert.Equal(new Designate(WorkToMark.Chop, 60, 95), Made("designate", @"{""work"":""chop"",""x"":60,""z"":95}"));
+            Assert.Equal(new Designate(WorkToMark.Mine, 1, 2), Made("designate", @"{""work"":""Mine"",""x"":1,""z"":2}"));
             Assert.Equal(new Eat(), Made("eat", "{}"));
             Assert.Equal(new Rest(), Made("rest", "{}"));
             Assert.Equal(new Flee(), Made("flee", "{}"));
@@ -61,6 +63,8 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1.5,""z"":2}"));
             Assert.Equal("haul needs a label and integer x and z", ErrorFor("haul", @"{""label"":"""",""x"":1,""z"":2}"));
             Assert.Equal("hunt needs a label", ErrorFor("hunt", "{}"));
+            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", ErrorFor("designate", @"{""work"":""build"",""x"":1,""z"":2}"));
+            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", ErrorFor("designate", @"{""work"":""chop""}"));
         }
 
         [Fact]
@@ -72,7 +76,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, keep_going", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, keep_going", ErrorFor("dance", "{}"));
         }
     }
 }

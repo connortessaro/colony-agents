@@ -53,6 +53,20 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void DesignateTakesTheWorkThenTheCell()
+        {
+            Assert.Equal(new Designate(WorkToMark.Harvest, 40, 51), Parsed("designate harvest 40 51"));
+            Assert.Equal(new Designate(WorkToMark.Hunt, 7, 8), Parsed("designate Hunt 7 8"));
+        }
+
+        [Fact]
+        public void DesignateWithWrongWorkOrCellSaysWhatItNeeds()
+        {
+            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|hunt|mine> <x> <z>", ErrorFor("designate build 40 51"));
+            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|hunt|mine> <x> <z>", ErrorFor("designate chop 40"));
+        }
+
+        [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
             Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
@@ -67,7 +81,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate", ErrorFor("dance 1 2"));
         }
 
         [Fact]
@@ -96,6 +110,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("goto 62 94", ActionText.Format(new GoTo(62, 94)));
             Assert.Equal("haul Slate chunk 56 85", ActionText.Format(new Haul("Slate chunk", 56, 85)));
             Assert.Equal("hunt Iguana", ActionText.Format(new Hunt("Iguana")));
+            Assert.Equal("designate mine 3 4", ActionText.Format(new Designate(WorkToMark.Mine, 3, 4)));
             Assert.Equal("eat", ActionText.Format(new Eat()));
             Assert.Equal("rest", ActionText.Format(new Rest()));
             Assert.Equal("flee", ActionText.Format(new Flee()));

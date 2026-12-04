@@ -40,6 +40,11 @@ namespace ColonyAgents.Core
                             return Fail(call.Name, "needs a label", out error);
                         action = new Hunt(huntLabel);
                         return true;
+                    case "designate":
+                        if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
+                            return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
+                        action = new Designate(work, dx, dz);
+                        return true;
                     case "eat": action = new Eat(); return true;
                     case "rest": action = new Rest(); return true;
                     case "flee": action = new Flee(); return true;

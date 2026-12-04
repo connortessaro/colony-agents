@@ -78,6 +78,8 @@ namespace ColonyAgents.Game
         {
             if (action is KeepGoing)
                 return new Done("you keep doing what you were doing");
+            if (action is Designate designate)
+                return Designations.Mark(pawn, designate);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -202,7 +204,8 @@ namespace ColonyAgents.Game
             string actionText = "";
             string result;
             string error = "";
-            bool startedSomething = false;
+            bool changedSomething = false;
+            bool startedJob = false;
             bool failed = false;
             TokenUsage usage = new TokenUsage(0, 0);
 
@@ -225,11 +228,12 @@ namespace ColonyAgents.Game
                     else
                     {
                         ActionResult outcome = Offer(pawn, action);
-                        startedSomething = outcome is Done && action is not KeepGoing;
+                        changedSomething = outcome is Done && action is not KeepGoing;
+                        startedJob = changedSomething && action is not Designate;
                         result = ActionText.FormatResult(outcome);
                     }
                 }
-                mind?.Recent.Add(new DecisionNote(actionText, result, startedSomething ? JobEnding.StillRunning : ""));
+                mind?.Recent.Add(new DecisionNote(actionText, result, startedJob ? JobEnding.StillRunning : ""));
             }
             else if (reply is SaidOnly said)
             {
@@ -249,7 +253,7 @@ namespace ColonyAgents.Game
 
             if (mind != null)
             {
-                mind.UnchangedStreak = startedSomething ? 0 : mind.UnchangedStreak + 1;
+                mind.UnchangedStreak = changedSomething ? 0 : mind.UnchangedStreak + 1;
                 ScheduleNextWake(mind, failed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 

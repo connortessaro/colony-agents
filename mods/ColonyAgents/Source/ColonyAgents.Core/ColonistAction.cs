@@ -14,6 +14,10 @@ namespace ColonyAgents.Core
 
     public sealed record Hunt(string Label) : ColonistAction;
 
+    public enum WorkToMark { Chop, Harvest, Hunt, Mine }
+
+    public sealed record Designate(WorkToMark Work, int CellX, int CellZ) : ColonistAction;
+
     public sealed record KeepGoing : ColonistAction;
 
     public abstract record ActionResult;
