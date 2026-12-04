@@ -167,11 +167,11 @@ def stocked_items_wealth(map_summary_reply):
     return round(items) if items is not None else None
 
 
-def meals_in_state_file(state_path):
+def usable_meals_in_state_file(state_path):
     if not os.path.exists(state_path):
         return None
     with open(state_path) as state_file:
-        return json.load(state_file)["meals"]
+        return json.load(state_file).get("usableMeals")
 
 
 def farm_in_state_file(state_path):
@@ -182,14 +182,14 @@ def farm_in_state_file(state_path):
     return {key: state[key] for key in ("growingCells", "cropsSown") if key in state}
 
 
-def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because, meals):
+def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because, usable_meals):
     return {
         "day": day,
         "tick": game_tick(colonists_reply),
         "alive": not every_colonist_died(colonists_reply),
         "livingColonists": len(living_colonist_names(colonists_reply)),
         "colonists": [colonist_score(pawn) for pawn in pawn_status_reply.get("pawns", [])],
-        "foodStock": meals,
+        "usableMeals": usable_meals,
         "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
         "buildings": building_counts(building_replies),
         **model_usage_for_day(records, day),
@@ -224,6 +224,29 @@ def agents_turned_themselves_off(settings_reply, agents_wanted_on):
 def time_stopped(recent_ticks):
     last_ticks = recent_ticks[-(CHUNKS_WITHOUT_TIME_BEFORE_STOP + 1):]
     return len(last_ticks) > CHUNKS_WITHOUT_TIME_BEFORE_STOP and len(set(last_ticks)) == 1
+
+
+LEAST_USABLE_MEALS_TO_PASS = 6
+
+
+def gate_failures(starting_names, living_names, usable_meals, stopped_early_because):
+    failures = []
+    if stopped_early_because:
+        failures.append(f"the run stopped before the last day ended: {stopped_early_because}")
+    for name in starting_names:
+        if name not in living_names:
+            failures.append(f"{name} is not among the living colonists")
+    if usable_meals is None:
+        failures.append(f"no meal count: the state file {STATE_FILE_PATH} is missing or comes from an older mod build")
+    elif usable_meals < LEAST_USABLE_MEALS_TO_PASS:
+        failures.append(f"the colony holds {usable_meals} usable meals and needs at least {LEAST_USABLE_MEALS_TO_PASS}")
+    return failures
+
+
+def write_verdict(run_folder, failures):
+    with open(os.path.join(run_folder, "verdict.json"), "w") as verdict_file:
+        json.dump({"passed": not failures, "failures": failures}, verdict_file)
+    print("FAIL: " + "; ".join(failures) if failures else "PASS", flush=True)
 
 
 def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, agents_wanted_on, recent_ticks):
@@ -352,7 +375,7 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
         read_all_buildings(call_tool),
         records,
         stopped_because,
-        meals_in_state_file(STATE_FILE_PATH),
+        usable_meals_in_state_file(STATE_FILE_PATH),
     )
     line.update(farm_in_state_file(STATE_FILE_PATH))
     line.update(game_errors_line(game_errors))
@@ -366,6 +389,7 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
         f"game errors {line['gameErrors']}, saved {save_name}",
         flush=True,
     )
+    return line
 
 
 def run_game(call_tool, plan, log_path, run_folder):
@@ -380,6 +404,7 @@ def run_game(call_tool, plan, log_path, run_folder):
     game_log_offset = log_size(PLAYER_LOG_PATH)
     game_errors = []
     colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
+    starting_names = living_colonist_names(colonists_reply)
     pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
     day = day_number(game_tick(colonists_reply))
     last_day = day + plan.days - 1
@@ -402,11 +427,15 @@ def run_game(call_tool, plan, log_path, run_folder):
         reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.agents_on, recent_ticks)
         if reason and reason.startswith("time stopped passing"):
             reason = f"{reason}; game flags: {stall_report(call_tool)}"
-        if reason or day_number(tick) > day:
+        if day_number(tick) > day and not reason:
             finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason, game_errors)
             game_errors = []
         if reason:
+            line = finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason, game_errors)
             print("STOPPED: " + reason, flush=True)
+            stopped_early_because = None if day_limit_passed(tick, last_day) else reason
+            living_names = living_colonist_names(colonists_reply)
+            write_verdict(run_folder, gate_failures(starting_names, living_names, line["usableMeals"], stopped_early_because))
             return reason
         day = day_number(tick)
 

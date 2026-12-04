@@ -11,3 +11,6 @@ if [ -n "$newest_run" ] && [ -f "$newest_run/days.jsonl" ]; then
   echo "Newest run $(basename "$newest_run"), last day line:"
   tail -n 1 "$newest_run/days.jsonl" | cut -c1-400
 fi
+if [ -n "$newest_run" ] && [ -f "$newest_run/verdict.json" ]; then
+  echo "Verdict: $(cat "$newest_run/verdict.json")"
+fi

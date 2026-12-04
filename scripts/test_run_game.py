@@ -202,7 +202,7 @@ def test_scorecard_line_from_recorded_replies():
         "colonists": [
             {"name": "Snorton", "food": 79, "mood": 52, "downed": False, "pain": 0, "bleedRatePerDay": 0, "wounds": []}
         ],
-        "foodStock": 12,
+        "usableMeals": 12,
         "stockedItemsWealth": 413,
         "buildings": {"Campfire": 2, "SleepingSpot": 1},
         "modelCalls": 2,
@@ -213,23 +213,60 @@ def test_scorecard_line_from_recorded_replies():
     }
 
 
-def write_state_file(path, meals):
-    path.write_text(json.dumps({"tick": 2500, "meals": meals, "medicine": 1, "silver": 0, "wood": 30, "steel": 5}))
+def write_state_file(path, usable_meals):
+    path.write_text(json.dumps({"tick": 2500, "usableMeals": usable_meals, "medicine": 1, "silver": 0, "wood": 30, "steel": 5}))
 
 
-def test_meals_are_read_from_the_state_file(tmp_path):
+def test_usable_meals_are_read_from_the_state_file(tmp_path):
     state_path = tmp_path / "state.json"
     write_state_file(state_path, 7)
-    assert run_game.meals_in_state_file(str(state_path)) == 7
+    assert run_game.usable_meals_in_state_file(str(state_path)) == 7
 
 
 def test_a_missing_state_file_gives_no_meal_count(tmp_path):
-    assert run_game.meals_in_state_file(str(tmp_path / "state.json")) is None
+    assert run_game.usable_meals_in_state_file(str(tmp_path / "state.json")) is None
+
+
+def test_a_state_file_from_an_older_mod_build_gives_no_meal_count(tmp_path):
+    state_path = tmp_path / "state.json"
+    state_path.write_text(json.dumps({"tick": 2500, "meals": 90}))
+    assert run_game.usable_meals_in_state_file(str(state_path)) is None
+
+
+STARTING_COLONISTS = ["Anna", "Shad", "Stanley"]
+
+
+def test_the_gate_passes_when_every_starting_colonist_lives_and_six_meals_are_left():
+    assert run_game.gate_failures(STARTING_COLONISTS, ["Anna", "Shad", "Stanley"], 6, None) == []
+
+
+def test_the_gate_fails_on_five_meals_and_names_the_count_and_the_need():
+    failures = run_game.gate_failures(STARTING_COLONISTS, ["Anna", "Shad", "Stanley"], 5, None)
+    assert len(failures) == 1
+    assert "5" in failures[0] and "6" in failures[0]
+
+
+def test_the_gate_fails_for_each_starting_colonist_missing_from_the_living():
+    failures = run_game.gate_failures(STARTING_COLONISTS, ["Anna", "Stanley", "Wanderer"], 40, None)
+    assert len(failures) == 1
+    assert "Shad" in failures[0]
+
+
+def test_the_gate_fails_without_a_meal_count():
+    failures = run_game.gate_failures(STARTING_COLONISTS, STARTING_COLONISTS, None, None)
+    assert len(failures) == 1
+    assert "state file" in failures[0]
+
+
+def test_the_gate_fails_when_the_run_stopped_before_the_last_day_and_names_why():
+    failures = run_game.gate_failures(STARTING_COLONISTS, STARTING_COLONISTS, 20, "time stopped passing")
+    assert len(failures) == 1
+    assert "time stopped passing" in failures[0]
 
 
 def test_farm_progress_is_read_from_the_state_file(tmp_path):
     state_path = tmp_path / "state.json"
-    state_path.write_text(json.dumps({"tick": 2500, "meals": 3, "growingCells": 140, "cropsSown": 62}))
+    state_path.write_text(json.dumps({"tick": 2500, "usableMeals": 3, "growingCells": 140, "cropsSown": 62}))
     assert run_game.farm_in_state_file(str(state_path)) == {"growingCells": 140, "cropsSown": 62}
 
 
@@ -625,17 +662,17 @@ def test_a_day_with_no_game_errors_says_none(run_folders):
     assert [(line["gameErrors"], line["firstGameError"]) for line in lines] == [(0, None), (0, None)]
 
 
-def test_each_day_line_takes_food_stock_from_the_state_file(run_folders, tmp_path):
+def test_each_day_line_takes_usable_meals_from_the_state_file(run_folders, tmp_path):
     log_path, run_folder = run_folders
     write_state_file(tmp_path / "state.json", 9)
     run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    assert [line["foodStock"] for line in read_day_lines(run_folder)] == [9, 9]
+    assert [line["usableMeals"] for line in read_day_lines(run_folder)] == [9, 9]
 
 
-def test_each_day_line_has_no_food_stock_without_a_state_file(run_folders):
+def test_each_day_line_has_no_meal_count_without_a_state_file(run_folders):
     log_path, run_folder = run_folders
     run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    assert [line["foodStock"] for line in read_day_lines(run_folder)] == [None, None]
+    assert [line["usableMeals"] for line in read_day_lines(run_folder)] == [None, None]
 
 
 def test_the_driver_loads_the_save_once_and_never_again(run_folders):
@@ -693,6 +730,29 @@ def test_the_run_stops_and_saves_when_the_colonist_dies(run_folders):
     assert reason == "every colonist died"
     assert [(line["day"], line["alive"]) for line in lines] == [(1, True), (2, False)]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
+
+
+def read_verdict(run_folder):
+    with open(os.path.join(run_folder, "verdict.json")) as verdict_file:
+        return json.load(verdict_file)
+
+
+def test_a_full_run_with_enough_meals_ends_with_a_pass(run_folders, tmp_path, capsys):
+    log_path, run_folder = run_folders
+    write_state_file(tmp_path / "state.json", 9)
+    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
+    assert read_verdict(run_folder) == {"passed": True, "failures": []}
+    assert "PASS" in capsys.readouterr().out
+
+
+def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(run_folders, tmp_path, capsys):
+    log_path, run_folder = run_folders
+    write_state_file(tmp_path / "state.json", 9)
+    run_game.run_game(FakeGame(log_path, death_tick=100000).call, make_plan(days=5), log_path, run_folder)
+    verdict = read_verdict(run_folder)
+    assert verdict["passed"] is False
+    assert any("Snorton" in failure for failure in verdict["failures"])
+    assert "FAIL" in capsys.readouterr().out
 
 
 def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(run_folders):

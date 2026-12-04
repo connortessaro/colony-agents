@@ -10,13 +10,13 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheJsonTextCarriesTheTickAndEveryCount()
         {
-            var state = new ColonyState(Tick: 182500, Meals: 7, Medicine: 3, Silver: 250, Wood: 410, Steel: 95, GrowingCells: 140, CropsSown: 62);
+            var state = new ColonyState(Tick: 182500, UsableMeals: 7, Medicine: 3, Silver: 250, Wood: 410, Steel: 95, GrowingCells: 140, CropsSown: 62);
 
             using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
             JsonElement root = parsed.RootElement;
 
             Assert.Equal(182500, root.GetProperty("tick").GetInt32());
-            Assert.Equal(7, root.GetProperty("meals").GetInt32());
+            Assert.Equal(7, root.GetProperty("usableMeals").GetInt32());
             Assert.Equal(3, root.GetProperty("medicine").GetInt32());
             Assert.Equal(250, root.GetProperty("silver").GetInt32());
             Assert.Equal(410, root.GetProperty("wood").GetInt32());
@@ -28,11 +28,11 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ZeroCountsAreWrittenNotLeftOut()
         {
-            var state = new ColonyState(Tick: 2500, Meals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0);
+            var state = new ColonyState(Tick: 2500, UsableMeals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0);
 
             using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
 
-            Assert.Equal(0, parsed.RootElement.GetProperty("meals").GetInt32());
+            Assert.Equal(0, parsed.RootElement.GetProperty("usableMeals").GetInt32());
             Assert.Equal(8, parsed.RootElement.EnumerateObject().Count());
         }
     }
