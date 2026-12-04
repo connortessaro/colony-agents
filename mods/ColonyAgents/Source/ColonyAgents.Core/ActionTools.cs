@@ -13,9 +13,9 @@ namespace ColonyAgents.Core
 
         private static readonly Parameter X = new Parameter("x", "integer", "Cell x");
         private static readonly Parameter Z = new Parameter("z", "integer", "Cell z");
-        private static readonly Parameter Thought = new Parameter("thought", "string", "My thought now: one first-person sentence");
-        private static readonly Parameter Plan = new Parameter("plan", "string", "My whole new plan note, at most " + PlanNote.MostCharacters + " characters", false);
-        private static readonly Parameter AboutMe = new Parameter("about_me", "string", "My whole new text about me, at most " + IdentityText.MostCharacters + " characters", false);
+        private static readonly Parameter Thought = new Parameter("thought", "string", "");
+        private static readonly Parameter Plan = new Parameter("plan", "string", "", false);
+        private static readonly Parameter AboutMe = new Parameter("about_me", "string", "", false);
 
         private static readonly Tool[] All =
         {
@@ -65,13 +65,12 @@ namespace ColonyAgents.Core
         {
             var properties = new JsonObject();
             var required = new JsonArray();
-            foreach (Parameter parameter in WithRiders(tool.Parameters))
+            foreach (Parameter parameter in WithRiders(tool))
             {
-                properties[parameter.Name] = new JsonObject
-                {
-                    ["type"] = parameter.Type,
-                    ["description"] = parameter.Description,
-                };
+                var property = new JsonObject { ["type"] = parameter.Type };
+                if (parameter.Description.Length > 0)
+                    property["description"] = parameter.Description;
+                properties[parameter.Name] = property;
                 if (parameter.Required)
                     required.Add(parameter.Name);
             }
@@ -92,13 +91,14 @@ namespace ColonyAgents.Core
             };
         }
 
-        private static IEnumerable<Parameter> WithRiders(Parameter[] parameters)
+        private static IEnumerable<Parameter> WithRiders(Tool tool)
         {
             yield return Thought;
-            foreach (Parameter parameter in parameters)
+            foreach (Parameter parameter in tool.Parameters)
                 yield return parameter;
             yield return Plan;
-            yield return AboutMe;
+            if (tool.Name == "keep_going")
+                yield return AboutMe;
         }
 
         public static IReadOnlyList<string> Names()
