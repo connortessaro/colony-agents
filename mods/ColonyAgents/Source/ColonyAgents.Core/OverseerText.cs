@@ -42,6 +42,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<MaterialAmount> Medicine { get; init; } = Array.Empty<MaterialAmount>();
         public IReadOnlyList<BedReading> Beds { get; init; } = Array.Empty<BedReading>();
         public ResearchFacts? Research { get; init; }
+        public TemperatureFacts? Temperatures { get; init; }
+        public RoutineFacts? Routines { get; init; }
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -58,6 +60,8 @@ namespace ColonyAgents.Core
             "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. With build I can place any building listed under " + BuildCatalog.Header + ", from beds, stoves and coolers to research benches and turrets; I name a material only when I want a particular one. Research unlocks better buildings: I pick a project with research, make sure the colony has a research bench, and give a colonist Research work. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
             "\n" +
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
+            "\n" +
+            "Winter and heat waves kill: I build heaters in rooms too cold for colonists, coolers in rooms too hot, and a cooler in a closed storeroom to make a freezer below 0 C where food keeps. With schedule I give colonists hours to sleep, work and rest, and with allowed_area and restrict I keep them indoors during a raid or a cold snap, then let them go with restrict anywhere.\n" +
             "\n" +
             "A downed, hurt or sick colonist needs a colonist with Doctor work at a high priority to carry them to bed and tend them. I mark one or two beds as medical with medical_bed so patients lie there, and I keep medicine on hand, because tending without medicine heals poorly.\n" +
             "\n" +
@@ -81,6 +85,10 @@ namespace ColonyAgents.Core
             text.Append(MedicalText.MedicineLine(facts.Medicine)).Append('\n');
             text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
+            if (facts.Temperatures != null)
+                text.Append(TemperatureText.Section(facts.Temperatures)).Append("\n\n");
+            if (facts.Routines != null)
+                text.Append(SchedulesAndAreasText.Section(facts.Routines)).Append("\n\n");
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");
