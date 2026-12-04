@@ -192,6 +192,7 @@ def test_scorecard_line_from_recorded_replies():
         [BUILDINGS_FIRST_PAGE, BUILDINGS_LAST_PAGE],
         records,
         None,
+        12,
     )
     assert line == {
         "day": 1,
@@ -201,7 +202,7 @@ def test_scorecard_line_from_recorded_replies():
         "colonists": [
             {"name": "Snorton", "food": 79, "mood": 52, "downed": False, "pain": 0, "bleedRatePerDay": 0, "wounds": []}
         ],
-        "foodStock": None,
+        "foodStock": 12,
         "stockedItemsWealth": 413,
         "buildings": {"Campfire": 2, "SleepingSpot": 1},
         "modelCalls": 2,
@@ -212,8 +213,22 @@ def test_scorecard_line_from_recorded_replies():
     }
 
 
+def write_state_file(path, meals):
+    path.write_text(json.dumps({"tick": 2500, "meals": meals, "medicine": 1, "silver": 0, "wood": 30, "steel": 5}))
+
+
+def test_meals_are_read_from_the_state_file(tmp_path):
+    state_path = tmp_path / "state.json"
+    write_state_file(state_path, 7)
+    assert run_game.meals_in_state_file(str(state_path)) == 7
+
+
+def test_a_missing_state_file_gives_no_meal_count(tmp_path):
+    assert run_game.meals_in_state_file(str(tmp_path / "state.json")) is None
+
+
 def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
-    line = run_game.scorecard_line(3, RECORDED_LIST_COLONISTS_ONE_ALIVE, WOUNDED_PAWN_STATUS, MAP_SUMMARY, [], [], None)
+    line = run_game.scorecard_line(3, RECORDED_LIST_COLONISTS_ONE_ALIVE, WOUNDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None)
     colonist = line["colonists"][0]
     assert colonist["downed"] is True
     assert colonist["food"] == 5
@@ -222,7 +237,7 @@ def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
 
 def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
     line = run_game.scorecard_line(
-        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], "every colonist died"
+        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], "every colonist died", None
     )
     assert line["alive"] is False
     assert line["colonists"] == []
@@ -252,13 +267,13 @@ def test_the_colony_lives_while_one_of_three_colonists_lives():
 
 def test_scorecard_line_counts_living_colonists_and_stays_alive_while_one_lives():
     line = run_game.scorecard_line(
-        4, three_colonists(dead_names=("Shad", "Stanley")), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None
+        4, three_colonists(dead_names=("Shad", "Stanley")), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None
     )
     assert line["alive"] is True
     assert line["livingColonists"] == 1
-    all_three = run_game.scorecard_line(4, three_colonists(), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None)
+    all_three = run_game.scorecard_line(4, three_colonists(), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None)
     assert all_three["livingColonists"] == 3
-    none = run_game.scorecard_line(5, RECORDED_LIST_COLONISTS_NONE, {"pawns": []}, MAP_SUMMARY, [], [], "every colonist died")
+    none = run_game.scorecard_line(5, RECORDED_LIST_COLONISTS_NONE, {"pawns": []}, MAP_SUMMARY, [], [], "every colonist died", None)
     assert none["alive"] is False
     assert none["livingColonists"] == 0
 
@@ -451,6 +466,7 @@ def make_plan(**changes):
 def run_folders(tmp_path, monkeypatch):
     monkeypatch.setenv("GAME_FORCE_LOAD", "1")
     monkeypatch.setattr(game, "LOAD_PERMISSION_FILE", str(tmp_path / ".allow-load"))
+    monkeypatch.setattr(run_game, "STATE_FILE_PATH", str(tmp_path / "state.json"))
     log_path = tmp_path / "minds.jsonl"
     log_path.write_text(mind_log_line(1000) + "\n")
     return str(log_path), str(tmp_path / "runs" / "test")
@@ -472,6 +488,19 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert lines[-1]["stoppedBecause"] == reason
     assert lines[0]["modelCalls"] == 0
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"AgentsPlay": False}
+
+
+def test_each_day_line_takes_food_stock_from_the_state_file(run_folders, tmp_path):
+    log_path, run_folder = run_folders
+    write_state_file(tmp_path / "state.json", 9)
+    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
+    assert [line["foodStock"] for line in read_day_lines(run_folder)] == [9, 9]
+
+
+def test_each_day_line_has_no_food_stock_without_a_state_file(run_folders):
+    log_path, run_folder = run_folders
+    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
+    assert [line["foodStock"] for line in read_day_lines(run_folder)] == [None, None]
 
 
 def test_the_driver_loads_the_save_once_and_never_again(run_folders):

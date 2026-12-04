@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,6 +7,9 @@ namespace ColonyAgents.Core
 {
     public static class PerceptionText
     {
+        public const int MostThingsInSight = 30;
+        public const int MostWoundGroupsInSight = 5;
+
         public static string Format(ColonistFacts facts)
         {
             var text = new StringBuilder();
@@ -16,12 +20,13 @@ namespace ColonyAgents.Core
             text.AppendLine("Backstory: " + JoinOrNone(facts.Backstories, "; "));
             text.AppendLine("Traits: " + JoinOrNone(facts.Traits, ", "));
             AppendHealth(text, facts);
-            AppendBlock(text, "Needs:", facts.Needs.Select(need => need.Label + " " + need.Percent + "%"));
+            AppendBlock(text, "Needs:", facts.Needs.Select(FormatNeed));
             AppendBlock(text, "Thoughts:", facts.Thoughts.Select(FormatThought));
             AppendBlock(text, "Skills:", facts.Skills.Select(FormatSkill));
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
+            AppendBlock(text, "Other colonists:", OtherColonists.Lines(facts.OtherColonists, facts.CellX, facts.CellZ));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
-            AppendBlock(text, "In sight:", facts.InSight.Select(sighted => FormatSighted(facts, sighted)));
+            AppendBlock(text, "In sight:", InSightLines(facts));
             text.Append(ColonyText.Format(facts.Colony, facts.CellX, facts.CellZ));
             return text.ToString();
         }
@@ -43,7 +48,7 @@ namespace ColonyAgents.Core
 
         private static void AppendHealth(StringBuilder text, ColonistFacts facts)
         {
-            var entries = facts.Conditions.Select(FormatCondition).ToList();
+            var entries = GroupedConditions(facts.Conditions).ToList();
             if (entries.Count == 0)
                 entries.Add("none");
             if (facts.ImpairedCapacities.Count > 0)
@@ -51,15 +56,33 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Health " + facts.HealthPercent + "%:", entries);
         }
 
-        private static string FormatCondition(ConditionReading condition)
+        private static string FormatNeed(NeedReading need)
         {
-            string name = condition.BodyPart.Length > 0 ? condition.Label + " (" + condition.BodyPart + ")" : condition.Label;
+            string level = need.Label + " " + need.Percent + "%";
+            if (need.BreakThresholds is not MoodBreakThresholds breaks)
+                return level;
+            return level + " (a mental break can start below " + breaks.MinorPercent + "% minor, " + breaks.MajorPercent + "% major, " + breaks.ExtremePercent + "% extreme)";
+        }
+
+        private static IEnumerable<string> GroupedConditions(IEnumerable<ConditionReading> conditions)
+        {
+            return conditions
+                .GroupBy(condition => (condition.Label, condition.BodyPart))
+                .Select(group => FormatConditionGroup(group.ToList()));
+        }
+
+        private static string FormatConditionGroup(List<ConditionReading> sameLabelAndPart)
+        {
+            ConditionReading first = sameLabelAndPart[0];
+            string name = first.BodyPart.Length > 0 ? first.Label + " (" + first.BodyPart + ")" : first.Label;
+            if (sameLabelAndPart.Count > 1)
+                name += " x" + sameLabelAndPart.Count;
             var flags = new List<string>();
-            if (condition.Severity.Length > 0)
-                flags.Add(condition.Severity);
-            if (condition.Bleeding)
+            if (first.Severity.Length > 0 && sameLabelAndPart.All(condition => condition.Severity == first.Severity))
+                flags.Add(first.Severity);
+            if (sameLabelAndPart.Any(condition => condition.Bleeding))
                 flags.Add("bleeding");
-            if (condition.NeedsTending)
+            if (sameLabelAndPart.Any(condition => condition.NeedsTending))
                 flags.Add("needs tending");
             return flags.Count == 0 ? name : name + ": " + string.Join(", ", flags);
         }
@@ -79,14 +102,50 @@ namespace ColonyAgents.Core
 
         private static string FormatRelation(RelationReading relation)
         {
-            string opinion = relation.OtherName + ": opinion " + Signed(relation.Opinion, plusForZero: true);
-            return relation.Relationship.Length > 0 ? opinion + ", " + relation.Relationship : opinion;
+            var parts = new List<string> { relation.OtherName + ": opinion " + Signed(relation.Opinion, plusForZero: true) };
+            if (relation.Relationship.Length > 0)
+                parts.Add(relation.Relationship);
+            if (!relation.InColony)
+                parts.Add("not in the colony");
+            OpinionReason? strongest = relation.Reasons
+                .Where(reason => reason.Offset != 0)
+                .OrderByDescending(reason => Math.Abs(reason.Offset))
+                .FirstOrDefault();
+            if (strongest != null)
+                parts.Add("top reason: " + ColonyText.Shorten(strongest.Label) + " " + Signed(strongest.Offset, plusForZero: true));
+            return string.Join(", ", parts);
+        }
+
+        private static IEnumerable<string> InSightLines(ColonistFacts facts)
+        {
+            return ColonyText.Capped(facts.InSight
+                .Where(sighted => !sighted.StoneChunk)
+                .OrderBy(sighted => ListingRank(sighted.Kind))
+                .ThenBy(sighted => ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ))
+                .Select(sighted => FormatSighted(facts, sighted)), MostThingsInSight);
+        }
+
+        private static int ListingRank(string kind)
+        {
+            switch (kind)
+            {
+                case "building": return 2;
+                case "tree": return 2;
+                case "item": return 1;
+                default: return 0;
+            }
         }
 
         private static string FormatSighted(ColonistFacts facts, SightedThing sighted)
         {
             int distance = ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
-            return WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
+            string seen = WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
+            if (sighted.Job.Length > 0)
+                seen += ". Now: " + sighted.Job.TrimEnd('.');
+            List<string> wounds = GroupedConditions(sighted.Wounds).ToList();
+            if (wounds.Count > 0)
+                seen += ". Wounds: " + string.Join("; ", ColonyText.Capped(wounds, MostWoundGroupsInSight));
+            return seen;
         }
 
         private static string WithCount(string label, int count)

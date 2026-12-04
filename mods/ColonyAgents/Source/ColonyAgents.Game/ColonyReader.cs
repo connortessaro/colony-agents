@@ -68,7 +68,10 @@ namespace ColonyAgents.Game
         {
             return map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver)
                 .GroupBy(thing => thing.def)
-                .Select(group => new StockReading(group.Key.LabelCap.ToString(), group.Sum(thing => thing.stackCount)))
+                .Select(group => new StockReading(group.Key.LabelCap.ToString(), group.Sum(thing => thing.stackCount))
+                {
+                    StoneChunk = group.Key.IsWithinCategory(ThingCategoryDefOf.StoneChunks),
+                })
                 .ToList();
         }
 

@@ -70,6 +70,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheMoodLineCarriesTheThreeBreakThresholdsAndOtherNeedsDoNot()
+        {
+            ColonistFacts facts = Snorton(
+                new NeedReading("Mood", 29) { BreakThresholds = new MoodBreakThresholds(MinorPercent: 35, MajorPercent: 20, ExtremePercent: 5) },
+                new NeedReading("Food", 85));
+
+            string[] needs = Block(facts, "Needs:");
+
+            Assert.StartsWith("  Mood 29%", needs[0]);
+            Assert.Contains("35%", needs[0]);
+            Assert.Contains("20%", needs[0]);
+            Assert.Contains("5%", needs[0]);
+            Assert.True(needs[0].IndexOf("35%") < needs[0].IndexOf("20%") && needs[0].IndexOf("20%") < needs[0].IndexOf(" 5%"));
+            Assert.Equal("  Food 85%", needs[1]);
+        }
+
+        [Fact]
         public void ColonistWithNoNeedsGetsNoneUnderNeeds()
         {
             Assert.Equal(new[] { "  none" }, Block(Snorton(Array.Empty<NeedReading>()), "Needs:"));
@@ -132,6 +149,46 @@ namespace ColonyAgents.Core.Tests
                 "  Scar (face)",
                 "  Malnutrition: mild",
             }, Block(facts, "Health"));
+        }
+
+        [Fact]
+        public void IdenticalWoundsOnTheSamePartShareOneLineWithTheirCount()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Conditions = Enumerable.Repeat(new ConditionReading("Bite (hare teeth)", "left leg", "damage 2", false, true), 15)
+                    .Append(new ConditionReading("Bite (hare teeth)", "right arm", "damage 2", false, true))
+                    .ToArray(),
+            };
+
+            string[] health = Block(facts, "Health");
+
+            Assert.Equal(2, health.Length);
+            Assert.Contains("x15", health[0]);
+            Assert.Contains("left leg", health[0]);
+            Assert.Contains("right arm", health[1]);
+            Assert.DoesNotContain(" x", health[1]);
+        }
+
+        [Fact]
+        public void AGroupOfWoundsBleedsWhenAnyOfThemBleeds()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Conditions = new[]
+                {
+                    new ConditionReading("Cut", "torso", "damage 3", false, false),
+                    new ConditionReading("Cut", "torso", "damage 5", true, true),
+                },
+            };
+
+            string line = Assert.Single(Block(facts, "Health"));
+
+            Assert.Contains("x2", line);
+            Assert.Contains("bleeding", line);
+            Assert.Contains("needs tending", line);
+            Assert.DoesNotContain("damage 3", line);
+            Assert.DoesNotContain("damage 5", line);
         }
 
         [Fact]
@@ -215,6 +272,47 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ARelativeWhoIsNotInTheColonyIsMarkedSoAndAColonistIsNot()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Relationships = new[]
+                {
+                    new RelationReading("Olive", 12, "friend"),
+                    new RelationReading("Marge", 30, "mother") { InColony = false },
+                },
+            };
+
+            string[] relationships = Block(facts, "Relationships");
+
+            Assert.DoesNotContain("not in the colony", relationships[0]);
+            Assert.Contains("not in the colony", relationships[1]);
+        }
+
+        [Fact]
+        public void AnOpinionShowsOnlyItsStrongestReason()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Relationships = new[]
+                {
+                    new RelationReading("Duke", -7, "")
+                    {
+                        Reasons = new[] { new OpinionReason("Chitchat", 8), new OpinionReason("Insulted me", -15), new OpinionReason("Shared meal", 0) },
+                    },
+                    new RelationReading("Olive", 0, ""),
+                },
+            };
+
+            string[] relationships = Block(facts, "Relationships");
+
+            Assert.Contains("Insulted me -15", relationships[0]);
+            Assert.DoesNotContain("Chitchat", relationships[0]);
+            Assert.DoesNotContain("Shared meal", relationships[0]);
+            Assert.Equal("  Olive: opinion +0", relationships[1]);
+        }
+
+        [Fact]
         public void GearShowsWhereEachItemIsAndHowMany()
         {
             ColonistFacts facts = Snorton() with
@@ -257,6 +355,80 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void StoneChunksInSightAreLeftOutAndTakeNoPlaceInTheList()
+        {
+            SightedThing[] chunks = Enumerable.Range(1, PerceptionText.MostThingsInSight + 10)
+                .Select(step => new SightedThing("item", "Sandstone chunk", 1, 59, 95 + step % 5) { StoneChunk = true })
+                .ToArray();
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = chunks.Append(new SightedThing("building", "Campfire", 1, 70, 95)).ToArray(),
+            };
+
+            string line = Assert.Single(Block(facts, "In sight"));
+
+            Assert.Contains("Campfire", line);
+        }
+
+        [Fact]
+        public void InSightListsPeopleAndAnimalsFirstThenItemsThenTheRestNearestFirst()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("tree", "Oak tree", 1, 60, 95),
+                    new SightedThing("item", "Steel far", 1, 69, 95),
+                    new SightedThing("item", "Wood near", 1, 61, 95),
+                    new SightedThing("animal", "Hare", 1, 70, 95),
+                },
+            };
+
+            string[] labels = Block(facts, "In sight").Select(line => line.Trim().Split(" (")[0]).ToArray();
+
+            Assert.Equal(new[] { "Hare", "Wood near", "Steel far", "Oak tree" }, labels);
+        }
+
+        [Fact]
+        public void InSightIsCappedWithACountOfWhatWasLeftOut()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = Enumerable.Range(1, PerceptionText.MostThingsInSight + 7)
+                    .Select(step => new SightedThing("item", "Thing " + step, 1, 59 + step % 12, 95))
+                    .ToArray(),
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(PerceptionText.MostThingsInSight + 1, sight.Length);
+            Assert.Contains("7", sight[^1]);
+            Assert.DoesNotContain("(item)", sight[^1]);
+        }
+
+        [Fact]
+        public void AColonistInSightShowsItsJobAndItsWoundsGrouped()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Olive", 1, 62, 99)
+                    {
+                        Job = "cutting an oak tree",
+                        Wounds = Enumerable.Repeat(new ConditionReading("Bite", "left leg", "damage 2", true, true), 3).ToArray(),
+                    },
+                },
+            };
+
+            string line = Assert.Single(Block(facts, "In sight"));
+
+            Assert.Contains("cutting an oak tree", line);
+            Assert.Contains("Bite (left leg) x3", line);
+            Assert.Contains("bleeding", line);
+        }
+
+        [Fact]
         public void NothingInSightSaysNone()
         {
             Assert.Equal(new[] { "  none" }, Block(Snorton(), "In sight"));
@@ -272,7 +444,7 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Equal(new[]
             {
-                "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Gear", "In",
+                "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Other", "Gear", "In",
                 "What", "Time", "Weather", "Stock", "Nearest", "Nearest", "Nearest", "Buildings", "Blueprints", "Designations", "Zones", "Recipes", "Bills", "Your", "Alerts",
             }, headers);
         }

@@ -11,7 +11,6 @@ namespace ColonyAgents.Game
     public static class SightReader
     {
         public const float SightRadiusInCells = 12f;
-        private const int MostThingsListed = 30;
 
         public static IReadOnlyList<SightedThing> InSight(Pawn pawn)
         {
@@ -23,21 +22,19 @@ namespace ColonyAgents.Game
                 .Select(thing => (thing, kind: KindOf(thing)))
                 .Where(entry => entry.kind != null)
                 .Where(entry => GenSight.LineOfSight(pawn.Position, entry.thing.Position, map, true))
-                .OrderBy(entry => ListingRank(entry.kind!))
-                .Take(MostThingsListed)
-                .Select(entry => new SightedThing(entry.kind!, entry.thing.LabelNoCount.CapitalizeFirst(), entry.thing.stackCount, entry.thing.Position.x, entry.thing.Position.z))
+                .Select(entry => Sighted(entry.thing, entry.kind!))
                 .ToList();
         }
 
-        private static int ListingRank(string kind)
+        private static SightedThing Sighted(Thing thing, string kind)
         {
-            switch (kind)
+            var sighted = new SightedThing(kind, thing.LabelNoCount.CapitalizeFirst(), thing.stackCount, thing.Position.x, thing.Position.z)
             {
-                case "building": return 2;
-                case "tree": return 2;
-                case "item": return 1;
-                default: return 0;
-            }
+                StoneChunk = thing.def.IsWithinCategory(ThingCategoryDefOf.StoneChunks),
+            };
+            if (kind == "colonist" && thing is Pawn colonist)
+                return sighted with { Job = ColonistReader.JobReport(colonist), Wounds = BodyReader.VisibleWounds(colonist) };
+            return sighted;
         }
 
         private static string? KindOf(Thing thing)
