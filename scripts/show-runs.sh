@@ -1,5 +1,5 @@
 #!/bin/bash
-running=$(pgrep -lf "run_game.py")
+running=$(pgrep -lf "python[0-9.]* scripts/run_game.py")
 if [ -n "$running" ]; then
   echo "Gate runs in progress:"
   echo "$running"
