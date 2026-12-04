@@ -22,7 +22,7 @@ namespace ColonyAgents.Core
             new Tool("eat", "Eat the best food you can reach.", new Parameter[0]),
             new Tool("rest", "Go to bed, or lie down on the ground.", new Parameter[0]),
             new Tool("flee", "Run away from the hostile creatures you can see.", new Parameter[0]),
-            new Tool("hunt", "Hunt a wild animal you can see. Needs a ranged weapon.",
+            new Tool("hunt", "Hunt a wild animal you can see. Needs a ranged weapon in your hands and ammo for it in your inventory, or the hunt ends without a shot.",
                 new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }),
             new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
         };

@@ -60,8 +60,8 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Files: none planned. `Hands.cs` if a drill fails.
 - [ ] Change: run the three actions that have never run in a live game, and fix what breaks. The Opus review found two hunt bugs, a missing hunt designation and a wrong faction filter. Both are fixed in the working tree and untested live.
 - [ ] Result you see: a transcript of each action returning Done, the right job running, and an ending line.
-- [ ] Unit: none new.
-- [ ] Live: hunt on a save with a wild animal within 12 cells of the colonist, or walk the colonist there first with `goto`. Flee on `d7-flee`. Haul on a save with loose items outside a stockpile. Pass is Done, the expected job name on the colonist within 2 seconds, and an ending line that reads succeeded or names a clear reason.
+- [x] Unit: none new.
+- [x] Live (run through the Ctrl+Shift+H path, so Done and the job name are read, the ending line is not): `haul` on `starting-save` with a new stockpile and 30 spawned steel: Done, job "hauling steel x30 to Stockpile zone 1" at once, steel ended in the stockpile. The first try was refused for the wrong reason: `PawnCanAutomaticallyHaul` rejects any loose item that has no haul designation and is not always-haulable, so `Hands.cs` now checks hauling-ever, forbidden and reserve/reach itself. `hunt` with no weapon is refused with the reason. With a short bow and no arrows it returns Done, then the job ends within seconds with no shot (Combat Extended needs ammo). With 40 arrows in inventory: Done, job "hunting hare", held for 16 seconds, hare 1 cell away at the end. The hunt tool text now says it needs ammo. `flee` on `d7-flee` with a pirate 9 cells away: Done, "fleeing to (99,147) from 1 hostile(s)", job "fleeing" at once. At 16 cells it is refused as not in sight, which is correct. Not read: the ending line for these three through a model-chosen action. Baseline B reads it.
 - [ ] Perf: none.
 
 ## U3. Run driver, scorecard and baseline runs
@@ -142,7 +142,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 
 - [ ] Depends on: U3, U5, U6, U7, U8 and U9.
 - [ ] Files: whatever a failure points at, one fix per commit, each with a failing test first.
-- [ ] Change: no new features. Run three arms for 5 in-game days each from `starting-save`: vanilla alone, personal actions only, and the full colonist-agent. Run the best arm for 15 days. If it dies, find the first wrong decision in `minds.jsonl`, write a failing test or a drill for it, and fix it.
+- [ ] Change: no new features. Run four arms for 5 in-game days each from `starting-save`: vanilla alone, personal actions only, the full colonist-agent, and the full colonist-agent with tools filtered by what can work now (each tool text also says what it needs and what it unlocks, for example `hunt` needs a bow in hands and arrows in inventory). Run the best arm for 15 days. If it dies, find the first wrong decision in `minds.jsonl`, write a failing test or a drill for it, and fix it.
 - [ ] Result you see: a `days.jsonl` for each arm, and a short report of what killed or saved the colonist.
 - [ ] Unit: one test per fix.
 - [ ] Live: pass is the colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing.

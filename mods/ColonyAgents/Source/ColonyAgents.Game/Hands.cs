@@ -62,8 +62,12 @@ namespace ColonyAgents.Game
                 .FirstOrDefault(candidate => candidate.def.category == ThingCategory.Item && LabelMatches(candidate, haul.Label));
             if (thing == null)
                 return new JobRefused("no item named " + haul.Label + " at " + where);
-            if (!HaulAIUtility.PawnCanAutomaticallyHaul(pawn, thing, true))
-                return new JobRefused("you cannot haul " + haul.Label + ": it is forbidden, out of reach, or you cannot carry it");
+            if (!thing.def.EverHaulable)
+                return new JobRefused(haul.Label + " cannot be hauled");
+            if (thing.IsForbidden(pawn))
+                return new JobRefused(haul.Label + " is forbidden");
+            if (!HaulAIUtility.PawnCanAutomaticallyHaulFast_NewTemp(pawn, thing, true))
+                return new JobRefused("you cannot reach or reserve " + haul.Label + ", or your hands cannot carry");
             Job? job = HaulAIUtility.HaulToStorageJob(pawn, thing, true);
             if (job == null)
                 return new JobRefused("nowhere to haul " + haul.Label + ": no stockpile has room for it, or it is already stored where it belongs");
