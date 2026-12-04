@@ -6,7 +6,7 @@ namespace ColonyAgents.Core
     {
         public const int MostReplyTokens = 2048;
 
-        public static string Build(ModelSettings settings, string systemPrompt, string userMessage)
+        public static string Build(ModelSettings settings, string systemPrompt, string userMessage, bool personalActionsOnly = false)
         {
             var request = new JsonObject
             {
@@ -16,7 +16,7 @@ namespace ColonyAgents.Core
                     new JsonObject { ["role"] = "system", ["content"] = systemPrompt },
                     new JsonObject { ["role"] = "user", ["content"] = userMessage },
                 },
-                ["tools"] = ActionTools.Build(),
+                ["tools"] = ActionTools.Build(personalActionsOnly),
                 ["tool_choice"] = "auto",
                 ["temperature"] = 0.6,
                 ["max_tokens"] = MostReplyTokens,

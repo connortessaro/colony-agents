@@ -7,7 +7,7 @@ namespace ColonyAgents.Core
 {
     public static class ToolCallAction
     {
-        public static bool TryMake(ToolCall call, [NotNullWhen(true)] out ColonistAction? action, out string error)
+        public static bool TryMake(ToolCall call, [NotNullWhen(true)] out ColonistAction? action, out string error, bool personalActionsOnly = false)
         {
             action = null;
             error = "";

@@ -7,6 +7,8 @@ namespace ColonyAgents.Core
     {
         public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, allow";
 
+        public const string PersonalNames = "goto, haul, eat, rest, flee, hunt, keep_going";
+
         private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
         private sealed record Tool(string Name, string Description, Parameter[] Parameters);
@@ -53,7 +55,7 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("label", "string", "The item label, exactly as written in the text") }),
         };
 
-        public static JsonArray Build()
+        public static JsonArray Build(bool personalActionsOnly = false)
         {
             var tools = new JsonArray();
             foreach (Tool tool in All)

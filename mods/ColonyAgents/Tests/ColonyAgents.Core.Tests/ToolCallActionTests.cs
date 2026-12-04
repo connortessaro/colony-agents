@@ -1,3 +1,4 @@
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -5,16 +6,16 @@ namespace ColonyAgents.Core.Tests
 {
     public class ToolCallActionTests
     {
-        private static ColonistAction Made(string name, string arguments)
+        private static ColonistAction Made(string name, string arguments, bool personalActionsOnly = false)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly);
             Assert.True(ok, error);
             return action!;
         }
 
-        private static string ErrorFor(string name, string arguments)
+        private static string ErrorFor(string name, string arguments, bool personalActionsOnly = false)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly);
             Assert.False(ok);
             Assert.Null(action);
             return error;
@@ -83,6 +84,28 @@ namespace ColonyAgents.Core.Tests
                 ToolCallAction.TryMake(new ToolCall(name, "{}"), out ColonistAction? _, out string error);
                 Assert.DoesNotContain("unknown tool", error);
             }
+        }
+
+        [Fact]
+        public void WithOnlyPersonalActionsOnDesignateIsRefusedAndHaulStillMaps()
+        {
+            Assert.Equal("designate is not offered while only personal actions are on", ErrorFor("designate", @"{""work"":""chop"",""x"":127,""z"":114}", personalActionsOnly: true));
+            Assert.Equal(new Haul("Steel", 60, 95), Made("haul", @"{""label"":""Steel"",""x"":60,""z"":95}", personalActionsOnly: true));
+        }
+
+        [Fact]
+        public void WithOnlyPersonalActionsOnEveryToolOutsideTheSevenIsRefused()
+        {
+            string[] personal = ActionTools.PersonalNames.Split(", ");
+
+            foreach (string name in ActionTools.Names().Where(name => !personal.Contains(name)))
+                Assert.Equal(name + " is not offered while only personal actions are on", ErrorFor(name, "{}", personalActionsOnly: true));
+        }
+
+        [Fact]
+        public void WithOnlyPersonalActionsOffDesignateMapsAsBefore()
+        {
+            Assert.Equal(new Designate(WorkToMark.Chop, 127, 114), Made("designate", @"{""work"":""chop"",""x"":127,""z"":114}"));
         }
 
         [Fact]

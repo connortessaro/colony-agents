@@ -7,10 +7,10 @@ namespace ColonyAgents.Core.Tests
 {
     public class ChatRequestTests
     {
-        private static JsonElement Request(string baseUrl)
+        private static JsonElement Request(string baseUrl, bool personalActionsOnly = false)
         {
             var settings = new ModelSettings(baseUrl, "k", "glm-5.3-flash");
-            return JsonDocument.Parse(ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT")).RootElement;
+            return JsonDocument.Parse(ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT", personalActionsOnly)).RootElement;
         }
 
         [Fact]
@@ -34,6 +34,26 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "designate", "build", "zone", "bill", "work", "keep_going", "draft", "undraft", "attack", "take_shelter", "say", "equip", "wear", "allow" }, names);
             Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
             Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
+        }
+
+        [Fact]
+        public void WithTheDefaultTheBodyOffersEveryKnownTool()
+        {
+            JsonElement request = Request("https://api.openai.com/v1");
+
+            string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
+
+            Assert.Equal(ActionTools.KnownNames.Split(", "), names);
+        }
+
+        [Fact]
+        public void WithOnlyPersonalActionsTheBodyOffersJustThoseSevenInOrder()
+        {
+            JsonElement request = Request("https://api.openai.com/v1", personalActionsOnly: true);
+
+            string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
+
+            Assert.Equal(ActionTools.PersonalNames.Split(", "), names);
         }
 
         [Fact]
