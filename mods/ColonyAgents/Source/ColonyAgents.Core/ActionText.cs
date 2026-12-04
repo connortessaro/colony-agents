@@ -49,35 +49,6 @@ namespace ColonyAgents.Core
             }
         }
 
-        public static string Format(ColonistAction action)
-        {
-            switch (action)
-            {
-                case GoTo goTo: return "goto " + goTo.CellX + " " + goTo.CellZ;
-                case Haul haul: return "haul " + haul.Label + " " + haul.CellX + " " + haul.CellZ;
-                case Hunt hunt: return "hunt " + hunt.Label;
-                case Designate designate: return "designate " + MarkRules.Word(designate.Work) + " " + designate.CellX + " " + designate.CellZ;
-                case PlaceBuilding building: return "build " + BuildRules.Word(building.What) + " " + building.CellX + " " + building.CellZ;
-                case PlaceZone zone: return "zone " + ZoneRules.Word(zone.Kind) + " " + zone.FromX + " " + zone.FromZ + " " + zone.ToX + " " + zone.ToZ;
-                case QueueBill bill: return "bill " + bill.Recipe + " at " + bill.Bench;
-                case SetWorkPriority work: return "work " + work.WorkType + " " + work.Priority;
-                case Eat: return "eat";
-                case Rest: return "rest";
-                case Flee: return "flee";
-                case KeepGoing: return "keep going";
-                case Draft: return "draft";
-                case Undraft: return "undraft";
-                case Attack attack: return "attack " + attack.Label;
-                case TakeShelter: return "take_shelter";
-                case Say say: return "say " + say.To + " " + say.Text;
-                case Equip equip: return "equip " + equip.Label;
-                case Wear wear: return "wear " + wear.Label;
-                case LookSoil: return "look_soil";
-                case StartFarm: return "start_farm";
-                default: return action.ToString();
-            }
-        }
-
         public static string FormatResult(ActionResult result)
         {
             switch (result)
