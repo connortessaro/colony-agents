@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 
 namespace ColonyAgents.Core
@@ -26,7 +27,7 @@ namespace ColonyAgents.Core
             {
                 try
                 {
-                    return MakeFrom(call, document.RootElement, personalActionsOnly, out action, out error);
+                    return MakeFrom(call, document.RootElement, personalActionsOnly, offeredNames, out action, out error);
                 }
                 catch (InvalidOperationException)
                 {
@@ -70,12 +71,14 @@ namespace ColonyAgents.Core
             }
         }
 
-        private static bool MakeFrom(ToolCall call, JsonElement arguments, bool personalActionsOnly, [NotNullWhen(true)] out ColonistAction? action, out string error)
+        private static bool MakeFrom(ToolCall call, JsonElement arguments, bool personalActionsOnly, IReadOnlyList<string>? offeredNames, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
             error = "";
             if (personalActionsOnly && !ActionTools.IsPersonalAction(call.Name))
                 return Fail(call.Name, "is not offered while only personal actions are on", out error);
+            if (offeredNames != null && ActionTools.IsKnownTool(call.Name) && !offeredNames.Contains(call.Name))
+                return Fail(call.Name, "is not offered now: " + OfferedTools.Need(call.Name), out error);
             switch (call.Name)
             {
                 case "goto":

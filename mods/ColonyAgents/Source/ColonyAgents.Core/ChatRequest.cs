@@ -17,7 +17,7 @@ namespace ColonyAgents.Core
                     new JsonObject { ["role"] = "system", ["content"] = systemPrompt },
                     new JsonObject { ["role"] = "user", ["content"] = userMessage },
                 },
-                ["tools"] = ActionTools.Build(personalActionsOnly),
+                ["tools"] = ActionTools.Build(personalActionsOnly, offeredNames, withUnlocks),
                 ["tool_choice"] = "auto",
                 ["temperature"] = 0.6,
                 ["max_tokens"] = MostReplyTokens,

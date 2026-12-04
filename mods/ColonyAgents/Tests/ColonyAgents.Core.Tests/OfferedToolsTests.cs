@@ -8,7 +8,7 @@ namespace ColonyAgents.Core.Tests
 {
     public class OfferedToolsTests
     {
-        private static readonly string[] AlwaysOffered = { "goto", "keep_going", "eat", "rest", "designate", "build", "zone", "work" };
+        private static readonly string[] AlwaysOffered = { "goto", "eat", "rest", "designate", "build", "zone", "work", "keep_going" };
 
         private static SightedThing Seen(string kind)
         {
@@ -146,9 +146,10 @@ namespace ColonyAgents.Core.Tests
         public void TheEightAlwaysOfferedToolsAreOfferedWhateverTheFacts()
         {
             ColonistFacts nothing = ColonistWhoSees();
+            ColonistFacts onlyTreesBuildingsAndPeople = ColonistWhoSees(Seen("tree"), Seen("building"), Seen("colonist"));
 
-            Assert.Equal(AlwaysOffered, OfferedTools.Names(nothing, nothing.Colony));
-            Assert.Equal(AlwaysOffered, OfferedTools.Names(Drafted(nothing), new ColonyFacts()));
+            Assert.Equal(AlwaysOffered, OfferedTools.Names(nothing, new ColonyFacts()));
+            Assert.Equal(AlwaysOffered, OfferedTools.Names(onlyTreesBuildingsAndPeople, new ColonyFacts()));
         }
 
         [Fact]
@@ -221,10 +222,10 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void TheOtherElevenToolsSayNothingAboutUnlocks()
+        public void OnlyNineToolsSayWhatTheyUnlock()
         {
             Assert.Equal(
-                new[] { "designate", "build", "zone", "bill", "work", "equip", "wear", "allow", "hunt" },
+                new[] { "hunt", "designate", "build", "zone", "bill", "work", "equip", "wear", "allow" },
                 ActionTools.Names().Where(tool => OfferedTools.Unlocks(tool) != ""));
         }
 

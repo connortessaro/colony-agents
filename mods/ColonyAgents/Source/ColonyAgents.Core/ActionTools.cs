@@ -59,17 +59,34 @@ namespace ColonyAgents.Core
         public static JsonArray Build(bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
         {
             var tools = new JsonArray();
-            foreach (Tool tool in All)
-            {
-                if (personalActionsOnly && !IsPersonalAction(tool.Name))
-                    continue;
-                tools.Add(BuildTool(tool));
-            }
+            foreach (Tool tool in ChosenTools(personalActionsOnly, offeredNames))
+                tools.Add(BuildTool(tool, withUnlocks));
             return tools;
         }
 
-        private static JsonObject BuildTool(Tool tool)
+        private static IEnumerable<Tool> ChosenTools(bool personalActionsOnly, IReadOnlyList<string>? offeredNames)
         {
+            if (offeredNames == null)
+            {
+                foreach (Tool tool in All)
+                {
+                    if (!personalActionsOnly || IsPersonalAction(tool.Name))
+                        yield return tool;
+                }
+                yield break;
+            }
+            foreach (string name in offeredNames)
+            {
+                Tool? tool = All.FirstOrDefault(candidate => candidate.Name == name);
+                if (tool != null && (!personalActionsOnly || IsPersonalAction(name)))
+                    yield return tool;
+            }
+        }
+
+        private static JsonObject BuildTool(Tool tool, bool withUnlocks)
+        {
+            string unlocks = withUnlocks ? OfferedTools.Unlocks(tool.Name) : "";
+            string description = unlocks.Length > 0 ? tool.Description + " " + unlocks : tool.Description;
             var properties = new JsonObject();
             var required = new JsonArray();
             foreach (Parameter parameter in WithRiders(tool))
@@ -87,7 +104,7 @@ namespace ColonyAgents.Core
                 ["function"] = new JsonObject
                 {
                     ["name"] = tool.Name,
-                    ["description"] = tool.Description,
+                    ["description"] = description,
                     ["parameters"] = new JsonObject
                     {
                         ["type"] = "object",
@@ -119,6 +136,11 @@ namespace ColonyAgents.Core
         public static bool IsPersonalAction(string name)
         {
             return PersonalNames.Split(", ").Contains(name);
+        }
+
+        public static bool IsKnownTool(string name)
+        {
+            return KnownNames.Split(", ").Contains(name);
         }
     }
 }
