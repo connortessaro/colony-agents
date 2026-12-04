@@ -43,7 +43,7 @@ namespace ColonyAgents.Core
 
         private static void AppendHealth(StringBuilder text, ColonistFacts facts)
         {
-            var entries = facts.Conditions.Select(FormatCondition).ToList();
+            var entries = GroupedConditions(facts.Conditions).ToList();
             if (entries.Count == 0)
                 entries.Add("none");
             if (facts.ImpairedCapacities.Count > 0)
@@ -51,15 +51,25 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Health " + facts.HealthPercent + "%:", entries);
         }
 
-        private static string FormatCondition(ConditionReading condition)
+        private static IEnumerable<string> GroupedConditions(IEnumerable<ConditionReading> conditions)
         {
-            string name = condition.BodyPart.Length > 0 ? condition.Label + " (" + condition.BodyPart + ")" : condition.Label;
+            return conditions
+                .GroupBy(condition => (condition.Label, condition.BodyPart))
+                .Select(group => FormatConditionGroup(group.ToList()));
+        }
+
+        private static string FormatConditionGroup(List<ConditionReading> sameLabelAndPart)
+        {
+            ConditionReading first = sameLabelAndPart[0];
+            string name = first.BodyPart.Length > 0 ? first.Label + " (" + first.BodyPart + ")" : first.Label;
+            if (sameLabelAndPart.Count > 1)
+                name += " x" + sameLabelAndPart.Count;
             var flags = new List<string>();
-            if (condition.Severity.Length > 0)
-                flags.Add(condition.Severity);
-            if (condition.Bleeding)
+            if (first.Severity.Length > 0 && sameLabelAndPart.All(condition => condition.Severity == first.Severity))
+                flags.Add(first.Severity);
+            if (sameLabelAndPart.Any(condition => condition.Bleeding))
                 flags.Add("bleeding");
-            if (condition.NeedsTending)
+            if (sameLabelAndPart.Any(condition => condition.NeedsTending))
                 flags.Add("needs tending");
             return flags.Count == 0 ? name : name + ": " + string.Join(", ", flags);
         }

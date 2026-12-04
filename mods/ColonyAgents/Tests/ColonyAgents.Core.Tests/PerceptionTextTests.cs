@@ -135,6 +135,46 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void IdenticalWoundsOnTheSamePartShareOneLineWithTheirCount()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Conditions = Enumerable.Repeat(new ConditionReading("Bite (hare teeth)", "left leg", "damage 2", false, true), 15)
+                    .Append(new ConditionReading("Bite (hare teeth)", "right arm", "damage 2", false, true))
+                    .ToArray(),
+            };
+
+            string[] health = Block(facts, "Health");
+
+            Assert.Equal(2, health.Length);
+            Assert.Contains("x15", health[0]);
+            Assert.Contains("left leg", health[0]);
+            Assert.Contains("right arm", health[1]);
+            Assert.DoesNotContain(" x", health[1]);
+        }
+
+        [Fact]
+        public void AGroupOfWoundsBleedsWhenAnyOfThemBleeds()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Conditions = new[]
+                {
+                    new ConditionReading("Cut", "torso", "damage 3", false, false),
+                    new ConditionReading("Cut", "torso", "damage 5", true, true),
+                },
+            };
+
+            string line = Assert.Single(Block(facts, "Health"));
+
+            Assert.Contains("x2", line);
+            Assert.Contains("bleeding", line);
+            Assert.Contains("needs tending", line);
+            Assert.DoesNotContain("damage 3", line);
+            Assert.DoesNotContain("damage 5", line);
+        }
+
+        [Fact]
         public void ImpairedCapacitiesAreOneLineUnderHealth()
         {
             ColonistFacts facts = Snorton() with
