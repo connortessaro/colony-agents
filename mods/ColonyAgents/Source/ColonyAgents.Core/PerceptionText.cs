@@ -155,7 +155,7 @@ namespace ColonyAgents.Core
 
         private static bool ReadsTheSame(SightedThing first, SightedThing other)
         {
-            return first.Kind == other.Kind && first.Label == other.Label && first.Count == other.Count && first.InStorage == other.InStorage;
+            return first.Kind == other.Kind && first.Label == other.Label && first.Count == other.Count && first.InStorage == other.InStorage && first.Forbidden == other.Forbidden;
         }
 
         private static int DistanceFromColonist(ColonistFacts facts, SightedThing sighted)
@@ -183,6 +183,8 @@ namespace ColonyAgents.Core
             string seen = WithCount(label, first.Count) + (label.EndsWith(kind) ? "" : kind) + " at " + cells + ", " + DistanceText(facts, thingsOnTheLine);
             if (first.InStorage)
                 seen += ", in storage";
+            if (first.Forbidden)
+                seen += ", forbidden";
             if (first.Job.Length > 0)
                 seen += ". Now: " + first.Job.TrimEnd('.');
             List<string> wounds = GroupedConditions(first.Wounds).ToList();
