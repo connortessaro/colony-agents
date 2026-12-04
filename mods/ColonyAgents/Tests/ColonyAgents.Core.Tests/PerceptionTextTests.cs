@@ -70,6 +70,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheMoodLineCarriesTheThreeBreakThresholdsAndOtherNeedsDoNot()
+        {
+            ColonistFacts facts = Snorton(
+                new NeedReading("Mood", 29) { BreakThresholds = new MoodBreakThresholds(MinorPercent: 35, MajorPercent: 20, ExtremePercent: 5) },
+                new NeedReading("Food", 85));
+
+            string[] needs = Block(facts, "Needs:");
+
+            Assert.StartsWith("  Mood 29%", needs[0]);
+            Assert.Contains("35%", needs[0]);
+            Assert.Contains("20%", needs[0]);
+            Assert.Contains("5%", needs[0]);
+            Assert.True(needs[0].IndexOf("35%") < needs[0].IndexOf("20%") && needs[0].IndexOf("20%") < needs[0].IndexOf(" 5%"));
+            Assert.Equal("  Food 85%", needs[1]);
+        }
+
+        [Fact]
         public void ColonistWithNoNeedsGetsNoneUnderNeeds()
         {
             Assert.Equal(new[] { "  none" }, Block(Snorton(Array.Empty<NeedReading>()), "Needs:"));

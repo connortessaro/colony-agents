@@ -16,7 +16,7 @@ namespace ColonyAgents.Core
             text.AppendLine("Backstory: " + JoinOrNone(facts.Backstories, "; "));
             text.AppendLine("Traits: " + JoinOrNone(facts.Traits, ", "));
             AppendHealth(text, facts);
-            AppendBlock(text, "Needs:", facts.Needs.Select(need => need.Label + " " + need.Percent + "%"));
+            AppendBlock(text, "Needs:", facts.Needs.Select(FormatNeed));
             AppendBlock(text, "Thoughts:", facts.Thoughts.Select(FormatThought));
             AppendBlock(text, "Skills:", facts.Skills.Select(FormatSkill));
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
@@ -49,6 +49,14 @@ namespace ColonyAgents.Core
             if (facts.ImpairedCapacities.Count > 0)
                 entries.Add("Impaired: " + string.Join(", ", facts.ImpairedCapacities.Select(capacity => capacity.Label + " " + capacity.Percent + "%")));
             AppendBlock(text, "Health " + facts.HealthPercent + "%:", entries);
+        }
+
+        private static string FormatNeed(NeedReading need)
+        {
+            string level = need.Label + " " + need.Percent + "%";
+            if (need.BreakThresholds is not MoodBreakThresholds breaks)
+                return level;
+            return level + " (a mental break can start below " + breaks.MinorPercent + "% minor, " + breaks.MajorPercent + "% major, " + breaks.ExtremePercent + "% extreme)";
         }
 
         private static IEnumerable<string> GroupedConditions(IEnumerable<ConditionReading> conditions)
