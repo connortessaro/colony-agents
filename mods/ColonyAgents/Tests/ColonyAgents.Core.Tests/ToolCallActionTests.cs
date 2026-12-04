@@ -6,16 +6,36 @@ namespace ColonyAgents.Core.Tests
 {
     public class ToolCallActionTests
     {
-        private static ColonistAction Made(string name, string arguments, IReadOnlyList<string>? offeredNames = null)
+        private static ColonistAction Made(string name, string arguments)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames ?? ActionTools.Names(), out ColonistAction? action, out string error);
+            return MadeFrom(name, arguments, ActionTools.Names());
+        }
+
+        private static ColonistAction OrderMade(string name, string arguments)
+        {
+            return MadeFrom(name, arguments, ActionTools.OverseerNames());
+        }
+
+        private static ColonistAction MadeFrom(string name, string arguments, IReadOnlyList<string> offeredNames)
+        {
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames, out ColonistAction? action, out string error);
             Assert.True(ok, error);
             return action!;
         }
 
-        private static string ErrorFor(string name, string arguments, IReadOnlyList<string>? offeredNames = null)
+        private static string ErrorFor(string name, string arguments)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames ?? ActionTools.Names(), out ColonistAction? action, out string error);
+            return ErrorFrom(name, arguments, ActionTools.Names());
+        }
+
+        private static string OrderErrorFor(string name, string arguments)
+        {
+            return ErrorFrom(name, arguments, ActionTools.OverseerNames());
+        }
+
+        private static string ErrorFrom(string name, string arguments, IReadOnlyList<string> offeredNames)
+        {
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offeredNames, out ColonistAction? action, out string error);
             Assert.False(ok);
             Assert.Null(action);
             return error;
@@ -28,14 +48,8 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void EveryToolMapsToItsAction()
+        public void NeedToolsMapToTheirActions()
         {
-            Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":62,""z"":94}"));
-            Assert.Equal(new Haul("Steel", 60, 95), Made("haul", @"{""label"":""Steel"",""x"":60,""z"":95}"));
-            Assert.Equal(new Hunt("Iguana"), Made("hunt", @"{""label"":""Iguana""}"));
-            Assert.Equal(new Designate(WorkToMark.Chop, 60, 95), Made("designate", @"{""work"":""chop"",""x"":60,""z"":95}"));
-            Assert.Equal(new Designate(WorkToMark.Mine, 1, 2), Made("designate", @"{""work"":""Mine"",""x"":1,""z"":2}"));
-            Assert.Equal(new Designate(WorkToMark.Hunt, 1, 2, "hare"), Made("designate", @"{""work"":""hunt"",""label"":""hare"",""x"":1,""z"":2}"));
             Assert.Equal(new Eat(), Made("eat", "{}"));
             Assert.Equal(new Rest(), Made("rest", "{}"));
             Assert.Equal(new Flee(), Made("flee", "{}"));
@@ -45,13 +59,12 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TextThatIsNotValidUnicodeIsRefusedNotThrown()
         {
-            Assert.Equal("hunt arguments hold text that is not valid", ErrorFor("hunt", @"{""label"":""hare \ud800""}"));
+            Assert.Equal("attack arguments hold text that is not valid", ErrorFor("attack", @"{""label"":""hare \ud800""}"));
         }
 
         [Fact]
         public void ThreatToolsMapToTheirActions()
         {
-            Assert.Equal(new Draft(), Made("draft", "{}"));
             Assert.Equal(new Undraft(), Made("undraft", "{}"));
             Assert.Equal(new Attack("Emu"), Made("attack", @"{""label"":""Emu""}"));
             Assert.Equal(new TakeShelter(), Made("take_shelter", "{}"));
@@ -76,13 +89,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void LookSoilAndStartFarmMapToTheirActions()
-        {
-            Assert.Equal(new LookSoil(), Made("look_soil", "{}"));
-            Assert.Equal(new StartFarm(), Made("start_farm", "{}"));
-        }
-
-        [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ActionTools.Names())
@@ -101,34 +107,30 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(
                 "unknown tool \"eat\". Known: " + string.Join(", ", ActionTools.OverseerNames()),
-                ErrorFor("eat", "{}", ActionTools.OverseerNames()));
+                OrderErrorFor("eat", "{}"));
             Assert.Equal(
                 "unknown tool \"set_work\". Known: " + string.Join(", ", ActionTools.Names()),
                 ErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"));
         }
 
         [Fact]
+        public void AColonistCannotCallAnOverseerTool()
+        {
+            foreach (string name in ActionTools.OverseerNames())
+                Assert.StartsWith("unknown tool \"" + name + "\"", ErrorFor(name, "{}"));
+        }
+
+        [Fact]
         public void NumbersGivenAsTextAreAccepted()
         {
-            Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":""62"",""z"":""94""}"));
+            Assert.Equal(new PlaceZone(ZoneKind.Growing, 1, 2, 5, 6), OrderMade("zone", @"{""kind"":""growing"",""x"":""1"",""z"":""2"",""x2"":""5"",""z2"":""6""}"));
+            Assert.Equal(new SetColonistWork("Anna", "Mining", 0), OrderMade("set_work", @"{""colonist"":""Anna"",""type"":""Mining"",""priority"":""0""}"));
         }
 
         [Fact]
         public void EmptyArgumentsAreTreatedAsAnEmptyObject()
         {
             Assert.Equal(new Eat(), Made("eat", ""));
-        }
-
-        [Fact]
-        public void MissingOrWrongArgumentsSayWhatTheToolNeeds()
-        {
-            Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1}"));
-            Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1.5,""z"":2}"));
-            Assert.Equal("haul needs a label and integer x and z", ErrorFor("haul", @"{""label"":"""",""x"":1,""z"":2}"));
-            Assert.Equal("hunt needs a label", ErrorFor("hunt", "{}"));
-            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", ErrorFor("designate", @"{""work"":""build"",""x"":1,""z"":2}"));
-            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", ErrorFor("designate", @"{""work"":""chop""}"));
-            Assert.Equal("designate hunt needs label, the animal's label exactly as written in the text", ErrorFor("designate", @"{""work"":""hunt"",""x"":1,""z"":2}"));
         }
 
         [Fact]
@@ -141,7 +143,7 @@ namespace ColonyAgents.Core.Tests
         public void RidersDoNotChangeTheAction()
         {
             Assert.Equal(new Eat(), Made("eat", @"{""thought"":""I am hungry."",""plan"":""eat, then chop"",""about_me"":""I like food.""}"));
-            Assert.Equal(new GoTo(3, 4), Made("goto", @"{""thought"":""I walk."",""x"":3,""z"":4}"));
+            Assert.Equal(new Attack("Emu"), Made("attack", @"{""thought"":""It bit me."",""label"":""Emu""}"));
         }
 
         [Fact]
@@ -154,7 +156,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ArgumentsThatAreNotJsonAreRefused()
         {
-            Assert.Equal("goto arguments are not JSON", ErrorFor("goto", "x=1"));
+            Assert.Equal("attack arguments are not JSON", ErrorFor("attack", "label=Emu"));
         }
 
         [Fact]
@@ -164,38 +166,54 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void BuildAndZoneMapToTheirActions()
+        public void DesignateMapsToItsOrder()
         {
-            Assert.Equal(new PlaceBuilding(BuildingKind.Campfire, 60, 95), Made("build", @"{""what"":""campfire"",""x"":60,""z"":95}"));
-            Assert.Equal(new PlaceBuilding(BuildingKind.CraftingSpot, 1, 2), Made("build", @"{""what"":""crafting spot"",""x"":1,""z"":2}"));
-            Assert.Equal(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6), Made("zone", @"{""kind"":""stockpile"",""x"":1,""z"":2,""x2"":5,""z2"":6}"));
+            Assert.Equal(new Designate(WorkToMark.Chop, 60, 95), OrderMade("designate", @"{""work"":""chop"",""x"":60,""z"":95}"));
+            Assert.Equal(new Designate(WorkToMark.Mine, 1, 2), OrderMade("designate", @"{""work"":""Mine"",""x"":1,""z"":2}"));
+            Assert.Equal(new Designate(WorkToMark.Hunt, 1, 2, "hare"), OrderMade("designate", @"{""work"":""hunt"",""label"":""hare"",""x"":1,""z"":2}"));
+        }
+
+        [Fact]
+        public void DesignateWithMissingOrWrongArgumentsSaysWhatItNeeds()
+        {
+            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""build"",""x"":1,""z"":2}"));
+            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""chop""}"));
+            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""chop"",""x"":1.5,""z"":2}"));
+            Assert.Equal("designate hunt needs label, the animal's label exactly as written in the text", OrderErrorFor("designate", @"{""work"":""hunt"",""x"":1,""z"":2}"));
+        }
+
+        [Fact]
+        public void BuildZoneAndStartFarmMapToTheirOrders()
+        {
+            Assert.Equal(new PlaceBuilding(BuildingKind.Campfire, 60, 95), OrderMade("build", @"{""what"":""campfire"",""x"":60,""z"":95}"));
+            Assert.Equal(new PlaceBuilding(BuildingKind.CraftingSpot, 1, 2), OrderMade("build", @"{""what"":""crafting spot"",""x"":1,""z"":2}"));
+            Assert.Equal(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6), OrderMade("zone", @"{""kind"":""stockpile"",""x"":1,""z"":2,""x2"":5,""z2"":6}"));
+            Assert.Equal(new StartFarm(), OrderMade("start_farm", "{}"));
         }
 
         [Fact]
         public void BuildAndZoneWithMissingArgumentsSayWhatTheyNeed()
         {
-            Assert.Equal("build needs what (campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door) and integer x and z", ErrorFor("build", @"{""what"":""turret"",""x"":1,""z"":2}"));
-            Assert.Equal("zone needs a kind (stockpile or growing) and integer x, z, x2 and z2", ErrorFor("zone", @"{""kind"":""growing"",""x"":1,""z"":2}"));
+            Assert.Equal("build needs what (campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door) and integer x and z", OrderErrorFor("build", @"{""what"":""turret"",""x"":1,""z"":2}"));
+            Assert.Equal("zone needs a kind (stockpile or growing) and integer x, z, x2 and z2", OrderErrorFor("zone", @"{""kind"":""growing"",""x"":1,""z"":2}"));
         }
 
         [Fact]
-        public void BillAndWorkMapToTheirActions()
+        public void BillMapsToItsOrder()
         {
-            Assert.Equal(new QueueBill("cook simple meal", "Campfire"), Made("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire""}"));
-            Assert.Equal(new QueueBill("cook simple meal", "Campfire", 10), Made("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":10}"));
-            Assert.Equal(new SetWorkPriority("Cooking", 1), Made("work", @"{""type"":""Cooking"",""priority"":1}"));
-            Assert.Equal(new SetWorkPriority("Mining", 0), Made("work", @"{""type"":""Mining"",""priority"":""0""}"));
+            Assert.Equal(new QueueBill("cook simple meal", "Campfire"), OrderMade("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire""}"));
+            Assert.Equal(new QueueBill("cook simple meal", "Campfire", 10), OrderMade("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":10}"));
         }
 
         [Fact]
-        public void BillAndWorkWithMissingOrWrongArgumentsSayWhatTheyNeed()
+        public void BillAndSetWorkWithMissingOrWrongArgumentsSayWhatTheyNeed()
         {
-            Assert.Equal("bill needs a recipe and a bench", ErrorFor("bill", @"{""recipe"":""cook simple meal""}"));
-            Assert.Equal("bill needs a recipe and a bench", ErrorFor("bill", @"{""recipe"":"" "",""bench"":""Campfire""}"));
-            Assert.Equal("bill needs a recipe, a bench, and keep as a whole number of at least 1", ErrorFor("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":0}"));
-            Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""type"":""Cooking"",""priority"":5}"));
-            Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""type"":""Cooking"",""priority"":-1}"));
-            Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""priority"":1}"));
+            Assert.Equal("bill needs a recipe and a bench", OrderErrorFor("bill", @"{""recipe"":""cook simple meal""}"));
+            Assert.Equal("bill needs a recipe and a bench", OrderErrorFor("bill", @"{""recipe"":"" "",""bench"":""Campfire""}"));
+            Assert.Equal("bill needs a recipe, a bench, and keep as a whole number of at least 1", OrderErrorFor("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":0}"));
+            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":5}"));
+            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":-1}"));
+            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""priority"":1}"));
         }
     }
 }

@@ -9,24 +9,7 @@ namespace ColonyAgents.Game
 {
     public static class Farming
     {
-        private const int PatchesListed = 2;
         private const string FarmPlant = "Plant_Rice";
-
-        public static ActionResult LookSoil(Pawn pawn)
-        {
-            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
-                return new Refused(cannotAct.Reason);
-            if (pawn.Map != Find.CurrentMap)
-                return new Refused("you are not on the map in view, and only that map can be zoned");
-            return new Done(FarmRules.LookResult(BestSoil(pawn.Map, pawn.Position, PatchesListed)));
-        }
-
-        public static ActionResult StartFarm(Pawn pawn)
-        {
-            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
-                return new Refused(cannotAct.Reason);
-            return StartFarmNear(pawn.Map, pawn.Position);
-        }
 
         public static IReadOnlyList<SoilPatch> BestSoil(Map map, IntVec3 center, int most)
         {
@@ -46,7 +29,7 @@ namespace ColonyAgents.Game
             HashSet<(int X, int Z)> usable = UsableSoil(map, center);
             SoilPatch? patch = SoilFinder.Best(usable, center.x, center.z, 1).FirstOrDefault();
             if (patch == null)
-                return new Refused(FarmRules.LookResult(Array.Empty<SoilPatch>()));
+                return new Refused(FarmRules.NoSoil());
 
             var farm = new Zone_Growing(map.zoneManager);
             map.zoneManager.RegisterZone(farm);

@@ -1,4 +1,3 @@
-using System;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -7,27 +6,11 @@ namespace ColonyAgents.Core.Tests
     public class FarmRulesTests
     {
         private static readonly SoilPatch Near = new SoilPatch(104, 118, 115, 129, 140, 9);
-        private static readonly SoilPatch Far = new SoilPatch(80, 90, 91, 101, 144, 27);
 
         [Fact]
-        public void LookingListsThePatchesBestFirstAndHowToFarmThem()
+        public void NoSoilSaysHowFarItLooked()
         {
-            Assert.Equal(
-                "fertile soil near you, best first: (104,118) to (115,129), 140 of 144 cells, 9 cells away; (80,90) to (91,101), 144 of 144 cells, 27 cells away. zone growing over one of them makes a farm",
-                FarmRules.LookResult(new[] { Near, Far }));
-        }
-
-        [Fact]
-        public void LookingWithNoSoilSaysSo()
-        {
-            Assert.Equal("you have seen no fertile soil within 30 cells with room for a farm", FarmRules.LookResult(Array.Empty<SoilPatch>()));
-        }
-
-        [Fact]
-        public void TheLookResultFitsInTheRememberedResult()
-        {
-            var longest = new SoilPatch(-2147483, -2147483, -2147472, -2147472, 144, 30);
-            Assert.True(FarmRules.LookResult(new[] { longest, longest }).Length <= RecentDecisions.MostResultCharacters);
+            Assert.Equal("you have seen no fertile soil within 30 cells with room for a farm", FarmRules.NoSoil());
         }
 
         [Fact]

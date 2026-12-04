@@ -26,12 +26,12 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void OffersEveryActionAsAFunctionToolAndLetsTheModelChoose()
+        public void OffersTheTenPersonalActionsAsFunctionToolsAndLetsTheModelChoose()
         {
             JsonElement request = Request("https://api.openai.com/v1");
 
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
-            Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "designate", "build", "zone", "bill", "work", "keep_going", "draft", "undraft", "attack", "take_shelter", "say", "equip", "wear", "look_soil", "start_farm" }, names);
+            Assert.Equal(new[] { "eat", "rest", "flee", "take_shelter", "attack", "undraft", "say", "equip", "wear", "keep_going" }, names);
             Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
             Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
         }
@@ -40,12 +40,12 @@ namespace ColonyAgents.Core.Tests
         public void ToolParametersListWhatEachActionNeeds()
         {
             JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
-            JsonElement haul = tools.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "haul").GetProperty("function").GetProperty("parameters");
+            JsonElement say = tools.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "say").GetProperty("function").GetProperty("parameters");
 
-            Assert.Equal("object", haul.GetProperty("type").GetString());
-            Assert.Equal(new[] { "thought", "label", "x", "z" }, haul.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray());
-            Assert.Equal("integer", haul.GetProperty("properties").GetProperty("x").GetProperty("type").GetString());
-            Assert.Equal("string", haul.GetProperty("properties").GetProperty("label").GetProperty("type").GetString());
+            Assert.Equal("object", say.GetProperty("type").GetString());
+            Assert.Equal(new[] { "thought", "to", "text" }, say.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray());
+            Assert.Equal("string", say.GetProperty("properties").GetProperty("to").GetProperty("type").GetString());
+            Assert.Equal("string", say.GetProperty("properties").GetProperty("text").GetProperty("type").GetString());
         }
 
         [Fact]

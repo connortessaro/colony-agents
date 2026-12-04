@@ -22,29 +22,25 @@ namespace ColonyAgents.Core
             string[] rest = words.Skip(1).ToArray();
             switch (verb)
             {
-                case "goto": return ParseGoTo(rest, out action, out error);
-                case "haul": return ParseHaul(rest, out action, out error);
-                case "hunt": return ParseHunt(rest, out action, out error);
-                case "designate": return ParseDesignate(rest, out action, out error);
-                case "build": return ParseBuild(rest, out action, out error);
-                case "zone": return ParseZone(rest, out action, out error);
-                case "bill": return ParseBill(rest, out action, out error);
-                case "work": return ParseWork(rest, out action, out error);
                 case "eat": return ParseNothingAfter(verb, rest, new Eat(), out action, out error);
                 case "rest": return ParseNothingAfter(verb, rest, new Rest(), out action, out error);
                 case "flee": return ParseNothingAfter(verb, rest, new Flee(), out action, out error);
-                case "keep_going": return ParseNothingAfter(verb, rest, new KeepGoing(), out action, out error);
-                case "draft": return ParseNothingAfter(verb, rest, new Draft(), out action, out error);
-                case "undraft": return ParseNothingAfter(verb, rest, new Undraft(), out action, out error);
-                case "attack": return ParseAttack(rest, out action, out error);
                 case "take_shelter": return ParseNothingAfter(verb, rest, new TakeShelter(), out action, out error);
+                case "attack": return ParseAttack(rest, out action, out error);
+                case "undraft": return ParseNothingAfter(verb, rest, new Undraft(), out action, out error);
                 case "say": return ParseSay(rest, out action, out error);
                 case "equip": return ParseLabel(verb, rest, label => new Equip(label), out action, out error);
                 case "wear": return ParseLabel(verb, rest, label => new Wear(label), out action, out error);
-                case "look_soil": return ParseNothingAfter(verb, rest, new LookSoil(), out action, out error);
+                case "keep_going": return ParseNothingAfter(verb, rest, new KeepGoing(), out action, out error);
+                case "zone": return ParseZone(rest, out action, out error);
                 case "start_farm": return ParseNothingAfter(verb, rest, new StartFarm(), out action, out error);
+                case "build": return ParseBuild(rest, out action, out error);
+                case "designate": return ParseDesignate(rest, out action, out error);
+                case "bill": return ParseBill(rest, out action, out error);
+                case "set_work": return ParseSetWork(rest, out action, out error);
+                case "wait": return ParseNothingAfter(verb, rest, new Wait(), out action, out error);
                 default:
-                    error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names());
+                    error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names().Concat(ActionTools.OverseerNames()));
                     return false;
             }
         }
@@ -69,39 +65,6 @@ namespace ColonyAgents.Core
             if (riders.AboutMe.Length > 0)
                 shown.Add("about me: " + riders.AboutMe);
             return string.Join(" | ", shown);
-        }
-
-        private static bool ParseGoTo(string[] rest, out ColonistAction? action, out string error)
-        {
-            action = null;
-            error = "goto needs two numbers: goto <x> <z>";
-            if (rest.Length != 2 || !TryNumber(rest[0], out int x) || !TryNumber(rest[1], out int z))
-                return false;
-            action = new GoTo(x, z);
-            error = "";
-            return true;
-        }
-
-        private static bool ParseHaul(string[] rest, out ColonistAction? action, out string error)
-        {
-            action = null;
-            error = "haul needs a label and two numbers: haul <label> <x> <z>";
-            if (rest.Length < 3 || !TryNumber(rest[^2], out int x) || !TryNumber(rest[^1], out int z))
-                return false;
-            action = new Haul(string.Join(" ", rest[..^2]), x, z);
-            error = "";
-            return true;
-        }
-
-        private static bool ParseHunt(string[] rest, out ColonistAction? action, out string error)
-        {
-            action = null;
-            error = "hunt needs an animal label: hunt <label>";
-            if (rest.Length == 0)
-                return false;
-            action = new Hunt(string.Join(" ", rest));
-            error = "";
-            return true;
         }
 
         private static bool ParseDesignate(string[] rest, out ColonistAction? action, out string error)
@@ -198,13 +161,13 @@ namespace ColonyAgents.Core
             return true;
         }
 
-        private static bool ParseWork(string[] rest, out ColonistAction? action, out string error)
+        private static bool ParseSetWork(string[] rest, out ColonistAction? action, out string error)
         {
             action = null;
-            error = "work needs a work type and a priority from 0 to " + WorkRules.LowestPriority + ": work <type> <priority>";
-            if (rest.Length < 2 || !TryNumber(rest[^1], out int priority) || !WorkRules.IsPriority(priority))
+            error = "set_work needs a colonist, a work type and a priority from 0 to " + WorkRules.LowestPriority + ": set_work <colonist> <type> <priority>";
+            if (rest.Length < 3 || !TryNumber(rest[^1], out int priority) || !WorkRules.IsPriority(priority))
                 return false;
-            action = new SetWorkPriority(string.Join(" ", rest[..^1]), priority);
+            action = new SetColonistWork(rest[0], string.Join(" ", rest[1..^1]), priority);
             error = "";
             return true;
         }

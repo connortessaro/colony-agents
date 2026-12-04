@@ -119,24 +119,8 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Say say)
                 return Speech.Say(pawn, say, MindOf);
-            if (action is Designate designate)
-                return Designations.Mark(pawn, designate);
-            if (action is Draft)
-                return Drafting.Draft(pawn);
             if (action is Undraft)
                 return Drafting.Undraft(pawn);
-            if (action is PlaceBuilding placeBuilding)
-                return Placing.Build(pawn, placeBuilding);
-            if (action is PlaceZone placeZone)
-                return Placing.MakeZone(pawn, placeZone);
-            if (action is QueueBill queueBill)
-                return Bills.Queue(pawn, queueBill);
-            if (action is SetWorkPriority setWorkPriority)
-                return WorkSettings.SetPriority(pawn, setWorkPriority);
-            if (action is LookSoil)
-                return Farming.LookSoil(pawn);
-            if (action is StartFarm)
-                return Farming.StartFarm(pawn);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);

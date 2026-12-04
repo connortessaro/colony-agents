@@ -20,20 +20,13 @@ namespace ColonyAgents.Game
                 return refusal;
             switch (action)
             {
-                case GoTo goTo: return GoToCell(pawn, goTo);
-                case Haul haul: return HaulThing(pawn, haul);
                 case Eat: return EatBestFood(pawn);
                 case Rest: return RestNow(pawn);
                 case Flee: return FleeThreats(pawn);
-                case Hunt hunt: return HuntAnimal(pawn, hunt);
-                case KeepGoing: return new JobRefused("keeping going starts no job");
-                case Designate: return new JobRefused("marking work starts no job");
-                case Attack attack: return AttackCreature(pawn, attack);
                 case TakeShelter: return GoToShelter(pawn);
+                case Attack attack: return AttackCreature(pawn, attack);
                 case Equip equip: return EquipWeapon(pawn, equip);
                 case Wear wear: return WearApparel(pawn, wear);
-                case Draft:
-                case Undraft: return new JobRefused("drafting starts no job");
                 default: return new JobRefused("unknown action " + action);
             }
         }
@@ -45,50 +38,6 @@ namespace ColonyAgents.Game
             if (pawn.Downed) return new JobRefused("you are down and cannot act");
             if (pawn.InMentalState) return new JobRefused("you are in a mental break");
             return null;
-        }
-
-        private static JobPlan GoToCell(Pawn pawn, GoTo goTo)
-        {
-            var cell = new IntVec3(goTo.CellX, 0, goTo.CellZ);
-            string where = "(" + goTo.CellX + "," + goTo.CellZ + ")";
-            if (!cell.InBounds(pawn.Map))
-                return new JobRefused(where + " is outside the map");
-            if (!pawn.CanReach(cell, PathEndMode.OnCell, Danger.Deadly))
-                return new JobRefused("you cannot reach " + where);
-            return new JobReady(JobMaker.MakeJob(JobDefOf.Goto, cell), "walking to " + where);
-        }
-
-        private static JobPlan HaulThing(Pawn pawn, Haul haul)
-        {
-            var cell = new IntVec3(haul.CellX, 0, haul.CellZ);
-            string where = "(" + haul.CellX + "," + haul.CellZ + ")";
-            if (!cell.InBounds(pawn.Map))
-                return new JobRefused(where + " is outside the map");
-            Thing? thing = pawn.Map.thingGrid.ThingsListAt(cell)
-                .FirstOrDefault(candidate => candidate.def.category == ThingCategory.Item && LabelMatches(candidate, haul.Label));
-            if (thing == null)
-                return new JobRefused("no item named " + haul.Label + " at " + where);
-            if (!thing.def.EverHaulable)
-                return new JobRefused(haul.Label + " cannot be hauled");
-            if (!HaulAIUtility.PawnCanAutomaticallyHaulFast_NewTemp(pawn, thing, true))
-                return new JobRefused("you cannot reach or reserve " + haul.Label + ", or your hands cannot carry");
-            Job? job = HaulAIUtility.HaulToStorageJob(pawn, thing, true);
-            if (job == null)
-                return new JobRefused(WhyThereIsNowhereToHaul(pawn, thing, haul.Label));
-            return new JobReady(job, "hauling " + haul.Label + " from " + where);
-        }
-
-        private static string WhyThereIsNowhereToHaul(Pawn pawn, Thing thing, string askedLabel)
-        {
-            string label = NameMatching.WithoutCellAndStackCount(askedLabel);
-            if (StoreUtility.CurrentStoragePriorityOf(thing, true) > StoragePriority.Unstored)
-                return HaulRules.AlreadyInAStockpile(label);
-            bool stockpileTakesIt = pawn.Map.zoneManager.AllZones
-                .OfType<Zone_Stockpile>()
-                .Any(zone => zone.GetStoreSettings().AllowedToAccept(thing));
-            if (!stockpileTakesIt)
-                return HaulRules.NoStockpileTakes(label);
-            return HaulRules.EveryStockpileFull(label);
         }
 
         private static JobPlan EatBestFood(Pawn pawn)
@@ -148,34 +97,6 @@ namespace ColonyAgents.Game
             IntVec3 destination = CellFinderLoose.GetFleeDest(pawn, threats);
             Job job = JobMaker.MakeJob(JobDefOf.Flee, destination, threats[0]);
             return new JobReady(job, "fleeing to (" + destination.x + "," + destination.z + ") from " + threats.Count + " hostile(s)");
-        }
-
-        private static JobPlan HuntAnimal(Pawn pawn, Hunt hunt)
-        {
-            if (pawn.WorkTagIsDisabled(WorkTags.Violent) || pawn.WorkTypeIsDisabled(WorkTypeDefOf.Hunting))
-                return new JobRefused("you cannot hunt");
-            ThingWithComps? weapon = pawn.equipment?.Primary;
-            if (weapon == null || !weapon.def.IsRangedWeapon)
-                return new JobRefused("hunting needs a ranged weapon. You hold " + (weapon != null ? weapon.LabelNoCount : "nothing"));
-            List<Pawn> matchingWildAnimalsNearestFirst = pawn.Map.mapPawns.AllPawnsSpawned
-                .Where(other => other.RaceProps.Animal && other.Faction == null && !other.Dead && LabelMatches(other, hunt.Label))
-                .OrderBy(other => other.Position.DistanceTo(pawn.Position))
-                .ToList();
-            Pawn? animal = matchingWildAnimalsNearestFirst.FirstOrDefault(other => CanSee(pawn, other) && pawn.CanReserve(other));
-            if (animal == null)
-            {
-                string label = NameMatching.WithoutCellAndStackCount(hunt.Label);
-                if (matchingWildAnimalsNearestFirst.Count == 0)
-                    return new JobRefused(HuntRules.NoneOnTheMap(label));
-                Pawn nearest = matchingWildAnimalsNearestFirst[0];
-                int cellsAway = (int)Math.Round(nearest.Position.DistanceTo(pawn.Position), MidpointRounding.AwayFromZero);
-                return new JobRefused(HuntRules.NoneInSight(label, cellsAway));
-            }
-            if (!pawn.CanReach(animal, PathEndMode.Touch, Danger.Deadly))
-                return new JobRefused("you cannot reach the " + hunt.Label);
-            Job job = JobMaker.MakeJob(JobDefOf.Hunt, animal);
-            job.ignoreDesignations = true;
-            return new JobReady(job, "hunting " + hunt.Label + " at (" + animal.Position.x + "," + animal.Position.z + ")");
         }
 
         private static JobPlan AttackCreature(Pawn pawn, Attack attack)

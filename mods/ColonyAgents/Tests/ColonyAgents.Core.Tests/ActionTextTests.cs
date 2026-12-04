@@ -1,3 +1,4 @@
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -21,36 +22,12 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void GoToTakesTwoCellNumbers()
-        {
-            Assert.Equal(new GoTo(62, 96), Parsed("goto 62 96"));
-        }
-
-        [Fact]
-        public void HaulTakesTheThingLabelThenItsCell()
-        {
-            Assert.Equal(new Haul("Steel", 60, 95), Parsed("haul Steel 60 95"));
-        }
-
-        [Fact]
-        public void HaulLabelMayHaveSeveralWords()
-        {
-            Assert.Equal(new Haul("Slate chunk", 56, 85), Parsed("haul Slate chunk 56 85"));
-        }
-
-        [Fact]
         public void EatRestFleeAndKeepGoingTakeNothing()
         {
             Assert.Equal(new Eat(), Parsed("eat"));
             Assert.Equal(new Rest(), Parsed("rest"));
             Assert.Equal(new Flee(), Parsed("flee"));
             Assert.Equal(new KeepGoing(), Parsed("keep_going"));
-        }
-
-        [Fact]
-        public void HuntTakesTheAnimalLabel()
-        {
-            Assert.Equal(new Hunt("Iguana"), Parsed("hunt Iguana"));
         }
 
         [Fact]
@@ -70,20 +47,19 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void DraftUndraftAttackAndTakeShelterAreRead()
+        public void UndraftAttackAndTakeShelterAreRead()
         {
-            Assert.Equal(new Draft(), Parsed("draft"));
             Assert.Equal(new Undraft(), Parsed("undraft"));
             Assert.Equal(new Attack("Wild boar"), Parsed("attack Wild boar"));
             Assert.Equal(new TakeShelter(), Parsed("take_shelter"));
             Assert.Equal("attack needs a creature label: attack <label>", ErrorFor("attack"));
-            Assert.Equal("draft takes nothing after it", ErrorFor("draft now"));
+            Assert.Equal("undraft takes nothing after it", ErrorFor("undraft now"));
         }
 
         [Fact]
-        public void DraftUndraftAttackAndTakeShelterAreWrittenAsTheyAreRead()
+        public void UndraftAttackAndTakeShelterAreWrittenAsTheyAreRead()
         {
-            foreach (string line in new[] { "draft", "undraft", "attack Wild boar", "take_shelter" })
+            foreach (string line in new[] { "undraft", "attack Wild boar", "take_shelter" })
                 Assert.Equal(line, Parsed(line).Line);
         }
 
@@ -107,18 +83,19 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void LookSoilAndStartFarmTakeNothingAndFormatBack()
+        public void StartFarmAndWaitTakeNothingAndFormatBack()
         {
-            Assert.Equal(new LookSoil(), Parsed("look_soil"));
             Assert.Equal(new StartFarm(), Parsed("start_farm"));
-            foreach (string line in new[] { "look_soil", "start_farm" })
+            Assert.Equal(new Wait(), Parsed("wait"));
+            foreach (string line in new[] { "start_farm", "wait" })
                 Assert.Equal(line, Parsed(line).Line);
+            Assert.Equal("wait takes nothing after it", ErrorFor("wait a day"));
         }
 
         [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
-            Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
+            Assert.Equal(new Attack("Wild boar"), Parsed("  Attack   Wild   boar  "));
         }
 
         [Fact]
@@ -130,7 +107,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: " + string.Join(", ", ActionTools.Names()), ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: " + string.Join(", ", ActionTools.Names().Concat(ActionTools.OverseerNames())), ErrorFor("dance 1 2"));
         }
 
         [Fact]
@@ -158,31 +135,8 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void GoToWithoutNumbersSaysWhatItNeeds()
-        {
-            Assert.Equal("goto needs two numbers: goto <x> <z>", ErrorFor("goto 62"));
-            Assert.Equal("goto needs two numbers: goto <x> <z>", ErrorFor("goto here now"));
-        }
-
-        [Fact]
-        public void HaulWithoutLabelOrCellSaysWhatItNeeds()
-        {
-            Assert.Equal("haul needs a label and two numbers: haul <label> <x> <z>", ErrorFor("haul 60 95"));
-            Assert.Equal("haul needs a label and two numbers: haul <label> <x> <z>", ErrorFor("haul Steel"));
-        }
-
-        [Fact]
-        public void HuntWithoutLabelSaysWhatItNeeds()
-        {
-            Assert.Equal("hunt needs an animal label: hunt <label>", ErrorFor("hunt"));
-        }
-
-        [Fact]
         public void FormatWritesEveryActionAsAReadableLine()
         {
-            Assert.Equal("goto 62 94", new GoTo(62, 94).Line);
-            Assert.Equal("haul Slate chunk 56 85", new Haul("Slate chunk", 56, 85).Line);
-            Assert.Equal("hunt Iguana", new Hunt("Iguana").Line);
             Assert.Equal("designate mine 3 4", new Designate(WorkToMark.Mine, 3, 4).Line);
             Assert.Equal("eat", new Eat().Line);
             Assert.Equal("rest", new Rest().Line);
@@ -234,13 +188,20 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void WorkTakesTheWorkTypeThenThePriorityAndFormatsBack()
+        public void SetWorkTakesTheColonistTheWorkTypeThenThePriorityAndFormatsBack()
         {
-            Assert.Equal(new SetWorkPriority("Cooking", 1), Parsed("work Cooking 1"));
-            Assert.Equal(new SetWorkPriority("plant cutting", 0), Parsed("work plant cutting 0"));
-            Assert.Equal("work Cooking 2", new SetWorkPriority("Cooking", 2).Line);
-            Assert.Equal("work needs a work type and a priority from 0 to 4: work <type> <priority>", ErrorFor("work Cooking 5"));
-            Assert.Equal("work needs a work type and a priority from 0 to 4: work <type> <priority>", ErrorFor("work Cooking"));
+            Assert.Equal(new SetColonistWork("Anna", "Cooking", 1), Parsed("set_work Anna Cooking 1"));
+            Assert.Equal(new SetColonistWork("Shad", "plant cutting", 0), Parsed("set_work Shad plant cutting 0"));
+            Assert.Equal("set_work Anna Cooking 2", new SetColonistWork("Anna", "Cooking", 2).Line);
+            Assert.Equal("set_work needs a colonist, a work type and a priority from 0 to 4: set_work <colonist> <type> <priority>", ErrorFor("set_work Anna Cooking 5"));
+            Assert.Equal("set_work needs a colonist, a work type and a priority from 0 to 4: set_work <colonist> <type> <priority>", ErrorFor("set_work Cooking 1"));
+        }
+
+        [Fact]
+        public void RemovedColonistToolsAreUnknownActions()
+        {
+            foreach (string line in new[] { "goto 1 2", "haul Steel 1 2", "hunt Hare", "work Cooking 1", "draft", "look_soil" })
+                Assert.StartsWith("unknown action", ErrorFor(line));
         }
     }
 }

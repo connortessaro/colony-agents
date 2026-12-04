@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ColonyAgents.Core;
@@ -34,16 +35,37 @@ namespace ColonyAgents.Game
             if (!runRequested)
                 return;
             runRequested = false;
-            Pawn? pawn = ColonistPicker.Pick();
-            if (pawn == null)
-            {
-                Log.Message("[ColonyAgents] action: no colonist to act");
-                return;
-            }
             string line = ReadActionLine();
             if (!ActionText.TryParse(line, out ColonistAction? action, out string error))
             {
                 Log.Message("[ColonyAgents] action: cannot read \"" + line + "\": " + error);
+                return;
+            }
+            string verb = line.Trim().Split(' ')[0].ToLowerInvariant();
+            if (ActionTools.OverseerNames().Contains(verb))
+                OrderForTheColony(line, action);
+            else
+                OfferToAColonist(line, action);
+        }
+
+        private static void OrderForTheColony(string line, ColonistAction action)
+        {
+            Map? map = Find.AnyPlayerHomeMap;
+            List<Pawn> colonists = map?.mapPawns.FreeColonistsSpawned.ToList() ?? new List<Pawn>();
+            if (map == null || colonists.Count == 0)
+            {
+                Log.Message("[ColonyAgents] action: no colony to order");
+                return;
+            }
+            Log.Message("[ColonyAgents] action: " + OverseerComponent.Name + " \"" + line + "\" -> " + ActionText.FormatResult(OverseerComponent.Order(map, colonists, action)));
+        }
+
+        private static void OfferToAColonist(string line, ColonistAction action)
+        {
+            Pawn? pawn = ColonistPicker.Pick();
+            if (pawn == null)
+            {
+                Log.Message("[ColonyAgents] action: no colonist to act");
                 return;
             }
             Log.Message("[ColonyAgents] action: " + pawn.Name.ToStringShort + " \"" + line + "\" -> " + ActionText.FormatResult(Current.Game.GetComponent<MindsComponent>().Offer(pawn, action)));

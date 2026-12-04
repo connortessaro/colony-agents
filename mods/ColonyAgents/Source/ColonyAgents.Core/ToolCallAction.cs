@@ -82,21 +82,6 @@ namespace ColonyAgents.Core
             error = "";
             switch (call.Name)
             {
-                case "goto":
-                    if (!TryInt(arguments, "x", out int gx) || !TryInt(arguments, "z", out int gz))
-                        return Fail(call.Name, "needs integer x and z", out error);
-                    action = new GoTo(gx, gz);
-                    return true;
-                case "haul":
-                    if (!TryText(arguments, "label", out string haulLabel) || !TryInt(arguments, "x", out int hx) || !TryInt(arguments, "z", out int hz))
-                        return Fail(call.Name, "needs a label and integer x and z", out error);
-                    action = new Haul(haulLabel, hx, hz);
-                    return true;
-                case "hunt":
-                    if (!TryText(arguments, "label", out string huntLabel))
-                        return Fail(call.Name, "needs a label", out error);
-                    action = new Hunt(huntLabel);
-                    return true;
                 case "designate":
                     if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
                         return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
@@ -124,16 +109,10 @@ namespace ColonyAgents.Core
                         return Fail(call.Name, "needs a recipe, a bench, and keep as a whole number of at least 1", out error);
                     action = new QueueBill(recipe, bench, keep);
                     return true;
-                case "work":
-                    if (!TryText(arguments, "type", out string workType) || !TryInt(arguments, "priority", out int priority) || !WorkRules.IsPriority(priority))
-                        return Fail(call.Name, "needs a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
-                    action = new SetWorkPriority(workType, priority);
-                    return true;
                 case "eat": action = new Eat(); return true;
                 case "rest": action = new Rest(); return true;
                 case "flee": action = new Flee(); return true;
                 case "keep_going": action = new KeepGoing(); return true;
-                case "draft": action = new Draft(); return true;
                 case "undraft": action = new Undraft(); return true;
                 case "attack":
                     if (!TryText(arguments, "label", out string attackLabel))
@@ -141,7 +120,6 @@ namespace ColonyAgents.Core
                     action = new Attack(attackLabel);
                     return true;
                 case "take_shelter": action = new TakeShelter(); return true;
-                case "look_soil": action = new LookSoil(); return true;
                 case "start_farm": action = new StartFarm(); return true;
                 case "set_work":
                     if (!TryText(arguments, "colonist", out string colonist) || !TryText(arguments, "type", out string setType) || !TryInt(arguments, "priority", out int setPriority) || !WorkRules.IsPriority(setPriority))

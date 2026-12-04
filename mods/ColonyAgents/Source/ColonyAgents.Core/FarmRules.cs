@@ -7,11 +7,9 @@ namespace ColonyAgents.Core
 
     public static class FarmRules
     {
-        public static string LookResult(IReadOnlyList<SoilPatch> patches)
+        public static string NoSoil()
         {
-            if (patches.Count == 0)
-                return "you have seen no fertile soil within " + SoilFinder.MostCellsAway + " cells with room for a farm";
-            return "fertile soil near you, best first: " + string.Join("; ", patches.Select(Describe)) + ". zone growing over one of them makes a farm";
+            return "you have seen no fertile soil within " + SoilFinder.MostCellsAway + " cells with room for a farm";
         }
 
         public static string Started(SoilPatch patch, string plantLabel, string? grower)
@@ -34,11 +32,6 @@ namespace ColonyAgents.Core
                 .OrderByDescending(colonist => colonist.PlantsSkill)
                 .Select(colonist => colonist.Name)
                 .FirstOrDefault();
-        }
-
-        private static string Describe(SoilPatch patch)
-        {
-            return Span(patch) + ", " + patch.UsableCells + " of " + SoilFinder.Side * SoilFinder.Side + " cells, " + patch.CellsAway + " cells away";
         }
 
         private static string Span(SoilPatch patch)

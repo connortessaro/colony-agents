@@ -8,27 +8,27 @@ namespace ColonyAgents.Game
 {
     public static class WorkSettings
     {
-        public static ActionResult SetPriority(Pawn pawn, SetWorkPriority order)
+        public static ActionResult SetPriority(Pawn pawn, string askedWorkType, int priority)
         {
             if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
                 return new Refused(cannotAct.Reason);
             if (pawn.workSettings == null || !pawn.workSettings.EverWork)
                 return new Refused("you have no work settings");
             List<WorkTypeDef> workTypes = WorkTypesInOrder();
-            WorkTypeDef? workType = workTypes.FirstOrDefault(def => NamesOf(def).Any(name => NameMatching.Same(order.WorkType, name)));
+            WorkTypeDef? workType = workTypes.FirstOrDefault(def => NamesOf(def).Any(name => NameMatching.Same(askedWorkType, name)));
             if (workType == null)
-                return new Refused(WorkRules.UnknownWorkType(order.WorkType, workTypes.Select(def => def.defName).ToList()));
+                return new Refused(WorkRules.UnknownWorkType(askedWorkType, workTypes.Select(def => def.defName).ToList()));
 
             var facts = new WorkFacts(
                 WorkType: workType.defName,
-                Priority: order.Priority,
+                Priority: priority,
                 PriorityBefore: pawn.workSettings.GetPriority(workType),
                 CannotDo: pawn.WorkTypeIsDisabled(workType),
                 ManualPriorities: Find.PlaySettings.useWorkPriorities);
             string? refusal = WorkRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
-            pawn.workSettings.SetPriority(workType, order.Priority);
+            pawn.workSettings.SetPriority(workType, priority);
             return new Done(WorkRules.Done(facts));
         }
 

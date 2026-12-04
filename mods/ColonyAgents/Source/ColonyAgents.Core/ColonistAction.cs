@@ -7,18 +7,6 @@ namespace ColonyAgents.Core
         public abstract bool StartsJob { get; }
     }
 
-    public sealed record GoTo(int CellX, int CellZ) : ColonistAction
-    {
-        public override string Line => "goto " + CellX + " " + CellZ;
-        public override bool StartsJob => true;
-    }
-
-    public sealed record Haul(string Label, int CellX, int CellZ) : ColonistAction
-    {
-        public override string Line => "haul " + Label + " " + CellX + " " + CellZ;
-        public override bool StartsJob => true;
-    }
-
     public sealed record Eat : ColonistAction
     {
         public override string Line => "eat";
@@ -34,12 +22,6 @@ namespace ColonyAgents.Core
     public sealed record Flee : ColonistAction
     {
         public override string Line => "flee";
-        public override bool StartsJob => true;
-    }
-
-    public sealed record Hunt(string Label) : ColonistAction
-    {
-        public override string Line => "hunt " + Label;
         public override bool StartsJob => true;
     }
 
@@ -73,21 +55,9 @@ namespace ColonyAgents.Core
         public override bool StartsJob => false;
     }
 
-    public sealed record SetWorkPriority(string WorkType, int Priority) : ColonistAction
-    {
-        public override string Line => "work " + WorkType + " " + Priority;
-        public override bool StartsJob => false;
-    }
-
     public sealed record KeepGoing : ColonistAction
     {
         public override string Line => "keep going";
-        public override bool StartsJob => false;
-    }
-
-    public sealed record Draft : ColonistAction
-    {
-        public override string Line => "draft";
         public override bool StartsJob => false;
     }
 
@@ -127,12 +97,6 @@ namespace ColonyAgents.Core
         public override bool StartsJob => true;
     }
 
-    public sealed record LookSoil : ColonistAction
-    {
-        public override string Line => "look_soil";
-        public override bool StartsJob => false;
-    }
-
     public sealed record StartFarm : ColonistAction
     {
         public override string Line => "start_farm";
@@ -150,7 +114,6 @@ namespace ColonyAgents.Core
         public override string Line => "wait";
         public override bool StartsJob => false;
     }
-
 
     public abstract record ActionResult;
 

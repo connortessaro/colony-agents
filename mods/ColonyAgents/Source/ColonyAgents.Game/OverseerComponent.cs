@@ -158,7 +158,7 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
         }
 
-        private static ActionResult Order(Map map, List<Pawn> colonists, ColonistAction action)
+        internal static ActionResult Order(Map map, List<Pawn> colonists, ColonistAction action)
         {
             switch (action)
             {
@@ -186,7 +186,7 @@ namespace ColonyAgents.Game
             Pawn? colonist = colonists.FirstOrDefault(each => NameMatching.Same(setWork.Colonist, each.Name.ToStringShort));
             if (colonist == null)
                 return new Refused("there is no colonist named " + setWork.Colonist + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
-            ActionResult result = WorkSettings.SetPriority(colonist, new SetWorkPriority(setWork.WorkType, setWork.Priority));
+            ActionResult result = WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
             string name = colonist.Name.ToStringShort;
             return result is Done done ? new Done(name + ": " + done.Description) : new Refused(name + ": " + ((Refused)result).Reason);
         }
