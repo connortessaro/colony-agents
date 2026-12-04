@@ -446,6 +446,148 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ThingsInSightWithOneKindLabelAndCountShareOneLine()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("item", "Packaged survival meal", 10, 61, 95),
+                    new SightedThing("item", "Packaged survival meal", 10, 59, 97),
+                    new SightedThing("item", "Packaged survival meal", 10, 59, 93),
+                },
+            };
+
+            Assert.Equal(new[] { "  Packaged survival meal x10 (item) at (61,95), (59,97), (59,93), 2 cells away" }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void AGroupWithDifferentDistancesRunsFromTheNearestToTheFarthest()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("item", "Steel", 75, 63, 95),
+                    new SightedThing("item", "Steel", 75, 61, 95),
+                    new SightedThing("item", "Steel", 75, 62, 95),
+                },
+            };
+
+            Assert.Equal(new[] { "  Steel x75 (item) at (61,95), (62,95), (63,95), 2 to 4 cells away" }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void OneThingOfAKindThatCanShareALineReadsAsBefore()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("item", "Steel", 40, 60, 95),
+                    new SightedThing("building", "Wall", 1, 61, 95),
+                    new SightedThing("tree", "Oak tree", 1, 59, 97),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Steel x40 (item) at (60,95), 1 cell away",
+                "  Wall (building) at (61,95), 2 cells away",
+                "  Oak tree (tree) at (59,97), 2 cells away",
+            }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void ThingsWithDifferentCountsKeepSeparateLines()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("item", "Steel", 40, 60, 95),
+                    new SightedThing("item", "Steel", 75, 61, 95),
+                    new SightedThing("item", "Wood", 40, 62, 95),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Steel x40 (item) at (60,95), 1 cell away",
+                "  Steel x75 (item) at (61,95), 2 cells away",
+                "  Wood x40 (item) at (62,95), 3 cells away",
+            }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void AGroupSitsWhereItsNearestThingSat()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("item", "Steel", 75, 63, 95),
+                    new SightedThing("item", "Wood", 30, 61, 95),
+                    new SightedThing("item", "Steel", 75, 60, 95),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Steel x75 (item) at (60,95), (63,95), 1 to 4 cells away",
+                "  Wood x30 (item) at (61,95), 2 cells away",
+            }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void ColonistsHostilesAnimalsAndVisitorsKeepOneLineEach()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Olive", 1, 60, 95),
+                    new SightedThing("colonist", "Olive", 1, 61, 95),
+                    new SightedThing("hostile", "Raider", 1, 59, 96),
+                    new SightedThing("hostile", "Raider", 1, 59, 97),
+                    new SightedThing("animal", "Hare", 1, 58, 95),
+                    new SightedThing("animal", "Hare", 1, 57, 95),
+                    new SightedThing("visitor", "Trader", 1, 59, 94),
+                    new SightedThing("visitor", "Trader", 1, 59, 93),
+                },
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(8, sight.Length);
+            Assert.Contains("  Olive (colonist) at (60,95), 1 cell away", sight);
+            Assert.Contains("  Olive (colonist) at (61,95), 2 cells away", sight);
+            Assert.Contains("  Raider (hostile) at (59,96), 1 cell away", sight);
+            Assert.Contains("  Raider (hostile) at (59,97), 2 cells away", sight);
+            Assert.Contains("  Hare (animal) at (58,95), 1 cell away", sight);
+            Assert.Contains("  Hare (animal) at (57,95), 2 cells away", sight);
+            Assert.Contains("  Trader (visitor) at (59,94), 1 cell away", sight);
+            Assert.Contains("  Trader (visitor) at (59,93), 2 cells away", sight);
+        }
+
+        [Fact]
+        public void TheThirtyNearestThingsAreChosenBeforeAnyAreGrouped()
+        {
+            SightedThing[] nearest = Enumerable.Range(1, PerceptionText.MostThingsInSight)
+                .Select(step => new SightedThing("item", "Steel", 75, 59 + step, 95))
+                .ToArray();
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = nearest.Append(new SightedThing("item", "Steel", 75, 90, 95)).ToArray(),
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal("  Steel x75 (item) at " + string.Join(", ", Enumerable.Range(60, PerceptionText.MostThingsInSight).Select(x => "(" + x + ",95)")) + ", 1 to " + PerceptionText.MostThingsInSight + " cells away", sight[0]);
+            Assert.Equal(new[] { "  and 1 more" }, sight.Skip(1).ToArray());
+        }
+
+        [Fact]
         public void NothingInSightSaysNone()
         {
             Assert.Equal(new[] { "  none" }, Block(Snorton(), "In sight"));
