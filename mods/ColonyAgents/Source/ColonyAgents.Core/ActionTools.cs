@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, allow";
 
         private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
@@ -49,6 +49,8 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("label", "string", "The weapon label, exactly as written in the text") }),
             new Tool("wear", "Walk to a piece of clothing or armor on the map that you have seen and put it on; anything worn in the same place is taken off.",
                 new[] { new Parameter("label", "string", "The clothing label, exactly as written in the text") }),
+            new Tool("allow", "Allow a forbidden item with this label everywhere on your map, so colonists may take it. Your job goes on.",
+                new[] { new Parameter("label", "string", "The item label, exactly as written in the text") }),
         };
 
         public static JsonArray Build()

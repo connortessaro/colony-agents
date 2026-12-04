@@ -8,7 +8,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, allow";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -42,6 +42,7 @@ namespace ColonyAgents.Core
                 case "say": return ParseSay(rest, out action, out error);
                 case "equip": return ParseLabel(verb, rest, label => new Equip(label), out action, out error);
                 case "wear": return ParseLabel(verb, rest, label => new Wear(label), out action, out error);
+                case "allow": return ParseLabel(verb, rest, label => new Allow(label), out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + KnownVerbs;
                     return false;
@@ -71,6 +72,7 @@ namespace ColonyAgents.Core
                 case Say say: return "say " + say.To + " " + say.Text;
                 case Equip equip: return "equip " + equip.Label;
                 case Wear wear: return "wear " + wear.Label;
+                case Allow allow: return "allow " + allow.Label;
                 default: return action.ToString();
             }
         }
