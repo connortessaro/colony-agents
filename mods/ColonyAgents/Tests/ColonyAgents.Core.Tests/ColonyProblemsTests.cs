@@ -33,20 +33,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void WorkNobodyHasOnIsAProblem()
-        {
-            var colony = new ColonyFacts { WorkNobodyHasOn = new[] { "Growing", "PlantCutting" } };
-            Assert.Equal(new[] { "  nobody has these work types on: Growing, PlantCutting" }, Block(colony, "Problems:"));
-        }
-
-        [Fact]
-        public void BothProblemsShowOnTheirOwnLines()
-        {
-            var colony = new ColonyFacts { NoGrowingZone = true, WorkNobodyHasOn = new[] { "Growing" } };
-            Assert.Equal(new[] { "  no growing zone yet", "  nobody has these work types on: Growing" }, Block(colony, "Problems:"));
-        }
-
-        [Fact]
         public void ProblemsComeAfterWorkPrioritiesAndBeforeAlerts()
         {
             string[] lines = Lines(new ColonyFacts { NoGrowingZone = true });

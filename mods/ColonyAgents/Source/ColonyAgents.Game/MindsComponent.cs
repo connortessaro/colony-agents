@@ -57,7 +57,6 @@ namespace ColonyAgents.Game
                 colonySettingsTurnedOn = true;
             }
             long nowMilliseconds = Environment.TickCount64;
-            bool anyNewlySeeded = false;
             foreach (Pawn pawn in colonists)
             {
                 Mind mind = MindOf(pawn);
@@ -65,14 +64,7 @@ namespace ColonyAgents.Game
                 {
                     WorkSettings.SeedFromPassions(pawn);
                     mind.WorkPrioritiesSeeded = true;
-                    anyNewlySeeded = true;
                 }
-            }
-            if (anyNewlySeeded)
-                WorkSettings.CoverFoodWork(colonists);
-            foreach (Pawn pawn in colonists)
-            {
-                Mind mind = MindOf(pawn);
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
                 bool callInFlight = callsInFlight.ContainsKey(pawn.thingIDNumber);

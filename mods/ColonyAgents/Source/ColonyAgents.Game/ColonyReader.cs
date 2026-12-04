@@ -56,7 +56,6 @@ namespace ColonyAgents.Game
                 Bills = BillsOnBenches(map),
                 WorkPriorities = WorkSettings.Priorities(pawn),
                 NoGrowingZone = !map.zoneManager.AllZones.OfType<Zone_Growing>().Any(),
-                WorkNobodyHasOn = WorkCoverage.NobodyHasOn(map.mapPawns.FreeColonists.Select(WorkSettings.Priorities).ToList()),
                 Alerts = Alerts(),
             };
         }

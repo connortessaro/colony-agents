@@ -78,8 +78,6 @@ namespace ColonyAgents.Core
             var problems = new List<string>();
             if (colony.NoGrowingZone)
                 problems.Add("no growing zone yet");
-            if (colony.WorkNobodyHasOn.Count > 0)
-                problems.Add("nobody has these work types on: " + string.Join(", ", colony.WorkNobodyHasOn.Select(Shorten)));
             return problems;
         }
 
