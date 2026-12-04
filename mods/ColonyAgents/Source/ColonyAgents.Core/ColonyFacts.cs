@@ -12,7 +12,10 @@ namespace ColonyAgents.Core
 
     public sealed record AnimalReading(string Label, int CellX, int CellZ, bool Predator, bool Manhunter, bool Sleeping);
 
-    public sealed record ZoneReading(string Label, int CellCount, int CellX, int CellZ);
+    public sealed record ZoneReading(string Label, int CellCount, int CellX, int CellZ)
+    {
+        public int? FreeCells { get; init; }
+    }
 
     public sealed record BillReading(string Recipe, string Bench, string Progress);
 
@@ -39,6 +42,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<BenchReading> Benches { get; init; } = Array.Empty<BenchReading>();
         public IReadOnlyList<BillReading> Bills { get; init; } = Array.Empty<BillReading>();
         public bool NoGrowingZone { get; init; }
+        public int StacksOutsideStorage { get; init; }
+        public int MealsOutsideStorage { get; init; }
         public IReadOnlyList<string> Alerts { get; init; } = Array.Empty<string>();
     }
 }

@@ -33,6 +33,47 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AStockpileZoneSaysHowManyCellsAreFree()
+        {
+            var colony = new ColonyFacts { Zones = new[] { new ZoneReading("Stockpile zone 1", 18, 124, 111) { FreeCells = 0 } } };
+
+            string zoneLine = Block(colony, "Zones:").Single();
+
+            Assert.Contains("18 cells", zoneLine);
+            Assert.Contains("0 free", zoneLine);
+        }
+
+        [Fact]
+        public void MoreStacksOutsideStorageThanFreeStockpileCellsIsAProblemNamingTheCounts()
+        {
+            var colony = new ColonyFacts
+            {
+                Zones = new[] { new ZoneReading("Stockpile zone 1", 18, 124, 111) { FreeCells = 1 } },
+                StacksOutsideStorage = 7,
+                MealsOutsideStorage = 35,
+            };
+
+            string problem = Block(colony, "Problems:").Single();
+
+            Assert.Contains("7", problem);
+            Assert.Contains("35 meals", problem);
+            Assert.Contains("1 free", problem);
+        }
+
+        [Fact]
+        public void StacksOutsideStorageWithRoomInTheStockpilesAreNoProblem()
+        {
+            var colony = new ColonyFacts
+            {
+                Zones = new[] { new ZoneReading("Stockpile zone 1", 40, 124, 111) { FreeCells = 20 } },
+                StacksOutsideStorage = 7,
+                MealsOutsideStorage = 35,
+            };
+
+            Assert.DoesNotContain("Problems:", Lines(colony));
+        }
+
+        [Fact]
         public void ProblemsComeAfterBillsAndBeforeAlerts()
         {
             string[] lines = Lines(new ColonyFacts { NoGrowingZone = true });

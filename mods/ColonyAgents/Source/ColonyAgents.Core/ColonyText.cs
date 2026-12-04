@@ -69,7 +69,18 @@ namespace ColonyAgents.Core
             var problems = new List<string>();
             if (colony.NoGrowingZone)
                 problems.Add("no growing zone yet");
+            int freeStockpileCells = colony.Zones.Sum(zone => zone.FreeCells ?? 0);
+            if (colony.StacksOutsideStorage > freeStockpileCells)
+                problems.Add(StorageFull(colony.StacksOutsideStorage, colony.MealsOutsideStorage, freeStockpileCells));
             return problems;
+        }
+
+        private static string StorageFull(int stacksOutside, int mealsOutside, int freeCells)
+        {
+            string stacks = stacksOutside == 1 ? "1 stack lies" : stacksOutside + " stacks lie";
+            string meals = mealsOutside > 0 ? ", " + mealsOutside + " meals among them," : "";
+            string free = freeCells == 1 ? "1 free cell" : freeCells + " free cells";
+            return stacks + " outside storage" + meals + " and the stockpiles have " + free + "; a bigger stockpile zone gives them room";
         }
 
         internal static int CellsAway(int fromX, int fromZ, int toX, int toZ)
@@ -140,7 +151,8 @@ namespace ColonyAgents.Core
         private static string FormatZone(ZoneReading zone)
         {
             string cells = zone.CellCount == 1 ? "1 cell" : zone.CellCount + " cells";
-            return Shorten(zone.Label) + ": " + cells + ", at " + Cell(zone.CellX, zone.CellZ);
+            string free = zone.FreeCells == null ? "" : ", " + zone.FreeCells + " free";
+            return Shorten(zone.Label) + ": " + cells + free + ", at " + Cell(zone.CellX, zone.CellZ);
         }
 
         private static string FormatBill(BillReading bill)

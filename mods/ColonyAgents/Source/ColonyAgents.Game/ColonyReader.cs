@@ -18,6 +18,7 @@ namespace ColonyAgents.Game
             if (map == null)
                 return new ColonyFacts();
             List<Plant> harvestablePlants = map.listerThings.ThingsInGroup(ThingRequestGroup.HarvestablePlant).OfType<Plant>().ToList();
+            List<Thing> stacksOutsideStorage = StacksOutsideStorage(map);
             return TimeAndWeather(pawn) with
             {
                 Stock = Stock(map),
@@ -42,8 +43,10 @@ namespace ColonyAgents.Game
                     .Select(designation => new MapThing(designation.def.defName, designation.target.Cell.x, designation.target.Cell.z))
                     .ToList(),
                 Zones = map.zoneManager.AllZones
-                    .Select(zone => new ZoneReading(zone.label, zone.CellCount, zone.Position.x, zone.Position.z))
+                    .Select(zone => new ZoneReading(zone.label, zone.CellCount, zone.Position.x, zone.Position.z) { FreeCells = FreeStockpileCells(zone, map) })
                     .ToList(),
+                StacksOutsideStorage = stacksOutsideStorage.Count,
+                MealsOutsideStorage = stacksOutsideStorage.Where(thing => thing.def.IsIngestible && thing.def.ingestible.IsMeal).Sum(thing => thing.stackCount),
                 Benches = Bills.BenchesNearestFirst(map, pawn.Position)
                     .Select(bench => new BenchReading(Bills.BenchLabel(bench), bench.Position.x, bench.Position.z, Bills.OfferedRecipes(bench)))
                     .ToList(),
@@ -51,6 +54,20 @@ namespace ColonyAgents.Game
                 NoGrowingZone = !map.zoneManager.AllZones.OfType<Zone_Growing>().Any(),
                 Alerts = Alerts(),
             };
+        }
+
+        private static int? FreeStockpileCells(Zone zone, Map map)
+        {
+            if (!(zone is Zone_Stockpile))
+                return null;
+            return zone.Cells.Count(cell => cell.GetFirstItem(map) == null && cell.GetEdifice(map) == null);
+        }
+
+        private static List<Thing> StacksOutsideStorage(Map map)
+        {
+            return map.listerHaulables.ThingsPotentiallyNeedingHauling()
+                .Where(thing => thing.Spawned && !thing.IsInAnyStorage() && !thing.Position.Fogged(map))
+                .ToList();
         }
 
         public static ColonyFacts TimeAndWeather(Pawn pawn)
