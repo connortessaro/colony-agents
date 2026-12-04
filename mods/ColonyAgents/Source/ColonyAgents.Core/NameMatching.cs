@@ -30,6 +30,12 @@ namespace ColonyAgents.Core
             return ending.Count == 1 ? ending : containing;
         }
 
+        public static bool AskedForThing(string asked, IEnumerable<string> namesOfThing)
+        {
+            string label = WithoutCellAndStackCount(asked);
+            return namesOfThing.Any(name => string.Equals(name, label, System.StringComparison.OrdinalIgnoreCase));
+        }
+
         public static string WithoutCellAndStackCount(string label)
         {
             string trimmed = KindInParentheses.Replace(TrailingCell.Replace(label.Trim(), ""), "").TrimEnd();

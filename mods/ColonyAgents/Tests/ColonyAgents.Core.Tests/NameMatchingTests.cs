@@ -38,6 +38,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Theory]
+        [InlineData("Gray, Vengeful (hostile)")]
+        [InlineData("Gray, Vengeful (hostile) at (114,109)")]
+        [InlineData("Gray, Vengeful")]
+        [InlineData("Gray")]
+        [InlineData("gray")]
+        public void ARaiderIsFoundByTheLabelInTheTextOrByTheShortName(string asked)
+        {
+            Assert.True(NameMatching.AskedForThing(asked, new[] { "Gray, Vengeful", "Gray", "human" }));
+        }
+
+        [Fact]
+        public void AnotherRaidersLabelDoesNotFindThisRaider()
+        {
+            Assert.False(NameMatching.AskedForThing("Val, Chief (hostile)", new[] { "Gray, Vengeful", "Gray", "human" }));
+        }
+
+        [Theory]
         [InlineData("Crafting spot (building) at (124,126)", "Crafting spot")]
         [InlineData("Campfire (building)", "Campfire")]
         [InlineData("cook simple meal x4 (item) at (118,112)", "cook simple meal x4")]

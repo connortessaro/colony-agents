@@ -262,9 +262,7 @@ namespace ColonyAgents.Game
 
         internal static bool LabelMatches(Thing thing, string askedLabel)
         {
-            string label = NameMatching.WithoutCellAndStackCount(askedLabel);
-            return string.Equals(thing.LabelNoCount, label, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(thing.def.label, label, StringComparison.OrdinalIgnoreCase);
+            return NameMatching.AskedForThing(askedLabel, new[] { thing.LabelNoCount.StripTags(), thing.LabelShort.StripTags(), thing.def.label });
         }
 
         private static int Percent(float level)
