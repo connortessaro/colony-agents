@@ -21,6 +21,7 @@ CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
 SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
 MIND_LOG_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "minds.jsonl")
 RUNS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "runs")
+STATE_FILE_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "state.json")
 
 LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
 PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
@@ -126,14 +127,21 @@ def stocked_items_wealth(map_summary_reply):
     return round(items) if items is not None else None
 
 
-def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because):
+def meals_in_state_file(state_path):
+    if not os.path.exists(state_path):
+        return None
+    with open(state_path) as state_file:
+        return json.load(state_file)["meals"]
+
+
+def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because, meals):
     return {
         "day": day,
         "tick": game_tick(colonists_reply),
         "alive": not every_colonist_died(colonists_reply),
         "livingColonists": len(living_colonist_names(colonists_reply)),
         "colonists": [colonist_score(pawn) for pawn in pawn_status_reply.get("pawns", [])],
-        "foodStock": None,
+        "foodStock": meals,
         "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
         "buildings": building_counts(building_replies),
         **model_usage_for_day(records, day),
@@ -273,6 +281,7 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
         read_all_buildings(call_tool),
         records,
         stopped_because,
+        meals_in_state_file(STATE_FILE_PATH),
     )
     with open(os.path.join(run_folder, "days.jsonl"), "a") as days_file:
         days_file.write(json.dumps(line) + "\n")
