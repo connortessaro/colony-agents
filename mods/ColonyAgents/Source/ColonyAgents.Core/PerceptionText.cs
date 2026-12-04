@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -21,6 +20,7 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
             AppendBlock(text, "In sight:", facts.InSight.Select(sighted => FormatSighted(facts, sighted)));
+            text.Append(ColonyText.Format(facts.Colony, facts.CellX, facts.CellZ));
             return text.ToString();
         }
 
@@ -83,9 +83,8 @@ namespace ColonyAgents.Core
 
         private static string FormatSighted(ColonistFacts facts, SightedThing sighted)
         {
-            int distance = (int)Math.Round(Math.Sqrt(Math.Pow(sighted.CellX - facts.CellX, 2) + Math.Pow(sighted.CellZ - facts.CellZ, 2)), MidpointRounding.AwayFromZero);
-            string away = distance == 0 ? "on your cell" : distance == 1 ? "1 cell away" : distance + " cells away";
-            return WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + away;
+            int distance = ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
+            return WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
         }
 
         private static string WithCount(string label, int count)

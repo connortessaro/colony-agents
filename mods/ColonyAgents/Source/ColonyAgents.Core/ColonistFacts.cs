@@ -15,5 +15,6 @@ namespace ColonyAgents.Core
         public IReadOnlyList<RelationReading> Relationships { get; init; } = Array.Empty<RelationReading>();
         public IReadOnlyList<GearReading> Gear { get; init; } = Array.Empty<GearReading>();
         public IReadOnlyList<SightedThing> InSight { get; init; } = Array.Empty<SightedThing>();
+        public ColonyFacts Colony { get; init; } = new ColonyFacts();
     }
 }

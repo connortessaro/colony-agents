@@ -259,7 +259,11 @@ namespace ColonyAgents.Core.Tests
                 .Select(line => line.Split(':')[0].Split(' ')[0])
                 .ToArray();
 
-            Assert.Equal(new[] { "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Gear", "In" }, headers);
+            Assert.Equal(new[]
+            {
+                "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Gear", "In",
+                "What", "Time", "Weather", "Stock", "Nearest", "Nearest", "Nearest", "Buildings", "Blueprints", "Designations", "Zones", "Bills", "Alerts",
+            }, headers);
         }
     }
 }
