@@ -18,28 +18,39 @@ namespace ColonyAgents.Core
             }
             using (document)
             {
-                JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object)
-                    return new ReplyFailed("the reply is not a JSON object: " + Shorten(body));
-                string? serviceError = ServiceError(root);
-                if (serviceError != null)
-                    return new ReplyFailed("the service said: " + serviceError);
-                if (!root.TryGetProperty("choices", out JsonElement choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
-                    return new ReplyFailed("the reply has no choices");
-                JsonElement first = choices[0];
-                string finish = Text(first, "finish_reason");
-                if (!first.TryGetProperty("message", out JsonElement message) || message.ValueKind != JsonValueKind.Object)
-                    return new ReplyFailed("the first choice has no message");
-                TokenUsage usage = ReadUsage(root);
-                string thinking = Text(message, "reasoning_content");
-                ToolCall? call = FirstToolCall(message);
-                if (call != null)
-                    return new ChoseTool(call, thinking, usage);
-                string content = Text(message, "content");
-                if (content.Length > 0)
-                    return new SaidOnly(content, thinking, usage);
-                return new ReplyFailed("the reply has neither a tool call nor text (finish_reason: " + (finish.Length > 0 ? finish : "none") + ")");
+                try
+                {
+                    return ReadRoot(document.RootElement, body);
+                }
+                catch (InvalidOperationException)
+                {
+                    return new ReplyFailed("the reply has an unexpected shape: " + Shorten(body));
+                }
             }
+        }
+
+        private static ModelReply ReadRoot(JsonElement root, string body)
+        {
+            if (root.ValueKind != JsonValueKind.Object)
+                return new ReplyFailed("the reply is not a JSON object: " + Shorten(body));
+            string? serviceError = ServiceError(root);
+            if (serviceError != null)
+                return new ReplyFailed("the service said: " + serviceError);
+            if (!root.TryGetProperty("choices", out JsonElement choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
+                return new ReplyFailed("the reply has no choices");
+            JsonElement first = choices[0];
+            string finish = Text(first, "finish_reason");
+            if (!first.TryGetProperty("message", out JsonElement message) || message.ValueKind != JsonValueKind.Object)
+                return new ReplyFailed("the first choice has no message");
+            TokenUsage usage = ReadUsage(root);
+            string thinking = Text(message, "reasoning_content");
+            ToolCall? call = FirstToolCall(message);
+            if (call != null)
+                return new ChoseTool(call, thinking, usage);
+            string content = Text(message, "content");
+            if (content.Length > 0)
+                return new SaidOnly(content, thinking, usage);
+            return new ReplyFailed("the reply has neither a tool call nor text (finish_reason: " + (finish.Length > 0 ? finish : "none") + ")");
         }
 
         private static string? ServiceError(JsonElement root)

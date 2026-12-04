@@ -35,6 +35,12 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TextThatIsNotValidUnicodeIsRefusedNotThrown()
+        {
+            Assert.Equal("note arguments hold text that is not valid", ErrorFor("note", @"{""text"":""plan \ud800""}"));
+        }
+
+        [Fact]
         public void ThreatToolsMapToTheirActions()
         {
             Assert.Equal(new Draft(), Made("draft", "{}"));

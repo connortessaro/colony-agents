@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -22,71 +23,86 @@ namespace ColonyAgents.Core
             }
             using (document)
             {
-                JsonElement arguments = document.RootElement;
-                switch (call.Name)
+                try
                 {
-                    case "goto":
-                        if (!TryInt(arguments, "x", out int gx) || !TryInt(arguments, "z", out int gz))
-                            return Fail(call.Name, "needs integer x and z", out error);
-                        action = new GoTo(gx, gz);
-                        return true;
-                    case "haul":
-                        if (!TryText(arguments, "label", out string haulLabel) || !TryInt(arguments, "x", out int hx) || !TryInt(arguments, "z", out int hz))
-                            return Fail(call.Name, "needs a label and integer x and z", out error);
-                        action = new Haul(haulLabel, hx, hz);
-                        return true;
-                    case "hunt":
-                        if (!TryText(arguments, "label", out string huntLabel))
-                            return Fail(call.Name, "needs a label", out error);
-                        action = new Hunt(huntLabel);
-                        return true;
-                    case "designate":
-                        if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
-                            return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
-                        action = new Designate(work, dx, dz);
-                        return true;
-                    case "note":
-                        if (!TryText(arguments, "text", out string noteText))
-                            return Fail(call.Name, "needs text", out error);
-                        action = new WritePlanNote(noteText);
-                        return true;
-                    case "build":
-                        if (!TryText(arguments, "what", out string whatWord) || !BuildRules.TryReadKind(whatWord, out BuildingKind what) || !TryInt(arguments, "x", out int bx) || !TryInt(arguments, "z", out int bz))
-                            return Fail(call.Name, "needs what (" + BuildRules.KnownWords + ") and integer x and z", out error);
-                        action = new PlaceBuilding(what, bx, bz);
-                        return true;
-                    case "zone":
-                        if (!TryText(arguments, "kind", out string kindWord) || !ZoneRules.TryReadKind(kindWord, out ZoneKind kind)
-                            || !TryInt(arguments, "x", out int zx) || !TryInt(arguments, "z", out int zz) || !TryInt(arguments, "x2", out int zx2) || !TryInt(arguments, "z2", out int zz2))
-                            return Fail(call.Name, "needs a kind (stockpile or growing) and integer x, z, x2 and z2", out error);
-                        action = new PlaceZone(kind, zx, zz, zx2, zz2);
-                        return true;
-                    case "bill":
-                        if (!TryText(arguments, "recipe", out string recipe) || !TryText(arguments, "bench", out string bench))
-                            return Fail(call.Name, "needs a recipe and a bench", out error);
-                        action = new QueueBill(recipe, bench);
-                        return true;
-                    case "work":
-                        if (!TryText(arguments, "type", out string workType) || !TryInt(arguments, "priority", out int priority) || !WorkRules.IsPriority(priority))
-                            return Fail(call.Name, "needs a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
-                        action = new SetWorkPriority(workType, priority);
-                        return true;
-                    case "eat": action = new Eat(); return true;
-                    case "rest": action = new Rest(); return true;
-                    case "flee": action = new Flee(); return true;
-                    case "keep_going": action = new KeepGoing(); return true;
-                    case "draft": action = new Draft(); return true;
-                    case "undraft": action = new Undraft(); return true;
-                    case "attack":
-                        if (!TryText(arguments, "label", out string attackLabel))
-                            return Fail(call.Name, "needs a label", out error);
-                        action = new Attack(attackLabel);
-                        return true;
-                    case "take_shelter": action = new TakeShelter(); return true;
-                    default:
-                        error = "unknown tool \"" + call.Name + "\". Known: " + ActionTools.KnownNames;
-                        return false;
+                    return MakeFrom(call, document.RootElement, out action, out error);
                 }
+                catch (InvalidOperationException)
+                {
+                    action = null;
+                    error = call.Name + " arguments hold text that is not valid";
+                    return false;
+                }
+            }
+        }
+
+        private static bool MakeFrom(ToolCall call, JsonElement arguments, [NotNullWhen(true)] out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "";
+            switch (call.Name)
+            {
+                case "goto":
+                    if (!TryInt(arguments, "x", out int gx) || !TryInt(arguments, "z", out int gz))
+                        return Fail(call.Name, "needs integer x and z", out error);
+                    action = new GoTo(gx, gz);
+                    return true;
+                case "haul":
+                    if (!TryText(arguments, "label", out string haulLabel) || !TryInt(arguments, "x", out int hx) || !TryInt(arguments, "z", out int hz))
+                        return Fail(call.Name, "needs a label and integer x and z", out error);
+                    action = new Haul(haulLabel, hx, hz);
+                    return true;
+                case "hunt":
+                    if (!TryText(arguments, "label", out string huntLabel))
+                        return Fail(call.Name, "needs a label", out error);
+                    action = new Hunt(huntLabel);
+                    return true;
+                case "designate":
+                    if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
+                        return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
+                    action = new Designate(work, dx, dz);
+                    return true;
+                case "note":
+                    if (!TryText(arguments, "text", out string noteText))
+                        return Fail(call.Name, "needs text", out error);
+                    action = new WritePlanNote(noteText);
+                    return true;
+                case "build":
+                    if (!TryText(arguments, "what", out string whatWord) || !BuildRules.TryReadKind(whatWord, out BuildingKind what) || !TryInt(arguments, "x", out int bx) || !TryInt(arguments, "z", out int bz))
+                        return Fail(call.Name, "needs what (" + BuildRules.KnownWords + ") and integer x and z", out error);
+                    action = new PlaceBuilding(what, bx, bz);
+                    return true;
+                case "zone":
+                    if (!TryText(arguments, "kind", out string kindWord) || !ZoneRules.TryReadKind(kindWord, out ZoneKind kind)
+                        || !TryInt(arguments, "x", out int zx) || !TryInt(arguments, "z", out int zz) || !TryInt(arguments, "x2", out int zx2) || !TryInt(arguments, "z2", out int zz2))
+                        return Fail(call.Name, "needs a kind (stockpile or growing) and integer x, z, x2 and z2", out error);
+                    action = new PlaceZone(kind, zx, zz, zx2, zz2);
+                    return true;
+                case "bill":
+                    if (!TryText(arguments, "recipe", out string recipe) || !TryText(arguments, "bench", out string bench))
+                        return Fail(call.Name, "needs a recipe and a bench", out error);
+                    action = new QueueBill(recipe, bench);
+                    return true;
+                case "work":
+                    if (!TryText(arguments, "type", out string workType) || !TryInt(arguments, "priority", out int priority) || !WorkRules.IsPriority(priority))
+                        return Fail(call.Name, "needs a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
+                    action = new SetWorkPriority(workType, priority);
+                    return true;
+                case "eat": action = new Eat(); return true;
+                case "rest": action = new Rest(); return true;
+                case "flee": action = new Flee(); return true;
+                case "keep_going": action = new KeepGoing(); return true;
+                case "draft": action = new Draft(); return true;
+                case "undraft": action = new Undraft(); return true;
+                case "attack":
+                    if (!TryText(arguments, "label", out string attackLabel))
+                        return Fail(call.Name, "needs a label", out error);
+                    action = new Attack(attackLabel);
+                    return true;
+                case "take_shelter": action = new TakeShelter(); return true;
+                default:
+                    error = "unknown tool \"" + call.Name + "\". Known: " + ActionTools.KnownNames;
+                    return false;
             }
         }
 

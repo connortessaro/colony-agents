@@ -18,6 +18,16 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new TokenUsage(900, 40), chose.Usage);
         }
 
+        [Theory]
+        [InlineData(@"{""choices"":[1]}")]
+        [InlineData(@"{""choices"":[{""message"":{""tool_calls"":[""eat""]}}]}")]
+        [InlineData(@"{""choices"":[{""message"":{""content"":""hi"",""reasoning_content"":""\ud800""}}]}")]
+        [InlineData(@"{""choices"":[{""message"":{""content"":""\ud800""}}]}")]
+        public void AReplyWithAnUnexpectedShapeIsAFailureNotAnException(string body)
+        {
+            Assert.IsType<ReplyFailed>(ModelReplyParser.Parse(body));
+        }
+
         [Fact]
         public void ANullErrorFieldNextToValidChoicesIsNotAnError()
         {
