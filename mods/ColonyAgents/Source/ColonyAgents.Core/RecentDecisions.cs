@@ -17,6 +17,12 @@ namespace ColonyAgents.Core
                 notes.RemoveAt(0);
         }
 
+        public void AddSaved(IEnumerable<DecisionNote> saved)
+        {
+            foreach (DecisionNote note in saved)
+                Add(note.Ending == JobEnding.StillRunning ? note with { Ending = JobEnding.NotKnownAfterLoad } : note);
+        }
+
         public void EndRunning(string ending)
         {
             for (int index = 0; index < notes.Count; index++)

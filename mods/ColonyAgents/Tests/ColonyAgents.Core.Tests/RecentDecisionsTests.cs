@@ -45,5 +45,34 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("finished", recent.Notes[1].Ending);
             Assert.Equal("interrupted by something else", recent.Notes[2].Ending);
         }
+
+        [Fact]
+        public void DecisionsFromASaveKeepTheirTextAndOnlyTheLastFive()
+        {
+            var recent = new RecentDecisions();
+            var saved = new[]
+            {
+                new DecisionNote("goto 1 0", "Done: walking", "finished"),
+                new DecisionNote("goto 2 0", "Done: walking", "finished"),
+                new DecisionNote("eat", "Refused: you are not hungry"),
+                new DecisionNote("note", "Done: saved your plan note"),
+                new DecisionNote("goto 5 0", "Done: walking", "failed, it could not find a path"),
+                new DecisionNote("rest", "Done: going to bed", "interrupted by something else"),
+            };
+
+            recent.AddSaved(saved);
+
+            Assert.Equal(saved[1..], recent.Notes);
+        }
+
+        [Fact]
+        public void ADecisionStillRunningWhenTheGameWasSavedSaysItsOutcomeIsNotKnown()
+        {
+            var recent = new RecentDecisions();
+
+            recent.AddSaved(new[] { new DecisionNote("rest", "Done: going to bed", JobEnding.StillRunning) });
+
+            Assert.Equal("not known, the game was saved and loaded while it ran", recent.Notes[0].Ending);
+        }
     }
 }

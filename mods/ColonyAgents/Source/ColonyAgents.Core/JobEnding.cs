@@ -4,6 +4,8 @@ namespace ColonyAgents.Core
     {
         public const string StillRunning = "still running";
 
+        public const string NotKnownAfterLoad = "not known, the game was saved and loaded while it ran";
+
         public static string Describe(string conditionName)
         {
             switch (conditionName)

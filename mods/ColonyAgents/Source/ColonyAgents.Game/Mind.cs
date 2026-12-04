@@ -10,5 +10,6 @@ namespace ColonyAgents.Game
         public int UnchangedStreak;
         public Job? PendingJob;
         public readonly RecentDecisions Recent = new RecentDecisions();
+        public string PlanNote = "";
     }
 }

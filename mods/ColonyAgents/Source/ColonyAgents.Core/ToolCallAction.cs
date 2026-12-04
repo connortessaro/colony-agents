@@ -45,6 +45,11 @@ namespace ColonyAgents.Core
                             return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
                         action = new Designate(work, dx, dz);
                         return true;
+                    case "note":
+                        if (!TryText(arguments, "text", out string noteText))
+                            return Fail(call.Name, "needs text", out error);
+                        action = new WritePlanNote(noteText);
+                        return true;
                     case "eat": action = new Eat(); return true;
                     case "rest": action = new Rest(); return true;
                     case "flee": action = new Flee(); return true;

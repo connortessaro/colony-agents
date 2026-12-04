@@ -68,10 +68,34 @@ namespace ColonyAgents.Game
             if (!minds.TryGetValue(pawn.thingIDNumber, out Mind? mind))
             {
                 mind = new Mind();
-                mind.NextWakeTick = Find.TickManager.TicksGame + pawn.thingIDNumber % (WakePacing.BaseWaitSeconds * TicksPerSecond);
+                mind.NextWakeTick = FirstWakeTick(pawn.thingIDNumber);
                 minds[pawn.thingIDNumber] = mind;
             }
             return mind;
+        }
+
+        private static int FirstWakeTick(int pawnId)
+        {
+            return Find.TickManager.TicksGame + pawnId % (WakePacing.BaseWaitSeconds * TicksPerSecond);
+        }
+
+        public override void ExposeData()
+        {
+            List<SavedMind>? saved = null;
+            if (Scribe.mode == LoadSaveMode.Saving)
+                saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
+            Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.LoadingVars && saved != null)
+            {
+                foreach (SavedMind one in saved.Where(one => one != null))
+                    minds[one.PawnId] = one.ToMind();
+            }
+        }
+
+        public override void LoadedGame()
+        {
+            foreach (KeyValuePair<int, Mind> pair in minds)
+                pair.Value.NextWakeTick = FirstWakeTick(pair.Key);
         }
 
         public ActionResult Offer(Pawn pawn, ColonistAction action)
@@ -80,6 +104,11 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Designate designate)
                 return Designations.Mark(pawn, designate);
+            if (action is WritePlanNote writePlanNote)
+            {
+                MindOf(pawn).PlanNote = PlanNote.Cut(writePlanNote.Text);
+                return new Done(PlanNote.Saved(writePlanNote.Text));
+            }
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -176,7 +205,7 @@ namespace ColonyAgents.Game
             if (settings == null)
                 return;
             string perception = PerceptionText.Format(ColonistReader.Read(pawn));
-            string userMessage = Prompts.UserMessage(perception, mind.Recent.Notes);
+            string userMessage = Prompts.UserMessage(perception, mind.Recent.Notes, mind.PlanNote);
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
@@ -229,7 +258,7 @@ namespace ColonyAgents.Game
                     {
                         ActionResult outcome = Offer(pawn, action);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not Designate;
+                        startedJob = changedSomething && action is not Designate && action is not WritePlanNote;
                         result = ActionText.FormatResult(outcome);
                     }
                 }

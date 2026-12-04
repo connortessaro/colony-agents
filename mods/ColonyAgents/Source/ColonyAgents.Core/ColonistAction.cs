@@ -18,6 +18,8 @@ namespace ColonyAgents.Core
 
     public sealed record Designate(WorkToMark Work, int CellX, int CellZ) : ColonistAction;
 
+    public sealed record WritePlanNote(string Text) : ColonistAction;
+
     public sealed record KeepGoing : ColonistAction;
 
     public abstract record ActionResult;

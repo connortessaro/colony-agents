@@ -123,7 +123,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Files: `MindsComponent.cs`, `Mind.cs`, `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Core/Prompts.cs`.
 - [ ] Change. A new `note` verb rewrites the colonist's own plan text, up to 600 characters, which comes back in every prompt. The last 5 decisions and the plan note are written into the save with `ExposeData` and return on load. Timers and streaks reset.
 - [ ] Result you see: after a load, the first prompt carries the plan note and the earlier decisions.
-- [ ] Unit: a test of the text the note and the decision list build, and of the 600-character limit.
+- [x] Unit: a test of the text the note and the decision list build, and of the 600-character limit. 10 new tests, 130 pass, 0 warnings. The files also include new `Core/PlanNote.cs`, new `Game/SavedMind.cs`, `Core/RecentDecisions.cs`, `Core/JobEnding.cs`, `Core/ColonistAction.cs` and `Core/ActionText.cs`. A decision still running at save time loads with the outcome "not known, the game was saved and loaded while it ran", because vanilla saves the job but not the mod's watch on its end. The `note` tool is 61 tokens as compact JSON (o200k count). The note costs 4 tokens of heading plus its text, about 175 tokens at 600 characters, and nothing while it is empty.
 - [ ] Live: write a note, save, load, read the first prompt in the log.
 - [ ] Perf: save file size grows by under 50 KB.
 

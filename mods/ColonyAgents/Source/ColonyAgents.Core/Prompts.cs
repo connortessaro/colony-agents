@@ -14,11 +14,13 @@ namespace ColonyAgents.Core
             "\n" +
             "Staying alive and fed comes first. Eat when you are hungry, rest when you are tired, and keep away from danger. Cells are written (x,z). Use labels and cells exactly as they appear in the text. Under your last decisions, a refusal shows its reason, and each started action shows its outcome: finished, failed, interrupted, or still running. Do not repeat a refused or failed action unchanged.";
 
-        public static string UserMessage(string perception, IReadOnlyList<DecisionNote> recent)
+        public static string UserMessage(string perception, IReadOnlyList<DecisionNote> recent, string planNote = "")
         {
             var text = new StringBuilder();
             text.Append(perception.TrimEnd('\n', '\r'));
             text.Append("\n\n");
+            if (planNote.Length > 0)
+                text.Append("Your plan note:\n").Append(planNote).Append("\n\n");
             if (recent.Count == 0)
             {
                 text.Append("You have not decided anything yet.\n");

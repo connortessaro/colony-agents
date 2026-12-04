@@ -68,6 +68,14 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void NoteMapsToWritingThePlanNoteAndNeedsText()
+        {
+            Assert.Equal(new WritePlanNote("chop trees, then a campfire"), Made("note", @"{""text"":""chop trees, then a campfire""}"));
+            Assert.Equal("note needs text", ErrorFor("note", @"{""text"":""  ""}"));
+            Assert.Equal("note needs text", ErrorFor("note", "{}"));
+        }
+
+        [Fact]
         public void ArgumentsThatAreNotJsonAreRefused()
         {
             Assert.Equal("goto arguments are not JSON", ErrorFor("goto", "x=1"));
@@ -76,7 +84,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, keep_going", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, keep_going", ErrorFor("dance", "{}"));
         }
     }
 }
