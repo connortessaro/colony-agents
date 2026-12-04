@@ -140,6 +140,8 @@ namespace ColonyAgents.Game
                 Medicine = MedicalCare.MedicineOnMap(map),
                 Beds = MedicalCare.Beds(map),
                 Research = Researching.Read(map, colonists, researchPace),
+                PowerNets = PowerLines.Nets(map),
+                Unpowered = PowerLines.Unpowered(map),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());

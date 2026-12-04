@@ -65,6 +65,7 @@ namespace ColonyAgents.Core.Tests
                 "start_farm",
                 "build",
                 "build_room",
+                "connect_power",
                 "designate",
                 "bill",
                 "set_work",
