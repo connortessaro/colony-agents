@@ -50,6 +50,24 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void HaulIsNotOfferedWhenTheOnlyItemInSightIsInStorage()
+        {
+            Assert.False(Offers(ColonistWhoSees(Seen("item") with { InStorage = true }), "haul"));
+        }
+
+        [Fact]
+        public void HaulIsOfferedForAnItemOnTheGroundInSight()
+        {
+            Assert.True(Offers(ColonistWhoSees(Seen("item")), "haul"));
+        }
+
+        [Fact]
+        public void HaulIsOfferedWhenAnItemOnTheGroundAndAnItemInStorageAreInSight()
+        {
+            Assert.True(Offers(ColonistWhoSees(Seen("item") with { InStorage = true }, Seen("item")), "haul"));
+        }
+
+        [Fact]
         public void AllowIsOfferedForSomethingForbiddenInSight()
         {
             Assert.True(Offers(ColonistWhoSees(Seen("item") with { Forbidden = true }), "allow"));
