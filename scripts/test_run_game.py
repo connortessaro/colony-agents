@@ -534,6 +534,7 @@ def make_plan(**changes):
         "save_name": "starting-save",
         "agents_on": False,
         "personal_actions_only": False,
+        "filtered_tools": False,
         "days": 2,
         "speed": "Normal",
         "call_cap": None,

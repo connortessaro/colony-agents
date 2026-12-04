@@ -13,6 +13,7 @@ TICKS_PER_DAY = 60000
 MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
 SWITCH_SETTING = "AgentsPlay"
 PERSONAL_ACTIONS_ONLY_SETTING = "PersonalActionsOnly"
+FILTERED_TOOLS_SETTING = "FilterToolsByWhatWorksNow"
 CALL_CAP_SETTING = "MostCallsPerDay"
 DEFAULT_CALL_CAP = 250
 SPEEDS = ("Normal", "Fast", "Superfast")
@@ -48,6 +49,7 @@ class RunPlan:
     save_name: str
     agents_on: bool
     personal_actions_only: bool
+    filtered_tools: bool
     days: int
     speed: str
     call_cap: int | None
@@ -249,8 +251,12 @@ def wait_for_colonist_then_pause(call_tool):
     raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
 
 
-def set_mod_switch(call_tool, agents_on, personal_actions_only, call_cap):
-    values = {SWITCH_SETTING: agents_on, PERSONAL_ACTIONS_ONLY_SETTING: personal_actions_only}
+def set_mod_switch(call_tool, agents_on, personal_actions_only, filtered_tools, call_cap):
+    values = {
+        SWITCH_SETTING: agents_on,
+        PERSONAL_ACTIONS_ONLY_SETTING: personal_actions_only,
+        FILTERED_TOOLS_SETTING: filtered_tools,
+    }
     if call_cap is not None:
         values[CALL_CAP_SETTING] = call_cap
     reply = require_success(
@@ -333,7 +339,9 @@ def run_game(call_tool, plan, log_path, run_folder):
     os.makedirs(run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
-    call_cap = set_mod_switch(call_tool, plan.agents_on, plan.personal_actions_only, plan.call_cap)
+    call_cap = set_mod_switch(
+        call_tool, plan.agents_on, plan.personal_actions_only, plan.filtered_tools, plan.call_cap
+    )
     log_offset = log_size(log_path)
     records = []
     colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
@@ -373,9 +381,9 @@ def parse_command_line(words):
     parser.add_argument("--agents", choices=("on", "off"), default="off", help="the Colony Agents switch for this run")
     parser.add_argument(
         "--tools",
-        choices=("all", "personal"),
+        choices=("all", "personal", "filtered"),
         default="all",
-        help="which tools the colonist-agents get: all of them, or only the seven personal actions",
+        help="which tools the colonist-agents get: all of them, only the seven personal actions, or only the tools that can work now",
     )
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
@@ -390,6 +398,7 @@ def main():
         save_name=arguments.save,
         agents_on=arguments.agents == "on",
         personal_actions_only=arguments.tools == "personal",
+        filtered_tools=arguments.tools == "filtered",
         days=arguments.days,
         speed=arguments.speed,
         call_cap=arguments.call_cap,
