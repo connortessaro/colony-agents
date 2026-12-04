@@ -44,6 +44,15 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Theory]
+        [InlineData(250, 3, 750)]
+        [InlineData(250, 1, 250)]
+        [InlineData(250, 0, 250)]
+        public void MostForColonyIsTheLimitPerColonistTimesTheColonistsAndNeverZeroColonists(int perColonist, int colonists, int expected)
+        {
+            Assert.Equal(expected, CallsPerDay.MostForColony(perColonist, colonists));
+        }
+
+        [Theory]
         [InlineData(0, 1)]
         [InlineData(59_999, 1)]
         [InlineData(60_000, 2)]

@@ -8,14 +8,16 @@ The scenario starts one colonist, naked, with no possessions, arriving by drop p
 
 This plan gives the colonist-agent what a player has. It gets the same knowledge of the colony and the whole map, and the same orders: mark work, place buildings and zones, queue crafting, and set work priorities. Vanilla work AI does the labor once the work is marked. There is no second mind. The colonist-agent plans for itself and keeps a short plan note that survives a save. A run driver plays a game from a fresh save with no human input, saves every in-game day, and scores it.
 
-The goal is one colonist alive on in-game day 15 with no human input. Destroying other settlements needs the world map, caravans and a real combat model. It is out of scope here.
+The goal is the colony alive on in-game day 15 with no human input. Destroying other settlements needs the world map, caravans and a real combat model. It is out of scope here.
+
+The benchmark start changed from one Naked Brutality colonist to the vanilla Crashlanded start with three colonists (`starting-save-3`, see Unproven). The text below was written for one colonist. Where it says "the colonist", read "each colonist" and let the three-colonist decisions in the next section win.
 
 ## Decisions already made
 
 - Combat Extended stays in the mod list.
 - The colonist knows the whole home map, as a player does.
-- Success is alive on day 15.
-- The model call cap is a setting, default 250 per in-game day. Cost is not a concern.
+- Success is at least one colonist alive on day 15. The scorecard records every colonist, and all three alive is the stretch goal. The pass rule and the cap below were the recommendation Connor accepted with "sure".
+- The model call cap is a setting, default 250 per colonist per in-game day. The colony limit is that number times the colonists on the map, in the mod (`CallsPerDay.MostForColony`) and in the run driver. Cost is not a concern.
 - No Overseer. One colonist-agent per colonist does everything.
 - The earlier rule "a drafted colonist obeys the Overseer" cannot hold without an Overseer. Unit U9 replaces it: a drafted colonist stays its own agent and gets combat verbs.
 - The longer goal is a pawn with five properties. It is sentient (vanilla mood and thoughts reach the prompt, and the colonist says how it feels), sapient (the model call reasons), self-aware (it keeps its own account of who it is), autonomous (it acts with no human input), and split between deliberate and instinctive (the model call decides, the vanilla think tree reacts). "Sentient" means believable feeling. Prompts and docs never claim consciousness. Unit U11 builds this.
@@ -71,10 +73,10 @@ The units that change what the model may do to the map or in a fight wait for Co
 
 - [ ] Depends on: nothing.
 - [ ] Files: new `scripts/run_game.py` and `scripts/test_run_game.py`, `ColonyAgentsSettings.cs`, `ColonyAgentsMod.cs`, `MindsComponent.cs`.
-- [ ] Change. A script loads `starting-save`, sets the switch on or off through the bridge, and plays the game at a chosen speed in chunks of at most 25 seconds. At the end of each in-game day it appends one line to `~/colony-agents/runs/<id>/days.jsonl` and saves `run-<id>-day-<n>`. The line holds the day, whether the colonist is alive, food stock, mood, health, stocked items, buildings, model calls, tokens and errors. The run stops when the colonist dies, the day limit passes, or the call cap trips. It never reloads a save on its own. The fixed 400-call limit becomes a setting, "Most model calls per in-game day", default 250.
+- [ ] Change. A script loads `starting-save-3` (it was `starting-save`), sets the switch on or off through the bridge, and plays the game at a chosen speed in chunks of at most 25 seconds. At the end of each in-game day it appends one line to `~/colony-agents/runs/<id>/days.jsonl` and saves `run-<id>-day-<n>`. The line holds the day, whether the colonist is alive, food stock, mood, health, stocked items, buildings, model calls, tokens and errors. The run stops when every colonist has died, the day limit passes, or the call cap trips. The line also holds `livingColonists`. It never reloads a save on its own. The fixed 400-call limit becomes a setting, "Most model calls per in-game day", default 250.
 - [ ] Result you see: a `days.jsonl` file and one save per day.
 - [x] Unit: pytest for the scorecard line from a recorded status reply, and for each stop condition. 76 pass, pyright 0 errors.
-- [ ] Live: two baseline runs of 5 in-game days each from `starting-save`. Baseline A has the switch off, so vanilla AI plays alone. Baseline B has the switch on with the seven personal actions only. Record days survived and the scorecard for each. Baseline A is done (switch off, `starting-save`, Superfast when fed, `--id baseline-a`): the vanilla colonist had food 0 from day 1, mood 49, 28 and 0 on days 1 to 3, and died on day 4 at tick 202,547. Scorecard in `~/colony-agents/runs/baseline-a/days.jsonl`. Baseline B is not run yet. Two driver bugs found and fixed on the way: reading the colonist before the load finished, and the `pauseIfNeeded` load flag, which leaves the game at tick 17 with no colonist.
+- [ ] Live: two baseline runs of 5 in-game days each from `starting-save-3`. Baseline A has the switch off, so vanilla AI plays alone. Baseline B has the switch on with the seven personal actions only. Record days survived and the scorecard for each. Baseline A is done (switch off, `starting-save`, Superfast when fed, `--id baseline-a`): the vanilla colonist had food 0 from day 1, mood 49, 28 and 0 on days 1 to 3, and died on day 4 at tick 202,547. Scorecard in `~/colony-agents/runs/baseline-a/days.jsonl`. Baseline B is not run yet. Two driver bugs found and fixed on the way: reading the colonist before the load finished, and the `pauseIfNeeded` load flag, which leaves the game at tick 17 with no colonist.
 - [ ] Perf: calls and tokens per in-game day from baseline B. Fail if calls per day pass the cap.
 
 ## U4. The colonist's knowledge of the colony and the map
@@ -145,10 +147,10 @@ The units that change what the model may do to the map or in a fight wait for Co
 
 - [ ] Depends on: U3, U5, U6, U7, U8 and U9.
 - [ ] Files: whatever a failure points at, one fix per commit, each with a failing test first.
-- [ ] Change: no new features. Run four arms for 5 in-game days each from `starting-save`: vanilla alone, personal actions only, the full colonist-agent, and the full colonist-agent with tools filtered by what can work now (each tool text also says what it needs and what it unlocks, for example `hunt` needs a bow in hands and arrows in inventory). Run the best arm for 15 days. If it dies, find the first wrong decision in `minds.jsonl`, write a failing test or a drill for it, and fix it.
+- [ ] Change: no new features. Run four arms for 5 in-game days each from `starting-save-3`: vanilla alone, personal actions only, the full colonist-agent, and the full colonist-agent with tools filtered by what can work now (each tool text also says what it needs and what it unlocks, for example `hunt` needs a bow in hands and arrows in inventory). Run the best arm for 15 days. If it dies, find the first wrong decision in `minds.jsonl`, write a failing test or a drill for it, and fix it.
 - [ ] Result you see: a `days.jsonl` for each arm, and a short report of what killed or saved the colonist.
 - [ ] Unit: one test per fix.
-- [ ] Live: pass is the colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing.
+- [ ] Live: pass is at least one colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing. All three alive is the stretch goal.
 - [ ] Perf: model calls per in-game day under the cap, and the token total per day recorded for the quota check.
 
 ## U11. A persistent pawn: voice, journal, intention, reflection and wants
@@ -186,7 +188,7 @@ How U11 is judged. Every figure comes from `minds.jsonl` and the scorecards unle
 - How a job reports its end condition. U1 settles it from the decompiled code.
 - Hunt, flee and haul in a live game. U2 settles it.
 - Combat Extended: ammo, magazines and the weapon moving into the pack on save load, all recorded in the old notes. The hunt action handles none of them. U2 and U10 will show how much this hurts.
-- The bridge has no tool to start a new game. Every run starts from `starting-save`, one fixed colonist in a desert, so results may not carry to other pawns or biomes.
+- The bridge has no tool to start a new game. `starting-save` is one fixed Naked Brutality colonist in a desert. It is replaced as the benchmark by `starting-save-3`: vanilla Crashlanded, three colonists (Anna, Shad, Stanley), temperate forest, Cassandra Classic, Community builder, Reload anytime, 12th of Aprimay 5500 at tick 265, saved paused. It was made through the UI: the bridge reads the new-game pages but not the world-map page, so the tile was chosen with `select_world_tile` (tile 7000) and Next was sent with `press_accept`. Every number recorded before this save (baseline A died day 4, 128 logged calls) was one colonist in a desert and does not carry over.
 - Raid frequency and strength against one colonist.
 - Everything about attacking other settlements.
 - Whether the model can write a useful lesson. Median completion is 36 tokens and the logged thoughts are terse.

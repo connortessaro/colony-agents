@@ -238,10 +238,12 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + " is still waiting for the model");
                 return;
             }
-            int mostCallsPerDay = ColonyAgentsMod.Settings.MostCallsPerDay;
+            int mostCallsPerColonist = ColonyAgentsMod.Settings.MostCallsPerDay;
+            int colonistCount = Find.CurrentMap?.mapPawns.FreeColonists.Count ?? 1;
+            int mostCallsPerDay = CallsPerDay.MostForColony(mostCallsPerColonist, colonistCount);
             if (callsPerDay.LimitReached(Find.TickManager.TicksGame, mostCallsPerDay))
             {
-                TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day was reached on day " + CallsPerDay.DayNumber(Find.TickManager.TicksGame));
+                TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + CallsPerDay.DayNumber(Find.TickManager.TicksGame));
                 return;
             }
             settings = LoadSettings();

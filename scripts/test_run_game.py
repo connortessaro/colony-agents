@@ -30,6 +30,17 @@ RECORDED_LIST_COLONISTS_ONE_ALIVE = {
     "success": True,
 }
 
+def three_colonists(dead_names=()):
+    reply = json.loads(json.dumps(RECORDED_LIST_COLONISTS_ONE_ALIVE))
+    first = reply["colonists"][0]
+    reply["colonists"] = []
+    for name in ("Anna", "Shad", "Stanley"):
+        colonist = dict(first, name=name, fullName=name, dead=name in dead_names)
+        reply["colonists"].append(colonist)
+    reply["count"] = 3
+    return reply
+
+
 RECORDED_LIST_COLONISTS_NONE = {
     "colonists": [],
     "count": 0,
@@ -186,6 +197,7 @@ def test_scorecard_line_from_recorded_replies():
         "day": 1,
         "tick": 444,
         "alive": True,
+        "livingColonists": 1,
         "colonists": [
             {"name": "Snorton", "food": 79, "mood": 52, "downed": False, "pain": 0, "bleedRatePerDay": 0, "wounds": []}
         ],
@@ -210,11 +222,11 @@ def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
 
 def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
     line = run_game.scorecard_line(
-        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], "the colonist died"
+        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], "every colonist died"
     )
     assert line["alive"] is False
     assert line["colonists"] == []
-    assert line["stoppedBecause"] == "the colonist died"
+    assert line["stoppedBecause"] == "every colonist died"
 
 
 def test_setting_values_are_read_from_the_settings_reply():
@@ -224,12 +236,31 @@ def test_setting_values_are_read_from_the_settings_reply():
     assert run_game.setting_value(reply, "NoSuchSetting") is None
 
 
-def test_colonist_died_when_no_living_player_colonist_is_listed():
-    assert run_game.colonist_died(RECORDED_LIST_COLONISTS_NONE) is True
-    assert run_game.colonist_died(RECORDED_LIST_COLONISTS_ONE_ALIVE) is False
+def test_every_colonist_died_when_no_living_player_colonist_is_listed():
+    assert run_game.every_colonist_died(RECORDED_LIST_COLONISTS_NONE) is True
+    assert run_game.every_colonist_died(RECORDED_LIST_COLONISTS_ONE_ALIVE) is False
     dead_colonist = json.loads(json.dumps(RECORDED_LIST_COLONISTS_ONE_ALIVE))
     dead_colonist["colonists"][0]["dead"] = True
-    assert run_game.colonist_died(dead_colonist) is True
+    assert run_game.every_colonist_died(dead_colonist) is True
+
+
+def test_the_colony_lives_while_one_of_three_colonists_lives():
+    assert run_game.every_colonist_died(three_colonists()) is False
+    assert run_game.every_colonist_died(three_colonists(dead_names=("Anna", "Shad"))) is False
+    assert run_game.every_colonist_died(three_colonists(dead_names=("Anna", "Shad", "Stanley"))) is True
+
+
+def test_scorecard_line_counts_living_colonists_and_stays_alive_while_one_lives():
+    line = run_game.scorecard_line(
+        4, three_colonists(dead_names=("Shad", "Stanley")), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None
+    )
+    assert line["alive"] is True
+    assert line["livingColonists"] == 1
+    all_three = run_game.scorecard_line(4, three_colonists(), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None)
+    assert all_three["livingColonists"] == 3
+    none = run_game.scorecard_line(5, RECORDED_LIST_COLONISTS_NONE, {"pawns": []}, MAP_SUMMARY, [], [], "every colonist died")
+    assert none["alive"] is False
+    assert none["livingColonists"] == 0
 
 
 def test_no_game_loaded_is_its_own_stop_not_a_death():
@@ -242,7 +273,7 @@ def test_stop_when_the_colonist_dies():
     reason = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, 250), [], 90, 5, 250, False, [0, 90]
     )
-    assert reason == "the colonist died"
+    assert reason == "every colonist died"
 
 
 def test_day_limit_passes_only_after_the_last_day_ends():
@@ -259,9 +290,20 @@ def test_stop_when_the_day_limit_passes():
 
 def test_call_cap_is_reached_at_the_cap_and_not_one_call_before():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    assert run_game.call_cap_reached(records, 1, 3) is True
-    assert run_game.call_cap_reached(records[:2], 1, 3) is False
-    assert run_game.call_cap_reached(records, 2, 3) is False
+    assert run_game.call_cap_reached(records, 1, 3, 1) is True
+    assert run_game.call_cap_reached(records[:2], 1, 3, 1) is False
+    assert run_game.call_cap_reached(records, 2, 3, 1) is False
+
+
+def test_call_cap_is_per_colonist_so_three_colonists_get_three_times_the_calls():
+    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
+    assert run_game.call_cap_reached(records, 1, 1, 3) is True
+    assert run_game.call_cap_reached(records, 1, 1, 4) is False
+    assert run_game.call_cap_reached(records, 1, 2, 2) is False
+
+
+def test_the_default_save_is_the_three_colonist_start():
+    assert run_game.parse_command_line([]).save == "starting-save-3"
 
 
 def test_stop_when_the_call_cap_trips_with_agents_on():
@@ -269,7 +311,15 @@ def test_stop_when_the_call_cap_trips_with_agents_on():
     reason = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, 3), records, 2000, 5, 3, True, [1000, 2000]
     )
-    assert reason == "the call cap of 3 model calls on day 1 was reached"
+    assert reason == "the call cap of 3 model calls on day 1 was reached (3 for each of 1 colonists)"
+
+
+def test_stop_message_for_three_colonists_names_the_total_and_the_share():
+    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
+    reason = run_game.stop_reason(
+        three_colonists(), mod_settings_reply(True, 1), records, 2000, 5, 1, True, [1000, 2000]
+    )
+    assert reason == "the call cap of 3 model calls on day 1 was reached (1 for each of 3 colonists)"
 
 
 def test_stop_when_the_mod_turned_itself_off():
@@ -467,7 +517,7 @@ def test_the_run_stops_and_saves_when_the_colonist_dies(run_folders):
     fake = FakeGame(log_path, death_tick=100000)
     reason = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
     lines = read_day_lines(run_folder)
-    assert reason == "the colonist died"
+    assert reason == "every colonist died"
     assert [(line["day"], line["alive"]) for line in lines] == [(1, True), (2, False)]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
 
@@ -477,7 +527,7 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
     fake = FakeGame(log_path, ticks_per_chunk=1500, calls_per_chunk=2)
     reason = run_game.run_game(fake.call, make_plan(agents_on=True, call_cap=5, days=5), log_path, run_folder)
     lines = read_day_lines(run_folder)
-    assert reason == "the call cap of 5 model calls on day 1 was reached"
+    assert reason == "the call cap of 5 model calls on day 1 was reached (5 for each of 1 colonists)"
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
         "AgentsPlay": True,

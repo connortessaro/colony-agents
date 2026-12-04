@@ -130,7 +130,8 @@ def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, b
     return {
         "day": day,
         "tick": game_tick(colonists_reply),
-        "alive": not colonist_died(colonists_reply),
+        "alive": not every_colonist_died(colonists_reply),
+        "livingColonists": len(living_colonist_names(colonists_reply)),
         "colonists": [colonist_score(pawn) for pawn in pawn_status_reply.get("pawns", [])],
         "foodStock": None,
         "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
@@ -144,7 +145,7 @@ def game_is_loaded(colonists_reply):
     return bool(colonists_reply.get("state", {}).get("hasCurrentGame"))
 
 
-def colonist_died(colonists_reply):
+def every_colonist_died(colonists_reply):
     return not living_colonist_names(colonists_reply)
 
 
@@ -152,8 +153,12 @@ def day_limit_passed(tick, last_day):
     return day_number(tick) > last_day
 
 
-def call_cap_reached(records, day, call_cap):
-    return model_usage_for_day(records, day)["modelCalls"] >= call_cap
+def calls_allowed_for_colony(call_cap, colonist_count):
+    return call_cap * max(1, colonist_count)
+
+
+def call_cap_reached(records, day, call_cap, colonist_count):
+    return model_usage_for_day(records, day)["modelCalls"] >= calls_allowed_for_colony(call_cap, colonist_count)
 
 
 def agents_turned_themselves_off(settings_reply, agents_wanted_on):
@@ -169,12 +174,14 @@ def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_c
     day = day_number(tick)
     if not game_is_loaded(colonists_reply):
         return "no game is loaded"
-    if colonist_died(colonists_reply):
-        return "the colonist died"
+    if every_colonist_died(colonists_reply):
+        return "every colonist died"
     if day_limit_passed(tick, last_day):
         return f"the day limit passed: day {last_day} was the last day"
-    if agents_wanted_on and call_cap_reached(records, day, call_cap):
-        return f"the call cap of {call_cap} model calls on day {day} was reached"
+    colonist_count = len(living_colonist_names(colonists_reply))
+    if agents_wanted_on and call_cap_reached(records, day, call_cap, colonist_count):
+        total = calls_allowed_for_colony(call_cap, colonist_count)
+        return f"the call cap of {total} model calls on day {day} was reached ({call_cap} for each of {colonist_count} colonists)"
     if agents_turned_themselves_off(settings_reply, agents_wanted_on):
         return "Colony Agents turned itself off: read the game log for the reason"
     if time_stopped(recent_ticks):
@@ -272,7 +279,7 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
     save_name = f"run-{plan.run_id}-day-{day}"
     require_success(call_tool(SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
     print(
-        f"day {day}: alive {line['alive']}, model calls {line['modelCalls']}, "
+        f"day {day}: {line['livingColonists']} colonists living, model calls {line['modelCalls']}, "
         f"tokens {line['promptTokens']}+{line['completionTokens']}, errors {line['errors']}, saved {save_name}",
         flush=True,
     )
@@ -317,11 +324,11 @@ def parse_command_line(words):
         description="Play a RimWorld save with no human input, score every in-game day and save the game each day."
     )
     parser.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"), help="run name, used in the folder and save names")
-    parser.add_argument("--save", default="starting-save", help="save to load first")
+    parser.add_argument("--save", default="starting-save-3", help="save to load first")
     parser.add_argument("--agents", choices=("on", "off"), default="off", help="the Colony Agents switch for this run")
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
-    parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per in-game day")
+    parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per colonist per in-game day")
     return parser.parse_args(words)
 
 

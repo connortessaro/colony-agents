@@ -1,3 +1,5 @@
+using System;
+
 namespace ColonyAgents.Core
 {
     public sealed class CallsPerDay
@@ -7,6 +9,11 @@ namespace ColonyAgents.Core
 
         private int countedDay = -1;
         private int callsOnCountedDay;
+
+        public static int MostForColony(int mostPerColonist, int colonistCount)
+        {
+            return mostPerColonist * Math.Max(1, colonistCount);
+        }
 
         public static int DayNumber(int tick)
         {
