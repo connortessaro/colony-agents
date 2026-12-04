@@ -34,6 +34,7 @@ namespace ColonyAgents.Game
                 IsWeapon = thing.def.IsWeapon,
                 IsApparel = thing.def.IsApparel,
                 Forbidden = thing.IsForbidden(Faction.OfPlayer),
+                InStorage = StoreUtility.CurrentStoragePriorityOf(thing, true) > StoragePriority.Unstored,
             };
             if (kind == "colonist" && thing is Pawn colonist)
                 return sighted with { Job = ColonistReader.JobReport(colonist), Wounds = BodyReader.VisibleWounds(colonist) };
