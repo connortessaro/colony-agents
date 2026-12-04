@@ -4,7 +4,7 @@ namespace ColonyAgents.Core
 
     public static class MarkRules
     {
-        public const int HuntSearchCells = 2;
+        public const int HuntSearchCells = 10;
 
         public static string? Refusal(WorkToMark work, MarkTarget target)
         {
@@ -57,7 +57,7 @@ namespace ColonyAgents.Core
             {
                 case WorkToMark.Chop: return "there is no tree at " + cell;
                 case WorkToMark.Harvest: return "there is no plant at " + cell;
-                case WorkToMark.Hunt: return "there is no wild animal within " + HuntSearchCells + " cells of " + cell;
+                case WorkToMark.Hunt: return "there is no wild animal within " + HuntSearchCells + " cells of " + cell + ". Animals move. Take a cell from Nearest wild animals and try again";
                 default: return "there is no rock to mine at " + cell;
             }
         }
