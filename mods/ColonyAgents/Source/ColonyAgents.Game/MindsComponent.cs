@@ -298,7 +298,7 @@ namespace ColonyAgents.Game
                 riders = ToolCallAction.ReadRiders(chose.Call);
                 if (mind != null)
                     Remember(mind, riders);
-                ToolCallAction.TryMake(chose.Call, ActionTools.Names(), out ColonistAction? action, out string toolError);
+                ToolCallAction.TryMake(chose.Call, ToolSets.Pawn, out ColonistAction? action, out string toolError);
                 if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
                     MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
                 if (action == null)

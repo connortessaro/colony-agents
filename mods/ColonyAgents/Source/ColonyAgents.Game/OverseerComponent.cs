@@ -112,7 +112,7 @@ namespace ColonyAgents.Game
                 Weapons = Arming.LooseWeapons(map, center),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
-            string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ActionTools.BuildOverseer());
+            string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
             turnInFlight = true;
             raidWatch.TurnTaken();
             int turnLoadId = loadId;
@@ -154,7 +154,7 @@ namespace ColonyAgents.Game
                         planNote = riders.Plan;
                     string actionText;
                     string result;
-                    if (!ToolCallAction.TryMake(call, ActionTools.OverseerNames(), out ColonistAction? action, out string toolError))
+                    if (!ToolCallAction.TryMake(call, ToolSets.Overseer, out ColonistAction? action, out string toolError))
                     {
                         actionText = call.Name + " " + call.ArgumentsJson;
                         result = "Refused: " + toolError;
@@ -164,7 +164,7 @@ namespace ColonyAgents.Game
                         actionText = action.Line;
                         result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.AgentsPlay
                             ? "Refused: there is no colony to order now"
-                            : ActionText.FormatResult(Order(map, colonists, action));
+                            : ActionText.FormatResult(OverseerOrders.Order(map, colonists, action));
                     }
                     orders.Add(new DecisionNote(actionText, result));
                     actions.Add(actionText);
@@ -189,60 +189,6 @@ namespace ColonyAgents.Game
             MindsComponent.WriteLog(MindLogLine.Build(decision));
             for (int index = 0; index < results.Count; index++)
                 Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
-        }
-
-        internal static ActionResult Order(Map map, List<Pawn> colonists, ColonistAction action)
-        {
-            switch (action)
-            {
-                case Wait:
-                    return new Done("no new orders");
-                case StartFarm:
-                    return Farming.StartFarmNear(map, Center(colonists));
-                case SetColonistWork setWork:
-                    return SetWork(colonists, setWork);
-                case ArmColonist arm:
-                    return Arming.Arm(colonists, arm);
-                case PlaceZone zone:
-                    return ByFirstAbleColonist(colonists, actor => Placing.MakeZone(actor, zone));
-                case PlaceBuilding building:
-                    return ByFirstAbleColonist(colonists, actor => Placing.Build(actor, building));
-                case PlaceRoom room:
-                    return RoomPlacing.Build(map, room);
-                case Designate designate:
-                    return ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate));
-                case QueueBill bill:
-                    return ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill));
-                case StopBill stop:
-                    return Bills.Stop(map, Center(colonists), stop);
-                case DefendCell defend:
-                    return Defense.Defend(map, colonists, defend, Current.Game.GetComponent<OverseerComponent>().Defenders);
-                case StandDown:
-                    return Defense.StandDown(map, Current.Game.GetComponent<OverseerComponent>().Defenders);
-                default:
-                    return new Refused("the overseer cannot order " + action.Line);
-            }
-        }
-
-        private static ActionResult SetWork(List<Pawn> colonists, SetColonistWork setWork)
-        {
-            Pawn? colonist = colonists.FirstOrDefault(each => NameMatching.Same(setWork.Colonist, each.Name.ToStringShort));
-            if (colonist == null)
-                return new Refused("there is no colonist named " + setWork.Colonist + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
-            return WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
-        }
-
-        private static ActionResult ByFirstAbleColonist(List<Pawn> colonists, Func<Pawn, ActionResult> order)
-        {
-            ActionResult? firstRefusal = null;
-            foreach (Pawn actor in colonists.Where(each => Hands.CannotActNow(each) == null))
-            {
-                ActionResult result = order(actor);
-                if (result is Done)
-                    return result;
-                firstRefusal ??= result;
-            }
-            return firstRefusal ?? new Refused("no colonist can act now");
         }
 
         private static OverseenColonist Overseen(Pawn pawn)
@@ -282,7 +228,7 @@ namespace ColonyAgents.Game
             return level == null ? 0 : (int)Math.Round(level.Value * 100f, MidpointRounding.AwayFromZero);
         }
 
-        private static IntVec3 Center(List<Pawn> colonists)
+        internal static IntVec3 Center(List<Pawn> colonists)
         {
             return new IntVec3((int)Math.Round(colonists.Average(each => each.Position.x)), 0, (int)Math.Round(colonists.Average(each => each.Position.z)));
         }

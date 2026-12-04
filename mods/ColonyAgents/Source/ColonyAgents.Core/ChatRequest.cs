@@ -8,7 +8,7 @@ namespace ColonyAgents.Core
 
         public static string Build(ModelSettings settings, string systemPrompt, string userMessage)
         {
-            return BuildWithTools(settings, systemPrompt, userMessage, ActionTools.Build());
+            return BuildWithTools(settings, systemPrompt, userMessage, ToolSets.Pawn.Schema());
         }
 
         public static string BuildWithTools(ModelSettings settings, string systemPrompt, string userMessage, JsonArray tools)

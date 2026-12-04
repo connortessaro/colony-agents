@@ -42,7 +42,7 @@ namespace ColonyAgents.Game
                 return;
             }
             string verb = line.Trim().Split(' ')[0].ToLowerInvariant();
-            if (ActionTools.OverseerNames().Contains(verb))
+            if (ToolSets.Overseer.Names.Contains(verb))
                 OrderForTheColony(line, action);
             else
                 OfferToAColonist(line, action);
@@ -57,7 +57,7 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] action: no colony to order");
                 return;
             }
-            Log.Message("[ColonyAgents] action: " + OverseerComponent.Name + " \"" + line + "\" -> " + ActionText.FormatResult(OverseerComponent.Order(map, colonists, action)));
+            Log.Message("[ColonyAgents] action: " + OverseerComponent.Name + " \"" + line + "\" -> " + ActionText.FormatResult(OverseerOrders.Order(map, colonists, action)));
         }
 
         private static void OfferToAColonist(string line, ColonistAction action)

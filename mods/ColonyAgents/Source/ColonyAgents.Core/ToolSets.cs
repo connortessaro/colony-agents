@@ -1,0 +1,34 @@
+namespace ColonyAgents.Core
+{
+    public static class ToolSets
+    {
+        public static readonly ToolSet Pawn = new ToolSet(new[]
+        {
+            EatTool.Definition,
+            RestTool.Definition,
+            FleeTool.Definition,
+            TakeShelterTool.Definition,
+            AttackTool.Definition,
+            UndraftTool.Definition,
+            SayTool.Definition,
+            EquipTool.Definition,
+            WearTool.Definition,
+            KeepGoingTool.Definition,
+        });
+
+        public static readonly ToolSet Overseer = new ToolSet(new[]
+        {
+            ZoneTool.Definition,
+            StartFarmTool.Definition,
+            BuildTool.Definition,
+            BuildRoomTool.Definition,
+            DesignateTool.Definition,
+            BillTool.Definition,
+            SetWorkTool.Definition,
+            DefendTool.Definition,
+            StandDownTool.Definition,
+            ArmTool.Definition,
+            WaitTool.Definition,
+        });
+    }
+}

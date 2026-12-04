@@ -82,20 +82,20 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerCanDefendAndStandDown()
         {
-            IReadOnlyList<string> names = ActionTools.OverseerNames();
+            ToolSet overseer = ToolSets.Overseer;
 
-            Assert.True(ToolCallAction.TryMake(new ToolCall("defend", @"{""thought"":""raid"",""x"":130,""z"":95}"), names, out ColonistAction? defend, out _));
+            Assert.True(ToolCallAction.TryMake(new ToolCall("defend", @"{""thought"":""raid"",""x"":130,""z"":95}"), overseer, out ColonistAction? defend, out _));
             Assert.Equal(new DefendCell(130, 95), defend);
-            Assert.True(ToolCallAction.TryMake(new ToolCall("stand_down", @"{""thought"":""gone""}"), names, out ColonistAction? standDown, out _));
+            Assert.True(ToolCallAction.TryMake(new ToolCall("stand_down", @"{""thought"":""gone""}"), overseer, out ColonistAction? standDown, out _));
             Assert.Equal(new StandDown(), standDown);
-            Assert.False(ToolCallAction.TryMake(new ToolCall("defend", @"{""x"":130}"), names, out _, out string error));
+            Assert.False(ToolCallAction.TryMake(new ToolCall("defend", @"{""x"":130}"), overseer, out _, out string error));
             Assert.Contains("z", error);
         }
 
         [Fact]
         public void TheDefendToolAsksForACell()
         {
-            using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
+            using JsonDocument tools = JsonDocument.Parse(ToolSets.Overseer.Schema().ToJsonString());
             JsonElement defend = tools.RootElement.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "defend");
             List<string?> required = defend.GetProperty("function").GetProperty("parameters").GetProperty("required").EnumerateArray().Select(name => name.GetString()).ToList();
 
