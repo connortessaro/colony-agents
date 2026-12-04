@@ -72,7 +72,6 @@ namespace ColonyAgents.Game
                 .Select(group => new StockReading(group.Key.LabelCap.ToString(), group.Sum(thing => thing.stackCount))
                 {
                     StoneChunk = group.Key.IsWithinCategory(ThingCategoryDefOf.StoneChunks),
-                    Forbidden = group.Where(thing => thing.IsForbidden(Faction.OfPlayer)).Sum(thing => thing.stackCount),
                 })
                 .ToList();
         }

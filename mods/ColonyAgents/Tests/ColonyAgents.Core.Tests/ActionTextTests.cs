@@ -104,15 +104,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AllowTakesTheItemLabelAndFormatsBack()
-        {
-            Assert.Equal(new Allow("Steel"), Parsed("allow Steel"));
-            Assert.Equal("allow needs an item label: allow <label>", ErrorFor("allow"));
-            foreach (string line in new[] { "allow Steel", "allow Simple meal" })
-                Assert.Equal(line, ActionText.Format(Parsed(line)));
-        }
-
-        [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
             Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
@@ -127,7 +118,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, allow", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear", ErrorFor("dance 1 2"));
         }
 
         [Fact]

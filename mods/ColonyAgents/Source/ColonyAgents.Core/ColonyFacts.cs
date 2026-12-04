@@ -6,7 +6,6 @@ namespace ColonyAgents.Core
     public sealed record StockReading(string Label, int Count)
     {
         public bool StoneChunk { get; init; }
-        public int Forbidden { get; init; }
     }
 
     public sealed record MapThing(string Label, int CellX, int CellZ);

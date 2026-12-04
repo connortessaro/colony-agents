@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record GearFacts(GearKind Kind, string Label, int CellX, int CellZ)
     {
         public bool Reachable { get; init; } = true;
-        public bool Forbidden { get; init; }
         public bool ClaimedByOther { get; init; }
         public bool Burning { get; init; }
         public bool IncapableOfViolence { get; init; }
@@ -41,8 +40,6 @@ namespace ColonyAgents.Core
                 return "you are missing the body parts to wear " + item;
             if (!facts.Reachable)
                 return "you cannot reach " + item;
-            if (facts.Forbidden)
-                return item + " is forbidden";
             if (facts.ClaimedByOther)
                 return "someone else has already claimed " + item;
             if (facts.Burning)

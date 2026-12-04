@@ -33,7 +33,6 @@ namespace ColonyAgents.Game
                 StoneChunk = thing.def.IsWithinCategory(ThingCategoryDefOf.StoneChunks),
                 IsWeapon = thing.def.IsWeapon,
                 IsApparel = thing.def.IsApparel,
-                Forbidden = thing.IsForbidden(Faction.OfPlayer),
                 InStorage = StoreUtility.CurrentStoragePriorityOf(thing, true) > StoragePriority.Unstored,
             };
             if (kind == "colonist" && thing is Pawn colonist)

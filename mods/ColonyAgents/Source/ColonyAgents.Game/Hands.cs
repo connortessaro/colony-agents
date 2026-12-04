@@ -70,8 +70,6 @@ namespace ColonyAgents.Game
                 return new JobRefused("no item named " + haul.Label + " at " + where);
             if (!thing.def.EverHaulable)
                 return new JobRefused(haul.Label + " cannot be hauled");
-            if (thing.IsForbidden(pawn))
-                return new JobRefused(haul.Label + " is forbidden");
             if (!HaulAIUtility.PawnCanAutomaticallyHaulFast_NewTemp(pawn, thing, true))
                 return new JobRefused("you cannot reach or reserve " + haul.Label + ", or your hands cannot carry");
             Job? job = HaulAIUtility.HaulToStorageJob(pawn, thing, true);
@@ -118,7 +116,7 @@ namespace ColonyAgents.Game
 
         private static FoodWithinReach ReadFood(Pawn pawn, Thing thing)
         {
-            return new FoodWithinReach(NameMatching.WithoutCellAndStackCount(thing.Label), thing.IsForbidden(pawn), thing is Corpse, IsRawFood(thing));
+            return new FoodWithinReach(NameMatching.WithoutCellAndStackCount(thing.Label), thing is Corpse, IsRawFood(thing));
         }
 
         private static bool IsRawFood(Thing thing)
@@ -289,7 +287,6 @@ namespace ColonyAgents.Game
                 CannotManipulate = isWeapon && !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation),
                 MissingBodyParts = !isWeapon && !ApparelUtility.HasPartsToWear(pawn, thing.def),
                 Reachable = pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly),
-                Forbidden = thing.IsForbidden(pawn),
                 ClaimedByOther = !pawn.CanReserve(thing),
                 Burning = thing.IsBurning(),
                 WouldReplaceLockedApparel = thing is Apparel apparel && pawn.apparel.WouldReplaceLockedApparel(apparel),

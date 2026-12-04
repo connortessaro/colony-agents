@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ColonyAgents.Core
 {
-    public sealed record MissingIngredient(string Summary, int OnTheMap, int Forbidden, int InUnexploredGround);
+    public sealed record MissingIngredient(string Summary, int OnTheMap);
 
     public sealed record BillFacts(
         string Recipe,
@@ -74,16 +74,7 @@ namespace ColonyAgents.Core
         {
             if (ingredient.OnTheMap == 0)
                 return ingredient.Summary + " (the map has none)";
-            return ingredient.Summary + " (the map has " + ingredient.OnTheMap + ", but " + WhyUnusable(ingredient) + ")";
-        }
-
-        private static string WhyUnusable(MissingIngredient ingredient)
-        {
-            if (ingredient.Forbidden == ingredient.OnTheMap)
-                return "all " + ingredient.OnTheMap + " are forbidden; use allow with their names";
-            if (ingredient.InUnexploredGround == ingredient.OnTheMap)
-                return "all " + ingredient.OnTheMap + " are in unexplored ground";
-            return ingredient.Forbidden + " are forbidden and " + ingredient.InUnexploredGround + " are in unexplored ground; use allow with the forbidden ones' names";
+            return ingredient.Summary + " (the map has " + ingredient.OnTheMap + ", but all " + ingredient.OnTheMap + " are in unexplored ground)";
         }
 
         public static string Queued(BillFacts facts)

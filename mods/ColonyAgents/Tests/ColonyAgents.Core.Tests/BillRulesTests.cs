@@ -119,44 +119,30 @@ namespace ColonyAgents.Core.Tests
         public void IngredientsThatDoNotExistAreNamed()
         {
             Assert.Equal("cook simple meal needs raw food, and the map has none you can use",
-                BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", 0, 0, 0) } }));
+                BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", 0) } }));
             Assert.Equal("make thing needs wood and leather, and the map has none you can use",
                 BillRules.Refusal(SimpleMeal() with
                 {
                     Recipe = "make thing",
-                    MissingIngredients = new[] { new MissingIngredient("wood", 0, 0, 0), new MissingIngredient("leather", 0, 0, 0) },
+                    MissingIngredients = new[] { new MissingIngredient("wood", 0), new MissingIngredient("leather", 0) },
                 }));
-        }
-
-        [Fact]
-        public void IngredientsThatExistButAllForbiddenSayAllAreForbidden()
-        {
-            Assert.Equal("butcher creature needs corpses (the map has 4, but all 4 are forbidden; use allow with their names)",
-                BillRules.Refusal(SimpleMeal() with { Recipe = "butcher creature", MissingIngredients = new[] { new MissingIngredient("corpses", 4, 4, 0) } }));
         }
 
         [Fact]
         public void IngredientsThatExistButAllInUnexploredGroundSayWhere()
         {
             Assert.Equal("butcher creature needs corpses (the map has 2, but all 2 are in unexplored ground)",
-                BillRules.Refusal(SimpleMeal() with { Recipe = "butcher creature", MissingIngredients = new[] { new MissingIngredient("corpses", 2, 0, 2) } }));
-        }
-
-        [Fact]
-        public void IngredientsBlockedByBothReasonsNameBoth()
-        {
-            Assert.Equal("butcher creature needs corpses (the map has 5, but 3 are forbidden and 2 are in unexplored ground; use allow with the forbidden ones' names)",
-                BillRules.Refusal(SimpleMeal() with { Recipe = "butcher creature", MissingIngredients = new[] { new MissingIngredient("corpses", 5, 3, 2) } }));
+                BillRules.Refusal(SimpleMeal() with { Recipe = "butcher creature", MissingIngredients = new[] { new MissingIngredient("corpses", 2) } }));
         }
 
         [Fact]
         public void EachMissingIngredientIsDescribedOnItsOwnWhenSomeExist()
         {
-            Assert.Equal("make thing needs wood (the map has 3, but all 3 are forbidden; use allow with their names) and leather (the map has none)",
+            Assert.Equal("make thing needs wood (the map has 3, but all 3 are in unexplored ground) and leather (the map has none)",
                 BillRules.Refusal(SimpleMeal() with
                 {
                     Recipe = "make thing",
-                    MissingIngredients = new[] { new MissingIngredient("wood", 3, 3, 0), new MissingIngredient("leather", 0, 0, 0) },
+                    MissingIngredients = new[] { new MissingIngredient("wood", 3), new MissingIngredient("leather", 0) },
                 }));
         }
 

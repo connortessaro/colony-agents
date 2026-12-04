@@ -583,47 +583,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AForbiddenItemEndsItsLineWithForbidden()
-        {
-            ColonistFacts facts = Snorton() with
-            {
-                InSight = new[] { new SightedThing("item", "Steel", 75, 61, 95) { Forbidden = true } },
-            };
-
-            Assert.Equal(new[] { "  Steel x75 (item) at (61,95), 2 cells away, forbidden" }, Block(facts, "In sight"));
-        }
-
-        [Fact]
-        public void AForbiddenItemInStorageEndsItsLineWithInStorageAndForbidden()
-        {
-            ColonistFacts facts = Snorton() with
-            {
-                InSight = new[] { new SightedThing("item", "Steel", 75, 61, 95) { InStorage = true, Forbidden = true } },
-            };
-
-            Assert.Equal(new[] { "  Steel x75 (item) at (61,95), 2 cells away, in storage, forbidden" }, Block(facts, "In sight"));
-        }
-
-        [Fact]
-        public void ThingsForbiddenAndThingsNotForbiddenKeepSeparateLines()
-        {
-            ColonistFacts facts = Snorton() with
-            {
-                InSight = new[]
-                {
-                    new SightedThing("item", "Steel", 75, 60, 95),
-                    new SightedThing("item", "Steel", 75, 61, 95) { Forbidden = true },
-                },
-            };
-
-            Assert.Equal(new[]
-            {
-                "  Steel x75 (item) at (60,95), 1 cell away",
-                "  Steel x75 (item) at (61,95), 2 cells away, forbidden",
-            }, Block(facts, "In sight"));
-        }
-
-        [Fact]
         public void AGroupSitsWhereItsNearestThingSat()
         {
             ColonistFacts facts = Snorton() with

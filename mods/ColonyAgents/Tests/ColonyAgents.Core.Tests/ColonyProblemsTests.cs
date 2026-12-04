@@ -41,26 +41,5 @@ namespace ColonyAgents.Core.Tests
             int alerts = Array.IndexOf(lines, "Alerts:");
             Assert.True(work < problems && problems < alerts);
         }
-
-        [Fact]
-        public void StockThatIsAllForbiddenSaysSo()
-        {
-            var colony = new ColonyFacts { Stock = new[] { new StockReading("Cougar corpse", 3) { Forbidden = 3 } } };
-            Assert.Equal(new[] { "  Cougar corpse x3, all forbidden" }, Block(colony, "Stock on the map:"));
-        }
-
-        [Fact]
-        public void StockThatIsPartlyForbiddenCountsThem()
-        {
-            var colony = new ColonyFacts { Stock = new[] { new StockReading("Wood", 45) { Forbidden = 10 } } };
-            Assert.Equal(new[] { "  Wood x45, 10 forbidden" }, Block(colony, "Stock on the map:"));
-        }
-
-        [Fact]
-        public void StockThatIsNotForbiddenHasNoMark()
-        {
-            var colony = new ColonyFacts { Stock = new[] { new StockReading("Wood", 45) } };
-            Assert.Equal(new[] { "  Wood x45" }, Block(colony, "Stock on the map:"));
-        }
     }
 }

@@ -116,14 +116,9 @@ namespace ColonyAgents.Game
                 List<Thing> matching = items
                     .Where(thing => (ingredient.IsFixedIngredient || recipe.fixedIngredientFilter.Allows(thing)) && ingredient.filter.Allows(thing))
                     .ToList();
-                if (matching.Any(thing => !thing.IsForbidden(pawn) && !thing.Position.Fogged(map)))
+                if (matching.Any(thing => !thing.Position.Fogged(map)))
                     continue;
-                List<Thing> forbidden = matching.Where(thing => thing.IsForbidden(pawn)).ToList();
-                missing.Add(new MissingIngredient(
-                    ingredient.filter.Summary,
-                    matching.Sum(thing => thing.stackCount),
-                    forbidden.Sum(thing => thing.stackCount),
-                    matching.Where(thing => !thing.IsForbidden(pawn)).Sum(thing => thing.stackCount)));
+                missing.Add(new MissingIngredient(ingredient.filter.Summary, matching.Sum(thing => thing.stackCount)));
             }
             return missing;
         }

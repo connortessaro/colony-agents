@@ -110,7 +110,7 @@ namespace ColonyAgents.Game
         {
             return def.CostListAdjusted(stuff)
                 .Select(cost => new MaterialCount(cost.thingDef.label, cost.count,
-                    pawn.Map.listerThings.ThingsOfDef(cost.thingDef).Where(thing => !thing.IsForbidden(pawn)).Sum(thing => thing.stackCount)))
+                    pawn.Map.listerThings.ThingsOfDef(cost.thingDef).Sum(thing => thing.stackCount)))
                 .ToList();
         }
     }

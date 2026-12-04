@@ -19,7 +19,6 @@ namespace ColonyAgents.Core.Tests
         public void EachProblemRefusesTheItem()
         {
             Assert.NotNull(GearRules.Refusal(Revolver with { Reachable = false }));
-            Assert.NotNull(GearRules.Refusal(Revolver with { Forbidden = true }));
             Assert.NotNull(GearRules.Refusal(Revolver with { ClaimedByOther = true }));
             Assert.NotNull(GearRules.Refusal(Revolver with { Burning = true }));
             Assert.NotNull(GearRules.Refusal(Revolver with { IncapableOfViolence = true }));
@@ -40,18 +39,18 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(
                 GearRules.Refusal(Revolver with { IncapableOfViolence = true }),
-                GearRules.Refusal(Revolver with { IncapableOfViolence = true, Reachable = false, Forbidden = true }));
+                GearRules.Refusal(Revolver with { IncapableOfViolence = true, Reachable = false }));
             Assert.Equal(
                 GearRules.Refusal(Parka with { MissingBodyParts = true }),
                 GearRules.Refusal(Parka with { MissingBodyParts = true, Reachable = false }));
         }
 
         [Fact]
-        public void AnUnreachableItemIsReportedBeforeAForbiddenOne()
+        public void AnUnreachableItemIsReportedBeforeAClaimedOne()
         {
             Assert.Equal(
                 GearRules.Refusal(Revolver with { Reachable = false }),
-                GearRules.Refusal(Revolver with { Reachable = false, Forbidden = true, ClaimedByOther = true }));
+                GearRules.Refusal(Revolver with { Reachable = false, ClaimedByOther = true }));
         }
 
         [Fact]

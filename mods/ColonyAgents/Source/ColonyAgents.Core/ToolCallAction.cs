@@ -149,11 +149,6 @@ namespace ColonyAgents.Core
                         return Fail(call.Name, "needs a label", out error);
                     action = new Wear(apparelLabel);
                     return true;
-                case "allow":
-                    if (!TryText(arguments, "label", out string itemLabel))
-                        return Fail(call.Name, "needs a label", out error);
-                    action = new Allow(itemLabel);
-                    return true;
                 default:
                     error = "unknown tool \"" + call.Name + "\". Known: " + ActionTools.KnownNames;
                     return false;

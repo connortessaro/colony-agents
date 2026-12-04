@@ -21,8 +21,7 @@ namespace ColonyAgents.Core
         {
             switch (name)
             {
-                case "haul": return "an item in sight that is not forbidden";
-                case "allow": return "a forbidden item in sight";
+                case "haul": return "an item in sight";
                 case "equip": return "a weapon in sight";
                 case "wear": return "clothing in sight";
                 case "hunt": return "a ranged weapon in your hands and a wild animal in sight";
@@ -48,7 +47,6 @@ namespace ColonyAgents.Core
                 case "work": return "Unlocks the work types you set.";
                 case "equip": return "Unlocks hunting and attacking at range.";
                 case "wear": return "Unlocks warmth and armor.";
-                case "allow": return "Unlocks eating, hauling and wearing that item.";
                 case "hunt": return "Unlocks a corpse to butcher.";
                 default: return "";
             }
@@ -59,10 +57,9 @@ namespace ColonyAgents.Core
             IReadOnlyList<SightedThing> inSight = colonist.InSight;
             switch (name)
             {
-                case "haul": return Sees(inSight, thing => thing.Kind == "item" && !thing.Forbidden && !thing.InStorage);
-                case "allow": return Sees(inSight, thing => thing.Forbidden);
-                case "equip": return Sees(inSight, thing => thing.IsWeapon && !thing.Forbidden);
-                case "wear": return Sees(inSight, thing => thing.IsApparel && !thing.Forbidden);
+                case "haul": return Sees(inSight, thing => thing.Kind == "item" && !thing.InStorage);
+                case "equip": return Sees(inSight, thing => thing.IsWeapon);
+                case "wear": return Sees(inSight, thing => thing.IsApparel);
                 case "hunt": return colonist.HoldsRangedWeapon && Sees(inSight, thing => thing.Kind == "animal");
                 case "flee": return SeesAHostile(inSight);
                 case "draft":

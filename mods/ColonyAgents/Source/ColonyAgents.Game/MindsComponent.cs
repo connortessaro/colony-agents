@@ -133,8 +133,6 @@ namespace ColonyAgents.Game
                 return Bills.Queue(pawn, queueBill);
             if (action is SetWorkPriority setWorkPriority)
                 return WorkSettings.SetPriority(pawn, setWorkPriority);
-            if (action is Allow allow)
-                return Allowing.Allow(pawn, allow);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -336,7 +334,7 @@ namespace ColonyAgents.Game
                         else
                             mind?.Failures.Forget(actionText);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say or Allow);
+                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say);
                         result = ActionText.FormatResult(outcome);
                     }
                 }

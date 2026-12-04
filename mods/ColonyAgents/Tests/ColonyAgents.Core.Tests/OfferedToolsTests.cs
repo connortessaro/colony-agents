@@ -41,10 +41,9 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void HaulIsOfferedForAnItemInSightThatIsNotForbidden()
+        public void HaulIsOfferedForAnItemInSight()
         {
             Assert.True(Offers(ColonistWhoSees(Seen("item")), "haul"));
-            Assert.False(Offers(ColonistWhoSees(Seen("item") with { Forbidden = true }), "haul"));
             Assert.False(Offers(ColonistWhoSees(Seen("tree")), "haul"));
             Assert.False(Offers(ColonistWhoSees(), "haul"));
         }
@@ -68,27 +67,17 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AllowIsOfferedForSomethingForbiddenInSight()
-        {
-            Assert.True(Offers(ColonistWhoSees(Seen("item") with { Forbidden = true }), "allow"));
-            Assert.False(Offers(ColonistWhoSees(Seen("item")), "allow"));
-            Assert.False(Offers(ColonistWhoSees(), "allow"));
-        }
-
-        [Fact]
-        public void EquipIsOfferedForAWeaponInSightThatIsNotForbidden()
+        public void EquipIsOfferedForAWeaponInSight()
         {
             Assert.True(Offers(ColonistWhoSees(Seen("item") with { IsWeapon = true }), "equip"));
-            Assert.False(Offers(ColonistWhoSees(Seen("item") with { IsWeapon = true, Forbidden = true }), "equip"));
             Assert.False(Offers(ColonistWhoSees(Seen("item")), "equip"));
             Assert.False(Offers(ColonistWhoSees(), "equip"));
         }
 
         [Fact]
-        public void WearIsOfferedForClothingInSightThatIsNotForbidden()
+        public void WearIsOfferedForClothingInSight()
         {
             Assert.True(Offers(ColonistWhoSees(Seen("item") with { IsApparel = true }), "wear"));
-            Assert.False(Offers(ColonistWhoSees(Seen("item") with { IsApparel = true, Forbidden = true }), "wear"));
             Assert.False(Offers(ColonistWhoSees(Seen("item")), "wear"));
             Assert.False(Offers(ColonistWhoSees(), "wear"));
         }
@@ -182,7 +171,6 @@ namespace ColonyAgents.Core.Tests
                     Seen("animal"),
                     Seen("hostile"),
                     Seen("item"),
-                    Seen("item") with { Forbidden = true },
                     Seen("item") with { IsWeapon = true },
                     Seen("item") with { IsApparel = true },
                 },
@@ -200,8 +188,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void NeedSaysWhatEachMissingToolWants()
         {
-            Assert.Equal("an item in sight that is not forbidden", OfferedTools.Need("haul"));
-            Assert.Equal("a forbidden item in sight", OfferedTools.Need("allow"));
+            Assert.Equal("an item in sight", OfferedTools.Need("haul"));
             Assert.Equal("a weapon in sight", OfferedTools.Need("equip"));
             Assert.Equal("clothing in sight", OfferedTools.Need("wear"));
             Assert.Equal("a ranged weapon in your hands and a wild animal in sight", OfferedTools.Need("hunt"));
@@ -235,26 +222,24 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("Unlocks the work types you set.", OfferedTools.Unlocks("work"));
             Assert.Equal("Unlocks hunting and attacking at range.", OfferedTools.Unlocks("equip"));
             Assert.Equal("Unlocks warmth and armor.", OfferedTools.Unlocks("wear"));
-            Assert.Equal("Unlocks eating, hauling and wearing that item.", OfferedTools.Unlocks("allow"));
             Assert.Equal("Unlocks a corpse to butcher.", OfferedTools.Unlocks("hunt"));
         }
 
         [Fact]
-        public void OnlyNineToolsSayWhatTheyUnlock()
+        public void OnlyEightToolsSayWhatTheyUnlock()
         {
             Assert.Equal(
-                new[] { "hunt", "designate", "build", "zone", "bill", "work", "equip", "wear", "allow" },
+                new[] { "hunt", "designate", "build", "zone", "bill", "work", "equip", "wear" },
                 ActionTools.Names().Where(tool => OfferedTools.Unlocks(tool) != ""));
         }
 
         [Fact]
-        public void ASightedThingStartsAsNeitherWeaponNorClothingNorForbidden()
+        public void ASightedThingStartsAsNeitherWeaponNorClothing()
         {
             var sighted = new SightedThing("item", "Steel", 1, 52, 50);
 
             Assert.False(sighted.IsWeapon);
             Assert.False(sighted.IsApparel);
-            Assert.False(sighted.Forbidden);
         }
 
         [Fact]
