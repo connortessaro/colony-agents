@@ -10,6 +10,7 @@ namespace ColonyAgents.Game
         public long? LastEarlyWakeRealMilliseconds;
         public WakeFacts? FactsAtLastWake;
         public int UnchangedStreak;
+        public bool WorkPrioritiesSeeded;
         public Job? PendingJob;
         public readonly RecentDecisions Recent = new RecentDecisions();
         public string PlanNote = "";

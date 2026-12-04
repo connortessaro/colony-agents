@@ -59,9 +59,14 @@ namespace ColonyAgents.Game
             long nowMilliseconds = Environment.TickCount64;
             foreach (Pawn pawn in colonists)
             {
+                Mind mind = MindOf(pawn);
+                if (!mind.WorkPrioritiesSeeded)
+                {
+                    WorkSettings.SeedFromPassions(pawn);
+                    mind.WorkPrioritiesSeeded = true;
+                }
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
-                Mind mind = MindOf(pawn);
                 bool callInFlight = callsInFlight.ContainsKey(pawn.thingIDNumber);
                 WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
                 if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
