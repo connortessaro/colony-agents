@@ -194,17 +194,17 @@ namespace ColonyAgents.Core.Tests
                 "Stock on the map:",
                 "  none",
                 "Nearest trees:",
-                "  none",
+                "  none within 80 cells",
                 "Nearest wild plants ready to harvest:",
-                "  none",
+                "  none within 80 cells",
                 "Nearest wild animals:",
-                "  none",
+                "  none within 150 cells",
                 "Buildings:",
-                "  none",
+                "  none within 100 cells",
                 "Blueprints and frames:",
-                "  none",
+                "  none within 100 cells",
                 "Designations:",
-                "  none",
+                "  none within 100 cells",
                 "Zones:",
                 "  none",
                 "Recipes at benches:",
@@ -246,7 +246,8 @@ namespace ColonyAgents.Core.Tests
 
             string[] lines = Block(new ColonyFacts { Stock = stock }, "Stock on the map:");
 
-            Assert.Equal(ColonyText.MostStockKinds, lines.Length);
+            Assert.Equal(ColonyText.MostStockKinds + 1, lines.Length);
+            Assert.Equal("  and 5 more", lines[^1]);
             Assert.Equal("  Item " + (ColonyText.MostStockKinds + 5) + " x" + (ColonyText.MostStockKinds + 5), lines[0]);
         }
 
@@ -289,8 +290,8 @@ namespace ColonyAgents.Core.Tests
                 WildPlants = new[] { new MapThing("Agave", ColonistX, ColonistZ + ColonyText.MostCellsAwayForPlants + 1) },
             };
 
-            Assert.Equal(new[] { "  none" }, Block(colony, "Nearest trees:"));
-            Assert.Equal(new[] { "  none" }, Block(colony, "Nearest wild plants ready to harvest:"));
+            Assert.Equal(new[] { "  none within 80 cells" }, Block(colony, "Nearest trees:"));
+            Assert.Equal(new[] { "  none within 80 cells" }, Block(colony, "Nearest wild plants ready to harvest:"));
         }
 
         [Fact]
@@ -309,7 +310,7 @@ namespace ColonyAgents.Core.Tests
                 WildAnimals = new[] { new AnimalReading("Thrumbo", ColonistX + ColonyText.MostCellsAwayForAnimals + 1, ColonistZ, false, false, false) },
             };
 
-            Assert.Equal(new[] { "  none" }, Block(colony, "Nearest wild animals:"));
+            Assert.Equal(new[] { "  none within 150 cells" }, Block(colony, "Nearest wild animals:"));
         }
 
         [Fact]
@@ -322,7 +323,8 @@ namespace ColonyAgents.Core.Tests
 
             string[] lines = Block(colony, "Buildings:");
 
-            Assert.Equal(ColonyText.MostBuildingKinds, lines.Length);
+            Assert.Equal(ColonyText.MostBuildingKinds + 1, lines.Length);
+            Assert.Equal("  and 6 more", lines[^1]);
             string wall = lines.Single(line => line.StartsWith("  Wall"));
             Assert.StartsWith("  Wall x" + (ColonyText.CellsShownPerKind + 4) + " at ", wall);
             Assert.Equal(ColonyText.CellsShownPerKind, wall.Count(character => character == '('));
@@ -333,7 +335,8 @@ namespace ColonyAgents.Core.Tests
         {
             string[] lines = Block(new ColonyFacts { Blueprints = KindsInARow(ColonyText.MostBlueprintKinds + 5) }, "Blueprints and frames:");
 
-            Assert.Equal(ColonyText.MostBlueprintKinds, lines.Length);
+            Assert.Equal(ColonyText.MostBlueprintKinds + 1, lines.Length);
+            Assert.Equal("  and 5 more", lines[^1]);
         }
 
         [Fact]
@@ -341,7 +344,8 @@ namespace ColonyAgents.Core.Tests
         {
             string[] lines = Block(new ColonyFacts { Designations = KindsInARow(ColonyText.MostDesignationKinds + 5) }, "Designations:");
 
-            Assert.Equal(ColonyText.MostDesignationKinds, lines.Length);
+            Assert.Equal(ColonyText.MostDesignationKinds + 1, lines.Length);
+            Assert.Equal("  and 5 more", lines[^1]);
         }
 
         [Fact]
@@ -352,7 +356,7 @@ namespace ColonyAgents.Core.Tests
                 Buildings = new[] { new MapThing("Wall", ColonistX + ColonyText.MostCellsAwayForColonyThings + 1, ColonistZ) },
             };
 
-            Assert.Equal(new[] { "  none" }, Block(colony, "Buildings:"));
+            Assert.Equal(new[] { "  none within 100 cells" }, Block(colony, "Buildings:"));
         }
 
         [Fact]
@@ -365,9 +369,12 @@ namespace ColonyAgents.Core.Tests
                 Alerts = Enumerable.Range(1, ColonyText.MostAlerts + 5).Select(step => "Alert " + step).ToArray(),
             };
 
-            Assert.Equal(ColonyText.MostZones, Block(colony, "Zones:").Length);
-            Assert.Equal(ColonyText.MostBills, Block(colony, "Bills:").Length);
-            Assert.Equal(ColonyText.MostAlerts, Block(colony, "Alerts:").Length);
+            Assert.Equal(ColonyText.MostZones + 1, Block(colony, "Zones:").Length);
+            Assert.Equal(ColonyText.MostBills + 1, Block(colony, "Bills:").Length);
+            Assert.Equal(ColonyText.MostAlerts + 1, Block(colony, "Alerts:").Length);
+            Assert.Equal("  and 5 more", Block(colony, "Zones:")[^1]);
+            Assert.Equal("  and 5 more", Block(colony, "Bills:")[^1]);
+            Assert.Equal("  and 5 more", Block(colony, "Alerts:")[^1]);
             Assert.Equal("  Recipe 1 at Bench: 1 left", Block(colony, "Bills:")[0]);
             Assert.Equal("  Alert 1", Block(colony, "Alerts:")[0]);
         }
@@ -385,7 +392,8 @@ namespace ColonyAgents.Core.Tests
 
             string[] lines = Block(colony, "Recipes at benches:");
 
-            Assert.Equal(ColonyText.MostBenchKinds, lines.Length);
+            Assert.Equal(ColonyText.MostBenchKinds + 1, lines.Length);
+            Assert.Equal("  and 3 more", lines[^1]);
             Assert.StartsWith("  Bench 1 at (60,95): recipe 1, recipe 2, ", lines[0]);
             Assert.EndsWith(", recipe " + ColonyText.MostRecipesPerBench + ", and 4 more", lines[0]);
         }
@@ -437,7 +445,7 @@ namespace ColonyAgents.Core.Tests
             output.WriteLine(text.Length + " characters");
             output.WriteLine(text);
 
-            Assert.Equal(ColonyText.MostBuildingKinds, Block(colony, "Buildings:").Length);
+            Assert.Equal(ColonyText.MostBuildingKinds + 1, Block(colony, "Buildings:").Length);
             Assert.True(text.Length <= ColonyText.MostSectionCharacters, text.Length + " characters is over " + ColonyText.MostSectionCharacters);
         }
     }

@@ -34,34 +34,31 @@ namespace ColonyAgents.Core
             text.AppendLine(Header);
             text.AppendLine("Time: " + TimeText(colony));
             text.AppendLine("Weather: " + WeatherText(colony));
-            AppendBlock(text, "Stock on the map:", colony.Stock
+            AppendBlock(text, "Stock on the map:", Capped(colony.Stock
                 .OrderByDescending(stock => stock.Count)
                 .ThenBy(stock => stock.Label, StringComparer.Ordinal)
-                .Take(MostStockKinds)
-                .Select(stock => WithCount(Shorten(stock.Label), stock.Count)));
+                .Select(stock => WithCount(Shorten(stock.Label), stock.Count)), MostStockKinds));
             AppendBlock(text, "Nearest trees:", Nearest(colony.Trees, tree => tree.CellX, tree => tree.CellZ, tree => tree.Label, fromX, fromZ, MostTrees, MostCellsAwayForPlants)
-                .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)));
+                .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)), NoneWithin(MostCellsAwayForPlants));
             AppendBlock(text, "Nearest wild plants ready to harvest:", Nearest(colony.WildPlants, plant => plant.CellX, plant => plant.CellZ, plant => plant.Label, fromX, fromZ, MostWildPlants, MostCellsAwayForPlants)
-                .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)));
+                .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)), NoneWithin(MostCellsAwayForPlants));
             AppendBlock(text, "Nearest wild animals:", Nearest(colony.WildAnimals, animal => animal.CellX, animal => animal.CellZ, animal => animal.Label, fromX, fromZ, MostWildAnimals, MostCellsAwayForAnimals)
-                .Select(entry => FormatAnimal(entry.item, entry.distance)));
-            AppendBlock(text, "Buildings:", GroupedByLabel(colony.Buildings, fromX, fromZ, MostBuildingKinds));
-            AppendBlock(text, "Blueprints and frames:", GroupedByLabel(colony.Blueprints, fromX, fromZ, MostBlueprintKinds));
-            AppendBlock(text, "Designations:", GroupedByLabel(colony.Designations, fromX, fromZ, MostDesignationKinds));
-            AppendBlock(text, "Zones:", colony.Zones
+                .Select(entry => FormatAnimal(entry.item, entry.distance)), NoneWithin(MostCellsAwayForAnimals));
+            AppendBlock(text, "Buildings:", GroupedByLabel(colony.Buildings, fromX, fromZ, MostBuildingKinds), NoneWithin(MostCellsAwayForColonyThings));
+            AppendBlock(text, "Blueprints and frames:", GroupedByLabel(colony.Blueprints, fromX, fromZ, MostBlueprintKinds), NoneWithin(MostCellsAwayForColonyThings));
+            AppendBlock(text, "Designations:", GroupedByLabel(colony.Designations, fromX, fromZ, MostDesignationKinds), NoneWithin(MostCellsAwayForColonyThings));
+            AppendBlock(text, "Zones:", Capped(colony.Zones
                 .OrderBy(zone => CellsAway(fromX, fromZ, zone.CellX, zone.CellZ))
                 .ThenBy(zone => zone.Label, StringComparer.Ordinal)
-                .Take(MostZones)
-                .Select(FormatZone));
-            AppendBlock(text, "Recipes at benches:", colony.Benches
+                .Select(FormatZone), MostZones));
+            AppendBlock(text, "Recipes at benches:", Capped(colony.Benches
                 .OrderBy(bench => CellsAway(fromX, fromZ, bench.CellX, bench.CellZ))
                 .ThenBy(bench => bench.Label, StringComparer.Ordinal)
                 .GroupBy(bench => bench.Label)
-                .Take(MostBenchKinds)
-                .Select(group => FormatBench(group.First())));
-            AppendBlock(text, "Bills:", colony.Bills.Take(MostBills).Select(FormatBill));
+                .Select(group => FormatBench(group.First())), MostBenchKinds));
+            AppendBlock(text, "Bills:", Capped(colony.Bills.Select(FormatBill), MostBills));
             AppendBlock(text, "Your work priorities (1 is done first):", FormatWorkPriorities(colony.WorkPriorities.Take(MostWorkTypes).ToList()));
-            AppendBlock(text, "Alerts:", colony.Alerts.Take(MostAlerts).Select(Shorten));
+            AppendBlock(text, "Alerts:", Capped(colony.Alerts.Select(Shorten), MostAlerts));
             return text.ToString();
         }
 
@@ -108,10 +105,9 @@ namespace ColonyAgents.Core
 
         private static IEnumerable<string> GroupedByLabel(IReadOnlyList<MapThing> things, int fromX, int fromZ, int mostKinds)
         {
-            return Nearest(things, thing => thing.CellX, thing => thing.CellZ, thing => thing.Label, fromX, fromZ, int.MaxValue, MostCellsAwayForColonyThings)
+            return Capped(Nearest(things, thing => thing.CellX, thing => thing.CellZ, thing => thing.Label, fromX, fromZ, int.MaxValue, MostCellsAwayForColonyThings)
                 .GroupBy(entry => entry.item.Label)
-                .Take(mostKinds)
-                .Select(group => WithCount(Shorten(group.Key), group.Count()) + " at " + string.Join(" ", group.Take(CellsShownPerKind).Select(entry => Cell(entry.item.CellX, entry.item.CellZ))));
+                .Select(group => WithCount(Shorten(group.Key), group.Count()) + " at " + string.Join(" ", group.Take(CellsShownPerKind).Select(entry => Cell(entry.item.CellX, entry.item.CellZ)))), mostKinds);
         }
 
         private static string Located(string label, int cellX, int cellZ, int distance)
@@ -171,12 +167,26 @@ namespace ColonyAgents.Core
             }
         }
 
-        private static void AppendBlock(StringBuilder text, string header, IEnumerable<string> entries)
+        private static string NoneWithin(int cells)
+        {
+            return "none within " + cells + " cells";
+        }
+
+        private static IEnumerable<string> Capped(IEnumerable<string> entries, int most)
+        {
+            List<string> all = entries.ToList();
+            foreach (string entry in all.Take(most))
+                yield return entry;
+            if (all.Count > most)
+                yield return "and " + (all.Count - most) + " more";
+        }
+
+        private static void AppendBlock(StringBuilder text, string header, IEnumerable<string> entries, string whenEmpty = "none")
         {
             text.AppendLine(header);
             List<string> lines = entries.ToList();
             if (lines.Count == 0)
-                lines.Add("none");
+                lines.Add(whenEmpty);
             foreach (string line in lines)
                 text.AppendLine("  " + line);
         }
