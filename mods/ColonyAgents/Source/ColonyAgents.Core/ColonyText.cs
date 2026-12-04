@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace ColonyAgents.Core
+{
+    public static class ColonyText
+    {
+        public const string Header = "What you know about the colony and the map:";
+        public const int MostLabelCharacters = 30;
+        public const int MostStockKinds = 25;
+        public const int MostTrees = 10;
+        public const int MostWildPlants = 10;
+        public const int MostWildAnimals = 10;
+        public const int MostCellsAwayForPlants = 80;
+        public const int MostCellsAwayForAnimals = 150;
+        public const int MostBuildingKinds = 12;
+        public const int MostBlueprintKinds = 8;
+        public const int MostDesignationKinds = 8;
+        public const int CellsShownPerKind = 3;
+        public const int MostCellsAwayForColonyThings = 100;
+        public const int MostZones = 8;
+        public const int MostBills = 10;
+        public const int MostAlerts = 8;
+        public const int MostSectionCharacters = 9000;
+
+        public static string Format(ColonyFacts colony, int fromX, int fromZ)
+        {
+            var text = new StringBuilder();
+            text.AppendLine(Header);
+            text.AppendLine("Time: " + TimeText(colony));
+            text.AppendLine("Weather: " + WeatherText(colony));
+            AppendBlock(text, "Stock on the map:", colony.Stock
+                .OrderByDescending(stock => stock.Count)
+                .ThenBy(stock => stock.Label, StringComparer.Ordinal)
+                .Take(MostStockKinds)
+                .Select(stock => WithCount(Shorten(stock.Label), stock.Count)));
+            AppendBlock(text, "Nearest trees:", Nearest(colony.Trees, tree => tree.CellX, tree => tree.CellZ, tree => tree.Label, fromX, fromZ, MostTrees, MostCellsAwayForPlants)
+                .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)));
+            AppendBlock(text, "Nearest wild plants ready to harvest:", Nearest(colony.WildPlants, plant => plant.CellX, plant => plant.CellZ, plant => plant.Label, fromX, fromZ, MostWildPlants, MostCellsAwayForPlants)
+                .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)));
+            AppendBlock(text, "Nearest wild animals:", Nearest(colony.WildAnimals, animal => animal.CellX, animal => animal.CellZ, animal => animal.Label, fromX, fromZ, MostWildAnimals, MostCellsAwayForAnimals)
+                .Select(entry => FormatAnimal(entry.item, entry.distance)));
+            AppendBlock(text, "Buildings:", GroupedByLabel(colony.Buildings, fromX, fromZ, MostBuildingKinds));
+            AppendBlock(text, "Blueprints and frames:", GroupedByLabel(colony.Blueprints, fromX, fromZ, MostBlueprintKinds));
+            AppendBlock(text, "Designations:", GroupedByLabel(colony.Designations, fromX, fromZ, MostDesignationKinds));
+            AppendBlock(text, "Zones:", colony.Zones
+                .OrderBy(zone => CellsAway(fromX, fromZ, zone.CellX, zone.CellZ))
+                .ThenBy(zone => zone.Label, StringComparer.Ordinal)
+                .Take(MostZones)
+                .Select(FormatZone));
+            AppendBlock(text, "Bills:", colony.Bills.Take(MostBills).Select(FormatBill));
+            AppendBlock(text, "Alerts:", colony.Alerts.Take(MostAlerts).Select(Shorten));
+            return text.ToString();
+        }
+
+        internal static int CellsAway(int fromX, int fromZ, int toX, int toZ)
+        {
+            return (int)Math.Round(Math.Sqrt(Math.Pow(toX - fromX, 2) + Math.Pow(toZ - fromZ, 2)), MidpointRounding.AwayFromZero);
+        }
+
+        internal static string AwayText(int distance)
+        {
+            if (distance == 0)
+                return "on your cell";
+            return distance == 1 ? "1 cell away" : distance + " cells away";
+        }
+
+        private static string TimeText(ColonyFacts colony)
+        {
+            if (colony.Date.Length == 0)
+                return "unknown";
+            string days = colony.DaysSinceLanding == 1 ? "1 day" : colony.DaysSinceLanding + " days";
+            return Shorten(colony.Date) + ", hour " + colony.Hour + ", " + Shorten(colony.Season) + ", " + days + " since landing";
+        }
+
+        private static string WeatherText(ColonyFacts colony)
+        {
+            if (colony.Weather.Length == 0)
+                return "unknown";
+            return Shorten(colony.Weather) + ", " + colony.OutdoorCelsius + "C outside";
+        }
+
+        private static IEnumerable<(T item, int distance)> Nearest<T>(
+            IEnumerable<T> items, Func<T, int> cellX, Func<T, int> cellZ, Func<T, string> label,
+            int fromX, int fromZ, int mostListed, int mostCellsAway)
+        {
+            return items
+                .Select(item => (item, distance: CellsAway(fromX, fromZ, cellX(item), cellZ(item))))
+                .Where(entry => entry.distance <= mostCellsAway)
+                .OrderBy(entry => entry.distance)
+                .ThenBy(entry => label(entry.item), StringComparer.Ordinal)
+                .ThenBy(entry => cellX(entry.item))
+                .ThenBy(entry => cellZ(entry.item))
+                .Take(mostListed);
+        }
+
+        private static IEnumerable<string> GroupedByLabel(IReadOnlyList<MapThing> things, int fromX, int fromZ, int mostKinds)
+        {
+            return Nearest(things, thing => thing.CellX, thing => thing.CellZ, thing => thing.Label, fromX, fromZ, int.MaxValue, MostCellsAwayForColonyThings)
+                .GroupBy(entry => entry.item.Label)
+                .Take(mostKinds)
+                .Select(group => WithCount(Shorten(group.Key), group.Count()) + " at " + string.Join(" ", group.Take(CellsShownPerKind).Select(entry => Cell(entry.item.CellX, entry.item.CellZ))));
+        }
+
+        private static string Located(string label, int cellX, int cellZ, int distance)
+        {
+            return Shorten(label) + " at " + Cell(cellX, cellZ) + ", " + AwayText(distance);
+        }
+
+        private static string FormatAnimal(AnimalReading animal, int distance)
+        {
+            var parts = new List<string> { Located(animal.Label, animal.CellX, animal.CellZ, distance) };
+            if (animal.Predator)
+                parts.Add("predator");
+            if (animal.Manhunter)
+                parts.Add("manhunter");
+            if (animal.Sleeping)
+                parts.Add("sleeping");
+            return string.Join(", ", parts);
+        }
+
+        private static string FormatZone(ZoneReading zone)
+        {
+            string cells = zone.CellCount == 1 ? "1 cell" : zone.CellCount + " cells";
+            return Shorten(zone.Label) + ": " + cells + ", at " + Cell(zone.CellX, zone.CellZ);
+        }
+
+        private static string FormatBill(BillReading bill)
+        {
+            string recipeAtBench = Shorten(bill.Recipe) + " at " + Shorten(bill.Bench);
+            return bill.Progress.Length == 0 ? recipeAtBench : recipeAtBench + ": " + Shorten(bill.Progress);
+        }
+
+        private static void AppendBlock(StringBuilder text, string header, IEnumerable<string> entries)
+        {
+            text.AppendLine(header);
+            List<string> lines = entries.ToList();
+            if (lines.Count == 0)
+                lines.Add("none");
+            foreach (string line in lines)
+                text.AppendLine("  " + line);
+        }
+
+        private static string Cell(int cellX, int cellZ)
+        {
+            return "(" + cellX + "," + cellZ + ")";
+        }
+
+        private static string WithCount(string label, int count)
+        {
+            return count > 1 ? label + " x" + count : label;
+        }
+
+        private static string Shorten(string label)
+        {
+            return label.Length <= MostLabelCharacters ? label : label.Substring(0, MostLabelCharacters - 3) + "...";
+        }
+    }
+}

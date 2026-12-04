@@ -31,6 +31,7 @@ namespace ColonyAgents.Game
                 Relationships = MindReader.Relationships(pawn),
                 Gear = BodyReader.Gear(pawn),
                 InSight = SightReader.InSight(pawn),
+                Colony = ColonyReader.Read(pawn),
             };
         }
     }
