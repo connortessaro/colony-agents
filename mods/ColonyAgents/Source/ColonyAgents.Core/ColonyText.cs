@@ -35,6 +35,7 @@ namespace ColonyAgents.Core
             text.AppendLine("Time: " + TimeText(colony));
             text.AppendLine("Weather: " + WeatherText(colony));
             AppendBlock(text, "Stock on the map:", Capped(colony.Stock
+                .Where(stock => !stock.StoneChunk)
                 .OrderByDescending(stock => stock.Count)
                 .ThenBy(stock => stock.Label, StringComparer.Ordinal)
                 .Select(stock => WithCount(Shorten(stock.Label), stock.Count)), MostStockKinds));
@@ -172,7 +173,7 @@ namespace ColonyAgents.Core
             return "none within " + cells + " cells";
         }
 
-        private static IEnumerable<string> Capped(IEnumerable<string> entries, int most)
+        internal static IEnumerable<string> Capped(IEnumerable<string> entries, int most)
         {
             List<string> all = entries.ToList();
             foreach (string entry in all.Take(most))

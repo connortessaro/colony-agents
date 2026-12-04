@@ -252,6 +252,20 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void StoneChunksAreLeftOutOfTheStock()
+        {
+            var stock = new[]
+            {
+                new StockReading("Sandstone chunk", 883) { StoneChunk = true },
+                new StockReading("Wood", 45),
+            };
+
+            string line = Assert.Single(Block(new ColonyFacts { Stock = stock }, "Stock on the map:"));
+
+            Assert.Contains("Wood", line);
+        }
+
+        [Fact]
         public void TreesListAtMostTheCapNearestFirst()
         {
             string[] lines = Block(new ColonyFacts { Trees = ThingsInARow("Oak tree", ColonyText.MostTrees + 5).Reverse().ToArray() }, "Nearest trees:");

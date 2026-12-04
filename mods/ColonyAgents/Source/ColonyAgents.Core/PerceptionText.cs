@@ -7,6 +7,9 @@ namespace ColonyAgents.Core
 {
     public static class PerceptionText
     {
+        public const int MostThingsInSight = 30;
+        public const int MostWoundGroupsInSight = 5;
+
         public static string Format(ColonistFacts facts)
         {
             var text = new StringBuilder();
@@ -22,7 +25,7 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Skills:", facts.Skills.Select(FormatSkill));
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
-            AppendBlock(text, "In sight:", facts.InSight.Select(sighted => FormatSighted(facts, sighted)));
+            AppendBlock(text, "In sight:", InSightLines(facts));
             text.Append(ColonyText.Format(facts.Colony, facts.CellX, facts.CellZ));
             return text.ToString();
         }
@@ -112,10 +115,36 @@ namespace ColonyAgents.Core
             return string.Join(", ", parts);
         }
 
+        private static IEnumerable<string> InSightLines(ColonistFacts facts)
+        {
+            return ColonyText.Capped(facts.InSight
+                .Where(sighted => !sighted.StoneChunk)
+                .OrderBy(sighted => ListingRank(sighted.Kind))
+                .ThenBy(sighted => ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ))
+                .Select(sighted => FormatSighted(facts, sighted)), MostThingsInSight);
+        }
+
+        private static int ListingRank(string kind)
+        {
+            switch (kind)
+            {
+                case "building": return 2;
+                case "tree": return 2;
+                case "item": return 1;
+                default: return 0;
+            }
+        }
+
         private static string FormatSighted(ColonistFacts facts, SightedThing sighted)
         {
             int distance = ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
-            return WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
+            string seen = WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
+            if (sighted.Job.Length > 0)
+                seen += ". Now: " + sighted.Job;
+            List<string> wounds = GroupedConditions(sighted.Wounds).ToList();
+            if (wounds.Count > 0)
+                seen += ". Wounds: " + string.Join("; ", ColonyText.Capped(wounds, MostWoundGroupsInSight));
+            return seen;
         }
 
         private static string WithCount(string label, int count)

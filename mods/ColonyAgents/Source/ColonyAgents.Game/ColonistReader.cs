@@ -22,7 +22,7 @@ namespace ColonyAgents.Game
                 pawn.ageTracker.AgeBiologicalYears,
                 pawn.Position.x,
                 pawn.Position.z,
-                pawn.CurJob != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing",
+                JobReport(pawn),
                 needs)
             {
                 Backstories = BodyReader.Backstories(pawn),
@@ -38,6 +38,11 @@ namespace ColonyAgents.Game
                 Colony = ColonyReader.Read(pawn),
                 Drafted = pawn.Drafted,
             };
+        }
+
+        public static string JobReport(Pawn pawn)
+        {
+            return pawn.CurJob != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
         }
 
         private static MoodBreakThresholds? BreakThresholds(Pawn pawn)

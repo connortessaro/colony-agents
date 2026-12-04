@@ -3,7 +3,10 @@ using System.Collections.Generic;
 
 namespace ColonyAgents.Core
 {
-    public sealed record StockReading(string Label, int Count);
+    public sealed record StockReading(string Label, int Count)
+    {
+        public bool StoneChunk { get; init; }
+    }
 
     public sealed record MapThing(string Label, int CellX, int CellZ);
 

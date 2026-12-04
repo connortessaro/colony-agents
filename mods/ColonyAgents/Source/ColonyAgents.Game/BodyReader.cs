@@ -33,8 +33,17 @@ namespace ColonyAgents.Game
 
         public static IReadOnlyList<ConditionReading> Conditions(Pawn pawn)
         {
-            return pawn.health.hediffSet.hediffs
-                .Where(hediff => hediff.Visible)
+            return Readings(pawn.health.hediffSet.hediffs.Where(hediff => hediff.Visible));
+        }
+
+        public static IReadOnlyList<ConditionReading> VisibleWounds(Pawn pawn)
+        {
+            return Readings(pawn.health.hediffSet.hediffs.Where(hediff => hediff.Visible && hediff is Hediff_Injury));
+        }
+
+        private static IReadOnlyList<ConditionReading> Readings(IEnumerable<Hediff> hediffs)
+        {
+            return hediffs
                 .Select(hediff => new ConditionReading(
                     hediff.LabelCap.ToString(),
                     hediff.Part != null ? hediff.Part.LabelCap.ToString() : "",

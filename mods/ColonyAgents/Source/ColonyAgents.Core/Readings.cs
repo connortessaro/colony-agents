@@ -21,5 +21,10 @@ namespace ColonyAgents.Core
 
     public sealed record GearReading(string Where, string Label, int Count);
 
-    public sealed record SightedThing(string Kind, string Label, int Count, int CellX, int CellZ);
+    public sealed record SightedThing(string Kind, string Label, int Count, int CellX, int CellZ)
+    {
+        public bool StoneChunk { get; init; }
+        public string Job { get; init; } = "";
+        public IReadOnlyList<ConditionReading> Wounds { get; init; } = Array.Empty<ConditionReading>();
+    }
 }

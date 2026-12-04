@@ -355,6 +355,80 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void StoneChunksInSightAreLeftOutAndTakeNoPlaceInTheList()
+        {
+            SightedThing[] chunks = Enumerable.Range(1, PerceptionText.MostThingsInSight + 10)
+                .Select(step => new SightedThing("item", "Sandstone chunk", 1, 59, 95 + step % 5) { StoneChunk = true })
+                .ToArray();
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = chunks.Append(new SightedThing("building", "Campfire", 1, 70, 95)).ToArray(),
+            };
+
+            string line = Assert.Single(Block(facts, "In sight"));
+
+            Assert.Contains("Campfire", line);
+        }
+
+        [Fact]
+        public void InSightListsPeopleAndAnimalsFirstThenItemsThenTheRestNearestFirst()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("tree", "Oak tree", 1, 60, 95),
+                    new SightedThing("item", "Steel far", 1, 69, 95),
+                    new SightedThing("item", "Wood near", 1, 61, 95),
+                    new SightedThing("animal", "Hare", 1, 70, 95),
+                },
+            };
+
+            string[] labels = Block(facts, "In sight").Select(line => line.Trim().Split(" (")[0]).ToArray();
+
+            Assert.Equal(new[] { "Hare", "Wood near", "Steel far", "Oak tree" }, labels);
+        }
+
+        [Fact]
+        public void InSightIsCappedWithACountOfWhatWasLeftOut()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = Enumerable.Range(1, PerceptionText.MostThingsInSight + 7)
+                    .Select(step => new SightedThing("item", "Thing " + step, 1, 59 + step % 12, 95))
+                    .ToArray(),
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(PerceptionText.MostThingsInSight + 1, sight.Length);
+            Assert.Contains("7", sight[^1]);
+            Assert.DoesNotContain("(item)", sight[^1]);
+        }
+
+        [Fact]
+        public void AColonistInSightShowsItsJobAndItsWoundsGrouped()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Olive", 1, 62, 99)
+                    {
+                        Job = "cutting an oak tree",
+                        Wounds = Enumerable.Repeat(new ConditionReading("Bite", "left leg", "damage 2", true, true), 3).ToArray(),
+                    },
+                },
+            };
+
+            string line = Assert.Single(Block(facts, "In sight"));
+
+            Assert.Contains("cutting an oak tree", line);
+            Assert.Contains("Bite (left leg) x3", line);
+            Assert.Contains("bleeding", line);
+        }
+
+        [Fact]
         public void NothingInSightSaysNone()
         {
             Assert.Equal(new[] { "  none" }, Block(Snorton(), "In sight"));
