@@ -571,6 +571,20 @@ def read_day_lines(run_folder):
         return [json.loads(line) for line in days_file]
 
 
+def read_run_mind_lines(run_folder):
+    with open(os.path.join(run_folder, "minds.jsonl")) as minds_file:
+        return [json.loads(line) for line in minds_file]
+
+
+def test_the_run_folder_keeps_only_this_run_s_mind_lines_each_with_its_day(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, start_tick=59000, calls_per_chunk=1)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    lines = read_run_mind_lines(run_folder)
+    assert [(line["day"], line["tick"]) for line in lines] == [(1, 59000), (2, 84000), (2, 109000)]
+    assert all(line["result"] == "Done" for line in lines)
+
+
 def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day_limit(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path)

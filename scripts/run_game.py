@@ -83,6 +83,12 @@ def read_new_log_records(log_path, offset):
     return records, offset + len(text.encode("utf-8")) - len(leftover.encode("utf-8"))
 
 
+def keep_run_mind_lines(run_folder, records):
+    with open(os.path.join(run_folder, "minds.jsonl"), "a") as run_minds_file:
+        for record in records:
+            run_minds_file.write(json.dumps({"day": day_number(record.get("tick", 0)), **record}) + "\n")
+
+
 def model_usage_for_day(records, day):
     records_of_day = [record for record in records if day_number(record.get("tick", 0)) == day]
     return {
@@ -374,6 +380,7 @@ def run_game(call_tool, plan, log_path, run_folder):
         settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
         new_records, log_offset = read_new_log_records(log_path, log_offset)
         records.extend(new_records)
+        keep_run_mind_lines(run_folder, new_records)
         tick = game_tick(colonists_reply)
         recent_ticks.append(tick)
         reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.agents_on, recent_ticks)
