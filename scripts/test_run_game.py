@@ -570,6 +570,7 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
         "AgentsPlay": False,
         "PersonalActionsOnly": False,
+        "FilterToolsByWhatWorksNow": False,
     }
 
 
@@ -653,6 +654,7 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
         "AgentsPlay": True,
         "PersonalActionsOnly": False,
+        "FilterToolsByWhatWorksNow": False,
         "MostCallsPerDay": 5,
     }
 
@@ -670,20 +672,25 @@ def update_values_sent_for_command_line(run_folders, monkeypatch, words):
 
 def test_the_personal_tools_choice_turns_on_personal_actions_only(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "personal"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": True}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": True, "FilterToolsByWhatWorksNow": False}
 
 
-def test_the_all_tools_choice_leaves_personal_actions_only_off(run_folders, monkeypatch):
+def test_the_filtered_tools_choice_turns_on_filter_tools_by_what_works_now(run_folders, monkeypatch):
+    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "filtered"])
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": True}
+
+
+def test_the_all_tools_choice_leaves_both_tool_filters_off(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "all"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False}
 
 
-def test_with_no_tools_flag_personal_actions_only_is_off(run_folders, monkeypatch):
+def test_with_no_tools_flag_both_tool_filters_are_off(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, [])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False}
 
 
-def test_the_tools_choice_takes_only_all_or_personal():
+def test_the_tools_choice_takes_only_all_personal_or_filtered():
     with pytest.raises(SystemExit):
         run_game.parse_command_line(["--tools", "vanilla"])
 
