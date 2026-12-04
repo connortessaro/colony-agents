@@ -38,7 +38,7 @@ namespace ColonyAgents.Core
             var parts = new List<string>
             {
                 ColonyText.Shorten(other.Name) + " at (" + other.CellX + "," + other.CellZ + "), " + ColonyText.AwayText(distance),
-                "now: " + FirstCharacters(other.Job, MostJobCharacters),
+                "now: " + FirstCharacters(other.Job.TrimEnd('.'), MostJobCharacters),
                 HealthAndNeeds(other),
             };
             if (other.Drafted)

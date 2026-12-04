@@ -141,7 +141,7 @@ namespace ColonyAgents.Core
             int distance = ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
             string seen = WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
             if (sighted.Job.Length > 0)
-                seen += ". Now: " + sighted.Job;
+                seen += ". Now: " + sighted.Job.TrimEnd('.');
             List<string> wounds = GroupedConditions(sighted.Wounds).ToList();
             if (wounds.Count > 0)
                 seen += ". Wounds: " + string.Join("; ", ColonyText.Capped(wounds, MostWoundGroupsInSight));
