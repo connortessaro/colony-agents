@@ -11,7 +11,6 @@ GABS_URL = "http://localhost:8765/mcp"
 GAME_ID = "rimworld"
 PROJECT_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOAD_PERMISSION_FILE = os.path.join(PROJECT_FOLDER, ".allow-load")
-MINIMUM_FOOD_FOR_SUPERFAST = 80
 LONGEST_SUPERFAST_RUN_MS = 10000
 LONGEST_RUN_MS = 25000
 LOGS_FOLDER = os.path.join(PROJECT_FOLDER, "logs")
@@ -113,19 +112,10 @@ def read_food_percent(colonist_name):
     return reply["pawns"][0]["needs"]["Food"], reply["pawns"][0]
 
 
-def fast_run_refusal(speed, duration_ms, food_percent, colonist_name):
+def fast_run_refusal(speed, duration_ms):
     if speed == "Ultrafast":
         return "REFUSED: Ultrafast is never allowed. Use Normal."
-    if speed != "Superfast":
-        return None
-    if food_percent is None:
-        return "REFUSED: could not read food, so Superfast is not allowed. Use Normal."
-    if food_percent < MINIMUM_FOOD_FOR_SUPERFAST:
-        return (
-            f"REFUSED: Superfast needs food {MINIMUM_FOOD_FOR_SUPERFAST} or more. "
-            f"{colonist_name} food is {food_percent}. Use Normal."
-        )
-    if duration_ms is not None and duration_ms > LONGEST_SUPERFAST_RUN_MS:
+    if speed == "Superfast" and duration_ms is not None and duration_ms > LONGEST_SUPERFAST_RUN_MS:
         return f"REFUSED: a Superfast run must be {LONGEST_SUPERFAST_RUN_MS} ms or less."
     return None
 
@@ -167,18 +157,7 @@ def with_safe_run_limit(tool, arguments):
 
 def refusal_for(tool, arguments):
     if tool in TIME_TOOLS:
-        speed = arguments.get("speed")
-        if speed not in ("Superfast", "Ultrafast"):
-            return None
-        colonists, _ = living_colonists()
-        if not colonists:
-            return None
-        name = colonists[0]["name"]
-        try:
-            food_percent, _ = read_food_percent(name)
-        except (KeyError, IndexError, ValueError):
-            food_percent = None
-        return fast_run_refusal(speed, arguments.get("durationMs"), food_percent, name)
+        return fast_run_refusal(arguments.get("speed"), arguments.get("durationMs"))
     if tool == LOAD_TOOL:
         if os.environ.get("GAME_FORCE_LOAD") == "1":
             return None

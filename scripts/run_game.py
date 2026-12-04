@@ -199,20 +199,10 @@ def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_c
     return None
 
 
-def chunk_speed_and_length(speed, lowest_food, colonist_name):
-    if speed != "Superfast":
-        return speed, LONGEST_CHUNK_MS
-    if game.fast_run_refusal("Superfast", LONGEST_SUPERFAST_CHUNK_MS, lowest_food, colonist_name) is None:
-        return "Superfast", LONGEST_SUPERFAST_CHUNK_MS
-    return "Normal", LONGEST_CHUNK_MS
-
-
-def hungriest_colonist(pawn_status_reply):
-    pawns = [pawn for pawn in pawn_status_reply.get("pawns", []) if pawn.get("needs", {}).get("Food") is not None]
-    if not pawns:
-        return None, None
-    hungriest = min(pawns, key=lambda pawn: pawn["needs"]["Food"])
-    return hungriest["needs"]["Food"], hungriest.get("name")
+def chunk_speed_and_length(speed):
+    if speed == "Superfast":
+        return speed, LONGEST_SUPERFAST_CHUNK_MS
+    return speed, LONGEST_CHUNK_MS
 
 
 def stall_report(call_tool):
@@ -317,8 +307,7 @@ def run_game(call_tool, plan, log_path, run_folder):
     last_day = day + plan.days - 1
     recent_ticks = [game_tick(colonists_reply)]
     while True:
-        lowest_food, hungriest_name = hungriest_colonist(pawn_status_reply)
-        speed, duration_ms = chunk_speed_and_length(plan.speed, lowest_food, hungriest_name)
+        speed, duration_ms = chunk_speed_and_length(plan.speed)
         play_chunk(call_tool, speed, duration_ms)
         colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
         pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})

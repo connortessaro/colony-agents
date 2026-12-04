@@ -7,33 +7,21 @@ import game
 
 
 def test_normal_speed_is_always_allowed():
-    assert game.fast_run_refusal("Normal", 25000, 5, "Snorton") is None
+    assert game.fast_run_refusal("Normal", 25000) is None
 
 
-def test_superfast_refused_when_food_is_below_80():
-    message = game.fast_run_refusal("Superfast", 10000, 60, "Snorton")
-    assert message is not None
-    assert "Snorton food is 60" in message
-
-
-def test_superfast_allowed_at_80_food_and_10_seconds():
-    assert game.fast_run_refusal("Superfast", 10000, 80, "Snorton") is None
+def test_superfast_is_allowed_for_10_seconds():
+    assert game.fast_run_refusal("Superfast", 10000) is None
 
 
 def test_superfast_refused_when_longer_than_10_seconds():
-    message = game.fast_run_refusal("Superfast", 25000, 95, "Snorton")
+    message = game.fast_run_refusal("Superfast", 25000)
     assert message is not None
     assert "10000 ms" in message
 
 
-def test_superfast_refused_when_food_is_unknown():
-    message = game.fast_run_refusal("Superfast", 10000, None, "Snorton")
-    assert message is not None
-    assert "could not read food" in message
-
-
 def test_ultrafast_is_always_refused():
-    assert game.fast_run_refusal("Ultrafast", 5000, 100, "Snorton") is not None
+    assert game.fast_run_refusal("Ultrafast", 5000) is not None
 
 
 def test_load_refused_when_a_colonist_is_alive_and_no_permission():

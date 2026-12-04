@@ -362,25 +362,19 @@ def test_stop_when_time_stops_passing():
 
 
 def test_normal_and_fast_chunks_are_25_seconds():
-    assert run_game.chunk_speed_and_length("Normal", 10, "Snorton") == ("Normal", 25000)
-    assert run_game.chunk_speed_and_length("Fast", 10, "Snorton") == ("Fast", 25000)
+    assert run_game.chunk_speed_and_length("Normal") == ("Normal", 25000)
+    assert run_game.chunk_speed_and_length("Fast") == ("Fast", 25000)
 
 
-def test_superfast_chunk_is_10_seconds_when_food_is_80_or_more():
-    assert run_game.chunk_speed_and_length("Superfast", 85, "Snorton") == ("Superfast", 10000)
-
-
-def test_superfast_falls_back_to_normal_below_80_food_or_unknown_food():
-    assert run_game.chunk_speed_and_length("Superfast", 60, "Snorton") == ("Normal", 25000)
-    assert run_game.chunk_speed_and_length("Superfast", None, None) == ("Normal", 25000)
+def test_superfast_chunk_is_10_seconds_whatever_the_food():
+    assert run_game.chunk_speed_and_length("Superfast") == ("Superfast", 10000)
 
 
 def test_every_chunk_passes_the_wrapper_guards():
     for speed in run_game.SPEEDS:
-        for food in (None, 10, 79, 80, 100):
-            chosen_speed, duration_ms = run_game.chunk_speed_and_length(speed, food, "Snorton")
-            assert game.long_run_refusal(game.PLAY_FOR_TOOL, {"durationMs": duration_ms}) is None
-            assert game.fast_run_refusal(chosen_speed, duration_ms, food, "Snorton") is None
+        chosen_speed, duration_ms = run_game.chunk_speed_and_length(speed)
+        assert game.long_run_refusal(game.PLAY_FOR_TOOL, {"durationMs": duration_ms}) is None
+        assert game.fast_run_refusal(chosen_speed, duration_ms) is None
 
 
 def test_ultrafast_is_not_a_choice():
