@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say";
 
         private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
@@ -43,6 +43,8 @@ namespace ColonyAgents.Core
             new Tool("attack", "Attack a hostile or wild creature you can see. Shoots if your ranged weapon has ammo, else melee. Drafts you.",
                 new[] { new Parameter("label", "string", "The creature label, exactly as written in the text") }),
             new Tool("take_shelter", "Walk to the nearest cell in a roofed room, out of the open. If drafted, you stay there.", new Parameter[0]),
+            new Tool("say", "Say something out loud to another colonist on your map, at most " + (int)SpeechRules.MostCellsAway + " cells away. They read it in their next turn. Your job goes on.",
+                new[] { new Parameter("to", "string", "The colonist's name"), new Parameter("text", "string", "What you say, at most " + SpeechRules.MostCharacters + " characters") }),
         };
 
         public static JsonArray Build()

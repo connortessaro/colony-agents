@@ -10,7 +10,10 @@ namespace ColonyAgents.Core
         string PlanNote,
         IReadOnlyList<string> Thoughts,
         IReadOnlyList<RememberedFailure> Failures,
-        IReadOnlyList<DecisionNote> Decisions);
+        IReadOnlyList<DecisionNote> Decisions)
+    {
+        public IReadOnlyList<HeardWord> Heard { get; init; } = new HeardWord[0];
+    }
 
     public static class Prompts
     {
@@ -58,6 +61,12 @@ namespace ColonyAgents.Core
                         text.Append(". Outcome: ").Append(note.Ending);
                     text.Append('\n');
                 }
+            }
+            if (memory.Heard.Count > 0)
+            {
+                text.Append('\n');
+                foreach (HeardWord word in memory.Heard)
+                    text.Append("Heard from ").Append(word.Speaker).Append(": ").Append(word.Text).Append('\n');
             }
             text.Append("\nChoose one action now by calling a tool.");
             return text.ToString();

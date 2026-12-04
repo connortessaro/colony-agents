@@ -128,6 +128,11 @@ namespace ColonyAgents.Core
                     action = new Attack(attackLabel);
                     return true;
                 case "take_shelter": action = new TakeShelter(); return true;
+                case "say":
+                    if (!TryText(arguments, "to", out string hearer) || !TryText(arguments, "text", out string spoken))
+                        return Fail(call.Name, "needs to (a colonist name) and text", out error);
+                    action = new Say(hearer, spoken);
+                    return true;
                 default:
                     error = "unknown tool \"" + call.Name + "\". Known: " + ActionTools.KnownNames;
                     return false;

@@ -15,8 +15,8 @@ namespace ColonyAgents.Game
     public class MindsComponent : GameComponent
     {
         private const int TicksPerSecond = 60;
-        private const float ThoughtShownSeconds = 6f;
-        private const int MostThoughtCharactersShown = 90;
+        public const float TextShownSeconds = 6f;
+        public const int MostTextCharactersShown = 90;
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
@@ -109,6 +109,8 @@ namespace ColonyAgents.Game
         {
             if (action is KeepGoing)
                 return new Done("you keep doing what you were doing");
+            if (action is Say say)
+                return Speech.Say(pawn, say, MindOf);
             if (action is Designate designate)
                 return Designations.Mark(pawn, designate);
             if (action is Draft)
@@ -252,7 +254,10 @@ namespace ColonyAgents.Game
             string perception = PerceptionText.Format(ColonistReader.Read(pawn));
             if (mind.AboutMe.Length == 0)
                 mind.AboutMe = IdentityReader.SeedAboutMe(pawn);
-            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes);
+            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes)
+            {
+                Heard = mind.Heard.TakeAll(),
+            };
             string userMessage = Prompts.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
@@ -294,9 +299,10 @@ namespace ColonyAgents.Game
                 riders = ToolCallAction.ReadRiders(chose.Call);
                 if (mind != null)
                     Remember(mind, riders);
-                if (pawn?.Map != null && riders.Thought.Length > 0)
-                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostThoughtCharactersShown), ThoughtShownSeconds);
-                if (!ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError))
+                ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError);
+                if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
+                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
+                if (action == null)
                 {
                     actionText = chose.Call.Name + " " + chose.Call.ArgumentsJson;
                     result = "Refused: " + toolError;
@@ -316,7 +322,7 @@ namespace ColonyAgents.Game
                         else
                             mind?.Failures.Forget(actionText);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft);
+                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say);
                         result = ActionText.FormatResult(outcome);
                     }
                 }

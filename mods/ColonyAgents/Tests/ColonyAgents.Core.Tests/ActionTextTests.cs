@@ -85,6 +85,14 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SayTakesTheHearerThenTheWords()
+        {
+            Assert.Equal(new Say("Anna", "let us build a fire"), Parsed("say Anna let us build a fire"));
+            Assert.Equal("say needs a colonist name and words: say <name> <text>", ErrorFor("say Anna"));
+            Assert.Equal("say Anna let us build a fire", ActionText.Format(Parsed("say Anna let us build a fire")));
+        }
+
+        [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
             Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
@@ -99,7 +107,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say", ErrorFor("dance 1 2"));
         }
 
         [Fact]

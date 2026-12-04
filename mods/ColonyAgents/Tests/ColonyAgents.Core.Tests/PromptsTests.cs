@@ -94,6 +94,32 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void HeardWordsShowOnePerLineWithTheSpeakerAfterTheDecisions()
+        {
+            var memory = NothingRemembered with
+            {
+                Decisions = new[] { new DecisionNote("DECISION-ACTION", "DECISION-RESULT") },
+                Heard = new[] { new HeardWord("Anna", "FIRST-WORDS"), new HeardWord("Shad", "SECOND-WORDS") },
+            };
+
+            string[] lines = Prompts.UserMessage("PERCEPTION", memory).Split('\n');
+
+            int decision = Array.FindIndex(lines, line => line.Contains("DECISION-ACTION"));
+            int first = Array.FindIndex(lines, line => line.Contains("Anna") && line.Contains("FIRST-WORDS"));
+            int second = Array.FindIndex(lines, line => line.Contains("Shad") && line.Contains("SECOND-WORDS"));
+            Assert.True(decision >= 0 && first > decision && second > first);
+            Assert.True(second < Array.FindIndex(lines, line => line.StartsWith("Choose one action")));
+        }
+
+        [Fact]
+        public void HeardWordsAddOneLineEach()
+        {
+            int empty = FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered)).Length;
+
+            Assert.Equal(empty + 2, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { Heard = new[] { new HeardWord("Anna", "hi"), new HeardWord("Shad", "ho") } })).Length);
+        }
+
+        [Fact]
         public void SystemPromptNamesNoPeopleOrProjects()
         {
             Assert.DoesNotContain("Connor", Prompts.ColonistSystem);

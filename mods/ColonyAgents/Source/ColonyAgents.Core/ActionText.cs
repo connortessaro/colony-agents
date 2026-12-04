@@ -8,7 +8,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -39,6 +39,7 @@ namespace ColonyAgents.Core
                 case "undraft": return ParseNothingAfter(verb, rest, new Undraft(), out action, out error);
                 case "attack": return ParseAttack(rest, out action, out error);
                 case "take_shelter": return ParseNothingAfter(verb, rest, new TakeShelter(), out action, out error);
+                case "say": return ParseSay(rest, out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + KnownVerbs;
                     return false;
@@ -65,6 +66,7 @@ namespace ColonyAgents.Core
                 case Undraft: return "undraft";
                 case Attack attack: return "attack " + attack.Label;
                 case TakeShelter: return "take_shelter";
+                case Say say: return "say " + say.To + " " + say.Text;
                 default: return action.ToString();
             }
         }
@@ -153,6 +155,17 @@ namespace ColonyAgents.Core
             if (rest.Length == 0)
                 return false;
             action = new Attack(string.Join(" ", rest));
+            error = "";
+            return true;
+        }
+
+        private static bool ParseSay(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "say needs a colonist name and words: say <name> <text>";
+            if (rest.Length < 2)
+                return false;
+            action = new Say(rest[0], string.Join(" ", rest[1..]));
             error = "";
             return true;
         }
