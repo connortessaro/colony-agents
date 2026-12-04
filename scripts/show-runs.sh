@@ -1,0 +1,13 @@
+#!/bin/bash
+running=$(pgrep -lf "run_game.py")
+if [ -n "$running" ]; then
+  echo "Gate runs in progress:"
+  echo "$running"
+else
+  echo "No gate run in progress."
+fi
+newest_run=$(ls -td "$HOME"/colony-agents/runs/*/ 2>/dev/null | head -1)
+if [ -n "$newest_run" ] && [ -f "$newest_run/days.jsonl" ]; then
+  echo "Newest run $(basename "$newest_run"), last day line:"
+  tail -n 1 "$newest_run/days.jsonl" | cut -c1-400
+fi
