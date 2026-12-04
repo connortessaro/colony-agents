@@ -41,7 +41,9 @@ namespace ColonyAgents.Game
             bool countsProduct = production != null && chosen.WorkerCounter.CanCountProducts(production);
 
             WorkTypeDef? workType = WorkTypeFor(bench, chosen);
-            SkillRequirement? skillShort = chosen.FirstSkillRequirementPawnDoesntSatisfy(pawn);
+            List<Pawn> able = pawn.Map.mapPawns.FreeColonistsSpawned.Where(each => workType == null || !each.WorkTypeIsDisabled(workType)).ToList();
+            bool someoneHasTheSkill = able.Any(each => chosen.FirstSkillRequirementPawnDoesntSatisfy(each) == null);
+            SkillRequirement? skillShort = someoneHasTheSkill || able.Count == 0 ? null : chosen.FirstSkillRequirementPawnDoesntSatisfy(able[0]);
             var facts = new BillFacts(
                 Recipe: RecipeLabel(chosen),
                 Bench: benchLabel,
@@ -51,11 +53,11 @@ namespace ColonyAgents.Game
                 NeedsResearch: ResearchStillNeeded(chosen),
                 BillsOnBench: bench.BillStack.Count,
                 WorkType: workType?.defName ?? "",
-                CannotDoWork: workType != null && pawn.WorkTypeIsDisabled(workType),
-                WorkOff: workType != null && !(pawn.workSettings?.WorkIsActive(workType) ?? false),
+                NobodyCanDoWork: workType != null && able.Count == 0,
+                NobodyHasWorkOn: workType != null && !able.Any(each => each.workSettings?.WorkIsActive(workType) ?? false),
                 Skill: skillShort?.skill.LabelCap.ToString() ?? "",
                 SkillNeeded: skillShort?.minLevel ?? 0,
-                SkillLevel: skillShort == null ? 0 : pawn.skills?.GetSkill(skillShort.skill)?.Level ?? 0,
+                BestSkillLevel: skillShort == null ? 0 : able.Max(each => each.skills?.GetSkill(skillShort.skill)?.Level ?? 0),
                 MissingIngredients: MissingIngredients(pawn, chosen))
             {
                 Keep = order.Keep,

@@ -14,33 +14,34 @@ namespace ColonyAgents.Game
                 return new Refused(cannotAct.Reason);
             Map map = pawn.Map;
             if (map != Find.CurrentMap)
-                return new Refused("you are not on the map in view, and only that map can be built on");
+                return new Refused("the colony is not on the map in view, and only that map can be built on");
             var cell = new IntVec3(order.CellX, 0, order.CellZ);
             string where = "(" + order.CellX + "," + order.CellZ + ")";
             if (!cell.InBounds(map))
                 return new Refused(where + " is outside the map");
             if (cell.Fogged(map))
-                return new Refused("you have not seen " + where + " yet");
+                return new Refused(where + " is still unexplored");
 
             ThingDef? def = DefDatabase<ThingDef>.GetNamedSilentFail(BuildRules.DefName(order.What));
             if (def == null)
                 return new Refused("the game has no " + BuildRules.Word(order.What));
             var designator = new Designator_Build(def);
             if (!designator.Visible)
-                return new Refused("the game does not let you build a " + def.label + " yet");
+                return new Refused("the game does not allow building a " + def.label + " yet");
 
             ThingDef? stuff = designator.StuffDef;
             AcceptanceReport cellCheck = designator.CanDesignateCell(cell);
+            List<Pawn> builders = map.mapPawns.FreeColonistsSpawned.Where(each => !each.WorkTypeIsDisabled(WorkTypeDefOf.Construction)).ToList();
             var facts = new BuildFacts(
                 Label: def.label,
                 CellX: order.CellX,
                 CellZ: order.CellZ,
                 CellRefusal: cellCheck.Accepted ? null : cellCheck.Reason ?? "",
                 NeedsBuilding: def.GetStatValueAbstract(StatDefOf.WorkToBuild, stuff) > 0f,
-                CannotConstruct: pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction),
-                ConstructionOff: !(pawn.workSettings?.WorkIsActive(WorkTypeDefOf.Construction) ?? false),
+                NobodyCanConstruct: builders.Count == 0,
+                NobodyHasConstructionOn: !builders.Any(each => each.workSettings?.WorkIsActive(WorkTypeDefOf.Construction) ?? false),
                 SkillNeeded: def.constructionSkillPrerequisite,
-                SkillLevel: pawn.skills?.GetSkill(SkillDefOf.Construction)?.Level ?? 0,
+                BestSkillLevel: builders.Count == 0 ? 0 : builders.Max(each => each.skills?.GetSkill(SkillDefOf.Construction)?.Level ?? 0),
                 Materials: MaterialsOnMap(pawn, def, stuff));
             string? refusal = BuildRules.Refusal(facts);
             if (refusal != null)
@@ -55,7 +56,7 @@ namespace ColonyAgents.Game
                 return new Refused(cannotAct.Reason);
             Map map = pawn.Map;
             if (map != Find.CurrentMap)
-                return new Refused("you are not on the map in view, and only that map can be zoned");
+                return new Refused("the colony is not on the map in view, and only that map can be zoned");
             string? tooBig = ZoneRules.TooBig(order);
             if (tooBig != null)
                 return new Refused(tooBig);
@@ -88,7 +89,7 @@ namespace ColonyAgents.Game
 
             var cells = new ZoneCells(usable.Count, outsideMap, notSeen, inAZone, blocked, poorSoil);
             var facts = new ZoneFacts(sorted.Kind, sorted.FromX, sorted.FromZ, sorted.ToX, sorted.ToZ, cells,
-                CannotGrow: pawn.WorkTypeIsDisabled(WorkTypeDefOf.Growing), PlantLabel: "");
+                NobodyCanGrow: map.mapPawns.FreeColonistsSpawned.All(each => each.WorkTypeIsDisabled(WorkTypeDefOf.Growing)), PlantLabel: "");
             string? refusal = ZoneRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);

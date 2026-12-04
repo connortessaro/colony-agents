@@ -14,13 +14,13 @@ namespace ColonyAgents.Game
                 return new Refused(cannotAct.Reason);
             Map map = pawn.Map;
             if (map != Find.CurrentMap)
-                return new Refused("you are not on the map in view, and only that map can be marked");
+                return new Refused("the colony is not on the map in view, and only that map can be marked");
             var cell = new IntVec3(designate.CellX, 0, designate.CellZ);
             string where = "(" + designate.CellX + "," + designate.CellZ + ")";
             if (!cell.InBounds(map))
                 return new Refused(where + " is outside the map");
             if (cell.Fogged(map))
-                return new Refused("you have not seen " + where + " yet");
+                return new Refused(where + " is still unexplored");
 
             Thing? thing;
             if (designate.Work == WorkToMark.Hunt)

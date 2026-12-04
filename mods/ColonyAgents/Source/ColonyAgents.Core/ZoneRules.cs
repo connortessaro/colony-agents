@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public sealed record ZoneCells(int Usable, int OutsideMap, int NotSeen, int InAZone, int Blocked, int PoorSoil);
 
-    public sealed record ZoneFacts(ZoneKind Kind, int FromX, int FromZ, int ToX, int ToZ, ZoneCells Cells, bool CannotGrow, string PlantLabel);
+    public sealed record ZoneFacts(ZoneKind Kind, int FromX, int FromZ, int ToX, int ToZ, ZoneCells Cells, bool NobodyCanGrow, string PlantLabel);
 
     public static class ZoneRules
     {
@@ -29,8 +29,8 @@ namespace ColonyAgents.Core
 
         public static string? Refusal(ZoneFacts facts)
         {
-            if (facts.Kind == ZoneKind.Growing && facts.CannotGrow)
-                return "you are incapable of Growing work, so you cannot sow a growing zone";
+            if (facts.Kind == ZoneKind.Growing && facts.NobodyCanGrow)
+                return "nobody in the colony can do Growing work, so nobody would sow a growing zone";
             if (facts.Cells.Usable > 0)
                 return null;
             return "none of the " + AllCells(facts.Cells) + " cells from " + Span(facts.FromX, facts.FromZ, facts.ToX, facts.ToZ)

@@ -12,8 +12,8 @@ namespace ColonyAgents.Core.Tests
         private static BillFacts SimpleMeal() => new BillFacts(
             Recipe: "cook simple meal", Bench: "Campfire", BenchX: 60, BenchZ: 95,
             Unlocked: true, NeedsResearch: "", BillsOnBench: 0,
-            WorkType: "Cooking", CannotDoWork: false, WorkOff: false,
-            Skill: "Cooking", SkillNeeded: 0, SkillLevel: 3,
+            WorkType: "Cooking", NobodyCanDoWork: false, NobodyHasWorkOn: false,
+            Skill: "Cooking", SkillNeeded: 0, BestSkillLevel: 3,
             MissingIngredients: new MissingIngredient[0]);
 
         [Fact]
@@ -77,7 +77,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal("the Campfire has no recipe \"fine meal\". It offers: cook simple meal, burn apparel",
                 BillRules.NoSuchRecipe("fine meal", "Campfire", new[] { "cook simple meal", "burn apparel" }));
-            Assert.Equal("the Campfire has no recipe \"fine meal\". It offers nothing you can make yet",
+            Assert.Equal("the Campfire has no recipe \"fine meal\". It offers nothing the colony can make yet",
                 BillRules.NoSuchRecipe("fine meal", "Campfire", new string[0]));
             Assert.Equal("\"bow\" matches more than one recipe at the Crafting spot: make short bow, make recurve bow. Name one",
                 BillRules.SeveralRecipes("bow", "Crafting spot", new[] { "make short bow", "make recurve bow" }));
@@ -103,14 +103,14 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ColonistWhoCannotDoTheWorkIsRefused()
         {
-            Assert.Equal("you are incapable of Cooking work, so you cannot cook simple meal",
-                BillRules.Refusal(SimpleMeal() with { CannotDoWork = true }));
+            Assert.Equal("nobody in the colony can do Cooking work, so nobody can cook simple meal",
+                BillRules.Refusal(SimpleMeal() with { NobodyCanDoWork = true }));
         }
 
         [Fact]
         public void TooLowASkillIsRefusedWithBothNumbers()
         {
-            Assert.Equal("your Cooking skill is too low: cook fine meal needs 6, you have 3",
+            Assert.Equal("nobody in the colony has the Cooking skill for cook fine meal: it needs 6, the best is 3",
                 BillRules.Refusal(SimpleMeal() with { Recipe = "cook fine meal", SkillNeeded = 6 }));
             Assert.Null(BillRules.Refusal(SimpleMeal() with { SkillNeeded = 3 }));
         }
@@ -118,9 +118,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void IngredientsThatDoNotExistAreNamed()
         {
-            Assert.Equal("cook simple meal needs raw food, and the map has none you can use",
+            Assert.Equal("cook simple meal needs raw food, and the map has none the colony can use",
                 BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", 0) } }));
-            Assert.Equal("make thing needs wood and leather, and the map has none you can use",
+            Assert.Equal("make thing needs wood and leather, and the map has none the colony can use",
                 BillRules.Refusal(SimpleMeal() with
                 {
                     Recipe = "make thing",
@@ -157,8 +157,8 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal("queued cook simple meal once at the Campfire at (60,95); colonists do it as Cooking work",
                 BillRules.Queued(SimpleMeal()));
-            Assert.Equal("queued cook simple meal once at the Campfire at (60,95); your Cooking work is off, so nobody does it yet",
-                BillRules.Queued(SimpleMeal() with { WorkOff = true }));
+            Assert.Equal("queued cook simple meal once at the Campfire at (60,95); nobody has Cooking work on yet; set_work turns it on",
+                BillRules.Queued(SimpleMeal() with { NobodyHasWorkOn = true }));
             Assert.Equal("queued cook simple meal once at the Campfire at (60,95)",
                 BillRules.Queued(SimpleMeal() with { WorkType = "" }));
         }

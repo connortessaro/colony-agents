@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ColonyAgents.Core
 {
-    public sealed record WorkFacts(string WorkType, int Priority, int PriorityBefore, bool CannotDo, bool ManualPriorities);
+    public sealed record WorkFacts(string Colonist, string WorkType, int Priority, int PriorityBefore, bool CannotDo, bool ManualPriorities);
 
     public static class WorkRules
     {
@@ -20,12 +20,12 @@ namespace ColonyAgents.Core
 
         public static string? Refusal(WorkFacts facts)
         {
-            return facts.CannotDo ? "you are incapable of " + facts.WorkType + " work" : null;
+            return facts.CannotDo ? facts.Colonist + " cannot do " + facts.WorkType + " work" : null;
         }
 
         public static string Done(WorkFacts facts)
         {
-            string work = "your " + facts.WorkType + " work";
+            string work = facts.Colonist + "'s " + facts.WorkType + " work";
             if (facts.Priority == 0)
                 return facts.PriorityBefore == 0 ? work + " is already off" : "turned " + work + " off";
             string done;

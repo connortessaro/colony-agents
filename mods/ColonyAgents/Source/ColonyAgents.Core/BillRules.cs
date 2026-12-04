@@ -14,11 +14,11 @@ namespace ColonyAgents.Core
         string NeedsResearch,
         int BillsOnBench,
         string WorkType,
-        bool CannotDoWork,
-        bool WorkOff,
+        bool NobodyCanDoWork,
+        bool NobodyHasWorkOn,
         string Skill,
         int SkillNeeded,
-        int SkillLevel,
+        int BestSkillLevel,
         IReadOnlyList<MissingIngredient> MissingIngredients)
     {
         public int Keep { get; init; }
@@ -44,7 +44,7 @@ namespace ColonyAgents.Core
 
         public static string NoSuchRecipe(string asked, string bench, IReadOnlyList<string> offered)
         {
-            string offers = offered.Count == 0 ? "It offers nothing you can make yet" : "It offers: " + string.Join(", ", offered);
+            string offers = offered.Count == 0 ? "It offers nothing the colony can make yet" : "It offers: " + string.Join(", ", offered);
             return "the " + bench + " has no recipe \"" + asked + "\". " + offers;
         }
 
@@ -59,10 +59,10 @@ namespace ColonyAgents.Core
                 return facts.Recipe + " is not unlocked yet" + (facts.NeedsResearch.Length == 0 ? "" : ": it needs the research " + facts.NeedsResearch);
             if (!facts.Changed && facts.BillsOnBench >= MostBillsPerBench)
                 return "the " + facts.Bench + " already holds " + facts.BillsOnBench + " bills, the most it can";
-            if (facts.WorkType.Length > 0 && facts.CannotDoWork)
-                return "you are incapable of " + facts.WorkType + " work, so you cannot " + facts.Recipe;
-            if (facts.SkillLevel < facts.SkillNeeded)
-                return "your " + facts.Skill + " skill is too low: " + facts.Recipe + " needs " + facts.SkillNeeded + ", you have " + facts.SkillLevel;
+            if (facts.WorkType.Length > 0 && facts.NobodyCanDoWork)
+                return "nobody in the colony can do " + facts.WorkType + " work, so nobody can " + facts.Recipe;
+            if (facts.BestSkillLevel < facts.SkillNeeded)
+                return "nobody in the colony has the " + facts.Skill + " skill for " + facts.Recipe + ": it needs " + facts.SkillNeeded + ", the best is " + facts.BestSkillLevel;
             if (facts.Keep == 0 && facts.MissingIngredients.Count > 0)
                 return MissingIngredientsRefusal(facts);
             return null;
@@ -71,7 +71,7 @@ namespace ColonyAgents.Core
         private static string MissingIngredientsRefusal(BillFacts facts)
         {
             if (facts.MissingIngredients.All(ingredient => ingredient.OnTheMap == 0))
-                return facts.Recipe + " needs " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary)) + ", and the map has none you can use";
+                return facts.Recipe + " needs " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary)) + ", and the map has none the colony can use";
             return facts.Recipe + " needs " + string.Join(" and ", facts.MissingIngredients.Select(DescribeMissing));
         }
 
@@ -92,8 +92,8 @@ namespace ColonyAgents.Core
                 queued += "; it waits for " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary));
             if (facts.WorkType.Length == 0)
                 return queued;
-            return queued + (facts.WorkOff
-                ? "; your " + facts.WorkType + " work is off, so nobody does it yet"
+            return queued + (facts.NobodyHasWorkOn
+                ? "; nobody has " + facts.WorkType + " work on yet; set_work turns it on"
                 : "; colonists do it as " + facts.WorkType + " work");
         }
     }

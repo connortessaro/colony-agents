@@ -7,7 +7,7 @@ namespace ColonyAgents.Core.Tests
     {
         private static readonly ZoneCells NoneLeftOut = new ZoneCells(Usable: 12, OutsideMap: 0, NotSeen: 0, InAZone: 0, Blocked: 0, PoorSoil: 0);
 
-        private static ZoneFacts Growing(ZoneCells cells) => new ZoneFacts(ZoneKind.Growing, 1, 2, 4, 4, cells, CannotGrow: false, PlantLabel: "potato plant");
+        private static ZoneFacts Growing(ZoneCells cells) => new ZoneFacts(ZoneKind.Growing, 1, 2, 4, 4, cells, NobodyCanGrow: false, PlantLabel: "potato plant");
 
         [Fact]
         public void CornersAreSortedSoAnyTwoOppositeCornersWork()
@@ -57,11 +57,11 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AColonistWhoCannotGrowIsRefusedAGrowingZone()
+        public void AColonyWhereNobodyCanGrowIsRefusedAGrowingZone()
         {
-            Assert.Equal("you are incapable of Growing work, so you cannot sow a growing zone",
-                ZoneRules.Refusal(Growing(NoneLeftOut) with { CannotGrow = true }));
-            Assert.Null(ZoneRules.Refusal(Growing(NoneLeftOut) with { Kind = ZoneKind.Stockpile, CannotGrow = true }));
+            Assert.Equal("nobody in the colony can do Growing work, so nobody would sow a growing zone",
+                ZoneRules.Refusal(Growing(NoneLeftOut) with { NobodyCanGrow = true }));
+            Assert.Null(ZoneRules.Refusal(Growing(NoneLeftOut) with { Kind = ZoneKind.Stockpile, NobodyCanGrow = true }));
         }
 
         [Fact]

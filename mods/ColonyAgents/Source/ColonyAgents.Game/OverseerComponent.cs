@@ -186,9 +186,7 @@ namespace ColonyAgents.Game
             Pawn? colonist = colonists.FirstOrDefault(each => NameMatching.Same(setWork.Colonist, each.Name.ToStringShort));
             if (colonist == null)
                 return new Refused("there is no colonist named " + setWork.Colonist + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
-            ActionResult result = WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
-            string name = colonist.Name.ToStringShort;
-            return result is Done done ? new Done(name + ": " + done.Description) : new Refused(name + ": " + ((Refused)result).Reason);
+            return WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
         }
 
         private static ActionResult ByFirstAbleColonist(List<Pawn> colonists, Func<Pawn, ActionResult> order)

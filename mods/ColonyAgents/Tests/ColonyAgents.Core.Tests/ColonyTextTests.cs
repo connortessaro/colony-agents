@@ -151,7 +151,7 @@ namespace ColonyAgents.Core.Tests
                 "  Growing zone 1: 36 cells, at (40,100)",
                 "Recipes at benches:",
                 "  Campfire at (60,95): cook simple meal, burn apparel",
-                "  Butcher spot at (58,90): nothing you can make yet",
+                "  Butcher spot at (58,90): nothing the colony can make yet",
                 "  Crafting spot at (70,95): make tribalwear, make short bow",
                 "Bills:",
                 "  Make tribalwear at Crafting spot: 1 left, started",

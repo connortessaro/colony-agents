@@ -7,12 +7,12 @@ namespace ColonyAgents.Core.Tests
     {
         private static BuildFacts Wall(int woodOnMap) => new BuildFacts(
             Label: "wall", CellX: 3, CellZ: 4, CellRefusal: null, NeedsBuilding: true,
-            CannotConstruct: false, ConstructionOff: false, SkillNeeded: 0, SkillLevel: 5,
+            NobodyCanConstruct: false, NobodyHasConstructionOn: false, SkillNeeded: 0, BestSkillLevel: 5,
             Materials: new[] { new MaterialCount("wood", Needed: 5, OnMap: woodOnMap) });
 
         private static BuildFacts SleepingSpot() => new BuildFacts(
             Label: "sleeping spot", CellX: 3, CellZ: 4, CellRefusal: null, NeedsBuilding: false,
-            CannotConstruct: true, ConstructionOff: true, SkillNeeded: 0, SkillLevel: 0,
+            NobodyCanConstruct: true, NobodyHasConstructionOn: true, SkillNeeded: 0, BestSkillLevel: 0,
             Materials: new MaterialCount[0]);
 
         [Fact]
@@ -52,24 +52,24 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AColonistWhoCannotConstructIsRefused()
+        public void AColonyWhereNobodyCanConstructIsRefused()
         {
-            Assert.Equal("you are incapable of Construction work, so you cannot build a wall",
-                BuildRules.Refusal(Wall(woodOnMap: 50) with { CannotConstruct = true }));
+            Assert.Equal("nobody in the colony can do Construction work, so nobody can build a wall",
+                BuildRules.Refusal(Wall(woodOnMap: 50) with { NobodyCanConstruct = true }));
         }
 
         [Fact]
         public void TooLowAConstructionSkillIsRefusedWithBothNumbers()
         {
-            Assert.Equal("your Construction skill is too low: a wall needs 4, you have 2",
-                BuildRules.Refusal(Wall(woodOnMap: 50) with { SkillNeeded = 4, SkillLevel = 2 }));
-            Assert.Null(BuildRules.Refusal(Wall(woodOnMap: 50) with { SkillNeeded = 4, SkillLevel = 4 }));
+            Assert.Equal("nobody in the colony has the Construction skill for a wall: it needs 4, the best is 2",
+                BuildRules.Refusal(Wall(woodOnMap: 50) with { SkillNeeded = 4, BestSkillLevel = 2 }));
+            Assert.Null(BuildRules.Refusal(Wall(woodOnMap: 50) with { SkillNeeded = 4, BestSkillLevel = 4 }));
         }
 
         [Fact]
         public void MissingMaterialsAreRefusedWithWhatIsNeededAndWhatIsThere()
         {
-            Assert.Equal("a wall needs 5 wood and the map has 0 wood you can use",
+            Assert.Equal("a wall needs 5 wood and the map has 0 wood the colony can use",
                 BuildRules.Refusal(Wall(woodOnMap: 0)));
             Assert.Null(BuildRules.Refusal(Wall(woodOnMap: 5)));
         }
@@ -81,7 +81,7 @@ namespace ColonyAgents.Core.Tests
             {
                 Materials = new[] { new MaterialCount("wood", 20, 3), new MaterialCount("steel", 10, 10), new MaterialCount("cloth", 4, 1) },
             };
-            Assert.Equal("a wall needs 20 wood and 4 cloth and the map has 3 wood and 1 cloth you can use", BuildRules.Refusal(twoShort));
+            Assert.Equal("a wall needs 20 wood and 4 cloth and the map has 3 wood and 1 cloth the colony can use", BuildRules.Refusal(twoShort));
         }
 
         [Fact]
@@ -96,8 +96,8 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("placed a sleeping spot at (3,4)", BuildRules.Placed(SleepingSpot()));
             Assert.Equal("placed a blueprint for a wall at (3,4) needing 5 wood; colonists build it as Construction work",
                 BuildRules.Placed(Wall(woodOnMap: 5)));
-            Assert.Equal("placed a blueprint for a wall at (3,4) needing 5 wood; your Construction work is off, so nobody builds it yet",
-                BuildRules.Placed(Wall(woodOnMap: 5) with { ConstructionOff = true }));
+            Assert.Equal("placed a blueprint for a wall at (3,4) needing 5 wood; nobody has Construction work on yet; set_work turns it on",
+                BuildRules.Placed(Wall(woodOnMap: 5) with { NobodyHasConstructionOn = true }));
         }
     }
 }

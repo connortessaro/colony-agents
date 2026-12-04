@@ -9,7 +9,7 @@ namespace ColonyAgents.Core
     {
         public static string NoSoil()
         {
-            return "you have seen no fertile soil within " + SoilFinder.MostCellsAway + " cells with room for a farm";
+            return "the colony has seen no fertile soil within " + SoilFinder.MostCellsAway + " cells of its center with room for a farm";
         }
 
         public static string Started(SoilPatch patch, string plantLabel, string? grower)

@@ -10,7 +10,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void NoSoilSaysHowFarItLooked()
         {
-            Assert.Equal("you have seen no fertile soil within 30 cells with room for a farm", FarmRules.NoSoil());
+            Assert.Equal("the colony has seen no fertile soil within 30 cells of its center with room for a farm", FarmRules.NoSoil());
         }
 
         [Fact]

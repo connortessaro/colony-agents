@@ -153,7 +153,7 @@ namespace ColonyAgents.Core
         {
             string where = Shorten(bench.Label) + " at " + Cell(bench.CellX, bench.CellZ) + ": ";
             if (bench.Recipes.Count == 0)
-                return where + "nothing you can make yet";
+                return where + "nothing the colony can make yet";
             string recipes = string.Join(", ", bench.Recipes.Take(MostRecipesPerBench).Select(Shorten));
             int more = bench.Recipes.Count - MostRecipesPerBench;
             return where + recipes + (more > 0 ? ", and " + more + " more" : "");

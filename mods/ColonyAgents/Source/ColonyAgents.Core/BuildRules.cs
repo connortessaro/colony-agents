@@ -11,10 +11,10 @@ namespace ColonyAgents.Core
         int CellZ,
         string? CellRefusal,
         bool NeedsBuilding,
-        bool CannotConstruct,
-        bool ConstructionOff,
+        bool NobodyCanConstruct,
+        bool NobodyHasConstructionOn,
         int SkillNeeded,
-        int SkillLevel,
+        int BestSkillLevel,
         IReadOnlyList<MaterialCount> Materials);
 
     public static class BuildRules
@@ -31,15 +31,15 @@ namespace ColonyAgents.Core
             }
             if (!facts.NeedsBuilding)
                 return null;
-            if (facts.CannotConstruct)
-                return "you are incapable of Construction work, so you cannot build a " + facts.Label;
-            if (facts.SkillLevel < facts.SkillNeeded)
-                return "your Construction skill is too low: a " + facts.Label + " needs " + facts.SkillNeeded + ", you have " + facts.SkillLevel;
+            if (facts.NobodyCanConstruct)
+                return "nobody in the colony can do Construction work, so nobody can build a " + facts.Label;
+            if (facts.BestSkillLevel < facts.SkillNeeded)
+                return "nobody in the colony has the Construction skill for a " + facts.Label + ": it needs " + facts.SkillNeeded + ", the best is " + facts.BestSkillLevel;
             List<MaterialCount> missing = facts.Materials.Where(material => material.OnMap < material.Needed).ToList();
             if (missing.Count == 0)
                 return null;
             return "a " + facts.Label + " needs " + string.Join(" and ", missing.Select(material => material.Needed + " " + material.Label))
-                + " and the map has " + string.Join(" and ", missing.Select(material => material.OnMap + " " + material.Label)) + " you can use";
+                + " and the map has " + string.Join(" and ", missing.Select(material => material.OnMap + " " + material.Label)) + " the colony can use";
         }
 
         public static string Placed(BuildFacts facts)
@@ -48,7 +48,7 @@ namespace ColonyAgents.Core
             if (!facts.NeedsBuilding)
                 return "placed a " + facts.Label + " at " + where;
             string needing = facts.Materials.Count == 0 ? "" : " needing " + string.Join(" and ", facts.Materials.Select(material => material.Needed + " " + material.Label));
-            string next = facts.ConstructionOff ? "your Construction work is off, so nobody builds it yet" : "colonists build it as Construction work";
+            string next = facts.NobodyHasConstructionOn ? "nobody has Construction work on yet; set_work turns it on" : "colonists build it as Construction work";
             return "placed a blueprint for a " + facts.Label + " at " + where + needing + "; " + next;
         }
 
