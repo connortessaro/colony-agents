@@ -76,8 +76,21 @@ namespace ColonyAgents.Game
                 return new JobRefused("you cannot reach or reserve " + haul.Label + ", or your hands cannot carry");
             Job? job = HaulAIUtility.HaulToStorageJob(pawn, thing, true);
             if (job == null)
-                return new JobRefused("nowhere to haul " + haul.Label + ": no stockpile has room for it, or it is already stored where it belongs");
+                return new JobRefused(WhyThereIsNowhereToHaul(pawn, thing, haul.Label));
             return new JobReady(job, "hauling " + haul.Label + " from " + where);
+        }
+
+        private static string WhyThereIsNowhereToHaul(Pawn pawn, Thing thing, string askedLabel)
+        {
+            string label = NameMatching.WithoutCellAndStackCount(askedLabel);
+            if (StoreUtility.CurrentStoragePriorityOf(thing, true) > StoragePriority.Unstored)
+                return HaulRules.AlreadyInAStockpile(label);
+            bool stockpileTakesIt = pawn.Map.zoneManager.AllZones
+                .OfType<Zone_Stockpile>()
+                .Any(zone => zone.GetStoreSettings().AllowedToAccept(thing));
+            if (!stockpileTakesIt)
+                return HaulRules.NoStockpileTakes(label);
+            return HaulRules.EveryStockpileFull(label);
         }
 
         private static JobPlan EatBestFood(Pawn pawn)
