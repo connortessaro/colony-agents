@@ -519,7 +519,16 @@ def test_the_driver_loads_the_save_once_and_never_again(run_folders):
     run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
     loads = fake.tools_called(game.LOAD_TOOL)
     assert len(loads) == 1
-    assert loads[0] == {"saveName": "starting-save"}
+    assert loads[0]["saveName"] == "starting-save"
+
+
+def test_the_load_waits_until_the_game_is_drawing_frames_and_leaves_it_paused(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    load = fake.tools_called(game.LOAD_TOOL)[0]
+    assert load["readiness"] == "visual"
+    assert load["pauseIfNeeded"] is True
 
 
 def test_the_driver_waits_for_the_colonist_to_appear_after_a_load(run_folders, monkeypatch):
