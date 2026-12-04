@@ -16,6 +16,7 @@ namespace ColonyAgents.Game
     {
         private const int TicksPerSecond = 60;
         private const float ThoughtShownSeconds = 6f;
+        private const int MostThoughtCharactersShown = 90;
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
@@ -290,8 +291,8 @@ namespace ColonyAgents.Game
                 riders = ToolCallAction.ReadRiders(chose.Call);
                 if (mind != null)
                     Remember(mind, riders);
-                if (pawn != null && riders.Thought.Length > 0)
-                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, riders.Thought, ThoughtShownSeconds);
+                if (pawn?.Map != null && riders.Thought.Length > 0)
+                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostThoughtCharactersShown), ThoughtShownSeconds);
                 if (!ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError))
                 {
                     actionText = chose.Call.Name + " " + chose.Call.ArgumentsJson;
