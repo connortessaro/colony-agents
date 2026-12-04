@@ -6,13 +6,9 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm";
-
-        public const string PersonalNames = "goto, haul, eat, rest, flee, hunt, keep_going";
-
         private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
-        private sealed record Tool(string Name, string Description, Parameter[] Parameters);
+        private sealed record Tool(string Name, string Description, Parameter[] Parameters, bool Personal = false);
 
         private static readonly Parameter X = new Parameter("x", "integer", "Cell x");
         private static readonly Parameter Z = new Parameter("z", "integer", "Cell z");
@@ -22,14 +18,14 @@ namespace ColonyAgents.Core
 
         private static readonly Tool[] All =
         {
-            new Tool("goto", "Walk to a cell.", new[] { X, Z }),
+            new Tool("goto", "Walk to a cell.", new[] { X, Z }, Personal: true),
             new Tool("haul", "Carry the item with this label at this cell to storage.",
-                new[] { new Parameter("label", "string", "The item label, exactly as written in the text"), X, Z }),
-            new Tool("eat", "Eat the best food you can reach.", new Parameter[0]),
-            new Tool("rest", "Go to bed, or lie down on the ground.", new Parameter[0]),
-            new Tool("flee", "Run away from the hostile creatures you can see.", new Parameter[0]),
+                new[] { new Parameter("label", "string", "The item label, exactly as written in the text"), X, Z }, Personal: true),
+            new Tool("eat", "Eat the best food you can reach.", new Parameter[0], Personal: true),
+            new Tool("rest", "Go to bed, or lie down on the ground.", new Parameter[0], Personal: true),
+            new Tool("flee", "Run away from the hostile creatures you can see.", new Parameter[0], Personal: true),
             new Tool("hunt", "Hunt a wild animal you can see. Needs a ranged weapon in your hands and ammo for it in your inventory, or the hunt ends without a shot.",
-                new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }),
+                new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }, Personal: true),
             new Tool("designate", "Mark at a cell: chop a tree, harvest a ripe plant, hunt a wild animal or mine rock. Your job goes on; colonists do the work later.",
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
             new Tool("build", "Place a building at a cell; colonists build later. Wood: campfire 20, wall 5, door 25, spots none. A sleeping_spot also covers the cell north of x,z.",
@@ -40,7 +36,7 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label") }),
             new Tool("work", "Set the priority of a work type listed under your work priorities.",
                 new[] { new Parameter("type", "string", "The work type"), new Parameter("priority", "integer", "1 first to 4 last, 0 off") }),
-            new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
+            new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0], Personal: true),
             new Tool("draft", "Draft yourself. Drafted, you stand still unless you choose an action; undraft gives control back to your routine.", new Parameter[0]),
             new Tool("undraft", "Stop being drafted. Your normal routine takes over again.", new Parameter[0]),
             new Tool("attack", "Attack a hostile or wild creature you can see. Shoots if your ranged weapon has ammo, else melee. Drafts you.",
@@ -135,12 +131,12 @@ namespace ColonyAgents.Core
 
         public static bool IsPersonalAction(string name)
         {
-            return PersonalNames.Split(", ").Contains(name);
+            return All.Any(tool => tool.Name == name && tool.Personal);
         }
 
         public static bool IsKnownTool(string name)
         {
-            return KnownNames.Split(", ").Contains(name);
+            return All.Any(tool => tool.Name == name);
         }
     }
 }

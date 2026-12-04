@@ -8,8 +8,6 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm";
-
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
@@ -35,6 +33,7 @@ namespace ColonyAgents.Core
                 case "eat": return ParseNothingAfter(verb, rest, new Eat(), out action, out error);
                 case "rest": return ParseNothingAfter(verb, rest, new Rest(), out action, out error);
                 case "flee": return ParseNothingAfter(verb, rest, new Flee(), out action, out error);
+                case "keep_going": return ParseNothingAfter(verb, rest, new KeepGoing(), out action, out error);
                 case "draft": return ParseNothingAfter(verb, rest, new Draft(), out action, out error);
                 case "undraft": return ParseNothingAfter(verb, rest, new Undraft(), out action, out error);
                 case "attack": return ParseAttack(rest, out action, out error);
@@ -45,7 +44,7 @@ namespace ColonyAgents.Core
                 case "look_soil": return ParseNothingAfter(verb, rest, new LookSoil(), out action, out error);
                 case "start_farm": return ParseNothingAfter(verb, rest, new StartFarm(), out action, out error);
                 default:
-                    error = "unknown action \"" + verb + "\". Known: " + KnownVerbs;
+                    error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names());
                     return false;
             }
         }

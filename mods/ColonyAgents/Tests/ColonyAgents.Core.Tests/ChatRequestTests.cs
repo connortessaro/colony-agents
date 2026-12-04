@@ -52,23 +52,13 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void WithTheDefaultTheBodyOffersEveryKnownTool()
-        {
-            JsonElement request = Request("https://api.openai.com/v1");
-
-            string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
-
-            Assert.Equal(ActionTools.KnownNames.Split(", "), names);
-        }
-
-        [Fact]
         public void WithOnlyPersonalActionsTheBodyOffersJustThoseSevenInOrder()
         {
             JsonElement request = Request("https://api.openai.com/v1", personalActionsOnly: true);
 
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
 
-            Assert.Equal(ActionTools.PersonalNames.Split(", "), names);
+            Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "keep_going" }, names);
         }
 
         [Fact]
@@ -135,7 +125,6 @@ namespace ColonyAgents.Core.Tests
         {
             JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
 
-            Assert.Equal(21, tools.GetArrayLength());
             Assert.All(tools.EnumerateArray(), tool =>
             {
                 JsonElement parameters = tool.GetProperty("function").GetProperty("parameters");

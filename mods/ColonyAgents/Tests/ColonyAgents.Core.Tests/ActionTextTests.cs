@@ -39,11 +39,12 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void EatRestAndFleeTakeNothing()
+        public void EatRestFleeAndKeepGoingTakeNothing()
         {
             Assert.Equal(new Eat(), Parsed("eat"));
             Assert.Equal(new Rest(), Parsed("rest"));
             Assert.Equal(new Flee(), Parsed("flee"));
+            Assert.Equal(new KeepGoing(), Parsed("keep_going"));
         }
 
         [Fact]
@@ -127,7 +128,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: " + string.Join(", ", ActionTools.Names()), ErrorFor("dance 1 2"));
         }
 
         [Fact]
