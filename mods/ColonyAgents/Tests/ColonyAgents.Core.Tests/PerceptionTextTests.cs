@@ -372,6 +372,28 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ABuildingLabelThatEndsWithTheKindDoesNotSayTheKindTwice()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[] { new SightedThing("building", "Campfire (building)", 1, 61, 95) },
+            };
+
+            Assert.Equal(new[] { "  Campfire (building) at (61,95), 2 cells away" }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void ABuildingLabelWithoutTheKindStillGetsIt()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[] { new SightedThing("building", "Campfire", 1, 61, 95) },
+            };
+
+            Assert.Equal(new[] { "  Campfire (building) at (61,95), 2 cells away" }, Block(facts, "In sight"));
+        }
+
+        [Fact]
         public void StoneChunksInSightAreLeftOutAndTakeNoPlaceInTheList()
         {
             SightedThing[] chunks = Enumerable.Range(1, PerceptionText.MostThingsInSight + 10)
