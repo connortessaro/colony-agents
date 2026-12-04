@@ -55,6 +55,8 @@ namespace ColonyAgents.Game
                     .ToList(),
                 Bills = BillsOnBenches(map),
                 WorkPriorities = WorkSettings.Priorities(pawn),
+                NoGrowingZone = !map.zoneManager.AllZones.OfType<Zone_Growing>().Any(),
+                WorkNobodyHasOn = WorkCoverage.NobodyHasOn(map.mapPawns.FreeColonists.Select(WorkSettings.Priorities).ToList()),
                 Alerts = Alerts(),
             };
         }
@@ -71,6 +73,7 @@ namespace ColonyAgents.Game
                 .Select(group => new StockReading(group.Key.LabelCap.ToString(), group.Sum(thing => thing.stackCount))
                 {
                     StoneChunk = group.Key.IsWithinCategory(ThingCategoryDefOf.StoneChunks),
+                    Forbidden = group.Where(thing => thing.IsForbidden(Faction.OfPlayer)).Sum(thing => thing.stackCount),
                 })
                 .ToList();
         }

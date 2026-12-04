@@ -38,7 +38,7 @@ namespace ColonyAgents.Core
                 .Where(stock => !stock.StoneChunk)
                 .OrderByDescending(stock => stock.Count)
                 .ThenBy(stock => stock.Label, StringComparer.Ordinal)
-                .Select(stock => WithCount(Shorten(stock.Label), stock.Count)), MostStockKinds));
+                .Select(stock => WithCount(Shorten(stock.Label), stock.Count) + ForbiddenMark(stock)), MostStockKinds));
             AppendBlock(text, "Nearest trees:", Nearest(colony.Trees, tree => tree.CellX, tree => tree.CellZ, tree => tree.Label, fromX, fromZ, MostTrees, MostCellsAwayForPlants)
                 .Select(entry => Located(entry.item.Label, entry.item.CellX, entry.item.CellZ, entry.distance)), NoneWithin(MostCellsAwayForPlants));
             AppendBlock(text, "Nearest wild plants ready to harvest:", Nearest(colony.WildPlants, plant => plant.CellX, plant => plant.CellZ, plant => plant.Label, fromX, fromZ, MostWildPlants, MostCellsAwayForPlants)
@@ -59,8 +59,28 @@ namespace ColonyAgents.Core
                 .Select(group => FormatBench(group.First())), MostBenchKinds));
             AppendBlock(text, "Bills:", Capped(colony.Bills.Select(FormatBill), MostBills));
             AppendBlock(text, "Your work priorities (1 is done first):", FormatWorkPriorities(colony.WorkPriorities.Take(MostWorkTypes).ToList()));
+            List<string> problems = Problems(colony);
+            if (problems.Count > 0)
+                AppendBlock(text, "Problems:", problems);
             AppendBlock(text, "Alerts:", Capped(colony.Alerts.Select(Shorten), MostAlerts));
             return text.ToString();
+        }
+
+        private static string ForbiddenMark(StockReading stock)
+        {
+            if (stock.Forbidden <= 0)
+                return "";
+            return stock.Forbidden >= stock.Count ? ", all forbidden" : ", " + stock.Forbidden + " forbidden";
+        }
+
+        private static List<string> Problems(ColonyFacts colony)
+        {
+            var problems = new List<string>();
+            if (colony.NoGrowingZone)
+                problems.Add("no growing zone yet");
+            if (colony.WorkNobodyHasOn.Count > 0)
+                problems.Add("nobody has these work types on: " + string.Join(", ", colony.WorkNobodyHasOn.Select(Shorten)));
+            return problems;
         }
 
         internal static int CellsAway(int fromX, int fromZ, int toX, int toZ)

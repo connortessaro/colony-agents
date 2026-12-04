@@ -6,6 +6,7 @@ namespace ColonyAgents.Core
     public sealed record StockReading(string Label, int Count)
     {
         public bool StoneChunk { get; init; }
+        public int Forbidden { get; init; }
     }
 
     public sealed record MapThing(string Label, int CellX, int CellZ);
@@ -39,6 +40,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<BenchReading> Benches { get; init; } = Array.Empty<BenchReading>();
         public IReadOnlyList<BillReading> Bills { get; init; } = Array.Empty<BillReading>();
         public IReadOnlyList<WorkPriorityReading> WorkPriorities { get; init; } = Array.Empty<WorkPriorityReading>();
+        public bool NoGrowingZone { get; init; }
+        public IReadOnlyList<string> WorkNobodyHasOn { get; init; } = Array.Empty<string>();
         public IReadOnlyList<string> Alerts { get; init; } = Array.Empty<string>();
     }
 }

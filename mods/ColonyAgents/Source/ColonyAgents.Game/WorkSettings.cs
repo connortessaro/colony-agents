@@ -80,6 +80,30 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] set work priorities from passions for " + pawn.Name.ToStringShort + ": " + string.Join(", ", seeded));
         }
 
+        public static void CoverFoodWork(IReadOnlyList<Pawn> colonists)
+        {
+            var priorities = colonists.Select(Priorities).ToList();
+            foreach (string workTypeName in WorkCoverage.FoodWorkToCover(WorkCoverage.NobodyHasOn(priorities)))
+            {
+                WorkTypeDef? workType = DefDatabase<WorkTypeDef>.GetNamedSilentFail(workTypeName);
+                if (workType == null)
+                    continue;
+                SkilledColonist? best = WorkCoverage.BestSkilled(colonists
+                    .Where(colonist => colonist.workSettings != null && colonist.workSettings.EverWork && !colonist.WorkTypeIsDisabled(workType))
+                    .Select(colonist => new SkilledColonist(colonist.thingIDNumber, BestSkillLevel(colonist, workType))));
+                Pawn? chosen = best == null ? null : colonists.First(colonist => colonist.thingIDNumber == best.Id);
+                if (chosen == null)
+                    continue;
+                chosen.workSettings.SetPriority(workType, WorkCoverage.PriorityForCoveredWork);
+                Log.Message("[ColonyAgents] nobody had " + workTypeName + " on, so " + chosen.Name.ToStringShort + " has it at " + WorkCoverage.PriorityForCoveredWork);
+            }
+        }
+
+        private static int BestSkillLevel(Pawn pawn, WorkTypeDef workType)
+        {
+            return workType.relevantSkills.Select(skill => pawn.skills.GetSkill(skill).Level).DefaultIfEmpty(0).Max();
+        }
+
         private static PassionLevel StrongestPassion(Pawn pawn, WorkTypeDef workType)
         {
             return PrioritySeed.Strongest(workType.relevantSkills.Select(skill => Level(pawn.skills.GetSkill(skill).passion)));
