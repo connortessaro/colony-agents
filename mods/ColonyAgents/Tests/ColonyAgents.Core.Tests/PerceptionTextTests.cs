@@ -355,6 +355,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ASightedLabelWithColorTagsIsShownWithoutTheTags()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Anna<color=#999999FF>, Healer</color>", 1, 62, 99),
+                },
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.StartsWith("Anna, Healer (colonist) at", sight[0].Trim());
+            Assert.DoesNotContain(sight, line => line.Contains("<"));
+        }
+
+        [Fact]
         public void StoneChunksInSightAreLeftOutAndTakeNoPlaceInTheList()
         {
             SightedThing[] chunks = Enumerable.Range(1, PerceptionText.MostThingsInSight + 10)
