@@ -177,6 +177,11 @@ namespace ColonyAgents.Game
             return new Done((draftedHere ? "drafted, " : "") + ready.Description);
         }
 
+        public string PlanNoteOf(Pawn pawn)
+        {
+            return minds.TryGetValue(pawn.thingIDNumber, out Mind? mind) ? mind.PlanNote : "";
+        }
+
         public Job? TakePendingJob(Pawn pawn)
         {
             if (!minds.TryGetValue(pawn.thingIDNumber, out Mind? mind) || mind.PendingJob == null)

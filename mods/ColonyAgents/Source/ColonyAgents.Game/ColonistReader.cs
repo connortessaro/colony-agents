@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using ColonyAgents.Core;
 using RimWorld;
 using Verse;
@@ -11,8 +10,6 @@ namespace ColonyAgents.Game
 {
     public static class ColonistReader
     {
-        private static readonly FieldInfo? MindsField = typeof(MindsComponent).GetField("minds", BindingFlags.NonPublic | BindingFlags.Instance);
-
         public static ColonistFacts Read(Pawn pawn)
         {
             var needs = new List<NeedReading>();
@@ -49,7 +46,7 @@ namespace ColonyAgents.Game
         {
             if (pawn.MapHeld == null)
                 return Array.Empty<OtherColonist>();
-            Dictionary<int, Mind> minds = MindsByPawnId();
+            MindsComponent? minds = Current.Game?.GetComponent<MindsComponent>();
             return pawn.MapHeld.mapPawns.FreeColonists
                 .Where(other => other != pawn)
                 .Select(other => new OtherColonist(other.Name.ToStringShort, other.Position.x, other.Position.z, JobReport(other))
@@ -62,17 +59,9 @@ namespace ColonyAgents.Game
                     Drafted = other.Drafted,
                     Downed = other.Downed,
                     WorkPriorities = WorkSettings.Priorities(other),
-                    PlanNote = minds.TryGetValue(other.thingIDNumber, out Mind? mind) ? mind.PlanNote : "",
+                    PlanNote = minds?.PlanNoteOf(other) ?? "",
                 })
                 .ToList();
-        }
-
-        private static Dictionary<int, Mind> MindsByPawnId()
-        {
-            MindsComponent? component = Current.Game?.GetComponent<MindsComponent>();
-            if (component == null || MindsField?.GetValue(component) is not Dictionary<int, Mind> minds)
-                return new Dictionary<int, Mind>();
-            return minds;
         }
 
         public static string JobReport(Pawn pawn)
