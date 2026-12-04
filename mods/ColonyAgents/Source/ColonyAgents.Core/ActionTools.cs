@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 
 namespace ColonyAgents.Core
@@ -59,7 +60,11 @@ namespace ColonyAgents.Core
         {
             var tools = new JsonArray();
             foreach (Tool tool in All)
+            {
+                if (personalActionsOnly && !IsPersonalAction(tool.Name))
+                    continue;
                 tools.Add(BuildTool(tool));
+            }
             return tools;
         }
 
@@ -109,6 +114,11 @@ namespace ColonyAgents.Core
             foreach (Tool tool in All)
                 names.Add(tool.Name);
             return names;
+        }
+
+        public static bool IsPersonalAction(string name)
+        {
+            return PersonalNames.Split(", ").Contains(name);
         }
     }
 }

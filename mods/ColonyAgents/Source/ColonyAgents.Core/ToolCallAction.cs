@@ -25,7 +25,7 @@ namespace ColonyAgents.Core
             {
                 try
                 {
-                    return MakeFrom(call, document.RootElement, out action, out error);
+                    return MakeFrom(call, document.RootElement, personalActionsOnly, out action, out error);
                 }
                 catch (InvalidOperationException)
                 {
@@ -69,10 +69,12 @@ namespace ColonyAgents.Core
             }
         }
 
-        private static bool MakeFrom(ToolCall call, JsonElement arguments, [NotNullWhen(true)] out ColonistAction? action, out string error)
+        private static bool MakeFrom(ToolCall call, JsonElement arguments, bool personalActionsOnly, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
             error = "";
+            if (personalActionsOnly && !ActionTools.IsPersonalAction(call.Name))
+                return Fail(call.Name, "is not offered while only personal actions are on", out error);
             switch (call.Name)
             {
                 case "goto":

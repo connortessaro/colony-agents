@@ -269,7 +269,7 @@ namespace ColonyAgents.Game
             };
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = Prompts.UserMessage(perception, memory);
-            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
+            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage, ColonyAgentsMod.Settings.PersonalActionsOnly);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
             callsInFlight[pawnId] = 0;
@@ -309,7 +309,7 @@ namespace ColonyAgents.Game
                 riders = ToolCallAction.ReadRiders(chose.Call);
                 if (mind != null)
                     Remember(mind, riders);
-                ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError);
+                ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError, ColonyAgentsMod.Settings.PersonalActionsOnly);
                 if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
                     MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
                 if (action == null)
