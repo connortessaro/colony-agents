@@ -51,6 +51,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SayMapsToItsAction()
+        {
+            Assert.Equal(new Say("Anna", "chop the oak"), Made("say", @"{""to"":""Anna"",""text"":""chop the oak""}"));
+            Assert.Equal("say needs to (a colonist name) and text", ErrorFor("say", @"{""to"":""Anna""}"));
+            Assert.Equal("say needs to (a colonist name) and text", ErrorFor("say", @"{""text"":""hello""}"));
+        }
+
+        [Fact]
+        public void EquipAndWearMapToTheirActions()
+        {
+            Assert.Equal(new Equip("Revolver"), Made("equip", @"{""label"":""Revolver""}"));
+            Assert.Equal(new Wear("Parka"), Made("wear", @"{""label"":""Parka""}"));
+            Assert.Equal("equip needs a label", ErrorFor("equip", "{}"));
+            Assert.Equal("wear needs a label", ErrorFor("wear", "{}"));
+        }
+
+        [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ActionTools.Names())
@@ -112,7 +129,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear", ErrorFor("dance", "{}"));
         }
 
         [Fact]

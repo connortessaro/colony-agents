@@ -85,6 +85,25 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SayTakesTheHearerThenTheWords()
+        {
+            Assert.Equal(new Say("Anna", "let us build a fire"), Parsed("say Anna let us build a fire"));
+            Assert.Equal("say needs a colonist name and words: say <name> <text>", ErrorFor("say Anna"));
+            Assert.Equal("say Anna let us build a fire", ActionText.Format(Parsed("say Anna let us build a fire")));
+        }
+
+        [Fact]
+        public void EquipAndWearTakeTheItemLabelAndFormatBack()
+        {
+            Assert.Equal(new Equip("Revolver"), Parsed("equip Revolver"));
+            Assert.Equal(new Wear("Tribalwear"), Parsed("wear Tribalwear"));
+            Assert.Equal("equip needs an item label: equip <label>", ErrorFor("equip"));
+            Assert.Equal("wear needs an item label: wear <label>", ErrorFor("wear"));
+            foreach (string line in new[] { "equip Assault rifle", "wear Flak vest" })
+                Assert.Equal(line, ActionText.Format(Parsed(line)));
+        }
+
+        [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
             Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
@@ -99,7 +118,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear", ErrorFor("dance 1 2"));
         }
 
         [Fact]

@@ -10,6 +10,7 @@ namespace ColonyAgents.Game
         public int PawnId;
         public string Note = "";
         public string AboutMe = "";
+        public bool WorkPrioritiesSeeded;
         public List<string>? Thoughts;
         public List<SavedFailure>? Failures;
         public List<SavedDecision>? Decisions;
@@ -21,6 +22,7 @@ namespace ColonyAgents.Game
                 PawnId = pawnId,
                 Note = mind.PlanNote,
                 AboutMe = mind.AboutMe,
+                WorkPrioritiesSeeded = mind.WorkPrioritiesSeeded,
                 Thoughts = mind.Thoughts.All.ToList(),
                 Failures = mind.Failures.All.Select(SavedFailure.From).ToList(),
                 Decisions = mind.Recent.Notes.Select(SavedDecision.From).ToList(),
@@ -32,6 +34,7 @@ namespace ColonyAgents.Game
             var mind = new Mind();
             mind.PlanNote = PlanNote.Cut(Note ?? "");
             mind.AboutMe = IdentityText.Cut(AboutMe ?? "");
+            mind.WorkPrioritiesSeeded = WorkPrioritiesSeeded;
             if (Thoughts != null)
                 mind.Thoughts.AddSaved(Thoughts.Where(thought => thought != null));
             if (Failures != null)
@@ -46,6 +49,7 @@ namespace ColonyAgents.Game
             Scribe_Values.Look(ref PawnId, "pawnId");
             Scribe_Values.Look(ref Note, "planNote", "");
             Scribe_Values.Look(ref AboutMe, "aboutMe", "");
+            Scribe_Values.Look(ref WorkPrioritiesSeeded, "workPrioritiesSeeded", false);
             Scribe_Collections.Look(ref Thoughts, "thoughts", LookMode.Value);
             Scribe_Collections.Look(ref Failures, "failures", LookMode.Deep);
             Scribe_Collections.Look(ref Decisions, "decisions", LookMode.Deep);

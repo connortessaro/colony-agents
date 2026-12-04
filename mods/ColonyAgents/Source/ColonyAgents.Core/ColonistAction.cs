@@ -40,6 +40,12 @@ namespace ColonyAgents.Core
 
     public sealed record TakeShelter : ColonistAction;
 
+    public sealed record Say(string To, string Text) : ColonistAction;
+
+    public sealed record Equip(string Label) : ColonistAction;
+
+    public sealed record Wear(string Label) : ColonistAction;
+
     public abstract record ActionResult;
 
     public sealed record Done(string Description) : ActionResult;

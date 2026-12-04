@@ -62,6 +62,39 @@ namespace ColonyAgents.Game
             Log.Message("[ColonyAgents] turned on manual work priorities and self-tend for " + string.Join(", ", colonists.Select(colonist => colonist.Name.ToStringShort)));
         }
 
+        public static void SeedFromPassions(Pawn pawn)
+        {
+            if (pawn.workSettings == null || !pawn.workSettings.EverWork || pawn.skills == null)
+                return;
+            var seeded = new List<string>();
+            foreach (WorkTypeDef workType in WorkTypesInOrder())
+            {
+                int before = pawn.workSettings.GetPriority(workType);
+                int after = PrioritySeed.Seeded(StrongestPassion(pawn, workType), pawn.WorkTypeIsDisabled(workType), before);
+                if (after == before)
+                    continue;
+                pawn.workSettings.SetPriority(workType, after);
+                seeded.Add(workType.defName + " " + after);
+            }
+            if (seeded.Count > 0)
+                Log.Message("[ColonyAgents] set work priorities from passions for " + pawn.Name.ToStringShort + ": " + string.Join(", ", seeded));
+        }
+
+        private static PassionLevel StrongestPassion(Pawn pawn, WorkTypeDef workType)
+        {
+            return PrioritySeed.Strongest(workType.relevantSkills.Select(skill => Level(pawn.skills.GetSkill(skill).passion)));
+        }
+
+        private static PassionLevel Level(Passion passion)
+        {
+            switch (passion)
+            {
+                case Passion.Major: return PassionLevel.Major;
+                case Passion.Minor: return PassionLevel.Minor;
+                default: return PassionLevel.None;
+            }
+        }
+
         private static List<WorkTypeDef> WorkTypesInOrder()
         {
             return DefDatabase<WorkTypeDef>.AllDefsListForReading

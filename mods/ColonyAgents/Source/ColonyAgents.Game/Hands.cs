@@ -30,6 +30,8 @@ namespace ColonyAgents.Game
                 case Designate: return new JobRefused("marking work starts no job");
                 case Attack attack: return AttackCreature(pawn, attack);
                 case TakeShelter: return GoToShelter(pawn);
+                case Equip equip: return EquipWeapon(pawn, equip);
+                case Wear wear: return WearApparel(pawn, wear);
                 case Draft:
                 case Undraft: return new JobRefused("drafting starts no job");
                 default: return new JobRefused("unknown action " + action);
@@ -189,6 +191,69 @@ namespace ColonyAgents.Game
                 return true;
             object? answer = ammoUser.GetType().GetProperty("HasAndUsesAmmoOrMagazine")?.GetValue(ammoUser);
             return answer is not bool hasAmmo || hasAmmo;
+        }
+
+        private static JobPlan EquipWeapon(Pawn pawn, Equip equip)
+        {
+            if (pawn.equipment == null)
+                return new JobRefused("you cannot hold a weapon");
+            ThingWithComps? held = pawn.equipment.Primary;
+            if (held != null && LabelMatches(held, equip.Label))
+                return new JobRefused(GearRules.AlreadyHave(GearKind.Weapon, held.LabelNoCount));
+            IEnumerable<Thing> weapons = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.Weapon)
+                .Where(thing => thing.HasComp<CompEquippable>());
+            return TakeGear(pawn, GearKind.Weapon, equip.Label, weapons, JobDefOf.Equip);
+        }
+
+        private static JobPlan WearApparel(Pawn pawn, Wear wear)
+        {
+            if (pawn.apparel == null)
+                return new JobRefused("you cannot wear clothing");
+            Apparel? worn = pawn.apparel.WornApparel.FirstOrDefault(apparel => LabelMatches(apparel, wear.Label));
+            if (worn != null)
+                return new JobRefused(GearRules.AlreadyHave(GearKind.Apparel, worn.LabelNoCount));
+            IEnumerable<Thing> clothing = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.Apparel)
+                .Where(thing => thing is Apparel);
+            return TakeGear(pawn, GearKind.Apparel, wear.Label, clothing, JobDefOf.Wear);
+        }
+
+        private static JobPlan TakeGear(Pawn pawn, GearKind kind, string label, IEnumerable<Thing> things, JobDef jobDef)
+        {
+            List<Thing> named = things
+                .Where(thing => thing.Spawned && !thing.Position.Fogged(pawn.Map) && LabelMatches(thing, label))
+                .OrderBy(thing => thing.Position.DistanceToSquared(pawn.Position))
+                .ToList();
+            if (named.Count == 0)
+                return new JobRefused(GearRules.NoneFound(kind, label));
+            string? closestRefusal = null;
+            foreach (Thing thing in named)
+            {
+                GearFacts facts = ReadGear(pawn, kind, thing);
+                string? refusal = GearRules.Refusal(facts);
+                if (refusal == null)
+                    return new JobReady(JobMaker.MakeJob(jobDef, thing), GearRules.Started(facts));
+                closestRefusal ??= refusal;
+            }
+            return new JobRefused(closestRefusal!);
+        }
+
+        private static GearFacts ReadGear(Pawn pawn, GearKind kind, Thing thing)
+        {
+            bool isWeapon = kind == GearKind.Weapon;
+            bool gameAllows = EquipmentUtility.CanEquip(thing, pawn, out string gameRefusal);
+            return new GearFacts(kind, thing.LabelNoCount, thing.Position.x, thing.Position.z)
+            {
+                IncapableOfViolence = isWeapon && pawn.WorkTagIsDisabled(WorkTags.Violent),
+                IncapableOfShooting = isWeapon && thing.def.IsRangedWeapon && pawn.WorkTagIsDisabled(WorkTags.Shooting),
+                CannotManipulate = isWeapon && !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation),
+                MissingBodyParts = !isWeapon && !ApparelUtility.HasPartsToWear(pawn, thing.def),
+                Reachable = pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly),
+                Forbidden = thing.IsForbidden(pawn),
+                ClaimedByOther = !pawn.CanReserve(thing),
+                Burning = thing.IsBurning(),
+                WouldReplaceLockedApparel = thing is Apparel apparel && pawn.apparel.WouldReplaceLockedApparel(apparel),
+                GameRefusal = gameAllows ? "" : gameRefusal ?? "",
+            };
         }
 
         private static JobPlan GoToShelter(Pawn pawn)

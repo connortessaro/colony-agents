@@ -15,8 +15,8 @@ namespace ColonyAgents.Game
     public class MindsComponent : GameComponent
     {
         private const int TicksPerSecond = 60;
-        private const float ThoughtShownSeconds = 6f;
-        private const int MostThoughtCharactersShown = 90;
+        public const float TextShownSeconds = 6f;
+        public const int MostTextCharactersShown = 90;
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
@@ -50,21 +50,26 @@ namespace ColonyAgents.Game
             int tick = Find.TickManager.TicksGame;
             if (tick % 60 != 0 || !ColonyAgentsMod.Settings.AgentsPlay)
                 return;
-            IEnumerable<Pawn>? colonists = Find.CurrentMap?.mapPawns.FreeColonists;
-            if (colonists == null)
-                return;
-            if (!colonySettingsTurnedOn && colonists.Any())
+            List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
+            if (!colonySettingsTurnedOn && colonists.Count > 0)
             {
-                WorkSettings.TurnOnManualPrioritiesAndSelfTend(colonists.ToList());
+                WorkSettings.TurnOnManualPrioritiesAndSelfTend(colonists);
                 colonySettingsTurnedOn = true;
             }
             long nowMilliseconds = Environment.TickCount64;
-            foreach (Pawn pawn in colonists.ToList())
+            foreach (Pawn pawn in colonists)
             {
+                Mind mind = MindOf(pawn);
+                if (!mind.WorkPrioritiesSeeded)
+                {
+                    WorkSettings.SeedFromPassions(pawn);
+                    mind.WorkPrioritiesSeeded = true;
+                }
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
-                Mind mind = MindOf(pawn);
-                if (!callsInFlight.ContainsKey(pawn.thingIDNumber) && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
+                bool callInFlight = callsInFlight.ContainsKey(pawn.thingIDNumber);
+                WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
+                if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
                     Wake(pawn);
                 if (!ColonyAgentsMod.Settings.AgentsPlay)
                     return;
@@ -111,6 +116,8 @@ namespace ColonyAgents.Game
         {
             if (action is KeepGoing)
                 return new Done("you keep doing what you were doing");
+            if (action is Say say)
+                return Speech.Say(pawn, say, MindOf);
             if (action is Designate designate)
                 return Designations.Mark(pawn, designate);
             if (action is Draft)
@@ -177,6 +184,11 @@ namespace ColonyAgents.Game
             return new Done((draftedHere ? "drafted, " : "") + ready.Description);
         }
 
+        public string PlanNoteOf(Pawn pawn)
+        {
+            return minds.TryGetValue(pawn.thingIDNumber, out Mind? mind) ? mind.PlanNote : "";
+        }
+
         public Job? TakePendingJob(Pawn pawn)
         {
             if (!minds.TryGetValue(pawn.thingIDNumber, out Mind? mind) || mind.PendingJob == null)
@@ -199,7 +211,7 @@ namespace ColonyAgents.Game
 
         private static Pawn? FindColonist(int pawnId)
         {
-            return Find.CurrentMap?.mapPawns.FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
+            return PawnsFinder.AllMaps_FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
         }
 
         private static void TurnOff(string reason)
@@ -236,7 +248,7 @@ namespace ColonyAgents.Game
                 return;
             }
             int mostCallsPerColonist = ColonyAgentsMod.Settings.MostCallsPerDay;
-            int colonistCount = Find.CurrentMap?.mapPawns.FreeColonists.Count ?? 1;
+            int colonistCount = PawnsFinder.AllMaps_FreeColonists.Count;
             int mostCallsPerDay = CallsPerDay.MostForColony(mostCallsPerColonist, colonistCount);
             if (callsPerDay.LimitReached(Find.TickManager.TicksGame, mostCallsPerDay))
             {
@@ -249,7 +261,11 @@ namespace ColonyAgents.Game
             string perception = PerceptionText.Format(ColonistReader.Read(pawn));
             if (mind.AboutMe.Length == 0)
                 mind.AboutMe = IdentityReader.SeedAboutMe(pawn);
-            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes);
+            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes)
+            {
+                Heard = mind.Heard.TakeAll(),
+            };
+            mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = Prompts.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
@@ -291,9 +307,10 @@ namespace ColonyAgents.Game
                 riders = ToolCallAction.ReadRiders(chose.Call);
                 if (mind != null)
                     Remember(mind, riders);
-                if (pawn?.Map != null && riders.Thought.Length > 0)
-                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostThoughtCharactersShown), ThoughtShownSeconds);
-                if (!ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError))
+                ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError);
+                if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
+                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
+                if (action == null)
                 {
                     actionText = chose.Call.Name + " " + chose.Call.ArgumentsJson;
                     result = "Refused: " + toolError;
@@ -313,7 +330,7 @@ namespace ColonyAgents.Game
                         else
                             mind?.Failures.Forget(actionText);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft);
+                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say);
                         result = ActionText.FormatResult(outcome);
                     }
                 }
