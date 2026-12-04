@@ -120,6 +120,19 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SystemPromptSaysWhatTheRidersAreAndThatOnlyKeepGoingTakesAboutMe()
+        {
+            Assert.Contains("thought", Prompts.ColonistSystem);
+            Assert.Contains(PlanNote.MostCharacters + " characters", Prompts.ColonistSystem);
+
+            string[] sentences = Prompts.ColonistSystem.Split('.');
+            string aboutMe = Assert.Single(sentences, sentence => sentence.Contains("about_me"));
+
+            Assert.Contains(IdentityText.MostCharacters + " characters", aboutMe);
+            Assert.Contains("keep_going", aboutMe);
+        }
+
+        [Fact]
         public void SystemPromptNamesNoPeopleOrProjects()
         {
             Assert.DoesNotContain("Connor", Prompts.ColonistSystem);

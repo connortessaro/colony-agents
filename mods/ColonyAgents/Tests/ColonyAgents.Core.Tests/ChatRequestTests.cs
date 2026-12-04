@@ -49,7 +49,7 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void EveryToolRequiresAThoughtAndOffersPlanAndAboutMe()
+        public void EveryToolRequiresAThoughtAndOffersAPlan()
         {
             JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
 
@@ -60,11 +60,47 @@ namespace ColonyAgents.Core.Tests
                 string[] required = parameters.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray();
                 Assert.Contains("thought", required);
                 Assert.DoesNotContain("plan", required);
-                Assert.DoesNotContain("about_me", required);
                 Assert.Equal("string", parameters.GetProperty("properties").GetProperty("thought").GetProperty("type").GetString());
                 Assert.Equal("string", parameters.GetProperty("properties").GetProperty("plan").GetProperty("type").GetString());
-                Assert.Equal("string", parameters.GetProperty("properties").GetProperty("about_me").GetProperty("type").GetString());
             });
+        }
+
+        [Fact]
+        public void OnlyKeepGoingOffersAboutMe()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                JsonElement function = tool.GetProperty("function");
+                string name = function.GetProperty("name").GetString()!;
+                bool offered = function.GetProperty("parameters").GetProperty("properties").TryGetProperty("about_me", out JsonElement aboutMe);
+                Assert.True((name == "keep_going") == offered, name + (offered ? " offers about_me" : " does not offer about_me"));
+                if (!offered)
+                    continue;
+                Assert.Equal("string", aboutMe.GetProperty("type").GetString());
+                Assert.DoesNotContain("about_me", function.GetProperty("parameters").GetProperty("required").EnumerateArray().Select(required => required.GetString()!));
+            }
+        }
+
+        [Fact]
+        public void ThoughtPlanAndAboutMeHaveNoDescriptionAndOtherParametersKeepTheirs()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                string name = tool.GetProperty("function").GetProperty("name").GetString()!;
+                JsonElement properties = tool.GetProperty("function").GetProperty("parameters").GetProperty("properties");
+                foreach (JsonProperty property in properties.EnumerateObject())
+                {
+                    bool hasDescription = property.Value.TryGetProperty("description", out _);
+                    if (property.Name is "thought" or "plan" or "about_me")
+                        Assert.False(hasDescription, name + " " + property.Name + " has a description");
+                    else
+                        Assert.True(hasDescription, name + " " + property.Name + " has no description");
+                }
+            }
         }
 
         [Fact]
