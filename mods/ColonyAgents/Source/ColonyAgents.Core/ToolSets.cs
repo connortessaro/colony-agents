@@ -19,6 +19,11 @@ namespace ColonyAgents.Core
         public static readonly ToolSet Overseer = new ToolSet(new[]
         {
             ZoneTool.Definition,
+            AcceptTool.Definition,
+            StockpilePriorityTool.Definition,
+            ShrinkZoneTool.Definition,
+            DeleteZoneTool.Definition,
+            UnforbidTool.Definition,
             StartFarmTool.Definition,
             BuildTool.Definition,
             BuildRoomTool.Definition,

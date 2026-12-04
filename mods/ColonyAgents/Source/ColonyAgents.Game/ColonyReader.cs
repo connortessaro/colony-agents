@@ -19,6 +19,7 @@ namespace ColonyAgents.Game
                 return new ColonyFacts();
             List<Plant> harvestablePlants = map.listerThings.ThingsInGroup(ThingRequestGroup.HarvestablePlant).OfType<Plant>().ToList();
             List<Thing> stacksOutsideStorage = StacksOutsideStorage(map);
+            List<Thing> forbidden = Allowing.ForbiddenInSight(map);
             return TimeAndWeather(pawn) with
             {
                 Stock = Stock(map),
@@ -43,10 +44,16 @@ namespace ColonyAgents.Game
                     .Select(designation => new MapThing(designation.def.defName, designation.target.Cell.x, designation.target.Cell.z))
                     .ToList(),
                 Zones = map.zoneManager.AllZones
-                    .Select(zone => new ZoneReading(zone.label, zone.CellCount, zone.Position.x, zone.Position.z) { FreeCells = FreeStockpileCells(zone, map) })
+                    .Select(zone => new ZoneReading(zone.label, zone.CellCount, zone.Position.x, zone.Position.z)
+                    {
+                        FreeCells = FreeStockpileCells(zone, map),
+                        Stockpile = zone is Zone_Stockpile stockpile ? Stockpiles.Reading(stockpile) : null,
+                    })
                     .ToList(),
                 StacksOutsideStorage = stacksOutsideStorage.Count,
                 MealsOutsideStorage = stacksOutsideStorage.Where(thing => thing.def.IsIngestible && thing.def.ingestible.IsMeal).Sum(thing => thing.stackCount),
+                ForbiddenStacks = forbidden.Count,
+                ForbiddenMeals = forbidden.Where(Allowing.IsMeal).Sum(thing => thing.stackCount),
                 Benches = Bills.BenchesNearestFirst(map, pawn.Position)
                     .Select(bench => new BenchReading(Bills.BenchLabel(bench), bench.Position.x, bench.Position.z, Bills.OfferedRecipes(bench)))
                     .ToList(),

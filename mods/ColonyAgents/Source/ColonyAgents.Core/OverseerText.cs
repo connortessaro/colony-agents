@@ -49,7 +49,9 @@ namespace ColonyAgents.Core
             "\n" +
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
             "\n" +
-            "An event such as a stranger asking to join waits under Events waiting for my answer, and nobody answers it but me: I answer it with answer_event before it expires. Accepting a joiner gives the colony one more worker and one more colonist to feed.";
+            "An event such as a stranger asking to join waits under Events waiting for my answer, and nobody answers it but me: I answer it with answer_event before it expires. Accepting a joiner gives the colony one more worker and one more colonist to feed.\n" +
+            "\n" +
+            "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {

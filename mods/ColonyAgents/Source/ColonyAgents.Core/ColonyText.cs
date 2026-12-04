@@ -72,6 +72,8 @@ namespace ColonyAgents.Core
             int freeStockpileCells = colony.Zones.Sum(zone => zone.FreeCells ?? 0);
             if (colony.StacksOutsideStorage > freeStockpileCells)
                 problems.Add(StorageFull(colony.StacksOutsideStorage, colony.MealsOutsideStorage, freeStockpileCells));
+            if (colony.ForbiddenStacks > 0)
+                problems.Add(Forbidden(colony.ForbiddenStacks, colony.ForbiddenMeals));
             return problems;
         }
 
@@ -81,6 +83,13 @@ namespace ColonyAgents.Core
             string meals = mealsOutside > 0 ? ", " + mealsOutside + " meals among them," : "";
             string free = freeCells == 1 ? "1 free cell" : freeCells + " free cells";
             return stacks + " outside storage" + meals + " and the stockpiles have " + free + "; a bigger stockpile zone gives them room";
+        }
+
+        private static string Forbidden(int stacks, int meals)
+        {
+            string stacksText = stacks == 1 ? "1 forbidden stack lies" : stacks + " forbidden stacks lie";
+            string mealsText = meals > 0 ? ", " + meals + " meals among them," : "";
+            return stacksText + " on the map" + mealsText + " and colonists leave them alone until I unforbid them";
         }
 
         internal static int CellsAway(int fromX, int fromZ, int toX, int toZ)
@@ -152,7 +161,8 @@ namespace ColonyAgents.Core
         {
             string cells = zone.CellCount == 1 ? "1 cell" : zone.CellCount + " cells";
             string free = zone.FreeCells == null ? "" : ", " + zone.FreeCells + " free";
-            return Shorten(zone.Label) + ": " + cells + free + ", at " + Cell(zone.CellX, zone.CellZ);
+            string storage = zone.Stockpile == null ? "" : ", priority " + StorageRules.Word(zone.Stockpile.Priority) + ", accepts " + StockpileSummary.Text(zone.Stockpile.Categories);
+            return Shorten(zone.Label) + ": " + cells + free + ", at " + Cell(zone.CellX, zone.CellZ) + storage;
         }
 
         private static string FormatBill(BillReading bill)

@@ -15,6 +15,7 @@ namespace ColonyAgents.Core
     public sealed record ZoneReading(string Label, int CellCount, int CellX, int CellZ)
     {
         public int? FreeCells { get; init; }
+        public StockpileReading? Stockpile { get; init; }
     }
 
     public sealed record BillReading(string Recipe, string Bench, string Progress);
@@ -44,6 +45,8 @@ namespace ColonyAgents.Core
         public bool NoGrowingZone { get; init; }
         public int StacksOutsideStorage { get; init; }
         public int MealsOutsideStorage { get; init; }
+        public int ForbiddenStacks { get; init; }
+        public int ForbiddenMeals { get; init; }
         public IReadOnlyList<string> Alerts { get; init; } = Array.Empty<string>();
     }
 }
