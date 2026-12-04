@@ -17,5 +17,14 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(expected, NameMatching.WithoutStackCount(asked));
         }
+
+        [Theory]
+        [InlineData("Crafting spot at (124,126)")]
+        [InlineData("crafting spot at ( 124 , 126 )")]
+        [InlineData("Crafting spot")]
+        public void ABenchNameCopiedWithItsCellStillMatchesTheBench(string asked)
+        {
+            Assert.Equal(new[] { "Crafting spot" }, NameMatching.Matching(asked, new[] { "Crafting spot", "Butcher spot" }));
+        }
     }
 }

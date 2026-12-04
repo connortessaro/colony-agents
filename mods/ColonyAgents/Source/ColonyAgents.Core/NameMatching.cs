@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace ColonyAgents.Core
 {
     public static class NameMatching
     {
+        private static readonly Regex TrailingCell = new Regex(@"\s+at\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*$", RegexOptions.IgnoreCase);
+
         public static bool Same(string asked, string name)
         {
             string key = Key(asked);
@@ -39,7 +42,7 @@ namespace ColonyAgents.Core
 
         private static string Key(string name)
         {
-            return new string(name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+            return new string(TrailingCell.Replace(name, "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         }
     }
 }
