@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -7,7 +8,7 @@ namespace ColonyAgents.Core
 {
     public static class ToolCallAction
     {
-        public static bool TryMake(ToolCall call, [NotNullWhen(true)] out ColonistAction? action, out string error, bool personalActionsOnly = false)
+        public static bool TryMake(ToolCall call, [NotNullWhen(true)] out ColonistAction? action, out string error, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null)
         {
             action = null;
             error = "";

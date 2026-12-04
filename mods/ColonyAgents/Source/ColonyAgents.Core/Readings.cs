@@ -26,5 +26,8 @@ namespace ColonyAgents.Core
         public bool StoneChunk { get; init; }
         public string Job { get; init; } = "";
         public IReadOnlyList<ConditionReading> Wounds { get; init; } = Array.Empty<ConditionReading>();
+        public bool IsWeapon { get; init; }
+        public bool IsApparel { get; init; }
+        public bool Forbidden { get; init; }
     }
 }

@@ -18,5 +18,6 @@ namespace ColonyAgents.Core
         public IReadOnlyList<SightedThing> InSight { get; init; } = Array.Empty<SightedThing>();
         public ColonyFacts Colony { get; init; } = new ColonyFacts();
         public bool Drafted { get; init; }
+        public bool HoldsRangedWeapon { get; init; }
     }
 }

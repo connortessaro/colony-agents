@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
@@ -6,16 +8,16 @@ namespace ColonyAgents.Core.Tests
 {
     public class ToolCallActionTests
     {
-        private static ColonistAction Made(string name, string arguments, bool personalActionsOnly = false)
+        private static ColonistAction Made(string name, string arguments, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly, offeredNames);
             Assert.True(ok, error);
             return action!;
         }
 
-        private static string ErrorFor(string name, string arguments, bool personalActionsOnly = false)
+        private static string ErrorFor(string name, string arguments, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null)
         {
-            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly);
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error, personalActionsOnly, offeredNames);
             Assert.False(ok);
             Assert.Null(action);
             return error;
@@ -106,6 +108,41 @@ namespace ColonyAgents.Core.Tests
         public void WithOnlyPersonalActionsOffDesignateMapsAsBefore()
         {
             Assert.Equal(new Designate(WorkToMark.Chop, 127, 114), Made("designate", @"{""work"":""chop"",""x"":127,""z"":114}"));
+        }
+
+        [Fact]
+        public void WithOfferedNamesAToolOutsideTheListIsRefusedWithWhatItNeeds()
+        {
+            string[] offered = { "goto", "eat", "keep_going" };
+
+            Assert.Equal("hunt is not offered now: a ranged weapon in your hands and a wild animal in sight", ErrorFor("hunt", @"{""label"":""Hare""}", offeredNames: offered));
+            Assert.Equal("equip is not offered now: a weapon in sight", ErrorFor("equip", @"{""label"":""Revolver""}", offeredNames: offered));
+        }
+
+        [Fact]
+        public void WithOfferedNamesAnOfferedToolMapsAsBefore()
+        {
+            string[] offered = { "goto", "eat", "keep_going" };
+
+            Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":62,""z"":94}", offeredNames: offered));
+            Assert.Equal(new Eat(), Made("eat", "{}", offeredNames: offered));
+            Assert.Equal(new KeepGoing(), Made("keep_going", "{}", offeredNames: offered));
+            Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1}", offeredNames: offered));
+        }
+
+        [Fact]
+        public void WithOfferedNamesEveryToolWithANeedIsRefusedWithThatNeed()
+        {
+            foreach (string name in ActionTools.Names().Where(name => OfferedTools.Need(name) != ""))
+                Assert.Equal(name + " is not offered now: " + OfferedTools.Need(name), ErrorFor(name, "{}", offeredNames: Array.Empty<string>()));
+        }
+
+        [Fact]
+        public void WithOfferedNamesAnUnknownToolStillSaysItIsUnknown()
+        {
+            string[] offered = { "goto" };
+
+            Assert.StartsWith("unknown tool \"dance\"", ErrorFor("dance", "{}", offeredNames: offered));
         }
 
         [Fact]

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
 
 namespace ColonyAgents.Core
@@ -6,7 +7,7 @@ namespace ColonyAgents.Core
     {
         public const int MostReplyTokens = 2048;
 
-        public static string Build(ModelSettings settings, string systemPrompt, string userMessage, bool personalActionsOnly = false)
+        public static string Build(ModelSettings settings, string systemPrompt, string userMessage, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
         {
             var request = new JsonObject
             {

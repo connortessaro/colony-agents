@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using ColonyAgents.Core;
@@ -7,10 +9,23 @@ namespace ColonyAgents.Core.Tests
 {
     public class ChatRequestTests
     {
-        private static JsonElement Request(string baseUrl, bool personalActionsOnly = false)
+        private static JsonElement Request(string baseUrl, bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
         {
             var settings = new ModelSettings(baseUrl, "k", "glm-5.3-flash");
-            return JsonDocument.Parse(ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT", personalActionsOnly)).RootElement;
+            return JsonDocument.Parse(ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT", personalActionsOnly, offeredNames, withUnlocks)).RootElement;
+        }
+
+        private static string[] ToolNames(JsonElement request)
+        {
+            return request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
+        }
+
+        private static Dictionary<string, string> Descriptions(JsonElement request)
+        {
+            return request.GetProperty("tools").EnumerateArray()
+                .ToDictionary(
+                    tool => tool.GetProperty("function").GetProperty("name").GetString()!,
+                    tool => tool.GetProperty("function").GetProperty("description").GetString()!);
         }
 
         [Fact]
@@ -54,6 +69,53 @@ namespace ColonyAgents.Core.Tests
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
 
             Assert.Equal(ActionTools.PersonalNames.Split(", "), names);
+        }
+
+        [Fact]
+        public void OfferedNamesBuildExactlyThoseToolsInThatOrder()
+        {
+            JsonElement request = Request("https://api.openai.com/v1", offeredNames: new[] { "eat", "goto", "say", "rest" });
+
+            Assert.Equal(new[] { "eat", "goto", "say", "rest" }, ToolNames(request));
+        }
+
+        [Fact]
+        public void ANameThatIsNotAToolIsLeftOutAndOnlyPersonalActionsStillApplies()
+        {
+            Assert.Equal(new[] { "eat" }, ToolNames(Request("https://api.openai.com/v1", offeredNames: new[] { "eat", "dance" })));
+            Assert.Equal(new[] { "goto", "eat" }, ToolNames(Request("https://api.openai.com/v1", personalActionsOnly: true, offeredNames: new[] { "goto", "draft", "eat", "say" })));
+        }
+
+        [Fact]
+        public void WithUnlocksNineToolsGetOneMoreSentenceAndTheOthersKeepTheirs()
+        {
+            Dictionary<string, string> plain = Descriptions(Request("https://api.openai.com/v1"));
+            Dictionary<string, string> withUnlocks = Descriptions(Request("https://api.openai.com/v1", withUnlocks: true));
+
+            Assert.Equal(plain.Keys.ToArray(), withUnlocks.Keys.ToArray());
+            Assert.Equal(9, withUnlocks.Keys.Count(name => withUnlocks[name] != plain[name]));
+            foreach (string name in withUnlocks.Keys)
+            {
+                string unlocks = OfferedTools.Unlocks(name);
+                Assert.Equal(unlocks.Length > 0 ? plain[name] + " " + unlocks : plain[name], withUnlocks[name]);
+            }
+        }
+
+        [Fact]
+        public void WithoutUnlocksNoDescriptionMentionsUnlocking()
+        {
+            foreach (string description in Descriptions(Request("https://api.openai.com/v1")).Values)
+                Assert.DoesNotContain("unlock", description, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void WithNothingOfferedOrUnlockedTheBodyIsTheSameAsWithTheDefaults()
+        {
+            var settings = new ModelSettings("https://api.openai.com/v1", "k", "glm-5.3-flash");
+            string body = ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT");
+
+            Assert.Equal(body, ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT", personalActionsOnly: false, offeredNames: null, withUnlocks: false));
+            Assert.Equal(body, ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT", offeredNames: ActionTools.Names()));
         }
 
         [Fact]

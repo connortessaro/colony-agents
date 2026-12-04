@@ -56,7 +56,7 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("label", "string", "The item label, exactly as written in the text") }),
         };
 
-        public static JsonArray Build(bool personalActionsOnly = false)
+        public static JsonArray Build(bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
         {
             var tools = new JsonArray();
             foreach (Tool tool in All)
