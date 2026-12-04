@@ -44,6 +44,8 @@ namespace ColonyAgents.Core
         public ResearchFacts? Research { get; init; }
         public IReadOnlyList<PowerNetReading> PowerNets { get; init; } = Array.Empty<PowerNetReading>();
         public IReadOnlyList<UnpoweredBuilding> Unpowered { get; init; } = Array.Empty<UnpoweredBuilding>();
+        public TemperatureFacts? Temperatures { get; init; }
+        public RoutineFacts? Routines { get; init; }
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -62,6 +64,8 @@ namespace ColonyAgents.Core
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
             "\n" +
             "Heaters, coolers, lamps and many benches need power: a generator, a battery for the surplus, and conduit to the buildings that need it, which connect_power lays once I have placed them with build. Power shows each net and the buildings on no net.\n" +
+            "\n" +
+            "Winter and heat waves kill: I build heaters in rooms too cold for colonists, coolers in rooms too hot, and a cooler in a closed storeroom to make a freezer below 0 C where food keeps. With schedule I give colonists hours to sleep, work and rest, and with allowed_area and restrict I keep them indoors during a raid or a cold snap, then let them go with restrict anywhere.\n" +
             "\n" +
             "A downed, hurt or sick colonist needs a colonist with Doctor work at a high priority to carry them to bed and tend them. I mark one or two beds as medical with medical_bed so patients lie there, and I keep medicine on hand, because tending without medicine heals poorly.\n" +
             "\n" +
@@ -86,6 +90,10 @@ namespace ColonyAgents.Core
             text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
             text.Append(PowerText.Section(facts.PowerNets, facts.Unpowered)).Append("\n\n");
+            if (facts.Temperatures != null)
+                text.Append(TemperatureText.Section(facts.Temperatures)).Append("\n\n");
+            if (facts.Routines != null)
+                text.Append(SchedulesAndAreasText.Section(facts.Routines)).Append("\n\n");
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");
