@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using ColonyAgents.Core;
 using RimWorld;
 using Verse;
@@ -9,6 +11,8 @@ namespace ColonyAgents.Game
 {
     public static class ColonistReader
     {
+        private static readonly FieldInfo? MindsField = typeof(MindsComponent).GetField("minds", BindingFlags.NonPublic | BindingFlags.Instance);
+
         public static ColonistFacts Read(Pawn pawn)
         {
             var needs = new List<NeedReading>();
@@ -33,11 +37,42 @@ namespace ColonyAgents.Game
                 Thoughts = MindReader.Thoughts(pawn),
                 Skills = BodyReader.Skills(pawn),
                 Relationships = MindReader.Relationships(pawn),
+                OtherColonists = OtherColonistsOnTheMap(pawn),
                 Gear = BodyReader.Gear(pawn),
                 InSight = SightReader.InSight(pawn),
                 Colony = ColonyReader.Read(pawn),
                 Drafted = pawn.Drafted,
             };
+        }
+
+        private static IReadOnlyList<OtherColonist> OtherColonistsOnTheMap(Pawn pawn)
+        {
+            if (pawn.MapHeld == null)
+                return Array.Empty<OtherColonist>();
+            Dictionary<int, Mind> minds = MindsByPawnId();
+            return pawn.MapHeld.mapPawns.FreeColonists
+                .Where(other => other != pawn)
+                .Select(other => new OtherColonist(other.Name.ToStringShort, other.Position.x, other.Position.z, JobReport(other))
+                {
+                    MoodPercent = other.needs?.mood != null ? Percent(other.needs.mood.CurLevelPercentage) : null,
+                    FoodPercent = other.needs?.food != null ? Percent(other.needs.food.CurLevelPercentage) : null,
+                    HealthPercent = BodyReader.HealthPercent(other),
+                    Bleeding = other.health.hediffSet.BleedRateTotal > 0f,
+                    NeedsTending = other.health.HasHediffsNeedingTend(),
+                    Drafted = other.Drafted,
+                    Downed = other.Downed,
+                    WorkPriorities = WorkSettings.Priorities(other),
+                    PlanNote = minds.TryGetValue(other.thingIDNumber, out Mind? mind) ? mind.PlanNote : "",
+                })
+                .ToList();
+        }
+
+        private static Dictionary<int, Mind> MindsByPawnId()
+        {
+            MindsComponent? component = Current.Game?.GetComponent<MindsComponent>();
+            if (component == null || MindsField?.GetValue(component) is not Dictionary<int, Mind> minds)
+                return new Dictionary<int, Mind>();
+            return minds;
         }
 
         public static string JobReport(Pawn pawn)

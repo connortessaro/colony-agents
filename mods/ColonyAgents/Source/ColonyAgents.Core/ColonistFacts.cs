@@ -13,6 +13,7 @@ namespace ColonyAgents.Core
         public IReadOnlyList<ThoughtReading> Thoughts { get; init; } = Array.Empty<ThoughtReading>();
         public IReadOnlyList<SkillReading> Skills { get; init; } = Array.Empty<SkillReading>();
         public IReadOnlyList<RelationReading> Relationships { get; init; } = Array.Empty<RelationReading>();
+        public IReadOnlyList<OtherColonist> OtherColonists { get; init; } = Array.Empty<OtherColonist>();
         public IReadOnlyList<GearReading> Gear { get; init; } = Array.Empty<GearReading>();
         public IReadOnlyList<SightedThing> InSight { get; init; } = Array.Empty<SightedThing>();
         public ColonyFacts Colony { get; init; } = new ColonyFacts();

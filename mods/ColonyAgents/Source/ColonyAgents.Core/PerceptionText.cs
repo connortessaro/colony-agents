@@ -24,6 +24,7 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Thoughts:", facts.Thoughts.Select(FormatThought));
             AppendBlock(text, "Skills:", facts.Skills.Select(FormatSkill));
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
+            AppendBlock(text, "Other colonists:", OtherColonists.Lines(facts.OtherColonists, facts.CellX, facts.CellZ));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
             AppendBlock(text, "In sight:", InSightLines(facts));
             text.Append(ColonyText.Format(facts.Colony, facts.CellX, facts.CellZ));
