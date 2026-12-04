@@ -39,6 +39,7 @@ namespace ColonyAgents.Game
                 InSight = SightReader.InSight(pawn),
                 Colony = ColonyReader.Read(pawn),
                 Drafted = pawn.Drafted,
+                HoldsRangedWeapon = pawn.equipment?.Primary?.def.IsRangedWeapon == true,
             };
         }
 

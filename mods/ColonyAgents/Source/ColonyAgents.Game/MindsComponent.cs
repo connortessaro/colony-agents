@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
         public const float TextShownSeconds = 6f;
         public const int MostTextCharactersShown = 90;
 
-        private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
+        private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result, IReadOnlyList<string>? OfferedNames);
 
         private static readonly CallsPerDay callsPerDay = new CallsPerDay();
         private static int loadCounter;
@@ -260,7 +260,8 @@ namespace ColonyAgents.Game
             settings = LoadSettings();
             if (settings == null)
                 return;
-            string perception = PerceptionText.Format(ColonistReader.Read(pawn));
+            ColonistFacts facts = ColonistReader.Read(pawn);
+            string perception = PerceptionText.Format(facts);
             if (mind.AboutMe.Length == 0)
                 mind.AboutMe = IdentityReader.SeedAboutMe(pawn);
             var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes)
@@ -269,13 +270,15 @@ namespace ColonyAgents.Game
             };
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = Prompts.UserMessage(perception, memory);
-            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage, ColonyAgentsMod.Settings.PersonalActionsOnly);
+            bool filterTools = ColonyAgentsMod.Settings.FilterToolsByWhatWorksNow;
+            IReadOnlyList<string>? offeredNames = filterTools ? OfferedTools.Names(facts, facts.Colony) : null;
+            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage, ColonyAgentsMod.Settings.PersonalActionsOnly, offeredNames, filterTools);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
             callsInFlight[pawnId] = 0;
             callsPerDay.Count(tick);
             int callLoadId = loadId;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, result)));
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, result, offeredNames)));
         }
 
         private void Apply(FinishedCall call)
@@ -309,7 +312,7 @@ namespace ColonyAgents.Game
                 riders = ToolCallAction.ReadRiders(chose.Call);
                 if (mind != null)
                     Remember(mind, riders);
-                ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError, ColonyAgentsMod.Settings.PersonalActionsOnly);
+                ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError, ColonyAgentsMod.Settings.PersonalActionsOnly, call.OfferedNames);
                 if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
                     MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
                 if (action == null)

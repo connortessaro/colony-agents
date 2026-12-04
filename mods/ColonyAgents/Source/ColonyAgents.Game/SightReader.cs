@@ -31,6 +31,9 @@ namespace ColonyAgents.Game
             var sighted = new SightedThing(kind, thing.LabelNoCount.CapitalizeFirst(), thing.stackCount, thing.Position.x, thing.Position.z)
             {
                 StoneChunk = thing.def.IsWithinCategory(ThingCategoryDefOf.StoneChunks),
+                IsWeapon = thing.def.IsWeapon,
+                IsApparel = thing.def.IsApparel,
+                Forbidden = thing.IsForbidden(Faction.OfPlayer),
             };
             if (kind == "colonist" && thing is Pawn colonist)
                 return sighted with { Job = ColonistReader.JobReport(colonist), Wounds = BodyReader.VisibleWounds(colonist) };
