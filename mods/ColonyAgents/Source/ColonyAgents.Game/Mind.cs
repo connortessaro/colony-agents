@@ -7,6 +7,8 @@ namespace ColonyAgents.Game
     {
         public int NextWakeTick;
         public long NextWakeRealMilliseconds;
+        public long? LastEarlyWakeRealMilliseconds;
+        public WakeFacts? FactsAtLastWake;
         public int UnchangedStreak;
         public Job? PendingJob;
         public readonly RecentDecisions Recent = new RecentDecisions();

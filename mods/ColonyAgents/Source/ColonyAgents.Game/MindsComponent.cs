@@ -62,7 +62,9 @@ namespace ColonyAgents.Game
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
                 Mind mind = MindOf(pawn);
-                if (!callsInFlight.ContainsKey(pawn.thingIDNumber) && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
+                bool callInFlight = callsInFlight.ContainsKey(pawn.thingIDNumber);
+                WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
+                if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
                     Wake(pawn);
                 if (!ColonyAgentsMod.Settings.AgentsPlay)
                     return;
@@ -258,6 +260,7 @@ namespace ColonyAgents.Game
             {
                 Heard = mind.Heard.TakeAll(),
             };
+            mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = Prompts.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
