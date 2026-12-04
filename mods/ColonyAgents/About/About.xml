@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <packageId>connor.colonyagents</packageId>
+  <name>Colony Agents</name>
+  <author>Connor</author>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <loadAfter>
+    <li>ludeon.rimworld</li>
+  </loadAfter>
+  <description>Gives each colonist an AI mind. This first version writes what a colonist sees about itself to the log when you press Ctrl+Shift+M.</description>
+</ModMetaData>
