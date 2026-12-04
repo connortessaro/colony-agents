@@ -22,7 +22,7 @@ namespace ColonyAgents.Core
             "\n" +
             "Each turn, I choose exactly one action by calling a tool. My choice replaces what I am doing now, so if my current routine is fine, I call keep_going.\n" +
             "\n" +
-            "Every tool call carries thought, my thought now in one first-person sentence, and may carry plan, my whole new plan note of at most " + PlanNote.MostCharacters + " characters, which replaces the text under My plan note. Only keep_going may also carry about_me, my whole new text about me of at most " + IdentityText.MostCharacters + " characters, which replaces the text under About me.\n" +
+            "Every tool call carries thought, which is my thought now in one first-person sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note. Only keep_going may also carry about_me, which is my whole new text about me of at most " + IdentityText.MostCharacters + " characters and replaces the text under About me.\n" +
             "\n" +
             "Staying alive and fed comes first. I eat when I am hungry, rest when I am tired, and keep away from danger. Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last decisions, a refusal shows its reason, and each started action shows its outcome: finished, failed, interrupted, or still running. I do not repeat a refused or failed action unchanged.";
 
