@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, keep_going";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, keep_going";
 
         private sealed record Parameter(string Name, string Type, string Description);
 
@@ -26,6 +26,10 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }),
             new Tool("designate", "Mark a tree to chop, a ripe plant to harvest, a wild animal to hunt or rock to mine at a cell. Your job goes on; colonists do the work later.",
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
+            new Tool("build", "Place a building at a cell. Wood it needs: campfire 20, wall 5, door 25; spots need none. A sleeping_spot also covers the cell north of x,z. Colonists build it later.",
+                new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, wall or door"), X, Z }),
+            new Tool("zone", "Make a zone over the rectangle from cell x,z to x2,z2, at most 144 cells. Growing needs fertile soil.",
+                new[] { new Parameter("kind", "string", "stockpile or growing"), X, Z, new Parameter("x2", "integer", "Corner x"), new Parameter("z2", "integer", "Corner z") }),
             new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
         };
 

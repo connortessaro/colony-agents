@@ -80,6 +80,10 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Designate designate)
                 return Designations.Mark(pawn, designate);
+            if (action is PlaceBuilding placeBuilding)
+                return Placing.Build(pawn, placeBuilding);
+            if (action is PlaceZone placeZone)
+                return Placing.MakeZone(pawn, placeZone);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -229,7 +233,7 @@ namespace ColonyAgents.Game
                     {
                         ActionResult outcome = Offer(pawn, action);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not Designate;
+                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone);
                         result = ActionText.FormatResult(outcome);
                     }
                 }

@@ -45,6 +45,17 @@ namespace ColonyAgents.Core
                             return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
                         action = new Designate(work, dx, dz);
                         return true;
+                    case "build":
+                        if (!TryText(arguments, "what", out string whatWord) || !BuildRules.TryReadKind(whatWord, out BuildingKind what) || !TryInt(arguments, "x", out int bx) || !TryInt(arguments, "z", out int bz))
+                            return Fail(call.Name, "needs what (" + BuildRules.KnownWords + ") and integer x and z", out error);
+                        action = new PlaceBuilding(what, bx, bz);
+                        return true;
+                    case "zone":
+                        if (!TryText(arguments, "kind", out string kindWord) || !ZoneRules.TryReadKind(kindWord, out ZoneKind kind)
+                            || !TryInt(arguments, "x", out int zx) || !TryInt(arguments, "z", out int zz) || !TryInt(arguments, "x2", out int zx2) || !TryInt(arguments, "z2", out int zz2))
+                            return Fail(call.Name, "needs a kind (stockpile or growing) and integer x, z, x2 and z2", out error);
+                        action = new PlaceZone(kind, zx, zz, zx2, zz2);
+                        return true;
                     case "eat": action = new Eat(); return true;
                     case "rest": action = new Rest(); return true;
                     case "flee": action = new Flee(); return true;
