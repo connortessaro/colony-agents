@@ -61,6 +61,16 @@ namespace ColonyAgents.Core
                             return Fail(call.Name, "needs a kind (stockpile or growing) and integer x, z, x2 and z2", out error);
                         action = new PlaceZone(kind, zx, zz, zx2, zz2);
                         return true;
+                    case "bill":
+                        if (!TryText(arguments, "recipe", out string recipe) || !TryText(arguments, "bench", out string bench))
+                            return Fail(call.Name, "needs a recipe and a bench", out error);
+                        action = new QueueBill(recipe, bench);
+                        return true;
+                    case "work":
+                        if (!TryText(arguments, "type", out string workType) || !TryInt(arguments, "priority", out int priority) || !WorkRules.IsPriority(priority))
+                            return Fail(call.Name, "needs a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
+                        action = new SetWorkPriority(workType, priority);
+                        return true;
                     case "eat": action = new Eat(); return true;
                     case "rest": action = new Rest(); return true;
                     case "flee": action = new Flee(); return true;

@@ -50,7 +50,11 @@ namespace ColonyAgents.Game
                 Zones = map.zoneManager.AllZones
                     .Select(zone => new ZoneReading(zone.label, zone.CellCount, zone.Position.x, zone.Position.z))
                     .ToList(),
-                Bills = Bills(map),
+                Benches = Bills.BenchesNearestFirst(map, pawn.Position)
+                    .Select(bench => new BenchReading(Bills.BenchLabel(bench), bench.Position.x, bench.Position.z, Bills.OfferedRecipes(bench)))
+                    .ToList(),
+                Bills = BillsOnBenches(map),
+                WorkPriorities = WorkSettings.Priorities(pawn),
                 Alerts = Alerts(),
             };
         }
@@ -82,7 +86,7 @@ namespace ColonyAgents.Game
                 .ToList();
         }
 
-        private static IReadOnlyList<BillReading> Bills(Map map)
+        private static IReadOnlyList<BillReading> BillsOnBenches(Map map)
         {
             var bills = new List<BillReading>();
             foreach (Building building in map.listerBuildings.allBuildingsColonist)

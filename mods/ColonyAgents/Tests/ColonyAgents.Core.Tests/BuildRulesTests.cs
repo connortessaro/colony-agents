@@ -23,6 +23,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("SleepingSpot", BuildRules.DefName(BuildingKind.SleepingSpot));
             Assert.Equal("Wall", BuildRules.DefName(BuildingKind.Wall));
             Assert.Equal("Door", BuildRules.DefName(BuildingKind.Door));
+            Assert.Equal("ButcherSpot", BuildRules.DefName(BuildingKind.ButcherSpot));
         }
 
         [Fact]
@@ -34,6 +35,9 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(BuildingKind.SleepingSpot, sleeping);
             Assert.True(BuildRules.TryReadKind("WALL", out BuildingKind wall));
             Assert.Equal(BuildingKind.Wall, wall);
+            Assert.True(BuildRules.TryReadKind("butcher spot", out BuildingKind butcher));
+            Assert.Equal(BuildingKind.ButcherSpot, butcher);
+            Assert.Equal("butcher_spot", BuildRules.Word(BuildingKind.ButcherSpot));
             Assert.False(BuildRules.TryReadKind("turret", out _));
             Assert.Equal("crafting_spot", BuildRules.Word(BuildingKind.CraftingSpot));
         }

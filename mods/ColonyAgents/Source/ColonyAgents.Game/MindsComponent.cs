@@ -26,6 +26,7 @@ namespace ColonyAgents.Game
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private ModelSettings? settings;
+        private bool colonySettingsTurnedOn;
 
         public MindsComponent(Verse.Game game)
         {
@@ -50,6 +51,11 @@ namespace ColonyAgents.Game
             IEnumerable<Pawn>? colonists = Find.CurrentMap?.mapPawns.FreeColonists;
             if (colonists == null)
                 return;
+            if (!colonySettingsTurnedOn && colonists.Any())
+            {
+                WorkSettings.TurnOnManualPrioritiesAndSelfTend(colonists.ToList());
+                colonySettingsTurnedOn = true;
+            }
             long nowMilliseconds = Environment.TickCount64;
             foreach (Pawn pawn in colonists.ToList())
             {
@@ -85,6 +91,7 @@ namespace ColonyAgents.Game
             if (Scribe.mode == LoadSaveMode.Saving)
                 saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
             Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
+            Scribe_Values.Look(ref colonySettingsTurnedOn, "colonySettingsTurnedOn", false);
             if (Scribe.mode == LoadSaveMode.LoadingVars && saved != null)
             {
                 foreach (SavedMind one in saved.Where(one => one != null))
@@ -117,6 +124,10 @@ namespace ColonyAgents.Game
                 return Placing.Build(pawn, placeBuilding);
             if (action is PlaceZone placeZone)
                 return Placing.MakeZone(pawn, placeZone);
+            if (action is QueueBill queueBill)
+                return Bills.Queue(pawn, queueBill);
+            if (action is SetWorkPriority setWorkPriority)
+                return WorkSettings.SetPriority(pawn, setWorkPriority);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -290,7 +301,7 @@ namespace ColonyAgents.Game
                     {
                         ActionResult outcome = Offer(pawn, action);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or WritePlanNote or PlaceBuilding or PlaceZone or Draft or Undraft);
+                        startedJob = changedSomething && action is not (Designate or WritePlanNote or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft);
                         result = ActionText.FormatResult(outcome);
                     }
                 }

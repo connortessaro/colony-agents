@@ -99,7 +99,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, bill, work, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
         }
 
         [Fact]
@@ -163,7 +163,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(new PlaceBuilding(BuildingKind.SleepingSpot, 40, 51), Parsed("build sleeping_spot 40 51"));
             Assert.Equal("build crafting_spot 3 4", ActionText.Format(new PlaceBuilding(BuildingKind.CraftingSpot, 3, 4)));
-            Assert.Equal("build needs what and two numbers: build <campfire|crafting_spot|sleeping_spot|wall|door> <x> <z>", ErrorFor("build turret 40 51"));
+            Assert.Equal("build needs what and two numbers: build <campfire|crafting_spot|sleeping_spot|butcher_spot|wall|door> <x> <z>", ErrorFor("build turret 40 51"));
         }
 
         [Fact]
@@ -172,6 +172,26 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new PlaceZone(ZoneKind.Growing, 1, 2, 5, 6), Parsed("zone growing 1 2 5 6"));
             Assert.Equal("zone stockpile 1 2 5 6", ActionText.Format(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6)));
             Assert.Equal("zone needs a kind and four numbers: zone <stockpile|growing> <x> <z> <x2> <z2>", ErrorFor("zone stockpile 1 2"));
+        }
+
+        [Fact]
+        public void BillTakesTheRecipeThenAtThenTheBenchAndFormatsBack()
+        {
+            Assert.Equal(new QueueBill("cook simple meal", "Campfire"), Parsed("bill cook simple meal at Campfire"));
+            Assert.Equal(new QueueBill("make short bow", "Crafting spot"), Parsed("bill make short bow at Crafting spot"));
+            Assert.Equal("bill make tribalwear at Crafting spot", ActionText.Format(new QueueBill("make tribalwear", "Crafting spot")));
+            Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench>", ErrorFor("bill cook simple meal"));
+            Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench>", ErrorFor("bill at Campfire"));
+        }
+
+        [Fact]
+        public void WorkTakesTheWorkTypeThenThePriorityAndFormatsBack()
+        {
+            Assert.Equal(new SetWorkPriority("Cooking", 1), Parsed("work Cooking 1"));
+            Assert.Equal(new SetWorkPriority("plant cutting", 0), Parsed("work plant cutting 0"));
+            Assert.Equal("work Cooking 2", ActionText.Format(new SetWorkPriority("Cooking", 2)));
+            Assert.Equal("work needs a work type and a priority from 0 to 4: work <type> <priority>", ErrorFor("work Cooking 5"));
+            Assert.Equal("work needs a work type and a priority from 0 to 4: work <type> <priority>", ErrorFor("work Cooking"));
         }
     }
 }

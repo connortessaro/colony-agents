@@ -273,7 +273,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new[]
             {
                 "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Gear", "In",
-                "What", "Time", "Weather", "Stock", "Nearest", "Nearest", "Nearest", "Buildings", "Blueprints", "Designations", "Zones", "Bills", "Alerts",
+                "What", "Time", "Weather", "Stock", "Nearest", "Nearest", "Nearest", "Buildings", "Blueprints", "Designations", "Zones", "Recipes", "Bills", "Your", "Alerts",
             }, headers);
         }
     }

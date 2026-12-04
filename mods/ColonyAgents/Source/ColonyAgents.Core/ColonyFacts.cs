@@ -13,6 +13,10 @@ namespace ColonyAgents.Core
 
     public sealed record BillReading(string Recipe, string Bench, string Progress);
 
+    public sealed record BenchReading(string Label, int CellX, int CellZ, IReadOnlyList<string> Recipes);
+
+    public sealed record WorkPriorityReading(string WorkType, int Priority, bool CannotDo);
+
     public sealed record ColonyFacts
     {
         public string Date { get; init; } = "";
@@ -29,7 +33,9 @@ namespace ColonyAgents.Core
         public IReadOnlyList<MapThing> Blueprints { get; init; } = Array.Empty<MapThing>();
         public IReadOnlyList<MapThing> Designations { get; init; } = Array.Empty<MapThing>();
         public IReadOnlyList<ZoneReading> Zones { get; init; } = Array.Empty<ZoneReading>();
+        public IReadOnlyList<BenchReading> Benches { get; init; } = Array.Empty<BenchReading>();
         public IReadOnlyList<BillReading> Bills { get; init; } = Array.Empty<BillReading>();
+        public IReadOnlyList<WorkPriorityReading> WorkPriorities { get; init; } = Array.Empty<WorkPriorityReading>();
         public IReadOnlyList<string> Alerts { get; init; } = Array.Empty<string>();
     }
 }

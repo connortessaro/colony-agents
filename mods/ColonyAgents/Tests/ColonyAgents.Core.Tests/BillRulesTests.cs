@@ -1,0 +1,144 @@
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class BillRulesTests
+    {
+        private static readonly string[] CampfireRecipes = { "cook simple meal", "cook 4 simple meals", "make pemmican", "burn apparel" };
+
+        private static readonly string[] CraftingSpotRecipes = { "make tribalwear", "make short bow", "make recurve bow", "make greatbow", "make stone arrows x10", "make steel arrows x10" };
+
+        private static BillFacts SimpleMeal() => new BillFacts(
+            Recipe: "cook simple meal", Bench: "Campfire", BenchX: 60, BenchZ: 95,
+            Unlocked: true, NeedsResearch: "", BillsOnBench: 0,
+            WorkType: "Cooking", CannotDoWork: false, WorkOff: false,
+            Skill: "Cooking", SkillNeeded: 0, SkillLevel: 3,
+            MissingIngredients: new string[0]);
+
+        [Fact]
+        public void RecipeNamesMatchWhateverTheCaseSpacesOrUnderscores()
+        {
+            Assert.Equal(new[] { "cook simple meal" }, NameMatching.Matching("Cook_Simple_Meal", CampfireRecipes));
+            Assert.Equal(new[] { "cook simple meal" }, NameMatching.Matching("  COOK SIMPLE MEAL ", CampfireRecipes));
+            Assert.Equal(new[] { "make tribalwear" }, NameMatching.Matching("make tribal wear", CraftingSpotRecipes));
+        }
+
+        [Fact]
+        public void PartOfANameMatchesWhenOnlyOneRecipeHasIt()
+        {
+            Assert.Equal(new[] { "make tribalwear" }, NameMatching.Matching("tribal wear", CraftingSpotRecipes));
+            Assert.Equal(new[] { "make short bow" }, NameMatching.Matching("short bow", CraftingSpotRecipes));
+            Assert.Equal(new[] { "make stone arrows x10" }, NameMatching.Matching("stone arrows", CraftingSpotRecipes));
+            Assert.Equal(new[] { "butcher creature" }, NameMatching.Matching("butcher", new[] { "butcher creature", "make kibble" }));
+        }
+
+        [Fact]
+        public void PartThatEndsJustOneNameWinsOverNamesThatOnlyContainIt()
+        {
+            Assert.Equal(new[] { "cook simple meal" }, NameMatching.Matching("simple meal", CampfireRecipes));
+        }
+
+        [Fact]
+        public void PartSharedBySeveralRecipesMatchesThemAll()
+        {
+            Assert.Equal(new[] { "make short bow", "make recurve bow", "make greatbow" }, NameMatching.Matching("bow", CraftingSpotRecipes));
+            Assert.Equal(new[] { "make stone arrows x10", "make steel arrows x10" }, NameMatching.Matching("arrows", CraftingSpotRecipes));
+        }
+
+        [Fact]
+        public void NameNoRecipeHasMatchesNothing()
+        {
+            Assert.Empty(NameMatching.Matching("make sword", CraftingSpotRecipes));
+            Assert.Empty(NameMatching.Matching(" _ ", CraftingSpotRecipes));
+        }
+
+        [Fact]
+        public void BenchNamesMatchTheSameWay()
+        {
+            string[] benches = { "Campfire", "Crafting spot", "Butcher spot" };
+            Assert.Equal(new[] { "Crafting spot" }, NameMatching.Matching("crafting_spot", benches));
+            Assert.Equal(new[] { "Campfire" }, NameMatching.Matching("fire", benches));
+            Assert.Equal(new[] { "Crafting spot", "Butcher spot" }, NameMatching.Matching("spot", benches));
+        }
+
+        [Fact]
+        public void BadBenchNamesAreRefusedWithTheBenchesOnTheMap()
+        {
+            Assert.Equal("there is no bench on the map to queue a bill at; build a campfire, crafting_spot or butcher_spot first", BillRules.NoBench);
+            Assert.Equal("there is no bench \"stove\" on the map. Benches: Campfire, Crafting spot",
+                BillRules.NoSuchBench("stove", new[] { "Campfire", "Crafting spot" }));
+            Assert.Equal("\"spot\" matches more than one bench: Crafting spot, Butcher spot. Name one",
+                BillRules.SeveralBenches("spot", new[] { "Crafting spot", "Butcher spot" }));
+        }
+
+        [Fact]
+        public void BadRecipeNamesAreRefusedWithTheRecipesTheBenchOffers()
+        {
+            Assert.Equal("the Campfire has no recipe \"fine meal\". It offers: cook simple meal, burn apparel",
+                BillRules.NoSuchRecipe("fine meal", "Campfire", new[] { "cook simple meal", "burn apparel" }));
+            Assert.Equal("the Campfire has no recipe \"fine meal\". It offers nothing you can make yet",
+                BillRules.NoSuchRecipe("fine meal", "Campfire", new string[0]));
+            Assert.Equal("\"bow\" matches more than one recipe at the Crafting spot: make short bow, make recurve bow. Name one",
+                BillRules.SeveralRecipes("bow", "Crafting spot", new[] { "make short bow", "make recurve bow" }));
+        }
+
+        [Fact]
+        public void RecipeThatIsNotUnlockedNamesTheResearchItNeeds()
+        {
+            Assert.Equal("make pemmican is not unlocked yet: it needs the research Pemmican",
+                BillRules.Refusal(SimpleMeal() with { Recipe = "make pemmican", Unlocked = false, NeedsResearch = "Pemmican" }));
+            Assert.Equal("make pemmican is not unlocked yet",
+                BillRules.Refusal(SimpleMeal() with { Recipe = "make pemmican", Unlocked = false }));
+        }
+
+        [Fact]
+        public void FullBenchIsRefused()
+        {
+            Assert.Equal("the Campfire already holds 15 bills, the most it can",
+                BillRules.Refusal(SimpleMeal() with { BillsOnBench = BillRules.MostBillsPerBench }));
+            Assert.Null(BillRules.Refusal(SimpleMeal() with { BillsOnBench = BillRules.MostBillsPerBench - 1 }));
+        }
+
+        [Fact]
+        public void ColonistWhoCannotDoTheWorkIsRefused()
+        {
+            Assert.Equal("you are incapable of Cooking work, so you cannot cook simple meal",
+                BillRules.Refusal(SimpleMeal() with { CannotDoWork = true }));
+        }
+
+        [Fact]
+        public void TooLowASkillIsRefusedWithBothNumbers()
+        {
+            Assert.Equal("your Cooking skill is too low: cook fine meal needs 6, you have 3",
+                BillRules.Refusal(SimpleMeal() with { Recipe = "cook fine meal", SkillNeeded = 6 }));
+            Assert.Null(BillRules.Refusal(SimpleMeal() with { SkillNeeded = 3 }));
+        }
+
+        [Fact]
+        public void MissingIngredientsAreNamed()
+        {
+            Assert.Equal("cook simple meal needs raw food, and the map has none you can use",
+                BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { "raw food" } }));
+            Assert.Equal("make thing needs wood and leather, and the map has none you can use",
+                BillRules.Refusal(SimpleMeal() with { Recipe = "make thing", MissingIngredients = new[] { "wood", "leather" } }));
+        }
+
+        [Fact]
+        public void BillWithNothingWrongIsNotRefused()
+        {
+            Assert.Null(BillRules.Refusal(SimpleMeal()));
+        }
+
+        [Fact]
+        public void QueuedBillSaysWhoDoesIt()
+        {
+            Assert.Equal("queued cook simple meal once at the Campfire at (60,95); colonists do it as Cooking work",
+                BillRules.Queued(SimpleMeal()));
+            Assert.Equal("queued cook simple meal once at the Campfire at (60,95); your Cooking work is off, so nobody does it yet",
+                BillRules.Queued(SimpleMeal() with { WorkOff = true }));
+            Assert.Equal("queued cook simple meal once at the Campfire at (60,95)",
+                BillRules.Queued(SimpleMeal() with { WorkType = "" }));
+        }
+    }
+}

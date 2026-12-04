@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using System.Linq;
+using ColonyAgents.Core;
+using RimWorld;
+using Verse;
+
+namespace ColonyAgents.Game
+{
+    public static class Bills
+    {
+        public static ActionResult Queue(Pawn pawn, QueueBill order)
+        {
+            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
+                return new Refused(cannotAct.Reason);
+            List<Building_WorkTable> benches = BenchesNearestFirst(pawn.Map, pawn.Position);
+            if (benches.Count == 0)
+                return new Refused(BillRules.NoBench);
+
+            List<string> benchLabels = benches.Select(BenchLabel).Distinct().ToList();
+            IReadOnlyList<string> benchMatches = NameMatching.Matching(order.Bench, benchLabels);
+            if (benchMatches.Count == 0)
+                return new Refused(BillRules.NoSuchBench(order.Bench, benchLabels));
+            if (benchMatches.Count > 1)
+                return new Refused(BillRules.SeveralBenches(order.Bench, benchMatches));
+            Building_WorkTable bench = benches.First(each => BenchLabel(each) == benchMatches[0]);
+            string benchLabel = benchMatches[0];
+
+            List<RecipeDef> recipes = bench.def.AllRecipes;
+            IReadOnlyList<string> recipeMatches = NameMatching.Matching(order.Recipe, recipes.Select(RecipeLabel).ToList());
+            if (recipeMatches.Count == 0)
+                return new Refused(BillRules.NoSuchRecipe(order.Recipe, benchLabel, OfferedRecipes(bench)));
+            if (recipeMatches.Count > 1)
+                return new Refused(BillRules.SeveralRecipes(order.Recipe, benchLabel, recipeMatches));
+            RecipeDef chosen = recipes.First(recipe => RecipeLabel(recipe) == recipeMatches[0]);
+
+            WorkTypeDef? workType = WorkTypeFor(bench, chosen);
+            SkillRequirement? skillShort = chosen.FirstSkillRequirementPawnDoesntSatisfy(pawn);
+            var facts = new BillFacts(
+                Recipe: RecipeLabel(chosen),
+                Bench: benchLabel,
+                BenchX: bench.Position.x,
+                BenchZ: bench.Position.z,
+                Unlocked: IsOffered(bench, chosen),
+                NeedsResearch: ResearchStillNeeded(chosen),
+                BillsOnBench: bench.BillStack.Count,
+                WorkType: workType?.defName ?? "",
+                CannotDoWork: workType != null && pawn.WorkTypeIsDisabled(workType),
+                WorkOff: workType != null && !(pawn.workSettings?.WorkIsActive(workType) ?? false),
+                Skill: skillShort?.skill.LabelCap.ToString() ?? "",
+                SkillNeeded: skillShort?.minLevel ?? 0,
+                SkillLevel: skillShort == null ? 0 : pawn.skills?.GetSkill(skillShort.skill)?.Level ?? 0,
+                MissingIngredients: MissingIngredients(pawn, chosen));
+            string? refusal = BillRules.Refusal(facts);
+            if (refusal != null)
+                return new Refused(refusal);
+            bench.BillStack.AddBill(chosen.MakeNewBill());
+            return new Done(BillRules.Queued(facts));
+        }
+
+        public static List<Building_WorkTable> BenchesNearestFirst(Map map, IntVec3 from)
+        {
+            return map.listerBuildings.allBuildingsColonist
+                .OfType<Building_WorkTable>()
+                .Where(bench => bench.def.AllRecipes.Count > 0)
+                .OrderBy(bench => bench.Position.DistanceToSquared(from))
+                .ToList();
+        }
+
+        public static string BenchLabel(Building_WorkTable bench)
+        {
+            return bench.def.LabelCap.ToString();
+        }
+
+        public static List<string> OfferedRecipes(Building_WorkTable bench)
+        {
+            return bench.def.AllRecipes.Where(recipe => IsOffered(bench, recipe)).Select(RecipeLabel).ToList();
+        }
+
+        private static string RecipeLabel(RecipeDef recipe)
+        {
+            return recipe.label.NullOrEmpty() ? recipe.defName : recipe.label;
+        }
+
+        private static bool IsOffered(Building_WorkTable bench, RecipeDef recipe)
+        {
+            return recipe.AvailableNow && recipe.AvailableOnNow(bench);
+        }
+
+        private static string ResearchStillNeeded(RecipeDef recipe)
+        {
+            var research = new List<ResearchProjectDef>();
+            if (recipe.researchPrerequisite != null)
+                research.Add(recipe.researchPrerequisite);
+            if (recipe.researchPrerequisites != null)
+                research.AddRange(recipe.researchPrerequisites);
+            return string.Join(", ", research.Where(project => !project.IsFinished).Select(project => project.LabelCap.ToString()).Distinct());
+        }
+
+        private static WorkTypeDef? WorkTypeFor(Building_WorkTable bench, RecipeDef recipe)
+        {
+            if (recipe.requiredGiverWorkType != null)
+                return recipe.requiredGiverWorkType;
+            return DefDatabase<WorkGiverDef>.AllDefsListForReading
+                .FirstOrDefault(giver => giver.giverClass != null && typeof(WorkGiver_DoBill).IsAssignableFrom(giver.giverClass)
+                    && giver.fixedBillGiverDefs != null && giver.fixedBillGiverDefs.Contains(bench.def))
+                ?.workType;
+        }
+
+        private static List<string> MissingIngredients(Pawn pawn, RecipeDef recipe)
+        {
+            Map map = pawn.Map;
+            List<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver);
+            return recipe.ingredients
+                .Where(ingredient => !items.Any(thing => !thing.IsForbidden(pawn) && !thing.Position.Fogged(map)
+                    && (ingredient.IsFixedIngredient || recipe.fixedIngredientFilter.Allows(thing)) && ingredient.filter.Allows(thing)))
+                .Select(ingredient => ingredient.filter.Summary)
+                .ToList();
+        }
+    }
+}
