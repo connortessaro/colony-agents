@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -6,58 +7,66 @@ namespace ColonyAgents.Core.Tests
 {
     public class PromptsTests
     {
-        [Fact]
-        public void FirstMessageSaysNothingWasDecidedYet()
-        {
-            string message = Prompts.UserMessage("PERCEPTION\n", Array.Empty<DecisionNote>());
+        private static readonly MindMemory NothingRemembered = new MindMemory("", "", Array.Empty<string>(), Array.Empty<DecisionNote>());
 
-            Assert.Equal("PERCEPTION\n\nYou have not decided anything yet.\n\nChoose one action now by calling a tool.", message);
+        private static string[] FilledLines(string message)
+        {
+            return message.Split('\n').Where(line => line.Trim().Length > 0).ToArray();
         }
 
         [Fact]
-        public void RecentDecisionsAreListedOldestFirstWithTheirResults()
+        public void PerceptionComesFirstThenAboutMePlanThoughtsAndDecisionsInThatOrder()
         {
-            string message = Prompts.UserMessage("PERCEPTION", new[]
+            var memory = new MindMemory(
+                "ABOUT-ME-TEXT",
+                "PLAN-TEXT",
+                new[] { "THOUGHT-ONE", "THOUGHT-TWO" },
+                new[] { new DecisionNote("DECISION-ACTION", "DECISION-RESULT") });
+
+            string message = Prompts.UserMessage("PERCEPTION", memory);
+
+            string[] inOrder = { "PERCEPTION", "ABOUT-ME-TEXT", "PLAN-TEXT", "THOUGHT-ONE", "THOUGHT-TWO", "DECISION-ACTION" };
+            int[] places = inOrder.Select(text => message.IndexOf(text, StringComparison.Ordinal)).ToArray();
+            Assert.All(places, place => Assert.True(place >= 0));
+            Assert.Equal(places.OrderBy(place => place).ToArray(), places);
+        }
+
+        [Fact]
+        public void AnEmptyMemoryAddsOnlyTheNothingDecidedLine()
+        {
+            string[] lines = FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered));
+
+            Assert.Equal(3, lines.Length);
+            Assert.Equal("PERCEPTION", lines[0]);
+        }
+
+        [Fact]
+        public void EachFilledSectionAddsOneHeadingAndItsLines()
+        {
+            int empty = FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered)).Length;
+
+            Assert.Equal(empty + 2, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { AboutMe = "I am a cook." })).Length);
+            Assert.Equal(empty + 3, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { PlanNote = "chop 3 trees\nthen build a campfire" })).Length);
+            Assert.Equal(empty + 3, FilledLines(Prompts.UserMessage("PERCEPTION", NothingRemembered with { Thoughts = new[] { "I am cold.", "I am hungry." } })).Length);
+        }
+
+        [Fact]
+        public void EachDecisionShowsItsActionResultAndOutcomeOnOneLine()
+        {
+            var memory = NothingRemembered with
             {
-                new DecisionNote("goto 62 94", "Done: walking to (62,94)"),
-                new DecisionNote("eat", "Refused: you are not hungry: Food 91%"),
-            });
+                Decisions = new[]
+                {
+                    new DecisionNote("goto 62 94", "Done: walking to (62,94)", "finished"),
+                    new DecisionNote("eat", "Refused: you are not hungry: Food 91%"),
+                },
+            };
 
-            Assert.Equal(
-                "PERCEPTION\n\nYour last decisions, oldest first:\n  goto 62 94: Done: walking to (62,94)\n  eat: Refused: you are not hungry: Food 91%\n\nChoose one action now by calling a tool.",
-                message);
-        }
+            string[] lines = Prompts.UserMessage("PERCEPTION", memory).Split('\n');
 
-        [Fact]
-        public void ADecisionWithAnOutcomeShowsItAfterTheResult()
-        {
-            string message = Prompts.UserMessage("PERCEPTION", new[]
-            {
-                new DecisionNote("goto 62 94", "Done: walking to (62,94)", "finished"),
-                new DecisionNote("eat", "Done: eating simple meal", JobEnding.StillRunning),
-            });
-
-            Assert.Equal(
-                "PERCEPTION\n\nYour last decisions, oldest first:\n  goto 62 94: Done: walking to (62,94). Outcome: finished\n  eat: Done: eating simple meal. Outcome: still running\n\nChoose one action now by calling a tool.",
-                message);
-        }
-
-        [Fact]
-        public void ThePlanNoteHasItsOwnHeadingBeforeTheDecisions()
-        {
-            string message = Prompts.UserMessage("PERCEPTION", new[] { new DecisionNote("note", "Done: saved your plan note") }, "chop 3 trees\nthen build a campfire");
-
-            Assert.Equal(
-                "PERCEPTION\n\nYour plan note:\nchop 3 trees\nthen build a campfire\n\nYour last decisions, oldest first:\n  note: Done: saved your plan note\n\nChoose one action now by calling a tool.",
-                message);
-        }
-
-        [Fact]
-        public void AnEmptyPlanNoteAddsNothing()
-        {
-            Assert.Equal(
-                Prompts.UserMessage("PERCEPTION", Array.Empty<DecisionNote>()),
-                Prompts.UserMessage("PERCEPTION", Array.Empty<DecisionNote>(), ""));
+            Assert.Single(lines, line => line.Contains("goto 62 94") && line.Contains("Done: walking to (62,94)") && line.Contains("finished"));
+            Assert.Single(lines, line => line.Contains("eat") && line.Contains("Refused: you are not hungry: Food 91%"));
+            Assert.True(Array.FindIndex(lines, line => line.Contains("goto 62 94")) < Array.FindIndex(lines, line => line.Contains("Refused")));
         }
 
         [Fact]

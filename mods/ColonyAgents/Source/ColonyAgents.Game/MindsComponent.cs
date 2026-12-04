@@ -246,7 +246,10 @@ namespace ColonyAgents.Game
             if (settings == null)
                 return;
             string perception = PerceptionText.Format(ColonistReader.Read(pawn));
-            string userMessage = Prompts.UserMessage(perception, mind.Recent.Notes, mind.PlanNote);
+            if (mind.AboutMe.Length == 0)
+                mind.AboutMe = IdentityReader.SeedAboutMe(pawn);
+            var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Recent.Notes);
+            string userMessage = Prompts.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
