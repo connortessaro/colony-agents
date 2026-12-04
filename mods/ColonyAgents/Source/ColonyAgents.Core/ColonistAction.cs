@@ -55,6 +55,12 @@ namespace ColonyAgents.Core
         public override bool StartsJob => false;
     }
 
+    public sealed record StopBill(string Recipe, string Bench) : ColonistAction
+    {
+        public override string Line => "bill " + Recipe + " at " + Bench + " keep 0";
+        public override bool StartsJob => false;
+    }
+
     public sealed record KeepGoing : ColonistAction
     {
         public override string Line => "keep going";

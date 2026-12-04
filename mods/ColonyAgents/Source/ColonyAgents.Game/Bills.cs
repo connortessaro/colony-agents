@@ -74,6 +74,32 @@ namespace ColonyAgents.Game
             return new Done(BillRules.Queued(facts));
         }
 
+        public static ActionResult Stop(Map map, IntVec3 center, StopBill order)
+        {
+            List<Building_WorkTable> benches = BenchesNearestFirst(map, center);
+            if (benches.Count == 0)
+                return new Refused(BillRules.NoBench);
+            List<string> benchLabels = benches.Select(BenchLabel).Distinct().ToList();
+            IReadOnlyList<string> benchMatches = NameMatching.Matching(order.Bench, benchLabels);
+            if (benchMatches.Count == 0)
+                return new Refused(BillRules.NoSuchBench(order.Bench, benchLabels));
+            if (benchMatches.Count > 1)
+                return new Refused(BillRules.SeveralBenches(order.Bench, benchMatches));
+            List<Building_WorkTable> namedBenches = benches.Where(each => BenchLabel(each) == benchMatches[0]).ToList();
+            foreach (Building_WorkTable bench in namedBenches)
+            {
+                List<Bill> bills = bench.BillStack.Bills.ToList();
+                IReadOnlyList<string> recipeMatches = NameMatching.Matching(order.Recipe, bills.Select(each => RecipeLabel(each.recipe)).ToList());
+                if (recipeMatches.Count == 0)
+                    continue;
+                Bill stopped = bills.First(each => RecipeLabel(each.recipe) == recipeMatches[0]);
+                bench.BillStack.Delete(stopped);
+                return new Done(BillRules.Stopped(recipeMatches[0], benchMatches[0], bench.Position.x, bench.Position.z));
+            }
+            List<string> billsThere = namedBenches.SelectMany(bench => bench.BillStack.Bills).Select(each => RecipeLabel(each.recipe)).Distinct().ToList();
+            return new Refused(BillRules.NoBillToStop(order.Recipe, benchMatches[0], billsThere));
+        }
+
         private static void KeepInStock(Bill_Production production, int keep, bool countsProduct)
         {
             if (countsProduct)

@@ -146,17 +146,20 @@ namespace ColonyAgents.Core
         {
             action = null;
             error = "bill needs a recipe and a bench: bill <recipe> at <bench> [keep <count>]";
+            bool keepGiven = rest.Length >= 2 && rest[^2].Equals("keep", StringComparison.OrdinalIgnoreCase);
             int keep = 0;
-            if (rest.Length >= 2 && rest[^2].Equals("keep", StringComparison.OrdinalIgnoreCase))
+            if (keepGiven)
             {
-                if (!TryNumber(rest[^1], out keep) || keep < 1)
+                if (!TryNumber(rest[^1], out keep) || keep < 0)
                     return false;
                 rest = rest[..^2];
             }
             int at = Array.FindLastIndex(rest, word => word.Equals("at", StringComparison.OrdinalIgnoreCase));
             if (at <= 0 || at == rest.Length - 1)
                 return false;
-            action = new QueueBill(string.Join(" ", rest[..at]), string.Join(" ", rest[(at + 1)..]), keep);
+            string recipe = string.Join(" ", rest[..at]);
+            string bench = string.Join(" ", rest[(at + 1)..]);
+            action = keepGiven && keep == 0 ? new StopBill(recipe, bench) : new QueueBill(recipe, bench, keep);
             error = "";
             return true;
         }

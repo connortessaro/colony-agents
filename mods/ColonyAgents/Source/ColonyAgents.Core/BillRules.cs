@@ -53,6 +53,17 @@ namespace ColonyAgents.Core
             return "\"" + asked + "\" matches more than one recipe at the " + bench + ": " + string.Join(", ", matching) + ". Name one";
         }
 
+        public static string Stopped(string recipe, string bench, int benchX, int benchZ)
+        {
+            return "stopped " + recipe + " at the " + bench + " at (" + benchX + "," + benchZ + "); colonists no longer make it";
+        }
+
+        public static string NoBillToStop(string recipe, string bench, IReadOnlyList<string> billsThere)
+        {
+            string there = billsThere.Count == 0 ? "it has no bills" : "its bills: " + string.Join(", ", billsThere);
+            return "no " + bench + " has a bill for " + recipe + "; " + there;
+        }
+
         public static string? Refusal(BillFacts facts)
         {
             if (!facts.Unlocked)

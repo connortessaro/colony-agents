@@ -104,10 +104,11 @@ namespace ColonyAgents.Core
                 case "bill":
                     if (!TryText(arguments, "recipe", out string recipe) || !TryText(arguments, "bench", out string bench))
                         return Fail(call.Name, "needs a recipe and a bench", out error);
+                    bool keepGiven = arguments.TryGetProperty("keep", out _);
                     int keep = 0;
-                    if (arguments.TryGetProperty("keep", out _) && (!TryInt(arguments, "keep", out keep) || keep < 1))
-                        return Fail(call.Name, "needs a recipe, a bench, and keep as a whole number of at least 1", out error);
-                    action = new QueueBill(recipe, bench, keep);
+                    if (keepGiven && (!TryInt(arguments, "keep", out keep) || keep < 0))
+                        return Fail(call.Name, "needs a recipe, a bench, and keep as a whole number: 0 stops the bill", out error);
+                    action = keepGiven && keep == 0 ? new StopBill(recipe, bench) : new QueueBill(recipe, bench, keep);
                     return true;
                 case "eat": action = new Eat(); return true;
                 case "rest": action = new Rest(); return true;

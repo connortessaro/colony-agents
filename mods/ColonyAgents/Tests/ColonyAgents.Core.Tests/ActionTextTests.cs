@@ -188,6 +188,13 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void BillWithKeepZeroStopsTheBillAndFormatsBack()
+        {
+            Assert.Equal(new StopBill("make stone arrows x10", "Crafting spot"), Parsed("bill make stone arrows x10 at Crafting spot keep 0"));
+            Assert.Equal("bill make stone arrows x10 at Crafting spot keep 0", new StopBill("make stone arrows x10", "Crafting spot").Line);
+        }
+
+        [Fact]
         public void SetWorkTakesTheColonistTheWorkTypeThenThePriorityAndFormatsBack()
         {
             Assert.Equal(new SetColonistWork("Anna", "Cooking", 1), Parsed("set_work Anna Cooking 1"));

@@ -176,6 +176,8 @@ namespace ColonyAgents.Game
                     return ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate));
                 case QueueBill bill:
                     return ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill));
+                case StopBill stop:
+                    return Bills.Stop(map, Center(colonists), stop);
                 default:
                     return new Refused("the overseer cannot order " + action.Line);
             }

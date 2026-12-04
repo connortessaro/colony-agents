@@ -206,11 +206,17 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void BillWithKeepZeroStopsTheBill()
+        {
+            Assert.Equal(new StopBill("make stone arrows x10", "Crafting spot"), OrderMade("bill", @"{""recipe"":""make stone arrows x10"",""bench"":""Crafting spot"",""keep"":0}"));
+        }
+
+        [Fact]
         public void BillAndSetWorkWithMissingOrWrongArgumentsSayWhatTheyNeed()
         {
             Assert.Equal("bill needs a recipe and a bench", OrderErrorFor("bill", @"{""recipe"":""cook simple meal""}"));
             Assert.Equal("bill needs a recipe and a bench", OrderErrorFor("bill", @"{""recipe"":"" "",""bench"":""Campfire""}"));
-            Assert.Equal("bill needs a recipe, a bench, and keep as a whole number of at least 1", OrderErrorFor("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":0}"));
+            Assert.Contains("keep", OrderErrorFor("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":-1}"));
             Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":5}"));
             Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":-1}"));
             Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""priority"":1}"));

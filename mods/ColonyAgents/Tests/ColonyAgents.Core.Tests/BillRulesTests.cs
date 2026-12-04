@@ -180,6 +180,25 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AStoppedBillNamesTheRecipeAndTheBenchCell()
+        {
+            string stopped = BillRules.Stopped("make stone arrows x10", "Crafting spot", 131, 111);
+
+            Assert.Contains("make stone arrows x10", stopped);
+            Assert.Contains("(131,111)", stopped);
+        }
+
+        [Fact]
+        public void StoppingABillThatIsNotThereListsTheBillsThatAre()
+        {
+            string refusal = BillRules.NoBillToStop("make short bow", "Crafting spot", new[] { "make tribalwear", "make stone arrows x10" });
+
+            Assert.Contains("make short bow", refusal);
+            Assert.Contains("make tribalwear", refusal);
+            Assert.Contains("make stone arrows x10", refusal);
+        }
+
+        [Fact]
         public void AskingAgainForAStandingBillChangesIt()
         {
             BillFacts again = SimpleMeal() with { Keep = 20, CountsProduct = true, Changed = true, BillsOnBench = BillRules.MostBillsPerBench };
