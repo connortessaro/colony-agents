@@ -115,6 +115,18 @@ namespace ColonyAgents.Core
         public override bool StartsJob => false;
     }
 
+    public sealed record DefendCell(int CellX, int CellZ) : ColonistAction
+    {
+        public override string Line => "defend " + CellX + " " + CellZ;
+        public override bool StartsJob => false;
+    }
+
+    public sealed record StandDown : ColonistAction
+    {
+        public override string Line => "stand_down";
+        public override bool StartsJob => false;
+    }
+
     public sealed record Wait : ColonistAction
     {
         public override string Line => "wait";

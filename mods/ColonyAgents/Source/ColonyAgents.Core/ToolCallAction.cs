@@ -127,6 +127,12 @@ namespace ColonyAgents.Core
                         return Fail(call.Name, "needs a colonist, a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
                     action = new SetColonistWork(colonist, setType, setPriority);
                     return true;
+                case "defend":
+                    if (!TryInt(arguments, "x", out int defendX) || !TryInt(arguments, "z", out int defendZ))
+                        return Fail(call.Name, "needs integer x and z", out error);
+                    action = new DefendCell(defendX, defendZ);
+                    return true;
+                case "stand_down": action = new StandDown(); return true;
                 case "wait": action = new Wait(); return true;
                 case "say":
                     if (!TryText(arguments, "to", out string hearer) || !TryText(arguments, "text", out string spoken))

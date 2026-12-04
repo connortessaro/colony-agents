@@ -54,7 +54,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerGetsColonyToolsAndNoPersonalOnes()
         {
-            Assert.Equal(new[] { "zone", "start_farm", "build", "designate", "bill", "set_work", "wait" }, ActionTools.OverseerNames());
+            Assert.Equal(new[] { "zone", "start_farm", "build", "designate", "bill", "set_work", "defend", "stand_down", "wait" }, ActionTools.OverseerNames());
             using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
             foreach (JsonElement tool in tools.RootElement.EnumerateArray())
             {

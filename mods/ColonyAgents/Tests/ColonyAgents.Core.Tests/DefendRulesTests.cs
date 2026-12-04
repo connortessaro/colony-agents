@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class DefendRulesTests
+    {
+        private static readonly DefenderFacts Shad = new DefenderFacts("Shad", CanDoViolence: true, Downed: false, InMentalState: false, CanBeDrafted: true);
+        private static readonly DefenderFacts Stanley = Shad with { Name = "Stanley" };
+        private static readonly DefenderFacts Anna = Shad with { Name = "Anna", CanDoViolence = false };
+
+        [Fact]
+        public void AColonistWhoCanFightAndIsUpGoesToFight()
+        {
+            Assert.Null(DefendRules.WhyNotFighting(Shad));
+        }
+
+        [Fact]
+        public void ColonistsWhoCannotFightStayOutWithTheirCause()
+        {
+            Assert.Contains("violence", DefendRules.WhyNotFighting(Anna));
+            Assert.Contains("down", DefendRules.WhyNotFighting(Shad with { Downed = true }));
+            Assert.Contains("mental break", DefendRules.WhyNotFighting(Shad with { InMentalState = true }));
+            Assert.Contains("drafted", DefendRules.WhyNotFighting(Shad with { CanBeDrafted = false }));
+        }
+
+        [Fact]
+        public void DefendingNamesTheFightersTheCellAndWhoStaysOut()
+        {
+            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley, Anna }, Array.Empty<string>()));
+
+            Assert.Contains("Shad", done.Description);
+            Assert.Contains("Stanley", done.Description);
+            Assert.Contains("(130,95)", done.Description);
+            Assert.Contains("Anna", done.Description);
+            Assert.Contains("violence", done.Description);
+        }
+
+        [Fact]
+        public void DefendingSaysWhoCannotReachTheCell()
+        {
+            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley }, new[] { "Stanley" }));
+
+            string stanleyPart = done.Description.Substring(done.Description.LastIndexOf("Stanley", StringComparison.Ordinal));
+            Assert.Contains("reach", stanleyPart);
+        }
+
+        [Fact]
+        public void DefendingWithNobodyAbleToFightIsRefusedWithEachCause()
+        {
+            Refused refused = Assert.IsType<Refused>(DefendRules.Defended(130, 95, new[] { Anna, Shad with { Downed = true } }, Array.Empty<string>()));
+
+            Assert.Contains("Anna", refused.Reason);
+            Assert.Contains("violence", refused.Reason);
+            Assert.Contains("Shad", refused.Reason);
+            Assert.Contains("down", refused.Reason);
+        }
+
+        [Fact]
+        public void StandingDownNamesWhoWasUndrafted()
+        {
+            Done done = Assert.IsType<Done>(DefendRules.StoodDown(new[] { "Shad", "Stanley" }));
+
+            Assert.Contains("Shad", done.Description);
+            Assert.Contains("Stanley", done.Description);
+            Assert.IsType<Refused>(DefendRules.StoodDown(Array.Empty<string>()));
+        }
+
+        [Theory]
+        [InlineData(0, 2, true)]
+        [InlineData(1, 2, false)]
+        [InlineData(0, 0, false)]
+        public void DefendersStandDownOnlyWhenNoHostileIsLeft(int activeHostiles, int defendersDrafted, bool standDown)
+        {
+            Assert.Equal(standDown, DefendRules.ShouldStandDown(activeHostiles, defendersDrafted));
+        }
+
+        [Fact]
+        public void TheOverseerCanDefendAndStandDown()
+        {
+            IReadOnlyList<string> names = ActionTools.OverseerNames();
+
+            Assert.True(ToolCallAction.TryMake(new ToolCall("defend", @"{""thought"":""raid"",""x"":130,""z"":95}"), names, out ColonistAction? defend, out _));
+            Assert.Equal(new DefendCell(130, 95), defend);
+            Assert.True(ToolCallAction.TryMake(new ToolCall("stand_down", @"{""thought"":""gone""}"), names, out ColonistAction? standDown, out _));
+            Assert.Equal(new StandDown(), standDown);
+            Assert.False(ToolCallAction.TryMake(new ToolCall("defend", @"{""x"":130}"), names, out _, out string error));
+            Assert.Contains("z", error);
+        }
+
+        [Fact]
+        public void TheDefendToolAsksForACell()
+        {
+            using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
+            JsonElement defend = tools.RootElement.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "defend");
+            List<string?> required = defend.GetProperty("function").GetProperty("parameters").GetProperty("required").EnumerateArray().Select(name => name.GetString()).ToList();
+
+            Assert.Contains("x", required);
+            Assert.Contains("z", required);
+        }
+
+        [Fact]
+        public void TheHotkeyLineReadsDefendAndStandDown()
+        {
+            Assert.True(ActionText.TryParse("defend 130 95", out ColonistAction? defend, out _));
+            Assert.Equal(new DefendCell(130, 95), defend);
+            Assert.Equal("defend 130 95", defend!.Line);
+            Assert.True(ActionText.TryParse("stand_down", out ColonistAction? standDown, out _));
+            Assert.Equal(new StandDown(), standDown);
+            Assert.False(ActionText.TryParse("defend 130", out _, out _));
+            Assert.False(ActionText.TryParse("stand_down now", out _, out _));
+        }
+    }
+}

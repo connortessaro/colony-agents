@@ -38,6 +38,8 @@ namespace ColonyAgents.Core
                 case "designate": return ParseDesignate(rest, out action, out error);
                 case "bill": return ParseBill(rest, out action, out error);
                 case "set_work": return ParseSetWork(rest, out action, out error);
+                case "defend": return ParseDefend(rest, out action, out error);
+                case "stand_down": return ParseNothingAfter(verb, rest, new StandDown(), out action, out error);
                 case "wait": return ParseNothingAfter(verb, rest, new Wait(), out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names().Concat(ActionTools.OverseerNames()));
@@ -171,6 +173,17 @@ namespace ColonyAgents.Core
             if (rest.Length < 3 || !TryNumber(rest[^1], out int priority) || !WorkRules.IsPriority(priority))
                 return false;
             action = new SetColonistWork(rest[0], string.Join(" ", rest[1..^1]), priority);
+            error = "";
+            return true;
+        }
+
+        private static bool ParseDefend(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "defend needs two numbers: defend <x> <z>";
+            if (rest.Length != 2 || !TryNumber(rest[0], out int x) || !TryNumber(rest[1], out int z))
+                return false;
+            action = new DefendCell(x, z);
             error = "";
             return true;
         }
