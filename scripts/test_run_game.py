@@ -652,6 +652,37 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
     }
 
 
+def update_values_sent_for_command_line(run_folders, monkeypatch, words):
+    log_path, run_folder = run_folders
+    monkeypatch.setattr(sys, "argv", ["run_game.py", "--id", "test", *words])
+    monkeypatch.setattr(run_game, "MIND_LOG_PATH", log_path)
+    monkeypatch.setattr(run_game, "RUNS_FOLDER", os.path.dirname(run_folder))
+    fake = FakeGame(log_path)
+    monkeypatch.setattr(game, "call_game_tool_json", fake.call)
+    run_game.main()
+    return fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"]
+
+
+def test_the_personal_tools_choice_turns_on_personal_actions_only(run_folders, monkeypatch):
+    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "personal"])
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": True}
+
+
+def test_the_all_tools_choice_leaves_personal_actions_only_off(run_folders, monkeypatch):
+    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "all"])
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False}
+
+
+def test_with_no_tools_flag_personal_actions_only_is_off(run_folders, monkeypatch):
+    values = update_values_sent_for_command_line(run_folders, monkeypatch, [])
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False}
+
+
+def test_the_tools_choice_takes_only_all_or_personal():
+    with pytest.raises(SystemExit):
+        run_game.parse_command_line(["--tools", "vanilla"])
+
+
 def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, ticks_per_chunk=0)
