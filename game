@@ -1,0 +1,25 @@
+#!/bin/bash
+# Call a RimBridgeServer tool through GABS.
+#
+#   ./game list                          list every game tool
+#   ./game animals                       every animal and hostile, nearest first
+#   ./game map <x> <z> <w> <h>           a map rectangle as text: things, pawns, legend
+#   ./game status                        one-call read: tick, food, mood, job, wounds, hostiles, letters
+#   ./game list [word]                   every game tool (138), or only those containing the word
+#   ./game ui-reset                      close a stuck menu, drop an armed designator, close a tab, pause
+#   ./game click <pawn> <x> <z> [label] [--draft]   right-click a cell: list the menu, or choose an option by label
+#   ./game gizmo <pawn> <label>          press a button under the selected pawn, e.g. "Fire at will"
+#   ./game <tool> ['{json}']             call it with the full tool name,
+#                                          e.g.
+#   ./game rimworld_rimworld_load_game_ready '{"saveName":"first-hunt"}'
+#
+# Long calls: add "timeoutMs": 100000 inside the json arguments.
+#
+# The logic is in scripts/game.py. It also:
+#   - prints a STATE line on stderr after every play_for and play_until_letter
+#   - refuses Superfast below 80 food, Superfast over 10000 ms, and Ultrafast
+#   - refuses load_game_ready while a colonist is alive, and when no game is
+#     loaded (a killed and restarted game), unless the file .allow-load exists
+#     (bin/play makes it for the first prompt) or GAME_FORCE_LOAD=1
+#   - clears a blocking attention item by itself and retries the call once
+exec python3 "$(cd "$(dirname "$0")" && pwd)/scripts/game.py" "$@"

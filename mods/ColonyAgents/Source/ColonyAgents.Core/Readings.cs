@@ -1,0 +1,16 @@
+namespace ColonyAgents.Core
+{
+    public sealed record ConditionReading(string Label, string BodyPart, string Severity, bool Bleeding, bool NeedsTending);
+
+    public sealed record CapacityReading(string Label, int Percent);
+
+    public sealed record SkillReading(string Name, int Level, string Passion, bool CannotDo);
+
+    public sealed record ThoughtReading(string Label, int MoodOffset, int Count);
+
+    public sealed record RelationReading(string OtherName, int Opinion, string Relationship);
+
+    public sealed record GearReading(string Where, string Label, int Count);
+
+    public sealed record SightedThing(string Kind, string Label, int Count, int CellX, int CellZ);
+}

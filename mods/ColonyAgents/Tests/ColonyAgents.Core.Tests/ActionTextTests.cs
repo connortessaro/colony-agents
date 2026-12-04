@@ -1,0 +1,120 @@
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class ActionTextTests
+    {
+        private static ColonistAction Parsed(string line)
+        {
+            bool ok = ActionText.TryParse(line, out ColonistAction? action, out string error);
+            Assert.True(ok, error);
+            return action!;
+        }
+
+        private static string ErrorFor(string line)
+        {
+            bool ok = ActionText.TryParse(line, out ColonistAction? action, out string error);
+            Assert.False(ok);
+            Assert.Null(action);
+            return error;
+        }
+
+        [Fact]
+        public void GoToTakesTwoCellNumbers()
+        {
+            Assert.Equal(new GoTo(62, 96), Parsed("goto 62 96"));
+        }
+
+        [Fact]
+        public void HaulTakesTheThingLabelThenItsCell()
+        {
+            Assert.Equal(new Haul("Steel", 60, 95), Parsed("haul Steel 60 95"));
+        }
+
+        [Fact]
+        public void HaulLabelMayHaveSeveralWords()
+        {
+            Assert.Equal(new Haul("Slate chunk", 56, 85), Parsed("haul Slate chunk 56 85"));
+        }
+
+        [Fact]
+        public void EatRestAndFleeTakeNothing()
+        {
+            Assert.Equal(new Eat(), Parsed("eat"));
+            Assert.Equal(new Rest(), Parsed("rest"));
+            Assert.Equal(new Flee(), Parsed("flee"));
+        }
+
+        [Fact]
+        public void HuntTakesTheAnimalLabel()
+        {
+            Assert.Equal(new Hunt("Iguana"), Parsed("hunt Iguana"));
+        }
+
+        [Fact]
+        public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
+        {
+            Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
+        }
+
+        [Fact]
+        public void EmptyLineSaysThereIsNoAction()
+        {
+            Assert.Equal("the action is empty", ErrorFor("   "));
+        }
+
+        [Fact]
+        public void UnknownVerbListsTheKnownOnes()
+        {
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt", ErrorFor("dance 1 2"));
+        }
+
+        [Fact]
+        public void GoToWithoutNumbersSaysWhatItNeeds()
+        {
+            Assert.Equal("goto needs two numbers: goto <x> <z>", ErrorFor("goto 62"));
+            Assert.Equal("goto needs two numbers: goto <x> <z>", ErrorFor("goto here now"));
+        }
+
+        [Fact]
+        public void HaulWithoutLabelOrCellSaysWhatItNeeds()
+        {
+            Assert.Equal("haul needs a label and two numbers: haul <label> <x> <z>", ErrorFor("haul 60 95"));
+            Assert.Equal("haul needs a label and two numbers: haul <label> <x> <z>", ErrorFor("haul Steel"));
+        }
+
+        [Fact]
+        public void HuntWithoutLabelSaysWhatItNeeds()
+        {
+            Assert.Equal("hunt needs an animal label: hunt <label>", ErrorFor("hunt"));
+        }
+
+        [Fact]
+        public void FormatWritesEveryActionAsAReadableLine()
+        {
+            Assert.Equal("goto 62 94", ActionText.Format(new GoTo(62, 94)));
+            Assert.Equal("haul Slate chunk 56 85", ActionText.Format(new Haul("Slate chunk", 56, 85)));
+            Assert.Equal("hunt Iguana", ActionText.Format(new Hunt("Iguana")));
+            Assert.Equal("eat", ActionText.Format(new Eat()));
+            Assert.Equal("rest", ActionText.Format(new Rest()));
+            Assert.Equal("flee", ActionText.Format(new Flee()));
+            Assert.Equal("keep going", ActionText.Format(new KeepGoing()));
+        }
+
+        [Fact]
+        public void FormatResultLabelsDoneAndRefused()
+        {
+            Assert.Equal("Done: walking to (62,94)", ActionText.FormatResult(new Done("walking to (62,94)")));
+            Assert.Equal("Refused: you are not tired", ActionText.FormatResult(new Refused("you are not tired")));
+        }
+
+        [Fact]
+        public void EatRestAndFleeRefuseExtraWords()
+        {
+            Assert.Equal("eat takes nothing after it", ErrorFor("eat simple meal"));
+            Assert.Equal("rest takes nothing after it", ErrorFor("rest now"));
+            Assert.Equal("flee takes nothing after it", ErrorFor("flee north"));
+        }
+    }
+}

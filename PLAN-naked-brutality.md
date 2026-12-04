@@ -1,0 +1,161 @@
+# Naked Brutality autonomous run plan
+
+## What changes
+
+Today the mod gives each colonist a mind that can do seven personal things: go to a cell, haul, eat, rest, flee, hunt, and keep going. It sees only what is within 12 cells. Vanilla pawn AI fills every gap between the model's answers. That is not enough for Naked Brutality.
+
+The scenario starts one colonist, naked, with no possessions, arriving by drop pod. The game data defines it as `NakedBrutality` in `Data/Core/Defs/Scenarios/Scenarios_Classic.xml`, line 385. Nothing exists to work on until someone marks trees, plants and animals, places buildings, and queues crafting. The mod has no way to do any of that yet.
+
+This plan gives the colonist-agent what a player has. It gets the same knowledge of the colony and the whole map, and the same orders: mark work, place buildings and zones, queue crafting, and set work priorities. Vanilla work AI does the labor once the work is marked. There is no second mind. The colonist-agent plans for itself and keeps a short plan note that survives a save. A run driver plays a game from a fresh save with no human input, saves every in-game day, and scores it.
+
+The goal is one colonist alive on in-game day 15 with no human input. Destroying other settlements needs the world map, caravans and a real combat model. It is out of scope here.
+
+## Decisions already made
+
+- Combat Extended stays in the mod list.
+- The colonist knows the whole home map, as a player does.
+- Success is alive on day 15.
+- The model call cap is a setting, default 250 per in-game day. Cost is not a concern.
+- No Overseer. One colonist-agent per colonist does everything.
+- The earlier rule "a drafted colonist obeys the Overseer" cannot hold without an Overseer. Unit U9 replaces it: a drafted colonist stays its own agent and gets combat verbs.
+
+## Landing order and dependencies
+
+Each unit lands as one commit with its own evidence. A unit is done only when its unit, live and perf boxes are all checked.
+
+1. **U1** Truthful results and vanilla-style eating. Branches from trunk.
+2. **U2** Live drill of hunt, flee and haul. Waits for U1.
+3. **U3** Run driver, scorecard and baseline runs. Branches from trunk and touches only `scripts/` and the settings code, so it can run beside U1.
+4. **U4** The colonist's knowledge of the colony and the map. Branches from trunk and adds new files, plus one new section in `PerceptionText.cs`, so it can run beside U1 and U3.
+5. **U5** Mark work. Waits for U1 and U4.
+6. **U6** Build and zone verbs. Waits for U5.
+7. **U7** Bills and work priorities. Waits for U6, because both edit the same tool files.
+8. **U8** Memory and the plan note, saved in the game file. Waits for U5.
+9. **U9** Threat response and drafted play. Waits for U2 and U5.
+10. **U10** Survival runs and tuning. Waits for U3, U5, U6, U7, U8 and U9.
+
+The units that change what the model may do to the map or in a fight wait for Connor's review before they merge. They are **U5, U6, U7 and U9**.
+
+## Numbers this plan rests on
+
+- Measured: a colonist prompt is 1,086 to 1,523 input tokens, and an answer takes 1.5 to 3 seconds.
+- Measured: Normal speed runs 60 game ticks per real second. One in-game day is 60,000 ticks, so 1,000 real seconds, about 16.7 minutes.
+- Measured: one colonist asks the model about every 10 real seconds, which is 6 calls a minute, before the backoff for repeated "keep going" answers.
+- Estimate: knowledge of the colony and the map adds about 2,500 tokens to each prompt, so a prompt reaches about 4,000. With about 100 calls in the awake part of an in-game day, that is about 400,000 input tokens a day before backoff savings. U4 replaces this with a measurement.
+- Finding: the current limit of 400 calls per game launch ends a one-colonist run after about 67 minutes, which is 4 in-game days. U3 replaces it.
+
+## U1. Truthful results and vanilla-style eating
+
+- [ ] Depends on: nothing.
+- [ ] Files: `MindsComponent.cs`, `Mind.cs`, `Hands.cs`, new `Core/JobEnding.cs`, `Prompts.cs`, tests in `Tests/ColonyAgents.Core.Tests/`.
+- [ ] Change. Today "Done" means the job started. After this unit, the next prompt also says how the last job ended: still running, finished, failed, or interrupted, with the reason. Eating calls the game's own food search, `JobGiver_GetFood`, with the hunger limit lifted, so the colonist eats like vanilla does: a corpse only when malnourished, a paste dispenser hopper filled first, a chair chosen. The queue and in-flight list become static, so loading a save does not double the calls. Colonists on a lord duty are not woken. These are items 4, 6, 7 and 8 of the Opus review. The exact API for a job's end condition is read from the decompiled `JobDriver` first, since I have not confirmed it.
+- [ ] Result you see: after a `goto` arrives, the next log line says the last action succeeded. `eat` at 30 percent food, with a meal and a corpse nearby, picks the meal.
+- [ ] Unit: Core tests for the ending text and for the prompt line.
+- [ ] Live: on `day7-23-starving-night`, run `eat` and confirm the job is a meal. Walk to a cell and read the ending line in the next prompt. Load one save twice with the switch on and count calls in the first 30 seconds. Pass is at most one call per colonist.
+- [ ] Perf: calls per colonist per real minute stay at or below 6 over 5 minutes. The baseline today is 6.
+
+## U2. Live drill of hunt, flee and haul
+
+- [ ] Depends on: U1.
+- [ ] Files: none planned. `Hands.cs` if a drill fails.
+- [ ] Change: run the three actions that have never run in a live game, and fix what breaks. The Opus review found two hunt bugs, a missing hunt designation and a wrong faction filter. Both are fixed in the working tree and untested live.
+- [ ] Result you see: a transcript of each action returning Done, the right job running, and an ending line.
+- [ ] Unit: none new.
+- [ ] Live: hunt on a save with a wild animal within 12 cells of the colonist, or walk the colonist there first with `goto`. Flee on `d7-flee`. Haul on a save with loose items outside a stockpile. Pass is Done, the expected job name on the colonist within 2 seconds, and an ending line that reads succeeded or names a clear reason.
+- [ ] Perf: none.
+
+## U3. Run driver, scorecard and baseline runs
+
+- [ ] Depends on: nothing.
+- [ ] Files: new `scripts/run_game.py` and `scripts/test_run_game.py`, `ColonyAgentsSettings.cs`, `ColonyAgentsMod.cs`, `MindsComponent.cs`.
+- [ ] Change. A script loads `starting-save`, sets the switch on or off through the bridge, and plays the game at a chosen speed in chunks of at most 25 seconds. At the end of each in-game day it appends one line to `~/colony-agents/runs/<id>/days.jsonl` and saves `run-<id>-day-<n>`. The line holds the day, whether the colonist is alive, food stock, mood, health, stocked items, buildings, model calls, tokens and errors. The run stops when the colonist dies, the day limit passes, or the call cap trips. It never reloads a save on its own. The fixed 400-call limit becomes a setting, "Most model calls per in-game day", default 250.
+- [ ] Result you see: a `days.jsonl` file and one save per day.
+- [ ] Unit: pytest for the scorecard line from a recorded status reply, and for each stop condition.
+- [ ] Live: two baseline runs of 5 in-game days each from `starting-save`. Baseline A has the switch off, so vanilla AI plays alone. Baseline B has the switch on with the seven personal actions only. Record days survived and the scorecard for each.
+- [ ] Perf: calls and tokens per in-game day from baseline B. Fail if calls per day pass the cap.
+
+## U4. The colonist's knowledge of the colony and the map
+
+- [ ] Depends on: nothing.
+- [ ] Files: new `Core/ColonyFacts.cs`, `Core/ColonyText.cs`, `Game/ColonyReader.cs`, `Core/PerceptionText.cs`, `Core/ColonistFacts.cs`, tests.
+- [ ] Change: a new section in the colonist's Perception, headed "What you know about the colony and the map". It holds the date, hour, season, temperature and weather. It lists stock counts by item, the nearest 10 trees, harvestable wild plants, wild animals with cells and distance (flagged predator or manhunter), buildings, blueprints, designations, zones, bills with progress, and open alerts. Each list is capped by count and distance. The existing sections, which cover the body, needs, mood and what is in sight, stay as they are.
+- [ ] Result you see: one prompt in `minds.jsonl` with the new section, matching what the game shows.
+- [ ] Unit: golden-text tests built from hand-made facts, and a test that each list respects its cap.
+- [ ] Live: check 10 facts from one prompt against `./game animals`, the map grid and the stock counts.
+- [ ] Perf: prompt tokens per call. Measure on `starting-save` and on a later save first. Fail above 4,000.
+
+## U5. Mark work
+
+- [ ] Depends on: U1 and U4.
+- [ ] Files: new `Game/Designations.cs`, `Core/ColonistAction.cs`, `Core/ActionText.cs`, `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Game/Hands.cs`, `Core/Prompts.cs`.
+- [ ] Change: one new verb, `designate`. It marks a tree to chop, a plant to harvest, an animal to hunt, or a rock to mine at a cell, and refuses with the reason when the cell holds no such thing. Vanilla work AI then does the work, if the colonist's work priorities allow it.
+- [ ] Result you see: marked trees and plants on the map, and the colonist working them through vanilla AI.
+- [ ] Unit: tool mapping tests, refusal text tests, and a test that every tool name has a mapping.
+- [ ] Live: on `starting-save`, designations appear and the colonist works them within 5 in-game hours. Fail if no designation appears in 10 model calls.
+- [ ] Perf: tokens per call stay at or below the U4 limit.
+- [ ] Review gate: this is the first unit where the model changes the map.
+
+## U6. Build and zone verbs
+
+- [ ] Depends on: U5.
+- [ ] Files: `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, new `Game/Building.cs`, tests.
+- [ ] Change: verbs that place a campfire, crafting spot, sleeping spot, wall, door, stockpile zone, or growing zone at a cell. Each verb checks the cell, the materials and the colonist's skill, and refuses with the reason. The old agent's notes record two such refusals, "Construction skill too low" and a blueprint holding 0 of 5 materials.
+- [ ] Result you see: within one in-game day a campfire, a sleeping spot and a stockpile zone exist.
+- [ ] Unit: tests for each refusal text.
+- [ ] Live: place each building type on `starting-save` and wait. Each one completes, or the refusal names the reason.
+- [ ] Perf: none.
+- [ ] Review gate: yes.
+
+## U7. Bills and work priorities
+
+- [ ] Depends on: U6.
+- [ ] Files: `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, new `Game/Bills.cs`, new `Game/WorkSettings.cs`, `Core/ColonyText.cs`.
+- [ ] Change. A `bill` verb queues a recipe at a bench: cook a simple meal, butcher, make a bow, make arrows, make tribal wear. The colony section lists the recipes each bench offers, and a bad name returns that list. A `work` verb sets a work type to priority 1 through 4. At game start the mod turns on manual work priorities and self-tend in code. The old agent had to click for both.
+- [ ] Result you see: a simple meal in stock, then a bow.
+- [ ] Unit: recipe name matching tests.
+- [ ] Live: with raw food and a fire, a cook bill yields at least one simple meal within 2 in-game hours.
+- [ ] Perf: none.
+- [ ] Review gate: yes.
+
+## U8. Memory and the plan note
+
+- [ ] Depends on: U5.
+- [ ] Files: `MindsComponent.cs`, `Mind.cs`, `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Core/Prompts.cs`.
+- [ ] Change. A new `note` verb rewrites the colonist's own plan text, up to 600 characters, which comes back in every prompt. The last 5 decisions and the plan note are written into the save with `ExposeData` and return on load. Timers and streaks reset.
+- [ ] Result you see: after a load, the first prompt carries the plan note and the earlier decisions.
+- [ ] Unit: a test of the text the note and the decision list build, and of the 600-character limit.
+- [ ] Live: write a note, save, load, read the first prompt in the log.
+- [ ] Perf: save file size grows by under 50 KB.
+
+## U9. Threat response and drafted play
+
+- [ ] Depends on: U2 and U5.
+- [ ] Files: `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Game/Hands.cs`, `Game/MindsComponent.cs`, `Core/Prompts.cs`.
+- [ ] Change. New verbs `draft`, `undraft`, `attack <label>` and `take_shelter`. Without an Overseer, a drafted colonist stays its own agent. Two guards come out: `Hands` no longer refuses a drafted colonist, and the wake loop no longer skips one. One design fact changes how drafted play works. The vanilla tree checks drafted orders above our hook, at `Humanlike.xml` line 92, so our think node never runs for a drafted pawn. A drafted colonist therefore gets its jobs as ordered jobs, the route the mod used before the think node, and an undrafted colonist keeps the think node. The saves show raids on a lone colonist, including animals, and the old notes record melee fights with an emu and a donkey downing the colonist.
+- [ ] Result you see: the colonist survives a raid, or the log explains each decision that led to its downing.
+- [ ] Unit: tool mapping tests.
+- [ ] Live: replay a save with a raid letter pending, such as `day7-43-raid-watch`, three times.
+- [ ] Perf: none.
+- [ ] Review gate: yes.
+
+## U10. Survival runs and tuning
+
+- [ ] Depends on: U3, U5, U6, U7, U8 and U9.
+- [ ] Files: whatever a failure points at, one fix per commit, each with a failing test first.
+- [ ] Change: no new features. Run three arms for 5 in-game days each from `starting-save`: vanilla alone, personal actions only, and the full colonist-agent. Run the best arm for 15 days. If it dies, find the first wrong decision in `minds.jsonl`, write a failing test or a drill for it, and fix it.
+- [ ] Result you see: a `days.jsonl` for each arm, and a short report of what killed or saved the colonist.
+- [ ] Unit: one test per fix.
+- [ ] Live: pass is the colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing.
+- [ ] Perf: model calls per in-game day under the cap, and the token total per day recorded for the quota check.
+
+## What stays unproven
+
+- Whether the vanilla work AI feeds and houses a naked colonist from designations the model places. The old agent did it with hand-placed designations and many more tools.
+- Whether `glm-5.3-flash` plans well enough from a 4,000-token prompt. The model name sits in `~/.colony-agents.conf`, so U10 can compare models.
+- The real prompt size, the cost per in-game day, and the quota of the Coding Plan.
+- How a job reports its end condition. U1 settles it from the decompiled code.
+- Hunt, flee and haul in a live game. U2 settles it.
+- Combat Extended: ammo, magazines and the weapon moving into the pack on save load, all recorded in the old notes. The hunt action handles none of them. U2 and U10 will show how much this hurts.
+- The bridge has no tool to start a new game. Every run starts from `starting-save`, one fixed colonist in a desert, so results may not carry to other pawns or biomes.
+- Raid frequency and strength against one colonist.
+- Everything about attacking other settlements.

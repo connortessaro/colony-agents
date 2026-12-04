@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -9,6 +11,19 @@ namespace ColonyAgents.Core.Tests
         private static string[] Lines(string text)
         {
             return text.Replace("\r", "").TrimEnd('\n').Split('\n');
+        }
+
+        private static string[] Block(ColonistFacts facts, string headerStart)
+        {
+            string[] lines = Lines(PerceptionText.Format(facts));
+            int header = Array.FindIndex(lines, line => line.StartsWith(headerStart));
+            Assert.True(header >= 0, "no line starts with: " + headerStart);
+            return lines.Skip(header + 1).TakeWhile(line => line.StartsWith("  ")).ToArray();
+        }
+
+        private static string HeaderLine(ColonistFacts facts, string headerStart)
+        {
+            return Lines(PerceptionText.Format(facts)).Single(line => line.StartsWith(headerStart));
         }
 
         private static ColonistFacts Snorton(params NeedReading[] needs)
@@ -35,25 +50,216 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void EveryNeedIsListedWithItsPercentInTheGivenOrder()
         {
-            string[] lines = Lines(PerceptionText.Format(Snorton(
+            ColonistFacts facts = Snorton(
                 new NeedReading("Mood", 30),
                 new NeedReading("Food", 85),
-                new NeedReading("Rest", 7))));
+                new NeedReading("Rest", 7));
 
-            Assert.Equal(new[] { "Needs:", "  Mood 30%", "  Food 85%", "  Rest 7%" }, lines[2..]);
+            Assert.Equal(new[] { "  Mood 30%", "  Food 85%", "  Rest 7%" }, Block(facts, "Needs:"));
         }
 
         [Fact]
-        public void ColonistWithNoNeedsGetsAnEmptyNeedsSection()
+        public void ColonistWithNoNeedsGetsNoneUnderNeeds()
         {
-            string[] lines = Lines(PerceptionText.Format(Snorton(Array.Empty<NeedReading>())));
+            Assert.Equal(new[] { "  none" }, Block(Snorton(Array.Empty<NeedReading>()), "Needs:"));
+        }
+
+        [Fact]
+        public void BackstoriesAndTraitsAreOneLineEach()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Backstories = new[] { "Urbworld child", "Fashion designer" },
+                Traits = new[] { "Brawler", "Nudist" },
+            };
+
+            string text = PerceptionText.Format(facts);
+
+            Assert.Contains("Backstory: Urbworld child; Fashion designer\n", text.Replace("\r", ""));
+            Assert.Contains("Traits: Brawler, Nudist\n", text.Replace("\r", ""));
+        }
+
+        [Fact]
+        public void NoBackstoriesOrTraitsSaysNone()
+        {
+            string text = PerceptionText.Format(Snorton()).Replace("\r", "");
+
+            Assert.Contains("Backstory: none\n", text);
+            Assert.Contains("Traits: none\n", text);
+        }
+
+        [Fact]
+        public void HealthHeaderShowsThePercent()
+        {
+            Assert.Equal("Health 62%:", HeaderLine(Snorton() with { HealthPercent = 62 }, "Health"));
+        }
+
+        [Fact]
+        public void HealthyColonistHasNoConditions()
+        {
+            Assert.Equal(new[] { "  none" }, Block(Snorton(), "Health"));
+        }
+
+        [Fact]
+        public void ConditionShowsBodyPartAndEveryFlagThatApplies()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Conditions = new[]
+                {
+                    new ConditionReading("Gunshot", "left leg", "", true, true),
+                    new ConditionReading("Infection", "torso", "serious", false, true),
+                    new ConditionReading("Scar", "face", "", false, false),
+                    new ConditionReading("Malnutrition", "", "mild", false, false),
+                },
+            };
 
             Assert.Equal(new[]
             {
-                "You are Snorton, age 16, standing at cell (59,95).",
-                "You are now: hauling steel",
-                "Needs:",
-            }, lines);
+                "  Gunshot (left leg): bleeding, needs tending",
+                "  Infection (torso): serious, needs tending",
+                "  Scar (face)",
+                "  Malnutrition: mild",
+            }, Block(facts, "Health"));
+        }
+
+        [Fact]
+        public void ImpairedCapacitiesAreOneLineUnderHealth()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                ImpairedCapacities = new[] { new CapacityReading("Moving", 55), new CapacityReading("Manipulation", 80) },
+            };
+
+            Assert.Equal(new[] { "  none", "  Impaired: Moving 55%, Manipulation 80%" }, Block(facts, "Health"));
+        }
+
+        [Fact]
+        public void ThoughtsShowSignedMoodEffectAndStackCount()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Thoughts = new[]
+                {
+                    new ThoughtReading("Soaking wet", -8, 1),
+                    new ThoughtReading("Ate without table", -3, 2),
+                    new ThoughtReading("Fine meal", 5, 1),
+                    new ThoughtReading("Neutral", 0, 1),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  -8 Soaking wet",
+                "  -3 Ate without table (x2)",
+                "  +5 Fine meal",
+                "  0 Neutral",
+            }, Block(facts, "Thoughts"));
+        }
+
+        [Fact]
+        public void NoThoughtsSaysNone()
+        {
+            Assert.Equal(new[] { "  none" }, Block(Snorton(), "Thoughts"));
+        }
+
+        [Fact]
+        public void SkillShowsLevelPassionAndWhatTheColonistCannotDo()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Skills = new[]
+                {
+                    new SkillReading("Shooting", 8, "major passion", false),
+                    new SkillReading("Cooking", 3, "", false),
+                    new SkillReading("Violence", 0, "", true),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Shooting 8, major passion",
+                "  Cooking 3",
+                "  Violence: cannot do",
+            }, Block(facts, "Skills"));
+        }
+
+        [Fact]
+        public void RelationshipShowsSignedOpinionAndKinship()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Relationships = new[]
+                {
+                    new RelationReading("Olive", 12, "friend"),
+                    new RelationReading("Duke", -20, ""),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Olive: opinion +12, friend",
+                "  Duke: opinion -20",
+            }, Block(facts, "Relationships"));
+        }
+
+        [Fact]
+        public void GearShowsWhereEachItemIsAndHowMany()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                Gear = new[]
+                {
+                    new GearReading("holding", "Bow", 1),
+                    new GearReading("wearing", "Tuque", 1),
+                    new GearReading("carrying", "Simple meal", 3),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  holding Bow",
+                "  wearing Tuque",
+                "  carrying Simple meal x3",
+            }, Block(facts, "Gear"));
+        }
+
+        [Fact]
+        public void SightedThingShowsKindCellAndDistanceFromTheColonist()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Olive", 1, 62, 99),
+                    new SightedThing("item", "Steel", 40, 60, 95),
+                    new SightedThing("building", "Campfire", 1, 59, 95),
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Olive (colonist) at (62,99), 5 cells away",
+                "  Steel x40 (item) at (60,95), 1 cell away",
+                "  Campfire (building) at (59,95), on your cell",
+            }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void NothingInSightSaysNone()
+        {
+            Assert.Equal(new[] { "  none" }, Block(Snorton(), "In sight"));
+        }
+
+        [Fact]
+        public void SectionsComeInTheDocumentedOrder()
+        {
+            string[] headers = Lines(PerceptionText.Format(Snorton()))
+                .Where(line => !line.StartsWith("  "))
+                .Select(line => line.Split(':')[0].Split(' ')[0])
+                .ToArray();
+
+            Assert.Equal(new[] { "You", "You", "Backstory", "Traits", "Health", "Needs", "Thoughts", "Skills", "Relationships", "Gear", "In" }, headers);
         }
     }
 }

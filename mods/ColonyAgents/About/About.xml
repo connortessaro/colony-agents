@@ -9,5 +9,5 @@
   <loadAfter>
     <li>ludeon.rimworld</li>
   </loadAfter>
-  <description>Gives each colonist an AI mind. This first version writes what a colonist sees about itself to the log when you press Ctrl+Shift+M.</description>
+  <description>Gives each colonist an AI mind. Turn it on in Options, Mod Settings, Colony Agents. It needs a model file at ~/.colony-agents.conf.</description>
 </ModMetaData>

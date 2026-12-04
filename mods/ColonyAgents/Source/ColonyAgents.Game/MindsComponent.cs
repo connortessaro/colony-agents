@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ColonyAgents.Core;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace ColonyAgents.Game
+{
+    public class MindsComponent : GameComponent
+    {
+        private const int TicksPerSecond = 60;
+        private const int MostCallsPerLaunch = 400;
+
+        private sealed record FinishedCall(int PawnId, int WakeTick, string Perception, ModelCallResult Result);
+
+        private static int callsThisLaunch;
+
+        private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
+        private readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
+        private ModelSettings? settings;
+
+        public MindsComponent(Verse.Game game)
+        {
+        }
+
+        public static string LogFilePath()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "minds.jsonl");
+        }
+
+        public override void GameComponentUpdate()
+        {
+            while (finished.TryDequeue(out FinishedCall? call))
+                Apply(call);
+        }
+
+        public override void GameComponentTick()
+        {
+            int tick = Find.TickManager.TicksGame;
+            if (tick % 60 != 0 || !ColonyAgentsMod.Settings.AgentsPlay)
+                return;
+            IEnumerable<Pawn>? colonists = Find.CurrentMap?.mapPawns.FreeColonists;
+            if (colonists == null)
+                return;
+            long nowMilliseconds = Environment.TickCount64;
+            foreach (Pawn pawn in colonists.ToList())
+            {
+                if (Hands.CannotActNow(pawn) != null || !pawn.Awake())
+                    continue;
+                Mind mind = MindOf(pawn);
+                if (!mind.InFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
+                    Wake(pawn);
+                if (!ColonyAgentsMod.Settings.AgentsPlay)
+                    return;
+            }
+        }
+
+        private Mind MindOf(Pawn pawn)
+        {
+            if (!minds.TryGetValue(pawn.thingIDNumber, out Mind? mind))
+            {
+                mind = new Mind();
+                mind.NextWakeTick = Find.TickManager.TicksGame + pawn.thingIDNumber % (WakePacing.BaseWaitSeconds * TicksPerSecond);
+                minds[pawn.thingIDNumber] = mind;
+            }
+            return mind;
+        }
+
+        public ActionResult Offer(Pawn pawn, ColonistAction action)
+        {
+            if (action is KeepGoing)
+                return new Done("you keep doing what you were doing");
+            JobPlan plan = Hands.Plan(pawn, action);
+            if (plan is JobRefused refused)
+                return new Refused(refused.Reason);
+            var ready = (JobReady)plan;
+            if (pawn.CurJob != null && pawn.CurJob.JobIsSameAs(pawn, ready.Job))
+            {
+                JobMaker.ReturnToPool(ready.Job);
+                return new Done(ready.Description);
+            }
+            if (pawn.CurJob?.jobGiver is JobGiver_AgentChoice)
+                pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
+            Mind mind = MindOf(pawn);
+            mind.PendingJob = ready.Job;
+            pawn.jobs.CheckForJobOverride();
+            if (mind.PendingJob != null)
+            {
+                mind.PendingJob = null;
+                JobMaker.ReturnToPool(ready.Job);
+                return new Refused("something more urgent comes first: you are " + BusyWith(pawn));
+            }
+            if (pawn.CurJob != null && pawn.CurJob.JobIsSameAs(pawn, ready.Job))
+                return new Done(ready.Description);
+            return new Refused("the game did not start it: you are " + BusyWith(pawn));
+        }
+
+        public Job? TakePendingJob(Pawn pawn)
+        {
+            if (!minds.TryGetValue(pawn.thingIDNumber, out Mind? mind) || mind.PendingJob == null)
+                return null;
+            Job job = mind.PendingJob;
+            mind.PendingJob = null;
+            return job;
+        }
+
+        private static string BusyWith(Pawn pawn)
+        {
+            return pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
+        }
+
+        private static void ScheduleNextWake(Mind mind, int waitSeconds)
+        {
+            mind.NextWakeTick = Find.TickManager.TicksGame + waitSeconds * TicksPerSecond;
+            mind.NextWakeRealMilliseconds = Environment.TickCount64 + waitSeconds * 1000L;
+        }
+
+        private static Pawn? FindColonist(int pawnId)
+        {
+            return Find.CurrentMap?.mapPawns.FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
+        }
+
+        private static void TurnOff(string reason)
+        {
+            ColonyAgentsMod.Settings.AgentsPlay = false;
+            ColonyAgentsMod.Settings.Write();
+            Log.Message("[ColonyAgents] turned off: " + reason);
+            Messages.Message("Colony Agents turned off: " + reason, MessageTypeDefOf.RejectInput, false);
+        }
+
+        private ModelSettings? LoadSettings()
+        {
+            string path = ColonyAgentsMod.ConfFilePath();
+            if (!File.Exists(path))
+            {
+                TurnOff("no model file at " + path);
+                return null;
+            }
+            ModelSettings loaded = ModelSettings.Parse(File.ReadAllLines(path));
+            if (loaded.Problem != null)
+            {
+                TurnOff("the model file is not usable: " + loaded.Problem);
+                return null;
+            }
+            return loaded;
+        }
+
+        private void Wake(Pawn pawn)
+        {
+            Mind mind = MindOf(pawn);
+            if (mind.InFlight)
+            {
+                Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + " is still waiting for the model");
+                return;
+            }
+            if (callsThisLaunch >= MostCallsPerLaunch)
+            {
+                TurnOff("call limit of " + MostCallsPerLaunch + " reached since the game started");
+                return;
+            }
+            settings = LoadSettings();
+            if (settings == null)
+                return;
+            string perception = PerceptionText.Format(ColonistReader.Read(pawn));
+            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, Prompts.UserMessage(perception, mind.Recent));
+            int tick = Find.TickManager.TicksGame;
+            int pawnId = pawn.thingIDNumber;
+            mind.InFlight = true;
+            callsThisLaunch++;
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(pawnId, tick, perception, result)));
+        }
+
+        private void Apply(FinishedCall call)
+        {
+            Pawn? pawn = FindColonist(call.PawnId);
+            string name = pawn != null ? pawn.Name.ToStringShort : "colonist " + call.PawnId;
+            Mind? mind = minds.TryGetValue(call.PawnId, out Mind? known) ? known : null;
+            if (mind != null)
+                mind.InFlight = false;
+
+            ModelReply reply = ReadReply(call.Result);
+            string thinking = "";
+            string modelSaid = "";
+            string actionText = "";
+            string result;
+            string error = "";
+            bool startedSomething = false;
+            bool failed = false;
+            TokenUsage usage = new TokenUsage(0, 0);
+
+            if (reply is ChoseTool chose)
+            {
+                thinking = chose.Thinking;
+                usage = chose.Usage;
+                if (!ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError))
+                {
+                    actionText = chose.Call.Name + " " + chose.Call.ArgumentsJson;
+                    result = "Refused: " + toolError;
+                }
+                else
+                {
+                    actionText = ActionText.Format(action);
+                    if (pawn == null)
+                        result = "Refused: the colonist is gone";
+                    else if (!ColonyAgentsMod.Settings.AgentsPlay)
+                        result = "Refused: Colony Agents was turned off before this answer came back";
+                    else
+                    {
+                        ActionResult outcome = Offer(pawn, action);
+                        startedSomething = outcome is Done && action is not KeepGoing;
+                        result = ActionText.FormatResult(outcome);
+                    }
+                }
+                mind?.Remember(new DecisionNote(actionText, result));
+            }
+            else if (reply is SaidOnly said)
+            {
+                modelSaid = said.Text;
+                thinking = said.Thinking;
+                usage = said.Usage;
+                result = "no action: the model answered with text and no tool call";
+            }
+            else
+            {
+                error = ((ReplyFailed)reply).Reason;
+                result = "no action: " + error;
+                failed = true;
+                if (call.Result.Status == 401 || call.Result.Status == 403)
+                    TurnOff("the service refused the key (HTTP " + call.Result.Status + ")");
+            }
+
+            if (mind != null)
+            {
+                mind.UnchangedStreak = startedSomething ? 0 : mind.UnchangedStreak + 1;
+                ScheduleNextWake(mind, failed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
+            }
+
+            var decision = new MindDecision(call.WakeTick, name, call.Perception, settings != null ? settings.Model : "", thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error);
+            WriteLog(MindLogLine.Build(decision));
+            Log.Message("[ColonyAgents] " + name + ": " + (actionText.Length > 0 ? actionText + " -> " : "") + result + " (" + call.Result.LatencyMs + " ms, " + usage.PromptTokens + "+" + usage.CompletionTokens + " tokens)");
+        }
+
+        private static ModelReply ReadReply(ModelCallResult result)
+        {
+            if (result.TransportError.Length > 0)
+                return new ReplyFailed("the call failed: " + result.TransportError);
+            ModelReply reply = ModelReplyParser.Parse(result.Body);
+            if (reply is ReplyFailed failed && result.Status != 200)
+                return new ReplyFailed("HTTP " + result.Status + ": " + failed.Reason);
+            return reply;
+        }
+
+        private static void WriteLog(string line)
+        {
+            try
+            {
+                string path = LogFilePath();
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.AppendAllText(path, line + "\n");
+            }
+            catch (Exception error)
+            {
+                Log.Message("[ColonyAgents] cannot write the minds log: " + error.Message);
+            }
+        }
+    }
+}

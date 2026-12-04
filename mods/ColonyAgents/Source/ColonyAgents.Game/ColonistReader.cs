@@ -19,7 +19,19 @@ namespace ColonyAgents.Game
                 pawn.Position.x,
                 pawn.Position.z,
                 pawn.CurJob != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing",
-                needs);
+                needs)
+            {
+                Backstories = BodyReader.Backstories(pawn),
+                Traits = BodyReader.Traits(pawn),
+                HealthPercent = BodyReader.HealthPercent(pawn),
+                Conditions = BodyReader.Conditions(pawn),
+                ImpairedCapacities = BodyReader.ImpairedCapacities(pawn),
+                Thoughts = MindReader.Thoughts(pawn),
+                Skills = BodyReader.Skills(pawn),
+                Relationships = MindReader.Relationships(pawn),
+                Gear = BodyReader.Gear(pawn),
+                InSight = SightReader.InSight(pawn),
+            };
         }
     }
 }

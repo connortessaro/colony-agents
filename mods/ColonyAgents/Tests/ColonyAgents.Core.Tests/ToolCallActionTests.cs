@@ -1,0 +1,78 @@
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class ToolCallActionTests
+    {
+        private static ColonistAction Made(string name, string arguments)
+        {
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error);
+            Assert.True(ok, error);
+            return action!;
+        }
+
+        private static string ErrorFor(string name, string arguments)
+        {
+            bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), out ColonistAction? action, out string error);
+            Assert.False(ok);
+            Assert.Null(action);
+            return error;
+        }
+
+        [Fact]
+        public void EveryToolMapsToItsAction()
+        {
+            Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":62,""z"":94}"));
+            Assert.Equal(new Haul("Steel", 60, 95), Made("haul", @"{""label"":""Steel"",""x"":60,""z"":95}"));
+            Assert.Equal(new Hunt("Iguana"), Made("hunt", @"{""label"":""Iguana""}"));
+            Assert.Equal(new Eat(), Made("eat", "{}"));
+            Assert.Equal(new Rest(), Made("rest", "{}"));
+            Assert.Equal(new Flee(), Made("flee", "{}"));
+            Assert.Equal(new KeepGoing(), Made("keep_going", "{}"));
+        }
+
+        [Fact]
+        public void EveryToolInTheToolListIsKnownToTheMapper()
+        {
+            foreach (string name in ActionTools.Names())
+            {
+                ToolCallAction.TryMake(new ToolCall(name, "{}"), out ColonistAction? _, out string error);
+                Assert.DoesNotContain("unknown tool", error);
+            }
+        }
+
+        [Fact]
+        public void NumbersGivenAsTextAreAccepted()
+        {
+            Assert.Equal(new GoTo(62, 94), Made("goto", @"{""x"":""62"",""z"":""94""}"));
+        }
+
+        [Fact]
+        public void EmptyArgumentsAreTreatedAsAnEmptyObject()
+        {
+            Assert.Equal(new Eat(), Made("eat", ""));
+        }
+
+        [Fact]
+        public void MissingOrWrongArgumentsSayWhatTheToolNeeds()
+        {
+            Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1}"));
+            Assert.Equal("goto needs integer x and z", ErrorFor("goto", @"{""x"":1.5,""z"":2}"));
+            Assert.Equal("haul needs a label and integer x and z", ErrorFor("haul", @"{""label"":"""",""x"":1,""z"":2}"));
+            Assert.Equal("hunt needs a label", ErrorFor("hunt", "{}"));
+        }
+
+        [Fact]
+        public void ArgumentsThatAreNotJsonAreRefused()
+        {
+            Assert.Equal("goto arguments are not JSON", ErrorFor("goto", "x=1"));
+        }
+
+        [Fact]
+        public void UnknownToolListsTheKnownOnes()
+        {
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, keep_going", ErrorFor("dance", "{}"));
+        }
+    }
+}

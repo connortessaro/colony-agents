@@ -1,0 +1,24 @@
+namespace ColonyAgents.Core
+{
+    public abstract record ColonistAction;
+
+    public sealed record GoTo(int CellX, int CellZ) : ColonistAction;
+
+    public sealed record Haul(string Label, int CellX, int CellZ) : ColonistAction;
+
+    public sealed record Eat : ColonistAction;
+
+    public sealed record Rest : ColonistAction;
+
+    public sealed record Flee : ColonistAction;
+
+    public sealed record Hunt(string Label) : ColonistAction;
+
+    public sealed record KeepGoing : ColonistAction;
+
+    public abstract record ActionResult;
+
+    public sealed record Done(string Description) : ActionResult;
+
+    public sealed record Refused(string Reason) : ActionResult;
+}

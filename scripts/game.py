@@ -1,0 +1,828 @@
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+GABS_URL = "http://localhost:8765/mcp"
+GAME_ID = "rimworld"
+PROJECT_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOAD_PERMISSION_FILE = os.path.join(PROJECT_FOLDER, ".allow-load")
+MINIMUM_FOOD_FOR_SUPERFAST = 80
+LONGEST_SUPERFAST_RUN_MS = 10000
+LONGEST_RUN_MS = 25000
+LOGS_FOLDER = os.path.join(PROJECT_FOLDER, "logs")
+SCREENS_FOLDER = os.path.join(LOGS_FOLDER, "screens")
+SCREEN_SIZE_FILE = os.path.join(LOGS_FOLDER, "screen-size")
+KEPT_SCREENSHOTS = 30
+LARGEST_MAP_SIDE = 32
+MOST_CELLS_LISTED_PER_THING = 8
+BACKGROUND_THING_PREFIXES = ("Plant_Grass", "Mote", "Filth")
+PAWN_SYMBOLS = {"colonist": "@", "hostile": "!", "animal": "a"}
+PAWN_KINDS_LOWEST_FIRST = ("animal", "colonist", "hostile")
+MAP_LEGEND = (
+    "legend: @ colonist  ! hostile  a animal  # wall or other blocking thing  + door  "
+    "T tree or plant  o other thing  . open ground  ~ blocked ground  ? fogged  (blank = not read)"
+)
+PLAY_FOR_TOOL = "rimworld_rimworld_play_for"
+PLAY_UNTIL_LETTER_TOOL = "rimworld_rimworld_play_until_letter"
+TIME_TOOLS = ("rimworld_rimworld_play_for", "rimworld_rimworld_play_until_letter")
+LOAD_TOOL = "rimworld_rimworld_load_game_ready"
+
+
+def post_to_gabs(tool_name, arguments):
+    body = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": tool_name, "arguments": arguments},
+        }
+    ).encode()
+    request = urllib.request.Request(
+        GABS_URL, data=body, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(request, timeout=180) as response:
+        reply = json.load(response)
+    return reply["result"]["content"][0]["text"]
+
+
+def call_game_tool_once(tool, arguments):
+    return post_to_gabs(
+        "games_call_tool", {"gameId": GAME_ID, "tool": tool, "arguments": arguments}
+    )
+
+
+def attention_item_from_text(attention_text):
+    try:
+        reply = json.loads(attention_text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(reply, dict):
+        return None
+    return reply.get("attention")
+
+
+def clear_blocking_attention_item():
+    attention_text = post_to_gabs("games_get_attention", {"gameId": GAME_ID})
+    attention = attention_item_from_text(attention_text)
+    if not attention:
+        return False
+    print(
+        "ATTENTION ITEM CLEARED BY ./game (the earlier call failed): "
+        + str(attention.get("summary")),
+        file=sys.stderr,
+    )
+    post_to_gabs(
+        "games_ack_attention",
+        {"gameId": GAME_ID, "attentionId": attention["attentionId"]},
+    )
+    return True
+
+
+def call_game_tool(tool, arguments):
+    text = call_game_tool_once(tool, arguments)
+    if "requires acknowledgement" in text and clear_blocking_attention_item():
+        text = call_game_tool_once(tool, arguments)
+    return text
+
+
+def call_game_tool_json(tool, arguments):
+    return json.loads(call_game_tool(tool, arguments))
+
+
+def living_colonists():
+    reply = call_game_tool_json("rimworld_rimworld_list_colonists", {})
+    return [
+        colonist
+        for colonist in reply.get("colonists", [])
+        if not colonist.get("dead") and colonist.get("factionIsPlayer")
+    ], reply
+
+
+def colonist_distance(colonist, x, z):
+    position = colonist["position"]
+    return round(math.hypot(position["x"] - x, position["z"] - z))
+
+
+def read_food_percent(colonist_name):
+    reply = call_game_tool_json("rimworld_colony_pawn_status", {"pawn": colonist_name})
+    return reply["pawns"][0]["needs"]["Food"], reply["pawns"][0]
+
+
+def fast_run_refusal(speed, duration_ms, food_percent, colonist_name):
+    if speed == "Ultrafast":
+        return "REFUSED: Ultrafast is never allowed. Use Normal."
+    if speed != "Superfast":
+        return None
+    if food_percent is None:
+        return "REFUSED: could not read food, so Superfast is not allowed. Use Normal."
+    if food_percent < MINIMUM_FOOD_FOR_SUPERFAST:
+        return (
+            f"REFUSED: Superfast needs food {MINIMUM_FOOD_FOR_SUPERFAST} or more. "
+            f"{colonist_name} food is {food_percent}. Use Normal."
+        )
+    if duration_ms is not None and duration_ms > LONGEST_SUPERFAST_RUN_MS:
+        return f"REFUSED: a Superfast run must be {LONGEST_SUPERFAST_RUN_MS} ms or less."
+    return None
+
+
+def load_refusal(permission_file_exists, living_colonist_names, game_is_loaded):
+    if permission_file_exists:
+        return None
+    if not game_is_loaded:
+        return (
+            "REFUSED: no game is loaded, and restarting the game is not a way to get a reload. "
+            "Connor restarts the game."
+        )
+    if not living_colonist_names:
+        return None
+    return (
+        "REFUSED: loading a save is only for a new session or when every colonist is dead. "
+        + ", ".join(living_colonist_names)
+        + " is alive. Read the tick and list_colonists instead of reloading."
+    )
+
+
+def long_run_refusal(tool, arguments):
+    message = (
+        f"REFUSED: a time run must be {LONGEST_RUN_MS} ms or less. A longer run keeps the game "
+        "unpaused and blocks every other call, including pause, until it ends."
+    )
+    if tool == PLAY_FOR_TOOL and arguments.get("durationMs", 0) > LONGEST_RUN_MS:
+        return message
+    if tool == PLAY_UNTIL_LETTER_TOOL and arguments.get("timeoutMs", 0) > LONGEST_RUN_MS:
+        return message
+    return None
+
+
+def with_safe_run_limit(tool, arguments):
+    if tool == PLAY_UNTIL_LETTER_TOOL and "timeoutMs" not in arguments:
+        return {**arguments, "timeoutMs": LONGEST_RUN_MS}
+    return arguments
+
+
+def refusal_for(tool, arguments):
+    if tool in TIME_TOOLS:
+        speed = arguments.get("speed")
+        if speed not in ("Superfast", "Ultrafast"):
+            return None
+        colonists, _ = living_colonists()
+        if not colonists:
+            return None
+        name = colonists[0]["name"]
+        try:
+            food_percent, _ = read_food_percent(name)
+        except (KeyError, IndexError, ValueError):
+            food_percent = None
+        return fast_run_refusal(speed, arguments.get("durationMs"), food_percent, name)
+    if tool == LOAD_TOOL:
+        if os.environ.get("GAME_FORCE_LOAD") == "1":
+            return None
+        colonists, listing = living_colonists()
+        return load_refusal(
+            os.path.exists(LOAD_PERMISSION_FILE),
+            [c["name"] for c in colonists],
+            bool(listing.get("state", {}).get("hasCurrentGame")),
+        )
+    return None
+
+
+def list_non_colonist_pawns():
+    grid = call_game_tool_json("rimworld_colony_map_grid", {})
+    return [pawn for pawn in grid.get("pawns", []) if pawn.get("kind") != "colonist"], grid
+
+
+def describe_animals_and_hostiles():
+    colonists, _ = living_colonists()
+    if not colonists:
+        return "no living colonist"
+    home = colonists[0]["position"]
+    others, _ = list_non_colonist_pawns()
+    others.sort(key=lambda pawn: math.hypot(pawn["x"] - home["x"], pawn["z"] - home["z"]))
+    lines = [f"{colonists[0]['name']} is at ({home['x']},{home['z']})"]
+    for pawn in others:
+        distance = round(math.hypot(pawn["x"] - home["x"], pawn["z"] - home["z"]))
+        lines.append(
+            f"{pawn['kind']}: {pawn['name']} at ({pawn['x']},{pawn['z']}), "
+            f"{distance} tiles away, {pawn.get('job')}"
+        )
+    if len(lines) == 1:
+        lines.append("no animals or hostiles on the map")
+    return "\n".join(lines)
+
+
+def describe_state():
+    colonists, listing = living_colonists()
+    state = listing.get("state", {})
+    parts = [
+        f"tick {state.get('tick')} {'paused' if state.get('paused') else 'RUNNING'}"
+    ]
+    home = None
+    if colonists:
+        colonist = colonists[0]
+        home = colonist["position"]
+        _, status = read_food_percent(colonist["name"])
+        needs = status["needs"]
+        parts.append(
+            f"{colonist['name']} food {needs['Food']} mood {needs['Mood']} "
+            f"sleep {needs['Sleep']} job: {status['job']}"
+        )
+    else:
+        parts.append("NO LIVING COLONIST")
+    hostile_pawns = [pawn for pawn in list_non_colonist_pawns()[0] if pawn["kind"] == "hostile"]
+    if hostile_pawns and home:
+        parts.append(
+            "HOSTILE: "
+            + ", ".join(
+                f"{pawn['name']} {round(math.hypot(pawn['x'] - home['x'], pawn['z'] - home['z']))} tiles"
+                for pawn in hostile_pawns
+            )
+        )
+    else:
+        parts.append("no hostiles")
+    letters = call_game_tool_json("rimworld_rimworld_list_letters", {}).get("letters", [])
+    if letters:
+        parts.append("letters: " + "; ".join(letter["label"] for letter in letters))
+    alerts = call_game_tool_json("rimworld_rimworld_list_alerts", {}).get("alerts", [])
+    active = [alert["label"] for alert in alerts if alert.get("active")]
+    if active:
+        parts.append("alerts: " + ", ".join(active))
+    return "STATE " + " | ".join(parts)
+
+
+def tool_names_from_text(text, query):
+    names = [line.strip() for line in text.split("\n")[1:] if line.strip() and " " not in line.strip()]
+    if query:
+        names = [name for name in names if query.lower() in name.lower()]
+    return names
+
+
+def list_tools(query):
+    text = post_to_gabs("games_tool_names", {"gameId": GAME_ID, "limit": 200})
+    for name in tool_names_from_text(text, query):
+        print(name)
+
+
+def pick_gizmo_by_label(gizmos, label):
+    for gizmo in gizmos:
+        if gizmo.get("label") and label.lower() in gizmo["label"].lower():
+            return gizmo
+    return None
+
+
+def melee_label_refusal(label):
+    if label and "melee" in label.lower():
+        return "REFUSED: never order a melee attack. Fire from range or walk away."
+    return None
+
+
+def first_colonist_name():
+    colonists, _ = living_colonists()
+    return colonists[0]["name"] if colonists else None
+
+
+def reset_ui():
+    lines = []
+    ui_state = call_game_tool_json("rimworld_rimworld_get_ui_state", {})
+    if ui_state.get("floatMenuOpen"):
+        call_game_tool_json("rimworld_rimworld_close_context_menu", {})
+        lines.append("closed an open context menu")
+    designator_state = call_game_tool_json("rimworld_rimworld_get_designator_state", {})
+    if designator_state.get("designatorState", {}).get("hasSelection"):
+        call_game_tool_json("rimworld_rimworld_press_key", {"key": "Escape"})
+        lines.append("pressed Escape to drop an armed designator")
+        designator_state = call_game_tool_json("rimworld_rimworld_get_designator_state", {})
+        if designator_state.get("designatorState", {}).get("hasSelection"):
+            lines.append("STILL ARMED: a designator is still selected, press Escape once more")
+    if ui_state.get("mainTabOpen") and ui_state.get("openMainTabLabel") != "Inspect":
+        call_game_tool_json("rimworld_rimworld_close_main_tab", {})
+        lines.append("closed the " + str(ui_state.get("openMainTabLabel")) + " tab")
+    paused_reply = call_game_tool_json("rimworld_rimworld_pause_game", {})
+    tick = paused_reply.get("state", {}).get("tick")
+    lines.append(f"game paused at tick {tick}")
+    if len(lines) == 1:
+        lines.insert(0, "UI was already clear: no menu, no armed designator, no main tab")
+    return "\n".join(lines)
+
+
+def click_cell_menu(pawn_name, x, z, label, draft):
+    refusal = melee_label_refusal(label)
+    if refusal:
+        return refusal
+    call_game_tool_json("rimworld_rimworld_pause_game", {})
+    call_game_tool_json("rimworld_rimworld_select_pawn", {"pawnName": pawn_name})
+    if draft:
+        call_game_tool_json("rimworld_rimworld_set_draft", {"pawnName": pawn_name, "drafted": True})
+        call_game_tool_json("rimworld_rimworld_select_pawn", {"pawnName": pawn_name})
+    call_game_tool_json("rimworld_rimworld_jump_camera_to_cell", {"x": x, "z": z})
+    call_game_tool_json("rimworld_rimworld_jump_camera_to_cell", {"x": x, "z": z})
+    call_game_tool_json("rimworld_rimworld_right_click_cell", {"x": x, "z": z})
+    menu = call_game_tool_json("rimworld_rimworld_get_context_menu_options", {})
+    options = menu.get("options") or []
+    if not options:
+        job = read_food_percent(pawn_name)[1].get("job")
+        return (
+            f"NO MENU at ({x},{z}) for {pawn_name}. His job now: {job}. "
+            "A right-click with no menu can start a melee order: check the job. "
+            "Run ./game ui-reset, check the cell with get_cell_info, and try the cell the target stands on."
+        )
+    labels = [option.get("label") for option in options]
+    lines = [f"MENU at ({x},{z}): " + "; ".join(f"{i + 1}={name}" for i, name in enumerate(labels))]
+    if not label:
+        call_game_tool_json("rimworld_rimworld_close_context_menu", {})
+        lines.append("menu closed. Run again with a label (part of an option name) to choose one.")
+        return "\n".join(lines)
+    matching = [name for name in labels if name and label.lower() in name.lower()]
+    if not matching:
+        call_game_tool_json("rimworld_rimworld_close_context_menu", {})
+        lines.append(f"NO OPTION contains '{label}'. Menu closed.")
+        return "\n".join(lines)
+    result = call_game_tool_json(
+        "rimworld_rimworld_execute_context_menu_option", {"label": label, "optionIndex": -1}
+    )
+    call_game_tool_json("rimworld_rimworld_close_context_menu", {})
+    job_after = read_food_percent(pawn_name)[1].get("job")
+    lines.append(
+        f"chose '{matching[0]}': success {result.get('success')}"
+        + (f", message: {result.get('message')}" if not result.get("success") else "")
+        + f". {pawn_name} job now: {job_after}"
+    )
+    return "\n".join(lines)
+
+
+def press_gizmo(pawn_name, label):
+    call_game_tool_json("rimworld_rimworld_select_pawn", {"pawnName": pawn_name})
+    gizmos = call_game_tool_json("rimworld_rimworld_list_selected_gizmos", {}).get("gizmos", [])
+    chosen = pick_gizmo_by_label(gizmos, label)
+    if not chosen:
+        names = [gizmo["label"] for gizmo in gizmos if gizmo.get("label")]
+        return f"NO GIZMO named '{label}'. Available: " + ", ".join(names) + ". Fire at will only shows while drafted with a ranged weapon."
+    call_game_tool_json("rimworld_rimworld_execute_gizmo", {"gizmoId": chosen["id"]})
+    call_game_tool_json("rimworld_rimworld_close_context_menu", {})
+    return (
+        f"pressed '{chosen['label']}'. The game does not report whether a toggle is now on or off, "
+        "so you cannot read it back here: take a screenshot and look for a red X on the button."
+    )
+
+
+def describe_status():
+    colonists, _ = living_colonists()
+    lines = [describe_state()]
+    if colonists:
+        _, status = read_food_percent(colonists[0]["name"])
+        bleeding = [h.get("label") for h in status.get("hediffs", []) if h.get("bleeding")]
+        lines.append(
+            f"wounds: {len(status.get('hediffs', []))} total, bleeding: {', '.join(bleeding) or 'none'} | "
+            f"bleed per day {status.get('bleedRatePerDay')} | pain {status.get('pain')} | downed {status.get('downed')}"
+        )
+    return "\n".join(lines)
+
+
+def parse_arguments(raw_text):
+    try:
+        arguments = json.loads(raw_text)
+    except json.JSONDecodeError as error:
+        print(f"BAD JSON in the arguments: {error}. Text was: {raw_text}", file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(arguments, dict):
+        print("BAD JSON: the arguments must be an object like {\"key\":\"value\"}.", file=sys.stderr)
+        sys.exit(2)
+    return arguments
+
+
+def cell_image_note(x, z, width, height, pixels_per_cell):
+    return (
+        f"The picture shows cells x {x} to {x + width - 1}, z {z} to {z + height - 1}. "
+        f"Each cell is {pixels_per_cell} pixels square. Cell (cx,cz) has its top-left corner at "
+        f"column (cx-{x})*{pixels_per_cell}, row ({z + height - 1}-cz)*{pixels_per_cell}. "
+        f"Example: the bottom-left cell ({x},{z}) is at column 0, row {(height - 1) * pixels_per_cell}."
+    )
+
+
+def strip_markup(label):
+    return re.sub(r"<[^>]+>", "", label)
+
+
+def is_background_thing(thing):
+    return thing["defName"].startswith(BACKGROUND_THING_PREFIXES)
+
+
+def symbol_for_thing(thing, cell):
+    definition = thing["defName"]
+    if "Door" in definition:
+        return "+"
+    if definition.startswith("Plant_"):
+        return "T"
+    if not cell.get("walkable"):
+        return "#"
+    return "o"
+
+
+def cell_symbol(cell, pawn_kind):
+    if pawn_kind:
+        return PAWN_SYMBOLS[pawn_kind]
+    if cell.get("fogged"):
+        return "?"
+    things = [thing for thing in cell.get("things", []) if not is_background_thing(thing)]
+    if things:
+        return symbol_for_thing(things[0], cell)
+    if not cell.get("walkable"):
+        return "~"
+    return "."
+
+
+def ruler_lines(first_x, width):
+    columns = range(first_x, first_x + width)
+    return "".join(str(x // 10 % 10) for x in columns), "".join(str(x % 10) for x in columns)
+
+
+def map_rect_refusal(width, height):
+    if 1 <= width <= LARGEST_MAP_SIDE and 1 <= height <= LARGEST_MAP_SIDE:
+        return None
+    return f"REFUSED: the map rectangle must be 1 to {LARGEST_MAP_SIDE} cells on each side. Ask for a smaller one."
+
+
+def things_by_label(cells):
+    grouped = {}
+    for cell in cells:
+        for thing in cell.get("things", []):
+            if not is_background_thing(thing):
+                grouped.setdefault(strip_markup(thing["label"]), []).append((cell["x"], cell["z"]))
+    return grouped
+
+
+def describe_thing_cells(label, positions):
+    shown = " ".join(f"({x},{z})" for x, z in positions[:MOST_CELLS_LISTED_PER_THING])
+    hidden = len(positions) - MOST_CELLS_LISTED_PER_THING
+    return f"  {label}: {shown}" + (f" and {hidden} more" if hidden > 0 else "")
+
+
+def format_map(x, z, width, height, cells, pawns):
+    last_x = x + width - 1
+    last_z = z + height - 1
+    inside = [pawn for pawn in pawns if x <= pawn["x"] <= last_x and z <= pawn["z"] <= last_z]
+    pawn_kind_at = {}
+    for kind in PAWN_KINDS_LOWEST_FIRST:
+        for pawn in inside:
+            if pawn["kind"] == kind:
+                pawn_kind_at[(pawn["x"], pawn["z"])] = kind
+    cell_at = {(cell["x"], cell["z"]): cell for cell in cells}
+    tens, ones = ruler_lines(x, width)
+    lines = [f"map x {x}..{last_x}, z {z}..{last_z}. North is up, east is right.", "    " + tens, "    " + ones]
+    for row_z in range(last_z, z - 1, -1):
+        row = ""
+        for column_x in range(x, last_x + 1):
+            cell = cell_at.get((column_x, row_z))
+            row += cell_symbol(cell, pawn_kind_at.get((column_x, row_z))) if cell else " "
+        lines.append(f"{row_z:3} {row}")
+    lines += ["    " + ones, "    " + tens, MAP_LEGEND]
+    lines.append("pawns here:" if inside else "no pawns here")
+    for pawn in inside:
+        lines.append(f"  {pawn['kind']} {pawn['name']} ({pawn['x']},{pawn['z']}): {pawn.get('job')}")
+    outside = len(pawns) - len(inside)
+    if outside:
+        noun = "pawn" if outside == 1 else "pawns"
+        lines.append(f"{outside} more {noun} outside this rectangle: ./game animals lists them with distances.")
+    grouped = things_by_label(cells)
+    lines.append("things (grass, motes and filth left out):" if grouped else "no things here")
+    for label, positions in grouped.items():
+        lines.append(describe_thing_cells(label, positions))
+    return "\n".join(lines)
+
+
+def read_map(words):
+    if len(words) != 4:
+        return "usage: ./game map <x> <z> <width> <height>   (x,z is the south-west corner; each side 1 to 32)"
+    x, z, width, height = (int(word) for word in words)
+    refusal = map_rect_refusal(width, height)
+    if refusal:
+        return refusal
+    cells = []
+    offset = 0
+    for _ in range(10):
+        cells_reply = call_game_tool_json(
+            "rimworld_rimworld_get_cells_info",
+            {"x": x, "z": z, "width": width, "height": height, "offset": offset},
+        )
+        if "cells" not in cells_reply:
+            return "NO MAP: " + str(cells_reply.get("message"))
+        cells.extend(cells_reply["cells"])
+        offset = cells_reply.get("page", {}).get("nextOffset")
+        if offset is None:
+            break
+    grid_reply = call_game_tool_json(
+        "rimworld_colony_map_grid",
+        {"minX": x, "minZ": z, "maxX": x + width - 1, "maxZ": z + height - 1},
+    )
+    return format_map(x, z, width, height, cells, grid_reply.get("pawns", []))
+
+
+def shrink_screenshot_to_screen_points(path):
+    width, height = remembered_screen_size(fetch_ui_surfaces())
+    if not width:
+        return path, None
+    os.makedirs(SCREENS_FOLDER, exist_ok=True)
+    target = os.path.join(SCREENS_FOLDER, time.strftime("look-%H%M%S.png"))
+    subprocess.run(
+        ["sips", "--resampleHeightWidth", str(height), str(width), path, "--out", target],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    older = sorted(
+        (os.path.join(SCREENS_FOLDER, name) for name in os.listdir(SCREENS_FOLDER) if name.startswith("look-")),
+        key=os.path.getmtime,
+    )
+    for stale in older[:-KEPT_SCREENSHOTS]:
+        os.remove(stale)
+    return target, (width, height)
+
+
+def take_look(words):
+    if not words:
+        reply = call_game_tool_json("rimworld_rimworld_take_screenshot", {"includeTargets": False})
+        path, size = shrink_screenshot_to_screen_points(reply["path"])
+        if not size:
+            return f"SCREENSHOT {path}\nRead this PNG file to see the whole screen."
+        return (
+            f"SCREENSHOT {path} ({size[0]}x{size[1]} pixels)\n"
+            "Read this PNG file to see the whole screen. A pixel (x,y) in this picture is the screen point (x,y): "
+            "./game press x,y clicks the button there, and ./game ui lists the buttons as {\"x,y\": \"name\"}. "
+            "The game is not paused or changed."
+        )
+    if len(words) != 4:
+        return "usage: ./game look            (the whole screen)\n       ./game look <x> <z> <width> <height>   (a map rectangle, max about 40 wide)"
+    x, z, width, height = (int(word) for word in words)
+    reply = call_game_tool_json(
+        "rimworld_rimworld_screenshot_cell_rect",
+        {"x": x, "z": z, "width": width, "height": height, "paddingCells": 0, "includeTargets": False},
+    )
+    pixels_per_cell = round(reply["clipRect"]["width"] / width)
+    return f"SCREENSHOT {reply['path']}\n" + cell_image_note(x, z, width, height, pixels_per_cell)
+
+
+def fetch_ui_surfaces():
+    surfaces = []
+    offset = 0
+    for _ in range(20):
+        layout = call_game_tool_json("rimworld_rimworld_get_ui_layout", {"offset": offset})
+        surfaces.extend(layout.get("surfaces", []))
+        next_offset = layout.get("page", {}).get("nextOffset")
+        if next_offset is None:
+            break
+        offset = next_offset
+    return surfaces
+
+
+def collect_ui_elements(surfaces=None):
+    elements = []
+    for surface in surfaces if surfaces is not None else fetch_ui_surfaces():
+        for element in surface.get("elements", []):
+            elements.append((surface.get("label"), element))
+    return elements
+
+
+def screen_size_from_surfaces(surfaces):
+    width = 0
+    height = 0
+    for surface in surfaces:
+        rect = surface.get("screenRect") or {}
+        width = max(width, rect.get("x", 0) + rect.get("width", 0))
+        height = max(height, rect.get("y", 0) + rect.get("height", 0))
+    return int(width), int(height)
+
+
+def remembered_screen_size(surfaces):
+    width, height = screen_size_from_surfaces(surfaces)
+    if os.path.exists(SCREEN_SIZE_FILE):
+        old_width, old_height = (int(part) for part in open(SCREEN_SIZE_FILE).read().split())
+        if old_width >= width and old_height >= height:
+            return old_width, old_height
+    if width and height:
+        with open(SCREEN_SIZE_FILE, "w") as output:
+            output.write(f"{width} {height}")
+    return width, height
+
+
+def usable_buttons(elements):
+    return [
+        (surface, element)
+        for surface, element in elements
+        if element.get("actionable") and not element.get("disabled") and element.get("label")
+    ]
+
+
+def rect_centre(rect):
+    return round(rect["x"] + rect["width"] / 2), round(rect["y"] + rect["height"] / 2)
+
+
+def ui_button_map(elements):
+    button_map = {}
+    ordered = sorted(
+        usable_buttons(elements),
+        key=lambda pair: (pair[1]["screenRect"]["y"], pair[1]["screenRect"]["x"]),
+    )
+    for _, element in ordered:
+        x, y = rect_centre(element["screenRect"])
+        key = f"{x},{y}"
+        button_map[key] = f"{button_map[key]} / {element['label']}" if key in button_map else element["label"]
+    return button_map
+
+
+def describe_main_tabs():
+    tabs = call_game_tool_json("rimworld_rimworld_list_main_tabs", {}).get("tabs", [])
+    names = [str(tab.get("label")) for tab in tabs if tab.get("visible") and not tab.get("disabled")]
+    return "Bottom bar tabs (open one with ./game open-tab <name>): " + ", ".join(names)
+
+
+def describe_ui():
+    button_map = ui_button_map(collect_ui_elements())
+    tabs_line = describe_main_tabs()
+    if not button_map:
+        return "no clickable buttons on screen except the bottom bar.\n" + tabs_line
+    lines = ["Each key is the screen point (x,y) to click, as in the picture from ./game look. Click one with ./game press x,y", "{"]
+    entries = list(button_map.items())
+    for index, (key, label) in enumerate(entries):
+        lines.append(f"  {json.dumps(key)}: {json.dumps(label)}" + ("," if index < len(entries) - 1 else ""))
+    lines.append("}")
+    lines.append(tabs_line)
+    return "\n".join(lines)
+
+
+def pick_ui_elements(elements, label):
+    wanted = label.lower()
+    usable = usable_buttons(elements)
+    exact = [pair for pair in usable if pair[1]["label"].lower() == wanted]
+    if exact:
+        return exact
+    return [pair for pair in usable if wanted in pair[1]["label"].lower()]
+
+
+def pick_ui_element_at(elements, x, y):
+    covering = []
+    for surface, element in usable_buttons(elements):
+        rect = element.get("screenRect")
+        if not rect:
+            continue
+        if rect["x"] <= x <= rect["x"] + rect["width"] and rect["y"] <= y <= rect["y"] + rect["height"]:
+            covering.append((rect["width"] * rect["height"], surface, element))
+    if not covering:
+        return None
+    covering.sort(key=lambda item: item[0])
+    return covering[0][1], covering[0][2]
+
+
+def parse_point(words):
+    match = re.fullmatch(r"\s*(\d+)\s*[, ]\s*(\d+)\s*", " ".join(words))
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def click_ui_element(surface, element):
+    reply = call_game_tool_json("rimworld_rimworld_click_ui_target", {"targetId": element["targetId"]})
+    call_game_tool_json("rimworld_rimworld_pause_game", {})
+    return f"clicked '{element['label']}' in [{surface}]: success {reply.get('success')}. Game paused. Run ./game look to see the result."
+
+
+def press_ui_button(words):
+    elements = collect_ui_elements()
+    point = parse_point(words)
+    if point:
+        found = pick_ui_element_at(elements, point[0], point[1])
+        if not found:
+            return f"NO BUTTON at ({point[0]},{point[1]}). Run ./game ui to list the buttons and their points."
+        return click_ui_element(*found)
+    label = " ".join(words)
+    matches = pick_ui_elements(elements, label)
+    if not matches:
+        return f"NO BUTTON named '{label}' is clickable now. Run ./game ui to list the buttons on screen, or ./game open-tab <name> first."
+    if len(matches) > 1:
+        names = "; ".join(f"{element['label']} [{surface}]" for surface, element in matches)
+        return f"{len(matches)} buttons match '{label}': {names}. Use a longer part of the label, or a point from ./game ui."
+    return click_ui_element(*matches[0])
+
+
+def press_key(words):
+    if not words:
+        return "usage: ./game key <KeyName> [modifiers]   e.g. ./game key Escape   ./game key Space"
+    key = words[0]
+    arguments = {"key": key}
+    if len(words) > 1:
+        arguments["modifiers"] = words[1]
+    reply = call_game_tool_json("rimworld_rimworld_press_key", arguments)
+    note = ""
+    if key.lower() in ("escape", "esc"):
+        note = " With nothing open, Escape opens the game menu: run ./game ui-reset if unsure."
+    return f"pressed {key}: success {reply.get('success')}.{note}"
+
+
+def open_tab(name):
+    tabs = call_game_tool_json("rimworld_rimworld_list_main_tabs", {}).get("tabs", [])
+    matching = [tab for tab in tabs if name.lower() in str(tab.get("label")).lower()]
+    if not matching:
+        return "NO TAB named '" + name + "'. Tabs: " + ", ".join(str(tab.get("label")) for tab in tabs)
+    chosen = matching[0]
+    call_game_tool_json("rimworld_rimworld_open_main_tab", {"mainTabId": chosen["targetId"]})
+    call_game_tool_json("rimworld_rimworld_pause_game", {})
+    return f"opened the {chosen['label']} tab and paused the game. Run ./game look to see it, ./game ui for its buttons, ./game ui-reset to close it."
+
+
+def run_click_command(words):
+    draft = "--draft" in words
+    words = [word for word in words if word != "--draft"]
+    if len(words) < 3:
+        print("usage: ./game click <pawn> <x> <z> [label] [--draft]")
+        sys.exit(1)
+    label = words[3] if len(words) > 3 else None
+    text = click_cell_menu(words[0], int(words[1]), int(words[2]), label, draft)
+    print(text)
+    if text.startswith("REFUSED"):
+        sys.exit(3)
+
+
+def run_gizmo_command(words):
+    if len(words) < 2:
+        print("usage: ./game gizmo <pawn> <label>")
+        sys.exit(1)
+    text = press_gizmo(words[0], words[1])
+    print(text)
+    if text.startswith("REFUSED"):
+        sys.exit(3)
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage: ./game map <x> <z> <w> <h> | look [x z w h] | ui | press <label> | key <Key> | open-tab <name> | click <pawn> <x> <z> [label] [--draft] | gizmo <pawn> <label> | ui-reset | status | animals | list [word] | <tool> [json]")
+        sys.exit(1)
+    command = sys.argv[1]
+    if command == "list":
+        list_tools(sys.argv[2] if len(sys.argv) > 2 else None)
+        return
+    if command == "animals":
+        print(describe_animals_and_hostiles())
+        return
+    if command == "status":
+        print(describe_status())
+        return
+    if command == "ui-reset":
+        print(reset_ui())
+        return
+    if command == "click":
+        run_click_command(sys.argv[2:])
+        return
+    if command == "gizmo":
+        run_gizmo_command(sys.argv[2:])
+        return
+    if command == "look":
+        print(take_look(sys.argv[2:]))
+        return
+    if command == "map":
+        map_text = read_map(sys.argv[2:])
+        print(map_text)
+        if map_text.startswith("REFUSED"):
+            sys.exit(3)
+        return
+    if command == "ui":
+        print(describe_ui())
+        return
+    if command == "press":
+        if len(sys.argv) < 3:
+            print('usage: ./game press <x,y>   or   ./game press "<button label>"   (both come from ./game ui)')
+            sys.exit(1)
+        print(press_ui_button(sys.argv[2:]))
+        return
+    if command == "key":
+        print(press_key(sys.argv[2:]))
+        return
+    if command == "open-tab":
+        if len(sys.argv) < 3:
+            print("usage: ./game open-tab <name>   e.g. Work, Research, Architect, Animals")
+            sys.exit(1)
+        print(open_tab(" ".join(sys.argv[2:])))
+        return
+    arguments = parse_arguments(sys.argv[2] if len(sys.argv) > 2 else "{}")
+    refusal = long_run_refusal(command, arguments) or refusal_for(command, arguments)
+    arguments = with_safe_run_limit(command, arguments)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        sys.exit(3)
+    text = call_game_tool(command, arguments)
+    print(text)
+    if command in TIME_TOOLS:
+        print(describe_state(), file=sys.stderr)
+    if command == LOAD_TOOL and os.path.exists(LOAD_PERMISSION_FILE):
+        try:
+            loaded = json.loads(text).get("success")
+        except json.JSONDecodeError:
+            loaded = False
+        if loaded:
+            os.remove(LOAD_PERMISSION_FILE)
+
+
+if __name__ == "__main__":
+    main()

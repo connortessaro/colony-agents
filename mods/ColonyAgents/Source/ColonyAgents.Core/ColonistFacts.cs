@@ -1,6 +1,19 @@
+using System;
 using System.Collections.Generic;
 
 namespace ColonyAgents.Core
 {
-    public sealed record ColonistFacts(string Name, int Age, int CellX, int CellZ, string CurrentJob, IReadOnlyList<NeedReading> Needs);
+    public sealed record ColonistFacts(string Name, int Age, int CellX, int CellZ, string CurrentJob, IReadOnlyList<NeedReading> Needs)
+    {
+        public IReadOnlyList<string> Backstories { get; init; } = Array.Empty<string>();
+        public IReadOnlyList<string> Traits { get; init; } = Array.Empty<string>();
+        public int HealthPercent { get; init; } = 100;
+        public IReadOnlyList<ConditionReading> Conditions { get; init; } = Array.Empty<ConditionReading>();
+        public IReadOnlyList<CapacityReading> ImpairedCapacities { get; init; } = Array.Empty<CapacityReading>();
+        public IReadOnlyList<ThoughtReading> Thoughts { get; init; } = Array.Empty<ThoughtReading>();
+        public IReadOnlyList<SkillReading> Skills { get; init; } = Array.Empty<SkillReading>();
+        public IReadOnlyList<RelationReading> Relationships { get; init; } = Array.Empty<RelationReading>();
+        public IReadOnlyList<GearReading> Gear { get; init; } = Array.Empty<GearReading>();
+        public IReadOnlyList<SightedThing> InSight { get; init; } = Array.Empty<SightedThing>();
+    }
 }
