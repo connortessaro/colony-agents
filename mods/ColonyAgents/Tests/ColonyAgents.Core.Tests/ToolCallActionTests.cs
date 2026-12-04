@@ -68,6 +68,14 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AllowMapsToItsActionAndNeedsALabel()
+        {
+            Assert.Equal(new Allow("Steel"), Made("allow", @"{""label"":""Steel""}"));
+            Assert.Equal("allow needs a label", ErrorFor("allow", "{}"));
+            Assert.Equal("allow needs a label", ErrorFor("allow", @"{""label"":""""}"));
+        }
+
+        [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ActionTools.Names())
@@ -129,7 +137,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, allow", ErrorFor("dance", "{}"));
         }
 
         [Fact]

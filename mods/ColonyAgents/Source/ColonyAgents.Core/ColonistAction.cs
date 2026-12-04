@@ -46,6 +46,8 @@ namespace ColonyAgents.Core
 
     public sealed record Wear(string Label) : ColonistAction;
 
+    public sealed record Allow(string Label) : ColonistAction;
+
     public abstract record ActionResult;
 
     public sealed record Done(string Description) : ActionResult;
