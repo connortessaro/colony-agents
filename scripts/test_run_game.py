@@ -380,13 +380,36 @@ def test_every_chunk_passes_the_wrapper_guards():
 NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
 
 
-def test_a_naming_dialog_that_pauses_the_game_is_closed_and_the_run_goes_on(run_folders, capsys):
+def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(run_folders, capsys):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
     reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
     assert reason == "the day limit passed: day 2 was the last day"
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "ok-of-" + NAMING_DIALOG}]
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
     assert NAMING_DIALOG in capsys.readouterr().out
+
+
+def test_a_naming_dialog_without_an_ok_button_is_closed(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
+    original_call = fake.call
+
+    def call_without_ok_button(tool, arguments):
+        if tool == run_game.UI_LAYOUT_TOOL:
+            return {"success": True, "surfaces": []}
+        return original_call(tool, arguments)
+
+    run_game.run_game(call_without_ok_button, make_plan(), log_path, run_folder)
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
+
+
+def test_a_pausing_window_that_is_not_the_naming_dialog_is_closed_not_confirmed(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, pausing_windows=["RimWorld.Dialog_Trade"])
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": "RimWorld.Dialog_Trade"}]
 
 
 def test_several_pausing_windows_are_all_closed(run_folders):
@@ -449,6 +472,20 @@ class FakeGame:
                 "windowsForcePause": bool(self.windows),
                 "windows": [{"type": window_type, "forcePause": True} for window_type in self.windows],
             }
+        if tool == run_game.UI_LAYOUT_TOOL:
+            return {
+                "success": True,
+                "surfaces": [
+                    {
+                        "type": window_type,
+                        "elements": [{"label": "OK", "actionable": True, "targetId": "ok-of-" + window_type}],
+                    }
+                    for window_type in self.windows
+                ],
+            }
+        if tool == run_game.CLICK_UI_TARGET_TOOL:
+            self.windows.remove(arguments["targetId"][len("ok-of-"):])
+            return {"success": True}
         if tool == run_game.CLOSE_WINDOW_TOOL:
             self.windows.remove(arguments["windowType"])
             return {"success": True}

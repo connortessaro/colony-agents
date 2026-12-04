@@ -34,6 +34,9 @@ PAUSE_TOOL = "rimworld_rimworld_pause_game"
 CELLS_INFO_TOOL = "rimworld_rimworld_get_cells_info"
 UI_STATE_TOOL = "rimworld_rimworld_get_ui_state"
 CLOSE_WINDOW_TOOL = "rimworld_rimworld_close_window"
+UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
+CLICK_UI_TARGET_TOOL = "rimworld_rimworld_click_ui_target"
+NAMING_DIALOG_TYPE = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
 MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK = 5
 STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
 
@@ -255,6 +258,16 @@ def set_mod_switch(call_tool, agents_on, call_cap):
     return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
 
 
+def ok_button_target(call_tool, window_type):
+    for surface in call_tool(UI_LAYOUT_TOOL, {}).get("surfaces", []):
+        if surface.get("type") != window_type:
+            continue
+        for element in surface.get("elements", []):
+            if element.get("actionable") and element.get("label") == "OK":
+                return element["targetId"]
+    return None
+
+
 def dismiss_pausing_windows(call_tool):
     dismissed = []
     for _ in range(MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK):
@@ -262,8 +275,13 @@ def dismiss_pausing_windows(call_tool):
         pausing_types = [window["type"] for window in windows if window.get("forcePause")]
         if not pausing_types:
             break
-        call_tool(CLOSE_WINDOW_TOOL, {"windowType": pausing_types[0]})
-        dismissed.append(pausing_types[0])
+        window_type = pausing_types[0]
+        ok_target = ok_button_target(call_tool, window_type) if window_type == NAMING_DIALOG_TYPE else None
+        if ok_target:
+            call_tool(CLICK_UI_TARGET_TOOL, {"targetId": ok_target})
+        else:
+            call_tool(CLOSE_WINDOW_TOOL, {"windowType": window_type})
+        dismissed.append(window_type)
     return dismissed
 
 
