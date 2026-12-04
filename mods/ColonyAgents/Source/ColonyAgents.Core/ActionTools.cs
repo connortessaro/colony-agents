@@ -13,9 +13,9 @@ namespace ColonyAgents.Core
 
         private static readonly Parameter X = new Parameter("x", "integer", "Cell x");
         private static readonly Parameter Z = new Parameter("z", "integer", "Cell z");
-        private static readonly Parameter Thought = new Parameter("thought", "string", "One sentence in the first person: what I think now");
-        private static readonly Parameter Plan = new Parameter("plan", "string", "Only to change my plan note: the whole new plan, at most " + PlanNote.MostCharacters + " characters. I see it every turn.", false);
-        private static readonly Parameter AboutMe = new Parameter("about_me", "string", "Only to change what I know about myself: the whole new text, at most " + IdentityText.MostCharacters + " characters", false);
+        private static readonly Parameter Thought = new Parameter("thought", "string", "My thought now: one first-person sentence");
+        private static readonly Parameter Plan = new Parameter("plan", "string", "My whole new plan note, at most " + PlanNote.MostCharacters + " characters", false);
+        private static readonly Parameter AboutMe = new Parameter("about_me", "string", "My whole new text about me, at most " + IdentityText.MostCharacters + " characters", false);
 
         private static readonly Tool[] All =
         {
