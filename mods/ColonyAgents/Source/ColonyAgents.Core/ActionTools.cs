@@ -5,14 +5,17 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, note, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter";
 
-        private sealed record Parameter(string Name, string Type, string Description);
+        private sealed record Parameter(string Name, string Type, string Description, bool Required = true);
 
         private sealed record Tool(string Name, string Description, Parameter[] Parameters);
 
         private static readonly Parameter X = new Parameter("x", "integer", "Cell x");
         private static readonly Parameter Z = new Parameter("z", "integer", "Cell z");
+        private static readonly Parameter Thought = new Parameter("thought", "string", "One sentence in the first person: what I think now");
+        private static readonly Parameter Plan = new Parameter("plan", "string", "Only to change my plan note: the whole new plan, at most " + PlanNote.MostCharacters + " characters. I see it every turn.", false);
+        private static readonly Parameter AboutMe = new Parameter("about_me", "string", "Only to change what I know about myself: the whole new text, at most " + IdentityText.MostCharacters + " characters", false);
 
         private static readonly Tool[] All =
         {
@@ -26,8 +29,6 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }),
             new Tool("designate", "Mark a tree to chop, a ripe plant to harvest, a wild animal to hunt or rock to mine at a cell. Your job goes on; colonists do the work later.",
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
-            new Tool("note", "Replace your plan note with this text. You see it every turn. At most " + PlanNote.MostCharacters + " characters.",
-                new[] { new Parameter("text", "string", "Your whole new plan") }),
             new Tool("build", "Place a building at a cell. Wood it needs: campfire 20, wall 5, door 25; spots need none. A sleeping_spot also covers the cell north of x,z. Colonists build it later.",
                 new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door"), X, Z }),
             new Tool("zone", "Make a zone over the rectangle from cell x,z to x2,z2, at most 144 cells. Growing needs fertile soil.",
@@ -56,14 +57,15 @@ namespace ColonyAgents.Core
         {
             var properties = new JsonObject();
             var required = new JsonArray();
-            foreach (Parameter parameter in tool.Parameters)
+            foreach (Parameter parameter in WithRiders(tool.Parameters))
             {
                 properties[parameter.Name] = new JsonObject
                 {
                     ["type"] = parameter.Type,
                     ["description"] = parameter.Description,
                 };
-                required.Add(parameter.Name);
+                if (parameter.Required)
+                    required.Add(parameter.Name);
             }
             return new JsonObject
             {
@@ -80,6 +82,15 @@ namespace ColonyAgents.Core
                     },
                 },
             };
+        }
+
+        private static IEnumerable<Parameter> WithRiders(Parameter[] parameters)
+        {
+            yield return Thought;
+            foreach (Parameter parameter in parameters)
+                yield return parameter;
+            yield return Plan;
+            yield return AboutMe;
         }
 
         public static IReadOnlyList<string> Names()

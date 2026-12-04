@@ -13,7 +13,8 @@ namespace ColonyAgents.Core
         string Result,
         int LatencyMs,
         TokenUsage Usage,
-        string Error);
+        string Error,
+        Riders Riders);
 
     public static class MindLogLine
     {
@@ -33,6 +34,9 @@ namespace ColonyAgents.Core
                 ["promptTokens"] = decision.Usage.PromptTokens,
                 ["completionTokens"] = decision.Usage.CompletionTokens,
                 ["error"] = decision.Error,
+                ["thought"] = decision.Riders.Thought,
+                ["plan"] = decision.Riders.Plan,
+                ["aboutMe"] = decision.Riders.AboutMe,
             };
             return line.ToJsonString();
         }

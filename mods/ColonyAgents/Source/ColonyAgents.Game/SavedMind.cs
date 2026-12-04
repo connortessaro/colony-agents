@@ -9,6 +9,8 @@ namespace ColonyAgents.Game
     {
         public int PawnId;
         public string Note = "";
+        public string AboutMe = "";
+        public List<string>? Thoughts;
         public List<SavedDecision>? Decisions;
 
         public static SavedMind From(int pawnId, Mind mind)
@@ -17,6 +19,8 @@ namespace ColonyAgents.Game
             {
                 PawnId = pawnId,
                 Note = mind.PlanNote,
+                AboutMe = mind.AboutMe,
+                Thoughts = mind.Thoughts.All.ToList(),
                 Decisions = mind.Recent.Notes.Select(SavedDecision.From).ToList(),
             };
         }
@@ -25,6 +29,9 @@ namespace ColonyAgents.Game
         {
             var mind = new Mind();
             mind.PlanNote = PlanNote.Cut(Note ?? "");
+            mind.AboutMe = IdentityText.Cut(AboutMe ?? "");
+            if (Thoughts != null)
+                mind.Thoughts.AddSaved(Thoughts.Where(thought => thought != null));
             if (Decisions != null)
                 mind.Recent.AddSaved(Decisions.Where(decision => decision != null).Select(decision => decision.ToNote()));
             return mind;
@@ -34,6 +41,8 @@ namespace ColonyAgents.Game
         {
             Scribe_Values.Look(ref PawnId, "pawnId");
             Scribe_Values.Look(ref Note, "planNote", "");
+            Scribe_Values.Look(ref AboutMe, "aboutMe", "");
+            Scribe_Collections.Look(ref Thoughts, "thoughts", LookMode.Value);
             Scribe_Collections.Look(ref Decisions, "decisions", LookMode.Deep);
         }
     }

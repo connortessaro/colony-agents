@@ -15,6 +15,7 @@ namespace ColonyAgents.Game
     public class MindsComponent : GameComponent
     {
         private const int TicksPerSecond = 60;
+        private const float ThoughtShownSeconds = 6f;
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
@@ -111,11 +112,6 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Designate designate)
                 return Designations.Mark(pawn, designate);
-            if (action is WritePlanNote writePlanNote)
-            {
-                MindOf(pawn).PlanNote = PlanNote.Cut(writePlanNote.Text);
-                return new Done(PlanNote.Saved(writePlanNote.Text));
-            }
             if (action is Draft)
                 return Drafting.Draft(pawn);
             if (action is Undraft)
@@ -276,6 +272,7 @@ namespace ColonyAgents.Game
             string thinking = "";
             string modelSaid = "";
             string actionText = "";
+            Riders riders = new Riders("", "", "");
             string result;
             string error = "";
             bool changedSomething = false;
@@ -287,6 +284,11 @@ namespace ColonyAgents.Game
             {
                 thinking = chose.Thinking;
                 usage = chose.Usage;
+                riders = ToolCallAction.ReadRiders(chose.Call);
+                if (mind != null)
+                    Remember(mind, riders);
+                if (pawn != null && riders.Thought.Length > 0)
+                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, riders.Thought, ThoughtShownSeconds);
                 if (!ToolCallAction.TryMake(chose.Call, out ColonistAction? action, out string toolError))
                 {
                     actionText = chose.Call.Name + " " + chose.Call.ArgumentsJson;
@@ -303,7 +305,7 @@ namespace ColonyAgents.Game
                     {
                         ActionResult outcome = Offer(pawn, action);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or WritePlanNote or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft);
+                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft);
                         result = ActionText.FormatResult(outcome);
                     }
                 }
@@ -331,9 +333,19 @@ namespace ColonyAgents.Game
                 ScheduleNextWake(mind, failed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 
-            var decision = new MindDecision(call.WakeTick, name, call.Prompt, settings != null ? settings.Model : "", thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error);
+            var decision = new MindDecision(call.WakeTick, name, call.Prompt, settings != null ? settings.Model : "", thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error, riders);
             WriteLog(MindLogLine.Build(decision));
-            Log.Message("[ColonyAgents] " + name + ": " + (actionText.Length > 0 ? actionText + " -> " : "") + result + " (" + call.Result.LatencyMs + " ms, " + usage.PromptTokens + "+" + usage.CompletionTokens + " tokens)");
+            string ridersText = ActionText.FormatRiders(riders);
+            Log.Message("[ColonyAgents] " + name + ": " + (actionText.Length > 0 ? actionText + " -> " : "") + result + " (" + call.Result.LatencyMs + " ms, " + usage.PromptTokens + "+" + usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
+        }
+
+        private static void Remember(Mind mind, Riders riders)
+        {
+            mind.Thoughts.Add(riders.Thought);
+            if (riders.Plan.Length > 0)
+                mind.PlanNote = riders.Plan;
+            if (riders.AboutMe.Length > 0)
+                mind.AboutMe = riders.AboutMe;
         }
 
         private static ModelReply ReadReply(ModelCallResult result)

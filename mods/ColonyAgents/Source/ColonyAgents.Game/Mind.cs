@@ -11,5 +11,7 @@ namespace ColonyAgents.Game
         public Job? PendingJob;
         public readonly RecentDecisions Recent = new RecentDecisions();
         public string PlanNote = "";
+        public string AboutMe = "";
+        public readonly RecentThoughts Thoughts = new RecentThoughts();
     }
 }

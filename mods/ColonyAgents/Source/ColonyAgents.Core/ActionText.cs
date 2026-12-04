@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
@@ -7,7 +8,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, note, build, zone, bill, work, draft, undraft, attack, take_shelter";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -27,7 +28,6 @@ namespace ColonyAgents.Core
                 case "haul": return ParseHaul(rest, out action, out error);
                 case "hunt": return ParseHunt(rest, out action, out error);
                 case "designate": return ParseDesignate(rest, out action, out error);
-                case "note": return ParseNote(rest, out action, out error);
                 case "build": return ParseBuild(rest, out action, out error);
                 case "zone": return ParseZone(rest, out action, out error);
                 case "bill": return ParseBill(rest, out action, out error);
@@ -53,7 +53,6 @@ namespace ColonyAgents.Core
                 case Haul haul: return "haul " + haul.Label + " " + haul.CellX + " " + haul.CellZ;
                 case Hunt hunt: return "hunt " + hunt.Label;
                 case Designate designate: return "designate " + MarkRules.Word(designate.Work) + " " + designate.CellX + " " + designate.CellZ;
-                case WritePlanNote: return "note";
                 case PlaceBuilding building: return "build " + BuildRules.Word(building.What) + " " + building.CellX + " " + building.CellZ;
                 case PlaceZone zone: return "zone " + ZoneRules.Word(zone.Kind) + " " + zone.FromX + " " + zone.FromZ + " " + zone.ToX + " " + zone.ToZ;
                 case QueueBill bill: return "bill " + bill.Recipe + " at " + bill.Bench;
@@ -78,6 +77,18 @@ namespace ColonyAgents.Core
                 case Refused refused: return "Refused: " + refused.Reason;
                 default: return result.ToString();
             }
+        }
+
+        public static string FormatRiders(Riders riders)
+        {
+            var shown = new List<string>();
+            if (riders.Thought.Length > 0)
+                shown.Add("thought: " + riders.Thought);
+            if (riders.Plan.Length > 0)
+                shown.Add("plan: " + riders.Plan);
+            if (riders.AboutMe.Length > 0)
+                shown.Add("about me: " + riders.AboutMe);
+            return string.Join(" | ", shown);
         }
 
         private static bool ParseGoTo(string[] rest, out ColonistAction? action, out string error)
@@ -120,17 +131,6 @@ namespace ColonyAgents.Core
             if (rest.Length != 3 || !MarkRules.TryReadWork(rest[0], out WorkToMark work) || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z))
                 return false;
             action = new Designate(work, x, z);
-            error = "";
-            return true;
-        }
-
-        private static bool ParseNote(string[] rest, out ColonistAction? action, out string error)
-        {
-            action = null;
-            error = "note needs text: note <text>";
-            if (rest.Length == 0)
-                return false;
-            action = new WritePlanNote(string.Join(" ", rest));
             error = "";
             return true;
         }
