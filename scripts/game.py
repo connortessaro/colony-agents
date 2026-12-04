@@ -59,7 +59,10 @@ def attention_item_from_text(attention_text):
     try:
         reply = json.loads(attention_text)
     except json.JSONDecodeError:
-        return None
+        found = re.search(r"attn_[A-Za-z0-9_-]+", attention_text)
+        if not found:
+            return None
+        return {"attentionId": found.group(0), "summary": attention_text}
     if not isinstance(reply, dict):
         return None
     return reply.get("attention")
