@@ -301,7 +301,7 @@ namespace ColonyAgents.Game
                 && GenSight.LineOfSight(viewer.Position, target.Position, viewer.Map, true);
         }
 
-        private static bool LabelMatches(Thing thing, string askedLabel)
+        internal static bool LabelMatches(Thing thing, string askedLabel)
         {
             string label = NameMatching.WithoutCellAndStackCount(askedLabel);
             return string.Equals(thing.LabelNoCount, label, StringComparison.OrdinalIgnoreCase)
