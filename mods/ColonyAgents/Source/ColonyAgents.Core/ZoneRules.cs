@@ -21,7 +21,7 @@ namespace ColonyAgents.Core
         public static string? TooBig(PlaceZone order)
         {
             PlaceZone sorted = Sorted(order);
-            long cells = (long)(sorted.ToX - sorted.FromX + 1) * (sorted.ToZ - sorted.FromZ + 1);
+            decimal cells = ((decimal)sorted.ToX - sorted.FromX + 1) * ((decimal)sorted.ToZ - sorted.FromZ + 1);
             if (cells <= MostCells)
                 return null;
             return "a zone can cover at most " + MostCells + " cells, and " + Span(sorted.FromX, sorted.FromZ, sorted.ToX, sorted.ToZ) + " is " + cells;

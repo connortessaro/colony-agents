@@ -25,6 +25,19 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AZoneWiderThanTheNumberRangeIsRefusedNotWrappedToSmall()
+        {
+            Assert.Equal("a zone can cover at most 144 cells, and (0,0) to (2147483647,0) is 2147483648",
+                ZoneRules.TooBig(new PlaceZone(ZoneKind.Stockpile, 0, 0, int.MaxValue, 0)));
+            Assert.Equal("a zone can cover at most 144 cells, and (-2147483648,0) to (2147483647,0) is 4294967296",
+                ZoneRules.TooBig(new PlaceZone(ZoneKind.Stockpile, int.MinValue, 0, int.MaxValue, 0)));
+            Assert.Equal("a zone can cover at most 144 cells, and (-1000000000,0) to (1200000000,0) is 2200000001",
+                ZoneRules.TooBig(new PlaceZone(ZoneKind.Stockpile, -1000000000, 0, 1200000000, 0)));
+            Assert.Equal("a zone can cover at most 144 cells, and (-2147483648,-2147483648) to (2147483647,2147483647) is 18446744073709551616",
+                ZoneRules.TooBig(new PlaceZone(ZoneKind.Stockpile, int.MinValue, int.MinValue, int.MaxValue, int.MaxValue)));
+        }
+
+        [Fact]
         public void ZoneWordsAreReadInAnyCase()
         {
             Assert.True(ZoneRules.TryReadKind("Stockpile", out ZoneKind stockpile));
