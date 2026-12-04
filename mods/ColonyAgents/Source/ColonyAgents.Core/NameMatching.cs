@@ -29,9 +29,9 @@ namespace ColonyAgents.Core
             return ending.Count == 1 ? ending : containing;
         }
 
-        public static string WithoutStackCount(string label)
+        public static string WithoutCellAndStackCount(string label)
         {
-            string trimmed = label.Trim();
+            string trimmed = TrailingCell.Replace(label.Trim(), "").TrimEnd();
             int space = trimmed.LastIndexOf(' ');
             if (space <= 0)
                 return trimmed;

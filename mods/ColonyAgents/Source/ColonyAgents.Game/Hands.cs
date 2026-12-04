@@ -238,7 +238,7 @@ namespace ColonyAgents.Game
 
         private static bool LabelMatches(Thing thing, string askedLabel)
         {
-            string label = NameMatching.WithoutStackCount(askedLabel);
+            string label = NameMatching.WithoutCellAndStackCount(askedLabel);
             return string.Equals(thing.LabelNoCount, label, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(thing.def.label, label, StringComparison.OrdinalIgnoreCase);
         }
