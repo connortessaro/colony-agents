@@ -178,7 +178,9 @@ namespace ColonyAgents.Core
         {
             SightedThing first = thingsOnTheLine[0];
             string cells = string.Join(", ", thingsOnTheLine.Select(thing => "(" + thing.CellX + "," + thing.CellZ + ")"));
-            string seen = WithCount(WithoutAngleBracketTags(first.Label), first.Count) + " (" + first.Kind + ") at " + cells + ", " + DistanceText(facts, thingsOnTheLine);
+            string label = WithoutAngleBracketTags(first.Label);
+            string kind = " (" + first.Kind + ")";
+            string seen = WithCount(label, first.Count) + (label.EndsWith(kind) ? "" : kind) + " at " + cells + ", " + DistanceText(facts, thingsOnTheLine);
             if (first.Job.Length > 0)
                 seen += ". Now: " + first.Job.TrimEnd('.');
             List<string> wounds = GroupedConditions(first.Wounds).ToList();
