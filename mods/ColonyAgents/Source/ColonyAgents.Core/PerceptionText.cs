@@ -139,13 +139,33 @@ namespace ColonyAgents.Core
         private static string FormatSighted(ColonistFacts facts, SightedThing sighted)
         {
             int distance = ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
-            string seen = WithCount(sighted.Label, sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
+            string seen = WithCount(WithoutAngleBracketTags(sighted.Label), sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
             if (sighted.Job.Length > 0)
                 seen += ". Now: " + sighted.Job.TrimEnd('.');
             List<string> wounds = GroupedConditions(sighted.Wounds).ToList();
             if (wounds.Count > 0)
                 seen += ". Wounds: " + string.Join("; ", ColonyText.Capped(wounds, MostWoundGroupsInSight));
             return seen;
+        }
+
+        private static string WithoutAngleBracketTags(string text)
+        {
+            if (text.IndexOf('<') < 0)
+                return text;
+            var plain = new StringBuilder();
+            int copiedUpTo = 0;
+            while (copiedUpTo < text.Length)
+            {
+                int tagStart = text.IndexOf('<', copiedUpTo);
+                if (tagStart < 0)
+                    break;
+                int tagEnd = text.IndexOf('>', tagStart);
+                if (tagEnd < 0)
+                    break;
+                plain.Append(text, copiedUpTo, tagStart - copiedUpTo);
+                copiedUpTo = tagEnd + 1;
+            }
+            return plain.Append(text, copiedUpTo, text.Length - copiedUpTo).ToString();
         }
 
         private static string WithCount(string label, int count)
