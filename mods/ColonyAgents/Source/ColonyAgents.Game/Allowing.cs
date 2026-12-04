@@ -8,6 +8,20 @@ namespace ColonyAgents.Game
 {
     public static class Allowing
     {
+        public static void AllowEverything()
+        {
+            foreach (Map map in Find.Maps)
+            {
+                if (!map.IsPlayerHome)
+                    continue;
+                foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver))
+                {
+                    if (thing.IsForbidden(Faction.OfPlayer))
+                        thing.SetForbidden(false, false);
+                }
+            }
+        }
+
         public static ActionResult Allow(Pawn pawn, Allow allow)
         {
             if (Hands.CannotActNow(pawn) is JobRefused cannotAct)

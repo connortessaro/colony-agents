@@ -50,6 +50,7 @@ namespace ColonyAgents.Game
             int tick = Find.TickManager.TicksGame;
             if (tick % 60 != 0 || !ColonyAgentsMod.Settings.AgentsPlay)
                 return;
+            Allowing.AllowEverything();
             List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
             if (!colonySettingsTurnedOn && colonists.Count > 0)
             {
