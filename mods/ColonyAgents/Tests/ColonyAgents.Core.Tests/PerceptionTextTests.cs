@@ -48,6 +48,17 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ADraftedColonistIsToldSoRightAfterWhatItIsDoing()
+        {
+            string[] drafted = Lines(PerceptionText.Format(Snorton() with { Drafted = true }));
+            string[] free = Lines(PerceptionText.Format(Snorton()));
+
+            Assert.Equal("You are drafted.", drafted[2]);
+            Assert.Equal(free.Length + 1, drafted.Length);
+            Assert.DoesNotContain("You are drafted.", free);
+        }
+
+        [Fact]
         public void EveryNeedIsListedWithItsPercentInTheGivenOrder()
         {
             ColonistFacts facts = Snorton(

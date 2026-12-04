@@ -67,6 +67,24 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void DraftUndraftAttackAndTakeShelterAreRead()
+        {
+            Assert.Equal(new Draft(), Parsed("draft"));
+            Assert.Equal(new Undraft(), Parsed("undraft"));
+            Assert.Equal(new Attack("Wild boar"), Parsed("attack Wild boar"));
+            Assert.Equal(new TakeShelter(), Parsed("take_shelter"));
+            Assert.Equal("attack needs a creature label: attack <label>", ErrorFor("attack"));
+            Assert.Equal("draft takes nothing after it", ErrorFor("draft now"));
+        }
+
+        [Fact]
+        public void DraftUndraftAttackAndTakeShelterAreWrittenAsTheyAreRead()
+        {
+            foreach (string line in new[] { "draft", "undraft", "attack Wild boar", "take_shelter" })
+                Assert.Equal(line, ActionText.Format(Parsed(line)));
+        }
+
+        [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
             Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
@@ -81,7 +99,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
         }
 
         [Fact]

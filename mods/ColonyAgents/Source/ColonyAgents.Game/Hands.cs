@@ -28,6 +28,10 @@ namespace ColonyAgents.Game
                 case Hunt hunt: return HuntAnimal(pawn, hunt);
                 case KeepGoing: return new JobRefused("keeping going starts no job");
                 case Designate: return new JobRefused("marking work starts no job");
+                case Attack attack: return AttackCreature(pawn, attack);
+                case TakeShelter: return GoToShelter(pawn);
+                case Draft:
+                case Undraft: return new JobRefused("drafting starts no job");
                 default: return new JobRefused("unknown action " + action);
             }
         }
@@ -37,7 +41,6 @@ namespace ColonyAgents.Game
             if (pawn.Dead) return new JobRefused("you are dead");
             if (pawn.Map == null) return new JobRefused("you are not on the map");
             if (pawn.Downed) return new JobRefused("you are down and cannot act");
-            if (pawn.Drafted) return new JobRefused("you are drafted: the overseer gives your orders");
             if (pawn.InMentalState) return new JobRefused("you are in a mental break");
             return null;
         }
@@ -132,6 +135,92 @@ namespace ColonyAgents.Game
             Job job = JobMaker.MakeJob(JobDefOf.Hunt, animal);
             job.ignoreDesignations = true;
             return new JobReady(job, "hunting " + hunt.Label + " at (" + animal.Position.x + "," + animal.Position.z + ")");
+        }
+
+        private static JobPlan AttackCreature(Pawn pawn, Attack attack)
+        {
+            if (pawn.WorkTagIsDisabled(WorkTags.Violent))
+                return new JobRefused("you are incapable of violence");
+            Pawn? target = pawn.Map.mapPawns.AllPawnsSpawned
+                .Where(other => !other.Dead && IsHostileOrWild(other) && LabelMatches(other, attack.Label) && CanSee(pawn, other))
+                .OrderBy(other => other.Downed)
+                .ThenBy(other => other.Position.DistanceToSquared(pawn.Position))
+                .FirstOrDefault();
+            if (target == null)
+                return new JobRefused("no hostile or wild " + attack.Label + " is in sight");
+            HeldWeapon? weapon = Weapon(pawn);
+            string description = FightRules.Attacking(weapon, attack.Label, target.Position.x, target.Position.z);
+            if (FightRules.StyleFor(weapon) == AttackStyle.Ranged)
+            {
+                Verb gun = pawn.equipment!.PrimaryEq.PrimaryVerb;
+                if (gun.CanHitTarget(target))
+                    return new JobReady(JobMaker.MakeJob(JobDefOf.AttackStatic, target), description);
+                if (!pawn.Position.InHorDistOf(target.Position, gun.EffectiveRange))
+                    return new JobRefused("the " + attack.Label + " is " + (int)pawn.Position.DistanceTo(target.Position) + " cells away, beyond the " + (int)gun.EffectiveRange + "-cell range of your " + weapon!.Label);
+                return new JobRefused("you have no clear shot at the " + attack.Label + " from here");
+            }
+            if (!pawn.CanReach(target, PathEndMode.Touch, Danger.Deadly))
+                return new JobRefused("you cannot reach the " + attack.Label);
+            if (pawn.meleeVerbs.TryGetMeleeVerb(target) == null)
+                return new JobRefused("you have no way to fight in melee");
+            Job job = JobMaker.MakeJob(JobDefOf.AttackMelee, target);
+            job.killIncappedTarget = target.Downed;
+            return new JobReady(job, description);
+        }
+
+        private static bool IsHostileOrWild(Pawn other)
+        {
+            return other.HostileTo(Faction.OfPlayer) || (other.Faction == null && other.NonHumanlikeOrWildMan());
+        }
+
+        private static HeldWeapon? Weapon(Pawn pawn)
+        {
+            ThingWithComps? weapon = pawn.equipment?.Primary;
+            if (weapon == null)
+                return null;
+            bool isRanged = FloatMenuUtility.UseRangedAttack(pawn);
+            return new HeldWeapon(weapon.LabelNoCount, isRanged, isRanged && HasAmmo(weapon));
+        }
+
+        private static bool HasAmmo(ThingWithComps weapon)
+        {
+            ThingComp? ammoUser = weapon.AllComps.FirstOrDefault(comp => comp.GetType().Name == "CompAmmoUser");
+            if (ammoUser == null)
+                return true;
+            object? answer = ammoUser.GetType().GetProperty("HasAndUsesAmmoOrMagazine")?.GetValue(ammoUser);
+            return answer is not bool hasAmmo || hasAmmo;
+        }
+
+        private static JobPlan GoToShelter(Pawn pawn)
+        {
+            Map map = pawn.Map;
+            if (IsShelter(map, pawn.Position))
+                return new JobRefused("you are already under a roof in a room, out of the open");
+            IntVec3 shelter = IntVec3.Invalid;
+            RegionTraverser.BreadthFirstTraverse(pawn.Position, map, (from, to) => to.Allows(TraverseParms.For(pawn), false), region =>
+            {
+                if (region.IsDoorway || region.Room == null || region.Room.PsychologicallyOutdoors)
+                    return false;
+                foreach (IntVec3 cell in region.Cells.OrderBy(cell => cell.DistanceToSquared(pawn.Position)))
+                {
+                    if (IsShelter(map, cell) && pawn.CanReach(cell, PathEndMode.OnCell, Danger.Deadly))
+                    {
+                        shelter = cell;
+                        return true;
+                    }
+                }
+                return false;
+            });
+            if (!shelter.IsValid)
+                return new JobRefused("there is no roofed room you can reach");
+            return new JobReady(JobMaker.MakeJob(JobDefOf.Goto, shelter), "walking to (" + shelter.x + "," + shelter.z + "), under a roof in a room");
+        }
+
+        private static bool IsShelter(Map map, IntVec3 cell)
+        {
+            Room? room = cell.GetRoom(map);
+            return room != null && !room.PsychologicallyOutdoors && cell.Roofed(map) && !cell.Fogged(map)
+                && (cell.Standable(map) || cell.GetFirstThing<Building_Bed>(map) != null);
         }
 
         private static string Describe(Job job, Pawn pawn)

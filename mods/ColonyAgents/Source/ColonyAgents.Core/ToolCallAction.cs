@@ -49,6 +49,14 @@ namespace ColonyAgents.Core
                     case "rest": action = new Rest(); return true;
                     case "flee": action = new Flee(); return true;
                     case "keep_going": action = new KeepGoing(); return true;
+                    case "draft": action = new Draft(); return true;
+                    case "undraft": action = new Undraft(); return true;
+                    case "attack":
+                        if (!TryText(arguments, "label", out string attackLabel))
+                            return Fail(call.Name, "needs a label", out error);
+                        action = new Attack(attackLabel);
+                        return true;
+                    case "take_shelter": action = new TakeShelter(); return true;
                     default:
                         error = "unknown tool \"" + call.Name + "\". Known: " + ActionTools.KnownNames;
                         return false;

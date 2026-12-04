@@ -11,6 +11,8 @@ namespace ColonyAgents.Core
             var text = new StringBuilder();
             text.AppendLine("You are " + facts.Name + ", age " + facts.Age + ", standing at cell (" + facts.CellX + "," + facts.CellZ + ").");
             text.AppendLine("You are now: " + facts.CurrentJob);
+            if (facts.Drafted)
+                text.AppendLine("You are drafted.");
             text.AppendLine("Backstory: " + JoinOrNone(facts.Backstories, "; "));
             text.AppendLine("Traits: " + JoinOrNone(facts.Traits, ", "));
             AppendHealth(text, facts);

@@ -7,7 +7,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, draft, undraft, attack, take_shelter";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -30,6 +30,10 @@ namespace ColonyAgents.Core
                 case "eat": return ParseNothingAfter(verb, rest, new Eat(), out action, out error);
                 case "rest": return ParseNothingAfter(verb, rest, new Rest(), out action, out error);
                 case "flee": return ParseNothingAfter(verb, rest, new Flee(), out action, out error);
+                case "draft": return ParseNothingAfter(verb, rest, new Draft(), out action, out error);
+                case "undraft": return ParseNothingAfter(verb, rest, new Undraft(), out action, out error);
+                case "attack": return ParseAttack(rest, out action, out error);
+                case "take_shelter": return ParseNothingAfter(verb, rest, new TakeShelter(), out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + KnownVerbs;
                     return false;
@@ -48,6 +52,10 @@ namespace ColonyAgents.Core
                 case Rest: return "rest";
                 case Flee: return "flee";
                 case KeepGoing: return "keep going";
+                case Draft: return "draft";
+                case Undraft: return "undraft";
+                case Attack attack: return "attack " + attack.Label;
+                case TakeShelter: return "take_shelter";
                 default: return action.ToString();
             }
         }
@@ -102,6 +110,17 @@ namespace ColonyAgents.Core
             if (rest.Length != 3 || !MarkRules.TryReadWork(rest[0], out WorkToMark work) || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z))
                 return false;
             action = new Designate(work, x, z);
+            error = "";
+            return true;
+        }
+
+        private static bool ParseAttack(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "attack needs a creature label: attack <label>";
+            if (rest.Length == 0)
+                return false;
+            action = new Attack(string.Join(" ", rest));
             error = "";
             return true;
         }

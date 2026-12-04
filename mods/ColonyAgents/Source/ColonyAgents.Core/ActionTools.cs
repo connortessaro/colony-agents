@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, keep_going";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, keep_going, draft, undraft, attack, take_shelter";
 
         private sealed record Parameter(string Name, string Type, string Description);
 
@@ -27,6 +27,11 @@ namespace ColonyAgents.Core
             new Tool("designate", "Mark a tree to chop, a ripe plant to harvest, a wild animal to hunt or rock to mine at a cell. Your job goes on; colonists do the work later.",
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
             new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
+            new Tool("draft", "Draft yourself. Drafted, you stand still unless you choose an action; undraft gives control back to your routine.", new Parameter[0]),
+            new Tool("undraft", "Stop being drafted. Your normal routine takes over again.", new Parameter[0]),
+            new Tool("attack", "Attack a hostile or wild creature you can see. Shoots if your ranged weapon has ammo, else melee. Drafts you.",
+                new[] { new Parameter("label", "string", "The creature label, exactly as written in the text") }),
+            new Tool("take_shelter", "Walk to the nearest cell in a roofed room, out of the open. If drafted, you stay there.", new Parameter[0]),
         };
 
         public static JsonArray Build()
