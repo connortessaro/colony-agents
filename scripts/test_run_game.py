@@ -533,6 +533,7 @@ def make_plan(**changes):
         "run_id": "test",
         "save_name": "starting-save",
         "agents_on": False,
+        "personal_actions_only": False,
         "days": 2,
         "speed": "Normal",
         "call_cap": None,
@@ -566,7 +567,10 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
     assert lines[-1]["stoppedBecause"] == reason
     assert lines[0]["modelCalls"] == 0
-    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"AgentsPlay": False}
+    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
+        "AgentsPlay": False,
+        "PersonalActionsOnly": False,
+    }
 
 
 def test_each_day_line_takes_food_stock_from_the_state_file(run_folders, tmp_path):
@@ -648,6 +652,7 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
         "AgentsPlay": True,
+        "PersonalActionsOnly": False,
         "MostCallsPerDay": 5,
     }
 
