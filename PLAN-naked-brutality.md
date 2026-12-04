@@ -91,8 +91,8 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Change: one new verb, `designate`. It marks a tree to chop, a plant to harvest, an animal to hunt, or a rock to mine at a cell, and refuses with the reason when the cell holds no such thing. Vanilla work AI then does the work, if the colonist's work priorities allow it.
 - [ ] Result you see: marked trees and plants on the map, and the colonist working them through vanilla AI.
 - [x] Unit: tool mapping tests, refusal text tests, and a test that every tool name has a mapping. 10 new tests, 120 pass, 0 warnings. The files also include new `Core/MarkRules.cs` and `Game/MindsComponent.cs` (`Offer` sends `designate` to `Designations.Mark`, and a marking does not get a "still running" outcome). `Prompts.cs` is unchanged. The new tool is 111 tokens as compact JSON (o200k count), over the 60 aimed for: the JSON for three parameters alone is 66.
-- [ ] Live: on `starting-save`, designations appear and the colonist works them within 5 in-game hours. Fail if no designation appears in 10 model calls.
-- [ ] Perf: tokens per call stay at or below the U4 limit.
+- [x] Live: on `starting-save`, designations appear and the colonist works them within 5 in-game hours. Fail if no designation appears in 10 model calls. Result: on `starting-save` with the switch on, the model's second call was `designate chop` on a saguaro cactus and returned Done. Vanilla harvested it (job started at tick 9,640) and hauled wood x9 to the stockpile by tick 13,248, inside 5 game hours. The model also set `work PlantCutting 1` first. A chopped stump was accepted as a chop target (the game's text says it yields very little wood); not fixed.
+- [x] Perf: tokens per call stay at or below the U4 limit. Result: prompts were 2,476 to 2,614 tokens with all 17 tools, under the 4,000 limit.
 - [ ] Review gate: this is the first unit where the model changes the map.
 
 ## U6. Build and zone verbs
@@ -102,7 +102,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Change: verbs that place a campfire, crafting spot, sleeping spot, wall, door, stockpile zone, or growing zone at a cell. Each verb checks the cell, the materials and the colonist's skill, and refuses with the reason. The old agent's notes record two such refusals, "Construction skill too low" and a blueprint holding 0 of 5 materials.
 - [ ] Result you see: within one in-game day a campfire, a sleeping spot and a stockpile zone exist.
 - [ ] Unit: tests for each refusal text.
-- [ ] Live: place each building type on `starting-save` and wait. Each one completes, or the refusal names the reason.
+- [x] Live: place each building type on `starting-save` and wait. Each one completes, or the refusal names the reason. Result on `starting-save`: sleeping spot, crafting spot and butcher spot placed at once; wall (5 wood) and door (25 wood) blueprints built within about 2 game hours; campfire (20 wood) built within about 1.5 game hours; stockpile zone made and hauled into; growing zone refused with "soil too poor to grow in: 25" on the desert map; campfire refused with "needs 20 wood and the map has 0 wood you can use".
 - [ ] Perf: none.
 - [ ] Review gate: yes.
 
@@ -113,7 +113,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Change. A `bill` verb queues a recipe at a bench: cook a simple meal, butcher, make a bow, make arrows, make tribal wear. The colony section lists the recipes each bench offers, and a bad name returns that list. A `work` verb sets a work type to priority 1 through 4. At game start the mod turns on manual work priorities and self-tend in code. The old agent had to click for both.
 - [ ] Result you see: a simple meal in stock, then a bow.
 - [ ] Unit: recipe name matching tests.
-- [ ] Live: with raw food and a fire, a cook bill yields at least one simple meal within 2 in-game hours.
+- [x] Live: with raw food and a fire, a cook bill yields at least one simple meal within 2 in-game hours. Result: `bill cook simple meal at campfire` was refused with "needs raw food, and the map has none you can use", then with 20 spawned raw berries returned Done; the colonist cooked and ate a simple meal in under 1 game hour (food 22 to 82). The start-of-game settings ran once: "turned on manual work priorities and self-tend for Snorton". The model used `bill` and `work` on its own.
 - [ ] Perf: none.
 - [ ] Review gate: yes.
 
@@ -124,8 +124,8 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Change. A new `note` verb rewrites the colonist's own plan text, up to 600 characters, which comes back in every prompt. The last 5 decisions and the plan note are written into the save with `ExposeData` and return on load. Timers and streaks reset.
 - [ ] Result you see: after a load, the first prompt carries the plan note and the earlier decisions.
 - [x] Unit: a test of the text the note and the decision list build, and of the 600-character limit. 10 new tests, 130 pass, 0 warnings. The files also include new `Core/PlanNote.cs`, new `Game/SavedMind.cs`, `Core/RecentDecisions.cs`, `Core/JobEnding.cs`, `Core/ColonistAction.cs` and `Core/ActionText.cs`. A decision still running at save time loads with the outcome "not known, the game was saved and loaded while it ran", because vanilla saves the job but not the mod's watch on its end. The `note` tool is 61 tokens as compact JSON (o200k count). The note costs 4 tokens of heading plus its text, about 175 tokens at 600 characters, and nothing while it is empty.
-- [ ] Live: write a note, save, load, read the first prompt in the log.
-- [ ] Perf: save file size grows by under 50 KB.
+- [x] Live: write a note, save, load, read the first prompt in the log. Result: wrote a note with the hotkey, saved, loaded; the first prompt carried the note and the 5 earlier decisions.
+- [x] Perf: save file size grows by under 50 KB. Result: a 590-character note, 5 decisions and 60 seconds of play added 4.5 KB to the save (8,585,639 to 8,590,119 bytes).
 
 ## U9. Threat response and drafted play
 
@@ -134,7 +134,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Change. New verbs `draft`, `undraft`, `attack <label>` and `take_shelter`. Without an Overseer, a drafted colonist stays its own agent. Two guards come out: `Hands` no longer refuses a drafted colonist, and the wake loop no longer skips one. One design fact changes how drafted play works. The vanilla tree checks drafted orders above our hook, at `Humanlike.xml` line 92, so our think node never runs for a drafted pawn. A drafted colonist therefore gets its jobs as ordered jobs, the route the mod used before the think node, and an undrafted colonist keeps the think node. The saves show raids on a lone colonist, including animals, and the old notes record melee fights with an emu and a donkey downing the colonist.
 - [ ] Result you see: the colonist survives a raid, or the log explains each decision that led to its downing.
 - [x] Unit: tool mapping tests, text parsing tests, and tests of the draft refusals and the melee-or-shoot choice from plain facts. 8 new tests, 128 pass, 0 warnings. The files also include new `Core/FightRules.cs` and `Game/Drafting.cs`, plus `Core/ActionText.cs`, `Core/ColonistAction.cs`, `Core/ColonistFacts.cs`, `Core/PerceptionText.cs` (a "You are drafted." line) and `Game/ColonistReader.cs`. `Prompts.cs` is unchanged. `attack` drafts the colonist first, because the game takes attack orders only from a drafted pawn. The game lets a colonist incapable of violence be drafted, so `draft` does not refuse one; `attack` does. The four new tools are 216 tokens as compact JSON (o200k count).
-- [ ] Live: replay a save with a raid letter pending, such as `day7-43-raid-watch`, three times.
+- [ ] Live: replay a save with a raid letter pending, such as `day7-43-raid-watch`, three times. Partly done: `draft`, `attack` (ordered job "melee attacking hare"), `take_shelter` (refused: no roofed room) and the wake of a drafted colonist all work live. The three raid-save replays are not run. Finding: an unarmed colonist that attacked a hare was downed by it.
 - [ ] Perf: none.
 - [ ] Review gate: yes.
 

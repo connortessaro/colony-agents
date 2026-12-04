@@ -26,6 +26,17 @@ namespace ColonyAgents.Core
             return ending.Count == 1 ? ending : containing;
         }
 
+        public static string WithoutStackCount(string label)
+        {
+            string trimmed = label.Trim();
+            int space = trimmed.LastIndexOf(' ');
+            if (space <= 0)
+                return trimmed;
+            string last = trimmed.Substring(space + 1);
+            bool isCount = last.Length >= 2 && (last[0] == 'x' || last[0] == 'X') && last.Skip(1).All(char.IsDigit);
+            return isCount ? trimmed.Substring(0, space).TrimEnd() : trimmed;
+        }
+
         private static string Key(string name)
         {
             return new string(name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
