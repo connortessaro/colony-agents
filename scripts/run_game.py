@@ -14,6 +14,9 @@ MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
 SWITCH_SETTING = "AgentsPlay"
 PERSONAL_ACTIONS_ONLY_SETTING = "PersonalActionsOnly"
 FILTERED_TOOLS_SETTING = "FilterToolsByWhatWorksNow"
+LOOK_SOIL_SETTING = "OfferLookSoil"
+START_FARM_SETTING = "OfferStartFarm"
+EXTRA_TOOLS = ("none", "look_soil", "start_farm")
 CALL_CAP_SETTING = "MostCallsPerDay"
 DEFAULT_CALL_CAP = 250
 SPEEDS = ("Normal", "Fast", "Superfast")
@@ -53,6 +56,7 @@ class RunPlan:
     days: int
     speed: str
     call_cap: int | None
+    extra_tool: str = "none"
 
 
 def day_number(tick):
@@ -144,6 +148,14 @@ def meals_in_state_file(state_path):
         return None
     with open(state_path) as state_file:
         return json.load(state_file)["meals"]
+
+
+def farm_in_state_file(state_path):
+    if not os.path.exists(state_path):
+        return {}
+    with open(state_path) as state_file:
+        state = json.load(state_file)
+    return {key: state[key] for key in ("growingCells", "cropsSown") if key in state}
 
 
 def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because, meals):
@@ -251,11 +263,13 @@ def wait_for_colonist_then_pause(call_tool):
     raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
 
 
-def set_mod_switch(call_tool, agents_on, personal_actions_only, filtered_tools, call_cap):
+def set_mod_switch(call_tool, agents_on, personal_actions_only, filtered_tools, call_cap, extra_tool="none"):
     values = {
         SWITCH_SETTING: agents_on,
         PERSONAL_ACTIONS_ONLY_SETTING: personal_actions_only,
         FILTERED_TOOLS_SETTING: filtered_tools,
+        LOOK_SOIL_SETTING: extra_tool == "look_soil",
+        START_FARM_SETTING: extra_tool == "start_farm",
     }
     if call_cap is not None:
         values[CALL_CAP_SETTING] = call_cap
@@ -322,6 +336,7 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
         stopped_because,
         meals_in_state_file(STATE_FILE_PATH),
     )
+    line.update(farm_in_state_file(STATE_FILE_PATH))
     with open(os.path.join(run_folder, "days.jsonl"), "a") as days_file:
         days_file.write(json.dumps(line) + "\n")
     save_name = f"run-{plan.run_id}-day-{day}"
@@ -340,7 +355,7 @@ def run_game(call_tool, plan, log_path, run_folder):
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
     call_cap = set_mod_switch(
-        call_tool, plan.agents_on, plan.personal_actions_only, plan.filtered_tools, plan.call_cap
+        call_tool, plan.agents_on, plan.personal_actions_only, plan.filtered_tools, plan.call_cap, plan.extra_tool
     )
     log_offset = log_size(log_path)
     records = []
@@ -387,6 +402,12 @@ def parse_command_line(words):
     )
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
+    parser.add_argument(
+        "--extra-tool",
+        choices=EXTRA_TOOLS,
+        default="none",
+        help="offer one experimental farming tool: look_soil (where fertile soil is) or start_farm (code makes the farm)",
+    )
     parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per colonist per in-game day")
     return parser.parse_args(words)
 
@@ -402,6 +423,7 @@ def main():
         days=arguments.days,
         speed=arguments.speed,
         call_cap=arguments.call_cap,
+        extra_tool=arguments.extra_tool,
     )
     run_game(game.call_game_tool_json, plan, MIND_LOG_PATH, os.path.join(RUNS_FOLDER, plan.run_id))
 

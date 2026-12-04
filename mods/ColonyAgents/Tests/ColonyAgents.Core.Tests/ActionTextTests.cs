@@ -104,6 +104,15 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void LookSoilAndStartFarmTakeNothingAndFormatBack()
+        {
+            Assert.Equal(new LookSoil(), Parsed("look_soil"));
+            Assert.Equal(new StartFarm(), Parsed("start_farm"));
+            foreach (string line in new[] { "look_soil", "start_farm" })
+                Assert.Equal(line, ActionText.Format(Parsed(line)));
+        }
+
+        [Fact]
         public void VerbIsCaseInsensitiveAndExtraSpacesAreIgnored()
         {
             Assert.Equal(new GoTo(1, 2), Parsed("  GoTo   1   2  "));
@@ -118,7 +127,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm", ErrorFor("dance 1 2"));
         }
 
         [Fact]

@@ -227,6 +227,19 @@ def test_a_missing_state_file_gives_no_meal_count(tmp_path):
     assert run_game.meals_in_state_file(str(tmp_path / "state.json")) is None
 
 
+def test_farm_progress_is_read_from_the_state_file(tmp_path):
+    state_path = tmp_path / "state.json"
+    state_path.write_text(json.dumps({"tick": 2500, "meals": 3, "growingCells": 140, "cropsSown": 62}))
+    assert run_game.farm_in_state_file(str(state_path)) == {"growingCells": 140, "cropsSown": 62}
+
+
+def test_an_older_state_file_without_farm_counts_adds_nothing(tmp_path):
+    state_path = tmp_path / "state.json"
+    write_state_file(state_path, 7)
+    assert run_game.farm_in_state_file(str(state_path)) == {}
+    assert run_game.farm_in_state_file(str(tmp_path / "missing.json")) == {}
+
+
 def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
     line = run_game.scorecard_line(3, RECORDED_LIST_COLONISTS_ONE_ALIVE, WOUNDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None)
     colonist = line["colonists"][0]
@@ -572,6 +585,8 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
         "AgentsPlay": False,
         "PersonalActionsOnly": False,
         "FilterToolsByWhatWorksNow": False,
+        "OfferLookSoil": False,
+        "OfferStartFarm": False,
     }
 
 
@@ -656,6 +671,8 @@ def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_line
         "AgentsPlay": True,
         "PersonalActionsOnly": False,
         "FilterToolsByWhatWorksNow": False,
+        "OfferLookSoil": False,
+        "OfferStartFarm": False,
         "MostCallsPerDay": 5,
     }
 
@@ -673,22 +690,34 @@ def update_values_sent_for_command_line(run_folders, monkeypatch, words):
 
 def test_the_personal_tools_choice_turns_on_personal_actions_only(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "personal"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": True, "FilterToolsByWhatWorksNow": False}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": True, "FilterToolsByWhatWorksNow": False, "OfferLookSoil": False, "OfferStartFarm": False}
 
 
 def test_the_filtered_tools_choice_turns_on_filter_tools_by_what_works_now(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "filtered"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": True}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": True, "OfferLookSoil": False, "OfferStartFarm": False}
 
 
 def test_the_all_tools_choice_leaves_both_tool_filters_off(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--tools", "all"])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False, "OfferLookSoil": False, "OfferStartFarm": False}
 
 
 def test_with_no_tools_flag_both_tool_filters_are_off(run_folders, monkeypatch):
     values = update_values_sent_for_command_line(run_folders, monkeypatch, [])
-    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False}
+    assert values == {"AgentsPlay": False, "PersonalActionsOnly": False, "FilterToolsByWhatWorksNow": False, "OfferLookSoil": False, "OfferStartFarm": False}
+
+
+def test_each_extra_tool_choice_turns_on_only_its_own_setting(run_folders, monkeypatch):
+    values = update_values_sent_for_command_line(run_folders, monkeypatch, ["--extra-tool", "start_farm"])
+    assert values["OfferStartFarm"] is True
+    assert values["OfferLookSoil"] is False
+
+
+def test_the_extra_tool_choice_takes_only_none_look_soil_or_start_farm():
+    assert run_game.parse_command_line([]).extra_tool == "none"
+    with pytest.raises(SystemExit):
+        run_game.parse_command_line(["--extra-tool", "dig"])
 
 
 def test_the_tools_choice_takes_only_all_personal_or_filtered():

@@ -46,6 +46,10 @@ namespace ColonyAgents.Core
 
     public sealed record Wear(string Label) : ColonistAction;
 
+    public sealed record LookSoil : ColonistAction;
+
+    public sealed record StartFarm : ColonistAction;
+
 
     public abstract record ActionResult;
 

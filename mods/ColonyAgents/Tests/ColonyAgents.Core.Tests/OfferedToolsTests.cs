@@ -8,7 +8,7 @@ namespace ColonyAgents.Core.Tests
 {
     public class OfferedToolsTests
     {
-        private static readonly string[] AlwaysOffered = { "goto", "eat", "rest", "designate", "build", "zone", "work", "keep_going" };
+        private static readonly string[] AlwaysOffered = { "goto", "eat", "rest", "designate", "build", "zone", "work", "keep_going", "look_soil", "start_farm" };
 
         private static SightedThing Seen(string kind)
         {
@@ -150,7 +150,7 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void TheEightAlwaysOfferedToolsAreOfferedWhateverTheFacts()
+        public void TheAlwaysOfferedToolsAreOfferedWhateverTheFacts()
         {
             ColonistFacts nothing = ColonistWhoSees();
             ColonistFacts onlyTreesBuildingsAndPeople = ColonistWhoSees(Seen("tree"), Seen("building"), Seen("colonist"));
@@ -181,7 +181,7 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Equal(ActionTools.Names(), OfferedTools.Names(everything, everything.Colony));
             Assert.Equal(
-                new[] { "goto", "haul", "eat", "rest", "designate", "build", "zone", "work", "keep_going" },
+                new[] { "goto", "haul", "eat", "rest", "designate", "build", "zone", "work", "keep_going", "look_soil", "start_farm" },
                 OfferedTools.Names(itemAndAnimal, itemAndAnimal.Colony));
         }
 
@@ -202,7 +202,7 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void NeedIsSilentForTheEightToolsThatAreAlwaysOffered()
+        public void NeedIsSilentForTheToolsThatAreAlwaysOffered()
         {
             foreach (string tool in AlwaysOffered)
                 Assert.Equal("", OfferedTools.Need(tool));

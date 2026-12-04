@@ -6,7 +6,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm";
 
         public const string PersonalNames = "goto, haul, eat, rest, flee, hunt, keep_going";
 
@@ -52,6 +52,8 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("label", "string", "The weapon label, exactly as written in the text") }),
             new Tool("wear", "Walk to a piece of clothing or armor on the map that you have seen and put it on; anything worn in the same place is taken off.",
                 new[] { new Parameter("label", "string", "The clothing label, exactly as written in the text") }),
+            new Tool("look_soil", "Find the best fertile soil near you for a growing zone. Your job goes on.", new Parameter[0]),
+            new Tool("start_farm", "Start the colony's farm: a growing zone of rice on the best fertile soil near you, sown by the colonist best at Plants. Your job goes on.", new Parameter[0]),
         };
 
         public static JsonArray Build(bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)

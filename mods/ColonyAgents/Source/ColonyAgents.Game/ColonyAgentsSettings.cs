@@ -9,6 +9,8 @@ namespace ColonyAgents.Game
         public bool PersonalActionsOnly;
         public bool FilterToolsByWhatWorksNow;
         public int MostCallsPerDay = CallsPerDay.DefaultMostCallsPerDay;
+        public bool OfferLookSoil;
+        public bool OfferStartFarm;
 
         public override void ExposeData()
         {
@@ -16,6 +18,8 @@ namespace ColonyAgents.Game
             Scribe_Values.Look(ref PersonalActionsOnly, "personalActionsOnly", false);
             Scribe_Values.Look(ref FilterToolsByWhatWorksNow, "filterToolsByWhatWorksNow", false);
             Scribe_Values.Look(ref MostCallsPerDay, "mostCallsPerDay", CallsPerDay.DefaultMostCallsPerDay);
+            Scribe_Values.Look(ref OfferLookSoil, "offerLookSoil", false);
+            Scribe_Values.Look(ref OfferStartFarm, "offerStartFarm", false);
         }
     }
 }

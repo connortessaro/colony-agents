@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ColonyAgents.Core;
@@ -28,18 +29,22 @@ namespace ColonyAgents.Game
             Map? home = Find.AnyPlayerHomeMap;
             if (home == null)
                 return;
-            Write(ReadState(home.resourceCounter, tick));
+            Write(ReadState(home, tick));
         }
 
-        private static ColonyState ReadState(ResourceCounter counter, int tick)
+        private static ColonyState ReadState(Map home, int tick)
         {
+            ResourceCounter counter = home.resourceCounter;
+            List<Zone_Growing> farms = home.zoneManager.AllZones.OfType<Zone_Growing>().ToList();
             return new ColonyState(
                 Tick: tick,
                 Meals: counter.AllCountedAmounts.Where(counted => counted.Key.IsIngestible && counted.Key.ingestible.IsMeal).Sum(counted => counted.Value),
                 Medicine: counter.AllCountedAmounts.Where(counted => counted.Key.IsMedicine).Sum(counted => counted.Value),
                 Silver: counter.Silver,
                 Wood: counter.GetCount(ThingDefOf.WoodLog),
-                Steel: counter.GetCount(ThingDefOf.Steel));
+                Steel: counter.GetCount(ThingDefOf.Steel),
+                GrowingCells: farms.Sum(farm => farm.CellCount),
+                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)));
         }
 
         private static void Write(ColonyState state)

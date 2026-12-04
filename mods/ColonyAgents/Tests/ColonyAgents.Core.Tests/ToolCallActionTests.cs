@@ -71,6 +71,13 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void LookSoilAndStartFarmMapToTheirActions()
+        {
+            Assert.Equal(new LookSoil(), Made("look_soil", "{}"));
+            Assert.Equal(new StartFarm(), Made("start_farm", "{}"));
+        }
+
+        [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ActionTools.Names())
@@ -189,7 +196,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter, say, equip, wear, look_soil, start_farm", ErrorFor("dance", "{}"));
         }
 
         [Fact]

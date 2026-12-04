@@ -133,6 +133,10 @@ namespace ColonyAgents.Game
                 return Bills.Queue(pawn, queueBill);
             if (action is SetWorkPriority setWorkPriority)
                 return WorkSettings.SetPriority(pawn, setWorkPriority);
+            if (action is LookSoil)
+                return Farming.LookSoil(pawn);
+            if (action is StartFarm)
+                return Farming.StartFarm(pawn);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -270,7 +274,9 @@ namespace ColonyAgents.Game
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = Prompts.UserMessage(perception, memory);
             bool filterTools = ColonyAgentsMod.Settings.FilterToolsByWhatWorksNow;
-            IReadOnlyList<string>? offeredNames = filterTools ? OfferedTools.Names(facts, facts.Colony) : null;
+            IReadOnlyList<string>? offeredNames = filterTools
+                ? ExperimentTools.Keep(OfferedTools.Names(facts, facts.Colony), ColonyAgentsMod.Settings.OfferLookSoil, ColonyAgentsMod.Settings.OfferStartFarm)
+                : null;
             string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage, ColonyAgentsMod.Settings.PersonalActionsOnly, offeredNames, filterTools);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
@@ -334,7 +340,7 @@ namespace ColonyAgents.Game
                         else
                             mind?.Failures.Forget(actionText);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say);
+                        startedJob = changedSomething && action is not (Designate or PlaceBuilding or PlaceZone or QueueBill or SetWorkPriority or Draft or Undraft or Say or LookSoil or StartFarm);
                         result = ActionText.FormatResult(outcome);
                     }
                 }
