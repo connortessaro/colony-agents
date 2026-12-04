@@ -214,7 +214,7 @@ def load_save(call_tool, save_name):
         )
         if refusal:
             raise SystemExit(refusal)
-    require_success(call_tool(game.LOAD_TOOL, {"saveName": save_name, "pauseIfNeeded": True}), f"loading {save_name}")
+    require_success(call_tool(game.LOAD_TOOL, {"saveName": save_name}), f"loading {save_name}")
     if os.path.exists(game.LOAD_PERMISSION_FILE):
         os.remove(game.LOAD_PERMISSION_FILE)
 
