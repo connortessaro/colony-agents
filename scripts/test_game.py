@@ -51,6 +51,59 @@ def test_json_reply_with_attention_returns_the_item():
     assert game.attention_item_from_text(text) == {"attentionId": "attn_1", "summary": "bad argument"}
 
 
+def test_plain_text_open_item_reply_gives_the_item_with_the_whole_text_as_summary():
+    item = game.attention_item_from_text(OPEN_ATTENTION_ITEM_REPLY)
+    assert item == {"attentionId": "attn_2", "summary": OPEN_ATTENTION_ITEM_REPLY}
+
+
+BLOCKED_CALL_REPLY = (
+    "Tool call \"rimworld_rimworld_list_colonists\" for game \"rimworld\" was not executed because important "
+    "game information requires acknowledgement. Summary: RimWorld logged a error message: Resolution too "
+    "small (960x540), resetting UI scale to 1.. Review it with games_get_attention, acknowledge it with "
+    "games_ack_attention, then retry the original call."
+)
+OPEN_ATTENTION_ITEM_REPLY = (
+    "Game 'rimworld' has an open error attention item 'attn_2'. RimWorld logged a error message: "
+    "Resolution too small (960x540), resetting UI scale to 1."
+)
+
+
+class FakeGabs:
+    def __init__(self, game_tool_replies):
+        self.game_tool_replies = list(game_tool_replies)
+        self.calls = []
+
+    def post_to_gabs(self, tool_name, arguments):
+        self.calls.append((tool_name, arguments))
+        if tool_name == "games_call_tool":
+            return self.game_tool_replies.pop(0)
+        if tool_name == "games_get_attention":
+            return OPEN_ATTENTION_ITEM_REPLY
+        if tool_name == "games_ack_attention":
+            return '{"acknowledged":true}'
+        raise AssertionError("the script sent an unexpected GABS tool: " + tool_name)
+
+    def calls_to(self, tool_name):
+        return [arguments for called, arguments in self.calls if called == tool_name]
+
+
+def test_call_game_tool_acknowledges_the_open_item_and_retries_the_call_once(monkeypatch):
+    retried_reply = '{"colonists":[],"count":0,"success":true}'
+    gabs = FakeGabs([BLOCKED_CALL_REPLY, retried_reply])
+    monkeypatch.setattr(game, "post_to_gabs", gabs.post_to_gabs)
+
+    reply = game.call_game_tool("rimworld_rimworld_list_colonists", {})
+
+    assert reply == retried_reply
+    assert [tool_name for tool_name, arguments in gabs.calls] == [
+        "games_call_tool",
+        "games_get_attention",
+        "games_ack_attention",
+        "games_call_tool",
+    ]
+    assert gabs.calls_to("games_ack_attention") == [{"gameId": "rimworld", "attentionId": "attn_2"}]
+
+
 def test_load_refused_after_a_restart_with_no_game_loaded():
     message = game.load_refusal(False, [], False)
     assert message is not None
