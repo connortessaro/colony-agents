@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, note, keep_going, draft, undraft, attack, take_shelter";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, note, build, zone, keep_going, draft, undraft, attack, take_shelter";
 
         private sealed record Parameter(string Name, string Type, string Description);
 
@@ -28,6 +28,10 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
             new Tool("note", "Replace your plan note with this text. You see it every turn. At most " + PlanNote.MostCharacters + " characters.",
                 new[] { new Parameter("text", "string", "Your whole new plan") }),
+            new Tool("build", "Place a building at a cell. Wood it needs: campfire 20, wall 5, door 25; spots need none. A sleeping_spot also covers the cell north of x,z. Colonists build it later.",
+                new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, wall or door"), X, Z }),
+            new Tool("zone", "Make a zone over the rectangle from cell x,z to x2,z2, at most 144 cells. Growing needs fertile soil.",
+                new[] { new Parameter("kind", "string", "stockpile or growing"), X, Z, new Parameter("x2", "integer", "Corner x"), new Parameter("z2", "integer", "Corner z") }),
             new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
             new Tool("draft", "Draft yourself. Drafted, you stand still unless you choose an action; undraft gives control back to your routine.", new Parameter[0]),
             new Tool("undraft", "Stop being drafted. Your normal routine takes over again.", new Parameter[0]),

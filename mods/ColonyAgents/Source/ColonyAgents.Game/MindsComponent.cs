@@ -113,6 +113,10 @@ namespace ColonyAgents.Game
                 return Drafting.Draft(pawn);
             if (action is Undraft)
                 return Drafting.Undraft(pawn);
+            if (action is PlaceBuilding placeBuilding)
+                return Placing.Build(pawn, placeBuilding);
+            if (action is PlaceZone placeZone)
+                return Placing.MakeZone(pawn, placeZone);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -286,7 +290,7 @@ namespace ColonyAgents.Game
                     {
                         ActionResult outcome = Offer(pawn, action);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not Designate && action is not WritePlanNote && action is not Draft && action is not Undraft;
+                        startedJob = changedSomething && action is not (Designate or WritePlanNote or PlaceBuilding or PlaceZone or Draft or Undraft);
                         result = ActionText.FormatResult(outcome);
                     }
                 }

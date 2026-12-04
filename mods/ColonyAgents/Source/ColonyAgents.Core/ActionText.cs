@@ -7,7 +7,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, note, draft, undraft, attack, take_shelter";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate, note, build, zone, draft, undraft, attack, take_shelter";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -28,6 +28,8 @@ namespace ColonyAgents.Core
                 case "hunt": return ParseHunt(rest, out action, out error);
                 case "designate": return ParseDesignate(rest, out action, out error);
                 case "note": return ParseNote(rest, out action, out error);
+                case "build": return ParseBuild(rest, out action, out error);
+                case "zone": return ParseZone(rest, out action, out error);
                 case "eat": return ParseNothingAfter(verb, rest, new Eat(), out action, out error);
                 case "rest": return ParseNothingAfter(verb, rest, new Rest(), out action, out error);
                 case "flee": return ParseNothingAfter(verb, rest, new Flee(), out action, out error);
@@ -50,6 +52,8 @@ namespace ColonyAgents.Core
                 case Hunt hunt: return "hunt " + hunt.Label;
                 case Designate designate: return "designate " + MarkRules.Word(designate.Work) + " " + designate.CellX + " " + designate.CellZ;
                 case WritePlanNote: return "note";
+                case PlaceBuilding building: return "build " + BuildRules.Word(building.What) + " " + building.CellX + " " + building.CellZ;
+                case PlaceZone zone: return "zone " + ZoneRules.Word(zone.Kind) + " " + zone.FromX + " " + zone.FromZ + " " + zone.ToX + " " + zone.ToZ;
                 case Eat: return "eat";
                 case Rest: return "rest";
                 case Flee: return "flee";
@@ -127,6 +131,17 @@ namespace ColonyAgents.Core
             return true;
         }
 
+        private static bool ParseBuild(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "build needs what and two numbers: build <campfire|crafting_spot|sleeping_spot|wall|door> <x> <z>";
+            if (rest.Length != 3 || !BuildRules.TryReadKind(rest[0], out BuildingKind what) || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z))
+                return false;
+            action = new PlaceBuilding(what, x, z);
+            error = "";
+            return true;
+        }
+
         private static bool ParseAttack(string[] rest, out ColonistAction? action, out string error)
         {
             action = null;
@@ -134,6 +149,18 @@ namespace ColonyAgents.Core
             if (rest.Length == 0)
                 return false;
             action = new Attack(string.Join(" ", rest));
+            error = "";
+            return true;
+        }
+
+        private static bool ParseZone(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "zone needs a kind and four numbers: zone <stockpile|growing> <x> <z> <x2> <z2>";
+            if (rest.Length != 5 || !ZoneRules.TryReadKind(rest[0], out ZoneKind kind)
+                || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z) || !TryNumber(rest[3], out int x2) || !TryNumber(rest[4], out int z2))
+                return false;
+            action = new PlaceZone(kind, x, z, x2, z2);
             error = "";
             return true;
         }

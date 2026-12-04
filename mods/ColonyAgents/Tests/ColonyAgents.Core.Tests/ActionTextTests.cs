@@ -99,7 +99,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
         }
 
         [Fact]
@@ -156,6 +156,22 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("eat takes nothing after it", ErrorFor("eat simple meal"));
             Assert.Equal("rest takes nothing after it", ErrorFor("rest now"));
             Assert.Equal("flee takes nothing after it", ErrorFor("flee north"));
+        }
+
+        [Fact]
+        public void BuildTakesWhatThenTheCellAndFormatsBack()
+        {
+            Assert.Equal(new PlaceBuilding(BuildingKind.SleepingSpot, 40, 51), Parsed("build sleeping_spot 40 51"));
+            Assert.Equal("build crafting_spot 3 4", ActionText.Format(new PlaceBuilding(BuildingKind.CraftingSpot, 3, 4)));
+            Assert.Equal("build needs what and two numbers: build <campfire|crafting_spot|sleeping_spot|wall|door> <x> <z>", ErrorFor("build turret 40 51"));
+        }
+
+        [Fact]
+        public void ZoneTakesTheKindThenTwoCornersAndFormatsBack()
+        {
+            Assert.Equal(new PlaceZone(ZoneKind.Growing, 1, 2, 5, 6), Parsed("zone growing 1 2 5 6"));
+            Assert.Equal("zone stockpile 1 2 5 6", ActionText.Format(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6)));
+            Assert.Equal("zone needs a kind and four numbers: zone <stockpile|growing> <x> <z> <x2> <z2>", ErrorFor("zone stockpile 1 2"));
         }
     }
 }
