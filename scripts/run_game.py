@@ -215,14 +215,14 @@ def load_save(call_tool, save_name):
         if refusal:
             raise SystemExit(refusal)
     require_success(call_tool(game.LOAD_TOOL, {"saveName": save_name, "pauseIfNeeded": True}), f"loading {save_name}")
-    call_tool(PAUSE_TOOL, {})
     if os.path.exists(game.LOAD_PERMISSION_FILE):
         os.remove(game.LOAD_PERMISSION_FILE)
 
 
-def wait_for_colonist_after_load(call_tool):
+def wait_for_colonist_then_pause(call_tool):
     for _ in range(SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD):
         if living_colonist_names(call_tool(LIST_COLONISTS_TOOL, {})):
+            call_tool(PAUSE_TOOL, {})
             return
         time.sleep(1)
     raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
@@ -283,7 +283,7 @@ def run_game(call_tool, plan, log_path, run_folder):
         raise SystemExit(f"STOPPED: {run_folder} already holds a run. Pick another --id.")
     os.makedirs(run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
-    wait_for_colonist_after_load(call_tool)
+    wait_for_colonist_then_pause(call_tool)
     call_cap = set_mod_switch(call_tool, plan.agents_on, plan.call_cap)
     log_offset = log_size(log_path)
     records = []

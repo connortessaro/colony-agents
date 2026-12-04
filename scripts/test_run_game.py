@@ -442,6 +442,17 @@ def test_the_driver_waits_for_the_colonist_to_appear_after_a_load(run_folders, m
     assert [line["alive"] for line in read_day_lines(run_folder)] == [True, True]
 
 
+def test_the_driver_does_not_pause_until_the_colonist_has_appeared_after_a_load(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
+    fake = FakeGame(log_path, empty_lists_after_load=4)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    tools_in_order = [tool for tool, arguments in fake.calls]
+    after_load = tools_in_order[tools_in_order.index(game.LOAD_TOOL) + 1:]
+    first_pause = after_load.index("rimworld_rimworld_pause_game")
+    assert after_load[:first_pause] == ["rimworld_rimworld_list_colonists"] * 5
+
+
 def test_the_driver_gives_up_when_no_colonist_appears_after_a_load(run_folders, monkeypatch):
     log_path, run_folder = run_folders
     monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
