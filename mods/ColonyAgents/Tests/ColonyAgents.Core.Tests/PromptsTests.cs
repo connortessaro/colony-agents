@@ -133,6 +133,17 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SystemPromptSaysTheOverseerSetsTheColonysWorkAndTheColonistLives()
+        {
+            string overseer = Assert.Single(Prompts.ColonistSystem.Split('.'), sentence => sentence.Contains("overseer sets"));
+
+            foreach (string work in new[] { "farm", "buildings", "bills", "work priorities" })
+                Assert.Contains(work, overseer);
+            foreach (string part in new[] { "eat", "rest", "talk with the others", "danger", "say what I want" })
+                Assert.Contains(part, Prompts.ColonistSystem);
+        }
+
+        [Fact]
         public void SystemPromptNamesNoPeopleOrProjects()
         {
             Assert.DoesNotContain("Connor", Prompts.ColonistSystem);

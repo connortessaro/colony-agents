@@ -16,7 +16,7 @@ namespace ColonyAgents.Core
 
         public static string OnlyCorpses()
         {
-            return "the only food you can reach is unbutchered corpses. Queue a butcher bill first";
+            return "the only food you can reach is unbutchered corpses, and they must be butchered first";
         }
 
         public static string OnlyRawFood(string label, int rawFoodOnlyBelowPercent, int foodPercent)

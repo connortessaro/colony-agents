@@ -7,7 +7,7 @@ namespace ColonyAgents.Core.Tests
     {
         private const string OldText = "there is no food you can reach";
         private const string RawHareMeatAt34 = "the only food you can reach is raw: hare meat. You eat raw food only below 12 food. You are at 34";
-        private const string OnlyCorpses = "the only food you can reach is unbutchered corpses. Queue a butcher bill first";
+        private const string OnlyCorpses = "the only food you can reach is unbutchered corpses, and they must be butchered first";
 
         private static readonly FoodWithinReach HareMeat = new FoodWithinReach("hare meat", Corpse: false, Raw: true);
         private static readonly FoodWithinReach HareCorpse = new FoodWithinReach("hare (dead)", Corpse: true, Raw: true);
@@ -20,9 +20,10 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void FoodThatIsAllCorpsesIsRefused()
+        public void FoodThatIsAllCorpsesIsRefusedWithoutAskingTheColonistToQueueABill()
         {
             Assert.Equal(OnlyCorpses, EatRules.OnlyCorpses());
+            Assert.DoesNotContain("bill", EatRules.OnlyCorpses());
         }
 
         [Fact]
