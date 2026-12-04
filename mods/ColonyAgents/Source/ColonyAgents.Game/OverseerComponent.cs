@@ -138,6 +138,8 @@ namespace ColonyAgents.Game
                 Troubles = troubleWatch.Active,
                 Medicine = MedicalCare.MedicineOnMap(map),
                 Beds = MedicalCare.Beds(map),
+                PowerNets = PowerLines.Nets(map),
+                Unpowered = PowerLines.Unpowered(map),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());

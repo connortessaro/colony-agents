@@ -41,6 +41,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<Trouble> Troubles { get; init; } = Array.Empty<Trouble>();
         public IReadOnlyList<MaterialAmount> Medicine { get; init; } = Array.Empty<MaterialAmount>();
         public IReadOnlyList<BedReading> Beds { get; init; } = Array.Empty<BedReading>();
+        public IReadOnlyList<PowerNetReading> PowerNets { get; init; } = Array.Empty<PowerNetReading>();
+        public IReadOnlyList<UnpoweredBuilding> Unpowered { get; init; } = Array.Empty<UnpoweredBuilding>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -57,6 +59,8 @@ namespace ColonyAgents.Core
             "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. With build I can place any building listed under " + BuildCatalog.Header + ", from beds, stoves and coolers to research benches and turrets; I name a material only when I want a particular one. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
             "\n" +
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
+            "\n" +
+            "Heaters, coolers, lamps and many benches need power: a generator, a battery for the surplus, and conduit to the buildings that need it, which connect_power lays once I have placed them with build. Power shows each net and the buildings on no net.\n" +
             "\n" +
             "A downed, hurt or sick colonist needs a colonist with Doctor work at a high priority to carry them to bed and tend them. I mark one or two beds as medical with medical_bed so patients lie there, and I keep medicine on hand, because tending without medicine heals poorly.\n" +
             "\n" +
@@ -80,6 +84,7 @@ namespace ColonyAgents.Core
             text.Append(MedicalText.MedicineLine(facts.Medicine)).Append('\n');
             text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
+            text.Append(PowerText.Section(facts.PowerNets, facts.Unpowered)).Append("\n\n");
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");

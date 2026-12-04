@@ -27,6 +27,7 @@ namespace ColonyAgents.Core
             StartFarmTool.Definition,
             BuildTool.Definition,
             BuildRoomTool.Definition,
+            ConnectPowerTool.Definition,
             DesignateTool.Definition,
             BillTool.Definition,
             SetWorkTool.Definition,
