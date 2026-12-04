@@ -5,6 +5,8 @@ namespace ColonyAgents.Core
     public sealed class RecentDecisions
     {
         public const int MostRemembered = 5;
+        public const int MostActionCharacters = 200;
+        public const int MostResultCharacters = 300;
 
         private readonly List<DecisionNote> notes = new List<DecisionNote>();
 
@@ -12,7 +14,11 @@ namespace ColonyAgents.Core
 
         public void Add(DecisionNote note)
         {
-            notes.Add(note);
+            notes.Add(note with
+            {
+                Action = SafeText.Cap(SafeText.WithoutInvalidXml(note.Action), MostActionCharacters),
+                Result = SafeText.Cap(SafeText.WithoutInvalidXml(note.Result), MostResultCharacters),
+            });
             while (notes.Count > MostRemembered)
                 notes.RemoveAt(0);
         }

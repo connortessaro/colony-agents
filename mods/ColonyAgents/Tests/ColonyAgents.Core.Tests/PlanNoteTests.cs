@@ -31,6 +31,13 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ANoteDropsCharactersTheSaveFileCannotHold()
+        {
+            Assert.Equal("plan go east", PlanNote.Cut("plan\u0001 go east"));
+            Assert.Equal("saved your plan note", PlanNote.Saved("plan\u0001 go east"));
+        }
+
+        [Fact]
         public void SavingSaysWhenTheNoteWasCut()
         {
             Assert.Equal("saved your plan note", PlanNote.Saved("chop trees"));

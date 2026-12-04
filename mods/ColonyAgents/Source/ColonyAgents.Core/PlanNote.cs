@@ -6,16 +6,21 @@ namespace ColonyAgents.Core
 
         public static string Cut(string written)
         {
-            string text = written.Trim();
+            string text = Written(written);
             if (text.Length <= MostCharacters)
                 return text;
             int keep = char.IsHighSurrogate(text[MostCharacters - 1]) ? MostCharacters - 1 : MostCharacters;
             return text.Substring(0, keep);
         }
 
+        private static string Written(string written)
+        {
+            return SafeText.WithoutInvalidXml(written).Trim();
+        }
+
         public static string Saved(string written)
         {
-            int writtenLength = written.Trim().Length;
+            int writtenLength = Written(written).Length;
             int keptLength = Cut(written).Length;
             if (keptLength == writtenLength)
                 return "saved your plan note";

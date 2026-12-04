@@ -19,6 +19,30 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AnOverlongActionOrResultIsCutBeforeItIsKept()
+        {
+            var recent = new RecentDecisions();
+
+            recent.Add(new DecisionNote(new string('a', 8000), new string('b', 8000)));
+
+            Assert.Equal(RecentDecisions.MostActionCharacters, recent.Notes[0].Action.Length);
+            Assert.EndsWith("...", recent.Notes[0].Action);
+            Assert.Equal(RecentDecisions.MostResultCharacters, recent.Notes[0].Result.Length);
+            Assert.EndsWith("...", recent.Notes[0].Result);
+        }
+
+        [Fact]
+        public void DecisionTextDropsCharactersTheSaveFileCannotHold()
+        {
+            var recent = new RecentDecisions();
+
+            recent.Add(new DecisionNote("note\u0001", "Refused: bad\u0002 text"));
+
+            Assert.Equal("note", recent.Notes[0].Action);
+            Assert.Equal("Refused: bad text", recent.Notes[0].Result);
+        }
+
+        [Fact]
         public void EndingARunJobFillsEveryNoteStillRunning()
         {
             var recent = new RecentDecisions();
