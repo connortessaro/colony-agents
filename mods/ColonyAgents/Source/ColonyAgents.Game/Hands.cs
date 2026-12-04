@@ -102,8 +102,28 @@ namespace ColonyAgents.Game
                 return new JobRefused("you are not hungry: Food " + Percent(food.CurLevelPercentage) + "%");
             Job? job = new HungerJobGiver().Give(pawn);
             if (job == null)
-                return new JobRefused("there is no food you can reach");
+                return new JobRefused(WhyThereIsNoFoodToEat(pawn, food));
             return new JobReady(job, Describe(job, pawn));
+        }
+
+        private static string WhyThereIsNoFoodToEat(Pawn pawn, Need_Food need)
+        {
+            List<FoodWithinReach> food = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.FoodSourceNotPlantOrTree)
+                .Where(thing => thing != pawn && pawn.WillEat(thing) && pawn.CanReach(thing, PathEndMode.ClosestTouch, Danger.Deadly))
+                .OrderBy(thing => thing.Position.DistanceToSquared(pawn.Position))
+                .Select(thing => ReadFood(pawn, thing))
+                .ToList();
+            return EatRules.Refusal(new EatFacts(food, Percent(need.CurLevelPercentage), Percent(need.PercentageThreshUrgentlyHungry)));
+        }
+
+        private static FoodWithinReach ReadFood(Pawn pawn, Thing thing)
+        {
+            return new FoodWithinReach(NameMatching.WithoutCellAndStackCount(thing.Label), thing.IsForbidden(pawn), thing is Corpse, IsRawFood(thing));
+        }
+
+        private static bool IsRawFood(Thing thing)
+        {
+            return thing.def.ingestible != null && thing.def.ingestible.preferability < FoodPreferability.MealAwful;
         }
 
         private static JobPlan RestNow(Pawn pawn)
