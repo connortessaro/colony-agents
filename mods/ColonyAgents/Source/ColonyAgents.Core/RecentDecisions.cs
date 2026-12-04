@@ -13,6 +13,12 @@ namespace ColonyAgents.Core
         private static readonly string KeepGoingAction = ActionText.Format(new KeepGoing());
 
         private readonly List<DecisionNote> notes = new List<DecisionNote>();
+        private readonly int mostRemembered;
+
+        public RecentDecisions(int mostRemembered = MostRemembered)
+        {
+            this.mostRemembered = mostRemembered;
+        }
 
         public IReadOnlyList<DecisionNote> Notes => notes;
 
@@ -32,7 +38,7 @@ namespace ColonyAgents.Core
             if (cleaned.Action == KeepGoingAction)
                 notes.RemoveAll(kept => kept.Action == KeepGoingAction);
             notes.Add(cleaned);
-            while (notes.Count(kept => kept.Action != KeepGoingAction) > MostRemembered)
+            while (notes.Count(kept => kept.Action != KeepGoingAction) > mostRemembered)
                 notes.RemoveAt(0);
         }
 

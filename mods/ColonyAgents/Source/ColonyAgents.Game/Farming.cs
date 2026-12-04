@@ -18,23 +18,33 @@ namespace ColonyAgents.Game
                 return new Refused(cannotAct.Reason);
             if (pawn.Map != Find.CurrentMap)
                 return new Refused("you are not on the map in view, and only that map can be zoned");
-            HashSet<(int X, int Z)> usable = UsableSoil(pawn);
-            return new Done(FarmRules.LookResult(SoilFinder.Best(usable, pawn.Position.x, pawn.Position.z, PatchesListed)));
+            return new Done(FarmRules.LookResult(BestSoil(pawn.Map, pawn.Position, PatchesListed)));
         }
 
         public static ActionResult StartFarm(Pawn pawn)
         {
             if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
                 return new Refused(cannotAct.Reason);
-            Map map = pawn.Map;
+            return StartFarmNear(pawn.Map, pawn.Position);
+        }
+
+        public static IReadOnlyList<SoilPatch> BestSoil(Map map, IntVec3 center, int most)
+        {
             if (map != Find.CurrentMap)
-                return new Refused("you are not on the map in view, and only that map can be zoned");
+                return Array.Empty<SoilPatch>();
+            return SoilFinder.Best(UsableSoil(map, center), center.x, center.z, most);
+        }
+
+        public static ActionResult StartFarmNear(Map map, IntVec3 center)
+        {
+            if (map != Find.CurrentMap)
+                return new Refused("the colony is not on the map in view, and only that map can be zoned");
             Zone_Growing? existing = map.zoneManager.AllZones.OfType<Zone_Growing>().FirstOrDefault();
             if (existing != null)
                 return new Refused(FarmRules.AlreadyHaveFarm(existing.CellCount, existing.Cells.Min(cell => cell.x), existing.Cells.Min(cell => cell.z)));
 
-            HashSet<(int X, int Z)> usable = UsableSoil(pawn);
-            SoilPatch? patch = SoilFinder.Best(usable, pawn.Position.x, pawn.Position.z, 1).FirstOrDefault();
+            HashSet<(int X, int Z)> usable = UsableSoil(map, center);
+            SoilPatch? patch = SoilFinder.Best(usable, center.x, center.z, 1).FirstOrDefault();
             if (patch == null)
                 return new Refused(FarmRules.LookResult(Array.Empty<SoilPatch>()));
 
@@ -54,15 +64,14 @@ namespace ColonyAgents.Game
             return new Done(FarmRules.Started(patch, farm.PlantDefToGrow.label, grower?.Name.ToStringShort));
         }
 
-        private static HashSet<(int X, int Z)> UsableSoil(Pawn pawn)
+        private static HashSet<(int X, int Z)> UsableSoil(Map map, IntVec3 center)
         {
-            Map map = pawn.Map;
             var designator = new Designator_ZoneAdd_Growing();
             var usable = new HashSet<(int X, int Z)>();
             int reach = SoilFinder.MostCellsAway;
-            for (int x = pawn.Position.x - reach; x <= pawn.Position.x + reach; x++)
+            for (int x = center.x - reach; x <= center.x + reach; x++)
             {
-                for (int z = pawn.Position.z - reach; z <= pawn.Position.z + reach; z++)
+                for (int z = center.z - reach; z <= center.z + reach; z++)
                 {
                     var cell = new IntVec3(x, 0, z);
                     if (!cell.InBounds(map) || cell.Fogged(map) || map.zoneManager.ZoneAt(cell) != null || cell.GetFirstItem(map) != null)

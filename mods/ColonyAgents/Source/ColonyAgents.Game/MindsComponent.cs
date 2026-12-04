@@ -219,7 +219,7 @@ namespace ColonyAgents.Game
             return PawnsFinder.AllMaps_FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
         }
 
-        private static void TurnOff(string reason)
+        internal static void TurnOff(string reason)
         {
             ColonyAgentsMod.Settings.AgentsPlay = false;
             ColonyAgentsMod.Settings.Write();
@@ -227,7 +227,7 @@ namespace ColonyAgents.Game
             Messages.Message("Colony Agents turned off: " + reason, MessageTypeDefOf.RejectInput, false);
         }
 
-        private ModelSettings? LoadSettings()
+        internal static ModelSettings? LoadSettings()
         {
             string path = ColonyAgentsMod.ConfFilePath();
             if (!File.Exists(path))
@@ -383,7 +383,7 @@ namespace ColonyAgents.Game
                 mind.AboutMe = riders.AboutMe;
         }
 
-        private static ModelReply ReadReply(ModelCallResult result)
+        internal static ModelReply ReadReply(ModelCallResult result)
         {
             if (result.TransportError.Length > 0)
                 return new ReplyFailed("the call failed: " + result.TransportError);
@@ -393,7 +393,7 @@ namespace ColonyAgents.Game
             return reply;
         }
 
-        private static void WriteLog(string line)
+        internal static void WriteLog(string line)
         {
             try
             {
