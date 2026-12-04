@@ -23,6 +23,7 @@ namespace ColonyAgents.Game
                 DefendCell defend => Defense.Defend(map, colonists, defend, Defenders()),
                 StandDown => Defense.StandDown(map, Defenders()),
                 ArmColonist arm => Arming.Arm(colonists, arm),
+                AnswerEvent answer => ChoiceLetters.Answer(answer),
                 Wait => new Done("no new orders"),
                 _ => new Refused("the overseer cannot order " + action.Line),
             };

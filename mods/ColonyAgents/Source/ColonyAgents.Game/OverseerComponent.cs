@@ -27,6 +27,7 @@ namespace ColonyAgents.Game
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
         private readonly RaidWatch raidWatch = new RaidWatch();
+        private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private string planNote = "";
         private bool turnInFlight;
@@ -49,9 +50,10 @@ namespace ColonyAgents.Game
             if (tick % 60 != 0)
                 return;
             WatchForRaids();
+            WatchForChoices();
             if (!ColonyAgentsMod.Settings.AgentsPlay)
                 return;
-            if (!raidWatch.TurnIsDue(turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))
+            if (!OverseerTurn.IsDue(raidWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -85,6 +87,12 @@ namespace ColonyAgents.Game
             Log.Message("[ColonyAgents] Overseer: no hostile is left -> stand_down -> " + result);
         }
 
+        private void WatchForChoices()
+        {
+            if (choiceWatch.See(ChoiceLetters.OpenNumbers()))
+                Log.Message("[ColonyAgents] Overseer wakes early: a new event waits for an answer");
+        }
+
         private void TakeTurn(int tick)
         {
             Map? map = Find.AnyPlayerHomeMap;
@@ -110,11 +118,14 @@ namespace ColonyAgents.Game
                 Defenders = Defense.DraftedDefenders(map, Defenders).Select(pawn => pawn.Name.ToStringShort).ToList(),
                 EnclosedRooms = Shelter.EnclosedRooms(map),
                 Weapons = Arming.LooseWeapons(map, center),
+                Events = ChoiceLetters.OpenEvents(),
+                RecentLetters = ChoiceLetters.RecentLetters(),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
             turnInFlight = true;
             raidWatch.TurnTaken();
+            choiceWatch.TurnTaken();
             int turnLoadId = loadId;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, tick, message, settings, result)));
         }

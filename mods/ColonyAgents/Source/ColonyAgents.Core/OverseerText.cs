@@ -30,6 +30,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
         public IReadOnlyList<RoomReading> EnclosedRooms { get; init; } = Array.Empty<RoomReading>();
         public IReadOnlyList<LooseWeapon> Weapons { get; init; } = Array.Empty<LooseWeapon>();
+        public IReadOnlyList<OpenEvent> Events { get; init; } = Array.Empty<OpenEvent>();
+        public IReadOnlyList<RecentLetter> RecentLetters { get; init; } = Array.Empty<RecentLetter>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -45,12 +47,15 @@ namespace ColonyAgents.Core
             "\n" +
             "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
             "\n" +
-            "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.";
+            "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
+            "\n" +
+            "An event such as a stranger asking to join waits under Events waiting for my answer, and nobody answers it but me: I answer it with answer_event before it expires. Accepting a joiner gives the colony one more worker and one more colonist to feed.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {
             var text = new StringBuilder();
             text.Append(HostileText.Section(facts.Hostiles, facts.Defenders, facts.CenterX, facts.CenterZ)).Append('\n');
+            text.Append(EventsText.Section(facts.Events, facts.RecentLetters)).Append('\n');
             text.Append("Colonists:\n");
             foreach (OverseenColonist colonist in facts.Colonists)
                 AppendColonist(text, colonist);
