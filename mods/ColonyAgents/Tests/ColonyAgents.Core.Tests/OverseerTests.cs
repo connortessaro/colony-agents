@@ -69,6 +69,7 @@ namespace ColonyAgents.Core.Tests
                 "bill",
                 "set_work",
                 "medical_bed",
+                "research",
                 "defend",
                 "stand_down",
                 "arm",

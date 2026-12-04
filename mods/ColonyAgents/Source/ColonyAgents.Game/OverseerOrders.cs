@@ -26,6 +26,7 @@ namespace ColonyAgents.Game
                 StopBill stop => Bills.Stop(map, OverseerComponent.Center(colonists), stop),
                 SetColonistWork setWork => SetWork(colonists, setWork),
                 MarkMedicalBed bed => MedicalCare.MarkMedicalBed(map, bed),
+                StartResearch research => Researching.Start(map, colonists, research),
                 DefendCell defend => Defense.Defend(map, colonists, defend, Defenders()),
                 StandDown => Defense.StandDown(map, Defenders()),
                 ArmColonist arm => Arming.Arm(colonists, arm),

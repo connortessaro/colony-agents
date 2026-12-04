@@ -31,6 +31,7 @@ namespace ColonyAgents.Core
             BillTool.Definition,
             SetWorkTool.Definition,
             MedicalBedTool.Definition,
+            ResearchTool.Definition,
             DefendTool.Definition,
             StandDownTool.Definition,
             ArmTool.Definition,

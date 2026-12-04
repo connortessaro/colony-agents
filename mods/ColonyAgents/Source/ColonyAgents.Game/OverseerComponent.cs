@@ -28,6 +28,7 @@ namespace ColonyAgents.Game
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
         private readonly TroubleWatch troubleWatch = new TroubleWatch();
         private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
+        private readonly ResearchPace researchPace = new ResearchPace();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private string planNote = "";
         private bool turnInFlight;
@@ -138,6 +139,7 @@ namespace ColonyAgents.Game
                 Troubles = troubleWatch.Active,
                 Medicine = MedicalCare.MedicineOnMap(map),
                 Beds = MedicalCare.Beds(map),
+                Research = Researching.Read(map, colonists, researchPace),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
