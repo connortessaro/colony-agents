@@ -8,6 +8,25 @@ namespace ColonyAgents.Core.Tests
         private static MarkTarget Grown(string label, bool isTree) => new MarkTarget(label, 3, 4, isTree, ReadyNow: true, AlreadyMarked: false);
 
         [Fact]
+        public void HuntPicksTheAnimalItWasAskedForEvenWhenAnotherIsNearer()
+        {
+            var nearestFirst = new[] { new NearbyAnimal("warg", 6, 5), new NearbyAnimal("tortoise", 9, 5) };
+
+            Assert.Equal(new NearbyAnimal("tortoise", 9, 5), MarkRules.PickAnimal("Tortoise", nearestFirst));
+        }
+
+        [Fact]
+        public void HuntWithNoSuchAnimalNearbyMarksNothingAndNamesTheAnimalsThere()
+        {
+            var nearestFirst = new[] { new NearbyAnimal("warg", 6, 5) };
+
+            Assert.Null(MarkRules.PickAnimal("tortoise", nearestFirst));
+            string refusal = MarkRules.NoSuchAnimalNear("tortoise", 5, 5, nearestFirst);
+            Assert.Contains("there is no tortoise within 10 cells of (5,5)", refusal);
+            Assert.Contains("warg at (6,5)", refusal);
+        }
+
+        [Fact]
         public void AnEmptyCellIsRefusedWithWhatWasMissing()
         {
             Assert.Equal("there is no tree at (3,4)", MarkRules.NothingThere(WorkToMark.Chop, 3, 4));

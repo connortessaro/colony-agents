@@ -99,7 +99,10 @@ namespace ColonyAgents.Core
                 case "designate":
                     if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
                         return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
-                    action = new Designate(work, dx, dz);
+                    TryText(arguments, "label", out string animalLabel);
+                    if (work == WorkToMark.Hunt && animalLabel.Length == 0)
+                        return Fail(call.Name + " hunt", "needs label, the animal's label exactly as written in the text", out error);
+                    action = new Designate(work, dx, dz, work == WorkToMark.Hunt ? animalLabel : "");
                     return true;
                 case "build":
                     if (!TryText(arguments, "what", out string whatWord) || !BuildRules.TryReadKind(whatWord, out BuildingKind what) || !TryInt(arguments, "x", out int bx) || !TryInt(arguments, "z", out int bz))
@@ -115,7 +118,10 @@ namespace ColonyAgents.Core
                 case "bill":
                     if (!TryText(arguments, "recipe", out string recipe) || !TryText(arguments, "bench", out string bench))
                         return Fail(call.Name, "needs a recipe and a bench", out error);
-                    action = new QueueBill(recipe, bench);
+                    int keep = 0;
+                    if (arguments.TryGetProperty("keep", out _) && (!TryInt(arguments, "keep", out keep) || keep < 1))
+                        return Fail(call.Name, "needs a recipe, a bench, and keep as a whole number of at least 1", out error);
+                    action = new QueueBill(recipe, bench, keep);
                     return true;
                 case "work":
                     if (!TryText(arguments, "type", out string workType) || !TryInt(arguments, "priority", out int priority) || !WorkRules.IsPriority(priority))

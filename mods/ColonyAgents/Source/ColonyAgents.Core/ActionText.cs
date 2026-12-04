@@ -107,10 +107,18 @@ namespace ColonyAgents.Core
         private static bool ParseDesignate(string[] rest, out ColonistAction? action, out string error)
         {
             action = null;
-            error = "designate needs work and two numbers: designate <chop|harvest|hunt|mine> <x> <z>";
-            if (rest.Length != 3 || !MarkRules.TryReadWork(rest[0], out WorkToMark work) || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z))
+            error = "designate needs work and two numbers: designate <chop|harvest|mine> <x> <z>, or designate hunt <label> <x> <z>";
+            if (rest.Length < 3 || !MarkRules.TryReadWork(rest[0], out WorkToMark work) || !TryNumber(rest[^2], out int x) || !TryNumber(rest[^1], out int z))
                 return false;
-            action = new Designate(work, x, z);
+            string label = string.Join(" ", rest[1..^2]);
+            if (work != WorkToMark.Hunt && label.Length > 0)
+                return false;
+            if (work == WorkToMark.Hunt && label.Length == 0)
+            {
+                error = "designate hunt needs the animal's label: designate hunt <label> <x> <z>";
+                return false;
+            }
+            action = new Designate(work, x, z, label);
             error = "";
             return true;
         }
@@ -174,11 +182,18 @@ namespace ColonyAgents.Core
         private static bool ParseBill(string[] rest, out ColonistAction? action, out string error)
         {
             action = null;
-            error = "bill needs a recipe and a bench: bill <recipe> at <bench>";
+            error = "bill needs a recipe and a bench: bill <recipe> at <bench> [keep <count>]";
+            int keep = 0;
+            if (rest.Length >= 2 && rest[^2].Equals("keep", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryNumber(rest[^1], out keep) || keep < 1)
+                    return false;
+                rest = rest[..^2];
+            }
             int at = Array.FindLastIndex(rest, word => word.Equals("at", StringComparison.OrdinalIgnoreCase));
             if (at <= 0 || at == rest.Length - 1)
                 return false;
-            action = new QueueBill(string.Join(" ", rest[..at]), string.Join(" ", rest[(at + 1)..]));
+            action = new QueueBill(string.Join(" ", rest[..at]), string.Join(" ", rest[(at + 1)..]), keep);
             error = "";
             return true;
         }

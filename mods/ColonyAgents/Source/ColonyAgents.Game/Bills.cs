@@ -33,6 +33,13 @@ namespace ColonyAgents.Game
                 return new Refused(BillRules.SeveralRecipes(order.Recipe, benchLabel, recipeMatches));
             RecipeDef chosen = recipes.First(recipe => RecipeLabel(recipe) == recipeMatches[0]);
 
+            Bill_Production? existing = order.Keep > 0
+                ? bench.BillStack.Bills.OfType<Bill_Production>().FirstOrDefault(each => each.recipe == chosen)
+                : null;
+            Bill bill = (Bill?)existing ?? chosen.MakeNewBill();
+            var production = bill as Bill_Production;
+            bool countsProduct = production != null && chosen.WorkerCounter.CanCountProducts(production);
+
             WorkTypeDef? workType = WorkTypeFor(bench, chosen);
             SkillRequirement? skillShort = chosen.FirstSkillRequirementPawnDoesntSatisfy(pawn);
             var facts = new BillFacts(
@@ -49,12 +56,33 @@ namespace ColonyAgents.Game
                 Skill: skillShort?.skill.LabelCap.ToString() ?? "",
                 SkillNeeded: skillShort?.minLevel ?? 0,
                 SkillLevel: skillShort == null ? 0 : pawn.skills?.GetSkill(skillShort.skill)?.Level ?? 0,
-                MissingIngredients: MissingIngredients(pawn, chosen));
+                MissingIngredients: MissingIngredients(pawn, chosen))
+            {
+                Keep = order.Keep,
+                CountsProduct = countsProduct,
+                Changed = existing != null,
+            };
             string? refusal = BillRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
-            bench.BillStack.AddBill(chosen.MakeNewBill());
+            if (production != null && order.Keep > 0)
+                KeepInStock(production, order.Keep, countsProduct);
+            if (existing == null)
+                bench.BillStack.AddBill(bill);
             return new Done(BillRules.Queued(facts));
+        }
+
+        private static void KeepInStock(Bill_Production production, int keep, bool countsProduct)
+        {
+            if (countsProduct)
+            {
+                production.repeatMode = BillRepeatModeDefOf.TargetCount;
+                production.targetCount = keep;
+            }
+            else
+            {
+                production.repeatMode = BillRepeatModeDefOf.Forever;
+            }
         }
 
         public static List<Building_WorkTable> BenchesNearestFirst(Map map, IntVec3 from)

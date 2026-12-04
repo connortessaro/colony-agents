@@ -1,6 +1,11 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace ColonyAgents.Core
 {
     public sealed record MarkTarget(string Label, int CellX, int CellZ, bool IsTree, bool ReadyNow, bool AlreadyMarked);
+
+    public sealed record NearbyAnimal(string Label, int CellX, int CellZ);
 
     public static class MarkRules
     {
@@ -48,6 +53,19 @@ namespace ColonyAgents.Core
                 case "mine": work = WorkToMark.Mine; return true;
                 default: work = WorkToMark.Chop; return false;
             }
+        }
+
+        public static NearbyAnimal? PickAnimal(string asked, IReadOnlyList<NearbyAnimal> nearestFirst)
+        {
+            return nearestFirst.FirstOrDefault(animal => NameMatching.Same(asked, animal.Label));
+        }
+
+        public static string NoSuchAnimalNear(string asked, int x, int z, IReadOnlyList<NearbyAnimal> nearestFirst)
+        {
+            if (nearestFirst.Count == 0)
+                return NothingThere(WorkToMark.Hunt, x, z);
+            return "there is no " + asked + " within " + HuntSearchCells + " cells of " + Cell(x, z) + ". Animals there: "
+                + string.Join(", ", nearestFirst.Select(animal => animal.Label + " at " + Cell(animal.CellX, animal.CellZ)));
         }
 
         public static string NothingThere(WorkToMark work, int x, int z)

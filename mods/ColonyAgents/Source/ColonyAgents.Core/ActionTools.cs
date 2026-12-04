@@ -11,6 +11,7 @@ namespace ColonyAgents.Core
         private sealed record Tool(string Name, string Description, Parameter[] Parameters, bool Personal = false);
 
         private static readonly Parameter X = new Parameter("x", "integer", "Cell x");
+        private static readonly Parameter HuntLabel = new Parameter("label", "string", "For hunt only: the animal's label, exactly as written in the text", Required: false);
         private static readonly Parameter Z = new Parameter("z", "integer", "Cell z");
         private static readonly Parameter Thought = new Parameter("thought", "string", "");
         private static readonly Parameter Plan = new Parameter("plan", "string", "", false);
@@ -27,7 +28,7 @@ namespace ColonyAgents.Core
             new Tool("hunt", "Hunt a wild animal you can see. Needs a ranged weapon in your hands and ammo for it in your inventory, or the hunt ends without a shot.",
                 new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }, Personal: true),
             new Tool("designate", "Mark at a cell: chop a tree, harvest a ripe plant, hunt a wild animal or mine rock. Your job goes on; colonists do the work later.",
-                new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
+                new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), HuntLabel, X, Z }),
             new Tool("build", "Place a building at a cell; colonists build later. Wood: campfire 20, wall 5, door 25, spots none. A sleeping_spot also covers the cell north of x,z.",
                 new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door"), X, Z }),
             new Tool("zone", "Make a zone over the rectangle from cell x,z to x2,z2, at most 144 cells. Growing needs fertile soil.",
@@ -64,9 +65,9 @@ namespace ColonyAgents.Core
             new Tool("build", "Place a building at a cell; colonists with Construction work build it. Wood: campfire 20, wall 5, door 25, spots none. A sleeping_spot also covers the cell north of x,z.",
                 new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door"), X, Z }),
             new Tool("designate", "Mark at a cell: chop a tree, harvest a ripe plant, hunt a wild animal or mine rock. Colonists with the matching work do it.",
-                new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
-            new Tool("bill", "Queue a recipe once at a bench, as listed under Recipes at benches. Colonists with the matching work make it.",
-                new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label") }),
+                new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), HuntLabel, X, Z }),
+            new Tool("bill", "Set a standing bill at a bench, as listed under Recipes at benches. Colonists with the matching work make the recipe whenever the colony has fewer than keep of what it makes, and it waits while ingredients are missing. A recipe whose product the game cannot count, such as butchering, runs forever. A bill for the same recipe at the same bench changes its keep.",
+                new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label"), new Parameter("keep", "integer", "How many of the product to keep in stock") }),
             new Tool("set_work", "Set one colonist's priority for a work type. Colonists do the work with the lowest number first; 0 means they never do it.",
                 new[] { new Parameter("colonist", "string", "The colonist's name"), new Parameter("type", "string", "The work type"), new Parameter("priority", "integer", "1 first to 4 last, 0 off") }),
             new Tool("wait", "Give no new orders now; the colony goes on as it is.", new Parameter[0]),

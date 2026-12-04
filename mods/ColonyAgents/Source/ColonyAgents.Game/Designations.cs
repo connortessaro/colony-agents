@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ColonyAgents.Core;
 using RimWorld;
@@ -21,7 +22,20 @@ namespace ColonyAgents.Game
             if (cell.Fogged(map))
                 return new Refused("you have not seen " + where + " yet");
 
-            Thing? thing = FindThing(map, designate.Work, cell);
+            Thing? thing;
+            if (designate.Work == WorkToMark.Hunt)
+            {
+                List<Pawn> animals = WildAnimalsNearestFirst(map, cell);
+                List<NearbyAnimal> nearby = animals.Select(animal => new NearbyAnimal(animal.LabelNoCount, animal.Position.x, animal.Position.z)).ToList();
+                NearbyAnimal? picked = MarkRules.PickAnimal(designate.Label, nearby);
+                if (picked == null)
+                    return new Refused(MarkRules.NoSuchAnimalNear(designate.Label, designate.CellX, designate.CellZ, nearby));
+                thing = animals[nearby.IndexOf(picked)];
+            }
+            else
+            {
+                thing = FindThing(map, designate.Work, cell);
+            }
             if (thing == null)
                 return new Refused(MarkRules.NothingThere(designate.Work, designate.CellX, designate.CellZ));
             MarkTarget target = Describe(map, designate.Work, thing);
@@ -44,15 +58,18 @@ namespace ColonyAgents.Game
                 case WorkToMark.Chop:
                 case WorkToMark.Harvest:
                     return cell.GetPlant(map);
-                case WorkToMark.Hunt:
-                    return map.mapPawns.AllPawnsSpawned
-                        .Where(animal => animal.IsAnimal && animal.Faction == null && !animal.Dead
-                            && animal.Position.InHorDistOf(cell, MarkRules.HuntSearchCells) && !animal.Position.Fogged(map))
-                        .OrderBy(animal => animal.Position.DistanceToSquared(cell))
-                        .FirstOrDefault();
                 default:
                     return cell.GetFirstMineable(map);
             }
+        }
+
+        private static List<Pawn> WildAnimalsNearestFirst(Map map, IntVec3 cell)
+        {
+            return map.mapPawns.AllPawnsSpawned
+                .Where(animal => animal.IsAnimal && animal.Faction == null && !animal.Dead
+                    && animal.Position.InHorDistOf(cell, MarkRules.HuntSearchCells) && !animal.Position.Fogged(map))
+                .OrderBy(animal => animal.Position.DistanceToSquared(cell))
+                .ToList();
         }
 
         private static MarkTarget Describe(Map map, WorkToMark work, Thing thing)

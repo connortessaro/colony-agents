@@ -31,6 +31,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new Hunt("Iguana"), Made("hunt", @"{""label"":""Iguana""}"));
             Assert.Equal(new Designate(WorkToMark.Chop, 60, 95), Made("designate", @"{""work"":""chop"",""x"":60,""z"":95}"));
             Assert.Equal(new Designate(WorkToMark.Mine, 1, 2), Made("designate", @"{""work"":""Mine"",""x"":1,""z"":2}"));
+            Assert.Equal(new Designate(WorkToMark.Hunt, 1, 2, "hare"), Made("designate", @"{""work"":""hunt"",""label"":""hare"",""x"":1,""z"":2}"));
             Assert.Equal(new Eat(), Made("eat", "{}"));
             Assert.Equal(new Rest(), Made("rest", "{}"));
             Assert.Equal(new Flee(), Made("flee", "{}"));
@@ -163,6 +164,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("hunt needs a label", ErrorFor("hunt", "{}"));
             Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", ErrorFor("designate", @"{""work"":""build"",""x"":1,""z"":2}"));
             Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", ErrorFor("designate", @"{""work"":""chop""}"));
+            Assert.Equal("designate hunt needs label, the animal's label exactly as written in the text", ErrorFor("designate", @"{""work"":""hunt"",""x"":1,""z"":2}"));
         }
 
         [Fact]
@@ -216,6 +218,7 @@ namespace ColonyAgents.Core.Tests
         public void BillAndWorkMapToTheirActions()
         {
             Assert.Equal(new QueueBill("cook simple meal", "Campfire"), Made("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire""}"));
+            Assert.Equal(new QueueBill("cook simple meal", "Campfire", 10), Made("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":10}"));
             Assert.Equal(new SetWorkPriority("Cooking", 1), Made("work", @"{""type"":""Cooking"",""priority"":1}"));
             Assert.Equal(new SetWorkPriority("Mining", 0), Made("work", @"{""type"":""Mining"",""priority"":""0""}"));
         }
@@ -225,6 +228,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal("bill needs a recipe and a bench", ErrorFor("bill", @"{""recipe"":""cook simple meal""}"));
             Assert.Equal("bill needs a recipe and a bench", ErrorFor("bill", @"{""recipe"":"" "",""bench"":""Campfire""}"));
+            Assert.Equal("bill needs a recipe, a bench, and keep as a whole number of at least 1", ErrorFor("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":0}"));
             Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""type"":""Cooking"",""priority"":5}"));
             Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""type"":""Cooking"",""priority"":-1}"));
             Assert.Equal("work needs a type and an integer priority from 0 to 4", ErrorFor("work", @"{""priority"":1}"));

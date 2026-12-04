@@ -162,5 +162,40 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("queued cook simple meal once at the Campfire at (60,95)",
                 BillRules.Queued(SimpleMeal() with { WorkType = "" }));
         }
+
+        [Fact]
+        public void AStandingBillSaysHowManyItKeepsInStock()
+        {
+            string queued = BillRules.Queued(SimpleMeal() with { Keep = 10, CountsProduct = true });
+
+            Assert.StartsWith("queued cook simple meal at the Campfire at (60,95) to keep 10 in stock", queued);
+            Assert.DoesNotContain("once", queued);
+        }
+
+        [Fact]
+        public void AStandingBillWhoseProductTheGameCannotCountRunsForever()
+        {
+            Assert.StartsWith("queued butcher creature at the Butcher spot at (60,95) forever, because the game cannot count what it makes",
+                BillRules.Queued(SimpleMeal() with { Recipe = "butcher creature", Bench = "Butcher spot", Keep = 10, CountsProduct = false }));
+        }
+
+        [Fact]
+        public void AskingAgainForAStandingBillChangesIt()
+        {
+            BillFacts again = SimpleMeal() with { Keep = 20, CountsProduct = true, Changed = true, BillsOnBench = BillRules.MostBillsPerBench };
+
+            Assert.Null(BillRules.Refusal(again));
+            Assert.StartsWith("changed cook simple meal at the Campfire at (60,95) to keep 20 in stock", BillRules.Queued(again));
+        }
+
+        [Fact]
+        public void AStandingBillWaitsForMissingIngredientsInsteadOfBeingRefused()
+        {
+            BillFacts noFood = SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", 0) } };
+
+            Assert.NotNull(BillRules.Refusal(noFood));
+            Assert.Null(BillRules.Refusal(noFood with { Keep = 10, CountsProduct = true }));
+            Assert.Contains("it waits for raw food", BillRules.Queued(noFood with { Keep = 10, CountsProduct = true }));
+        }
     }
 }

@@ -45,9 +45,9 @@ namespace ColonyAgents.Core
 
     public enum WorkToMark { Chop, Harvest, Hunt, Mine }
 
-    public sealed record Designate(WorkToMark Work, int CellX, int CellZ) : ColonistAction
+    public sealed record Designate(WorkToMark Work, int CellX, int CellZ, string Label = "") : ColonistAction
     {
-        public override string Line => "designate " + MarkRules.Word(Work) + " " + CellX + " " + CellZ;
+        public override string Line => "designate " + MarkRules.Word(Work) + (Label.Length > 0 ? " " + Label : "") + " " + CellX + " " + CellZ;
         public override bool StartsJob => false;
     }
 
@@ -67,9 +67,9 @@ namespace ColonyAgents.Core
         public override bool StartsJob => false;
     }
 
-    public sealed record QueueBill(string Recipe, string Bench) : ColonistAction
+    public sealed record QueueBill(string Recipe, string Bench, int Keep = 0) : ColonistAction
     {
-        public override string Line => "bill " + Recipe + " at " + Bench;
+        public override string Line => "bill " + Recipe + " at " + Bench + (Keep > 0 ? " keep " + Keep : "");
         public override bool StartsJob => false;
     }
 

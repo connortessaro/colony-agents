@@ -57,14 +57,16 @@ namespace ColonyAgents.Core.Tests
         public void DesignateTakesTheWorkThenTheCell()
         {
             Assert.Equal(new Designate(WorkToMark.Harvest, 40, 51), Parsed("designate harvest 40 51"));
-            Assert.Equal(new Designate(WorkToMark.Hunt, 7, 8), Parsed("designate Hunt 7 8"));
+            Assert.Equal(new Designate(WorkToMark.Hunt, 7, 8, "wild boar"), Parsed("designate Hunt wild boar 7 8"));
+            Assert.Equal("designate hunt wild boar 7 8", new Designate(WorkToMark.Hunt, 7, 8, "wild boar").Line);
+            Assert.Equal("designate hunt needs the animal's label: designate hunt <label> <x> <z>", ErrorFor("designate hunt 7 8"));
         }
 
         [Fact]
         public void DesignateWithWrongWorkOrCellSaysWhatItNeeds()
         {
-            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|hunt|mine> <x> <z>", ErrorFor("designate build 40 51"));
-            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|hunt|mine> <x> <z>", ErrorFor("designate chop 40"));
+            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|mine> <x> <z>, or designate hunt <label> <x> <z>", ErrorFor("designate build 40 51"));
+            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|mine> <x> <z>, or designate hunt <label> <x> <z>", ErrorFor("designate chop 40"));
         }
 
         [Fact]
@@ -225,8 +227,10 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new QueueBill("cook simple meal", "Campfire"), Parsed("bill cook simple meal at Campfire"));
             Assert.Equal(new QueueBill("make short bow", "Crafting spot"), Parsed("bill make short bow at Crafting spot"));
             Assert.Equal("bill make tribalwear at Crafting spot", new QueueBill("make tribalwear", "Crafting spot").Line);
-            Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench>", ErrorFor("bill cook simple meal"));
-            Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench>", ErrorFor("bill at Campfire"));
+            Assert.Equal(new QueueBill("cook simple meal", "Campfire", 10), Parsed("bill cook simple meal at Campfire keep 10"));
+            Assert.Equal("bill cook simple meal at Campfire keep 10", new QueueBill("cook simple meal", "Campfire", 10).Line);
+            Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench> [keep <count>]", ErrorFor("bill cook simple meal"));
+            Assert.Equal("bill needs a recipe and a bench: bill <recipe> at <bench> [keep <count>]", ErrorFor("bill at Campfire"));
         }
 
         [Fact]

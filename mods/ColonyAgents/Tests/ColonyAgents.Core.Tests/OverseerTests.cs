@@ -63,6 +63,15 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheOverseersBillAlwaysSaysHowManyToKeep()
+        {
+            using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
+            JsonElement bill = tools.RootElement.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "bill");
+
+            Assert.Contains("keep", bill.GetProperty("function").GetProperty("parameters").GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+        }
+
+        [Fact]
         public void TheMessageShowsEachColonistsSkillsAndWork()
         {
             string message = Message(Facts());

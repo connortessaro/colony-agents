@@ -19,7 +19,12 @@ namespace ColonyAgents.Core
         string Skill,
         int SkillNeeded,
         int SkillLevel,
-        IReadOnlyList<MissingIngredient> MissingIngredients);
+        IReadOnlyList<MissingIngredient> MissingIngredients)
+    {
+        public int Keep { get; init; }
+        public bool CountsProduct { get; init; }
+        public bool Changed { get; init; }
+    }
 
     public static class BillRules
     {
@@ -52,13 +57,13 @@ namespace ColonyAgents.Core
         {
             if (!facts.Unlocked)
                 return facts.Recipe + " is not unlocked yet" + (facts.NeedsResearch.Length == 0 ? "" : ": it needs the research " + facts.NeedsResearch);
-            if (facts.BillsOnBench >= MostBillsPerBench)
+            if (!facts.Changed && facts.BillsOnBench >= MostBillsPerBench)
                 return "the " + facts.Bench + " already holds " + facts.BillsOnBench + " bills, the most it can";
             if (facts.WorkType.Length > 0 && facts.CannotDoWork)
                 return "you are incapable of " + facts.WorkType + " work, so you cannot " + facts.Recipe;
             if (facts.SkillLevel < facts.SkillNeeded)
                 return "your " + facts.Skill + " skill is too low: " + facts.Recipe + " needs " + facts.SkillNeeded + ", you have " + facts.SkillLevel;
-            if (facts.MissingIngredients.Count > 0)
+            if (facts.Keep == 0 && facts.MissingIngredients.Count > 0)
                 return MissingIngredientsRefusal(facts);
             return null;
         }
@@ -79,7 +84,12 @@ namespace ColonyAgents.Core
 
         public static string Queued(BillFacts facts)
         {
-            string queued = "queued " + facts.Recipe + " once at the " + facts.Bench + " at (" + facts.BenchX + "," + facts.BenchZ + ")";
+            string queued = (facts.Changed ? "changed " : "queued ") + facts.Recipe + (facts.Keep == 0 ? " once" : "")
+                + " at the " + facts.Bench + " at (" + facts.BenchX + "," + facts.BenchZ + ")";
+            if (facts.Keep > 0)
+                queued += facts.CountsProduct ? " to keep " + facts.Keep + " in stock" : " forever, because the game cannot count what it makes";
+            if (facts.Keep > 0 && facts.MissingIngredients.Count > 0)
+                queued += "; it waits for " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary));
             if (facts.WorkType.Length == 0)
                 return queued;
             return queued + (facts.WorkOff
