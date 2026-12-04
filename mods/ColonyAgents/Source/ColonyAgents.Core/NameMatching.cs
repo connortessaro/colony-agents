@@ -7,6 +7,7 @@ namespace ColonyAgents.Core
     public static class NameMatching
     {
         private static readonly Regex TrailingCell = new Regex(@"\s+at\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*$", RegexOptions.IgnoreCase);
+        private static readonly Regex KindInParentheses = new Regex(@"\s*\(\s*(animal|item|tree|building|colonist|hostile|visitor)\s*\)", RegexOptions.IgnoreCase);
 
         public static bool Same(string asked, string name)
         {
@@ -31,7 +32,7 @@ namespace ColonyAgents.Core
 
         public static string WithoutCellAndStackCount(string label)
         {
-            string trimmed = TrailingCell.Replace(label.Trim(), "").TrimEnd();
+            string trimmed = KindInParentheses.Replace(TrailingCell.Replace(label.Trim(), ""), "").TrimEnd();
             int space = trimmed.LastIndexOf(' ');
             if (space <= 0)
                 return trimmed;
@@ -42,7 +43,7 @@ namespace ColonyAgents.Core
 
         private static string Key(string name)
         {
-            return new string(TrailingCell.Replace(name, "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+            return new string(KindInParentheses.Replace(TrailingCell.Replace(name, ""), "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         }
     }
 }
