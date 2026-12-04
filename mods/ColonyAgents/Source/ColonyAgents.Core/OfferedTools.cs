@@ -59,7 +59,7 @@ namespace ColonyAgents.Core
             IReadOnlyList<SightedThing> inSight = colonist.InSight;
             switch (name)
             {
-                case "haul": return Sees(inSight, thing => thing.Kind == "item" && !thing.Forbidden);
+                case "haul": return Sees(inSight, thing => thing.Kind == "item" && !thing.Forbidden && !thing.InStorage);
                 case "allow": return Sees(inSight, thing => thing.Forbidden);
                 case "equip": return Sees(inSight, thing => thing.IsWeapon && !thing.Forbidden);
                 case "wear": return Sees(inSight, thing => thing.IsApparel && !thing.Forbidden);
