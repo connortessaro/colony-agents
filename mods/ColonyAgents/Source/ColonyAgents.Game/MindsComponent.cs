@@ -15,11 +15,10 @@ namespace ColonyAgents.Game
     public class MindsComponent : GameComponent
     {
         private const int TicksPerSecond = 60;
-        private const int MostCallsPerLaunch = 400;
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
-        private static int callsThisLaunch;
+        private static readonly CallsPerDay callsPerDay = new CallsPerDay();
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
         private static readonly ConcurrentDictionary<int, byte> callsInFlight = new ConcurrentDictionary<int, byte>();
@@ -165,9 +164,10 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + " is still waiting for the model");
                 return;
             }
-            if (callsThisLaunch >= MostCallsPerLaunch)
+            int mostCallsPerDay = ColonyAgentsMod.Settings.MostCallsPerDay;
+            if (callsPerDay.LimitReached(Find.TickManager.TicksGame, mostCallsPerDay))
             {
-                TurnOff("call limit of " + MostCallsPerLaunch + " reached since the game started");
+                TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day was reached on day " + CallsPerDay.DayNumber(Find.TickManager.TicksGame));
                 return;
             }
             settings = LoadSettings();
@@ -179,7 +179,7 @@ namespace ColonyAgents.Game
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
             callsInFlight[pawnId] = 0;
-            callsThisLaunch++;
+            callsPerDay.Count(tick);
             int callLoadId = loadId;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, result)));
         }

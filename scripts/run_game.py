@@ -1,0 +1,332 @@
+import argparse
+import json
+import os
+import sys
+import time
+from dataclasses import dataclass
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import game
+
+TICKS_PER_DAY = 60000
+MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
+SWITCH_SETTING = "AgentsPlay"
+CALL_CAP_SETTING = "MostCallsPerDay"
+DEFAULT_CALL_CAP = 250
+SPEEDS = ("Normal", "Fast", "Superfast")
+LONGEST_CHUNK_MS = game.LONGEST_RUN_MS
+LONGEST_SUPERFAST_CHUNK_MS = game.LONGEST_SUPERFAST_RUN_MS
+CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
+MIND_LOG_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "minds.jsonl")
+RUNS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "runs")
+
+LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
+PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
+GET_MOD_SETTINGS_TOOL = "rimworld_rimworld_get_mod_settings"
+UPDATE_MOD_SETTINGS_TOOL = "rimworld_rimworld_update_mod_settings"
+MAP_SUMMARY_TOOL = "rimworld_rimworld_get_map_summary"
+LIST_BUILDINGS_TOOL = "rimworld_rimworld_list_buildings"
+SAVE_TOOL = "rimworld_rimworld_save_game"
+PAUSE_TOOL = "rimworld_rimworld_pause_game"
+
+
+@dataclass
+class RunPlan:
+    run_id: str
+    save_name: str
+    agents_on: bool
+    days: int
+    speed: str
+    call_cap: int | None
+
+
+def day_number(tick):
+    return tick // TICKS_PER_DAY + 1
+
+
+def parse_log_text(text):
+    *complete_lines, leftover = text.split("\n")
+    records = [json.loads(line) for line in complete_lines if line.strip()]
+    return records, leftover
+
+
+def log_size(log_path):
+    return os.path.getsize(log_path) if os.path.exists(log_path) else 0
+
+
+def read_new_log_records(log_path, offset):
+    if not os.path.exists(log_path):
+        return [], offset
+    with open(log_path, "rb") as log_file:
+        log_file.seek(offset)
+        text = log_file.read().decode("utf-8")
+    records, leftover = parse_log_text(text)
+    return records, offset + len(text.encode("utf-8")) - len(leftover.encode("utf-8"))
+
+
+def model_usage_for_day(records, day):
+    records_of_day = [record for record in records if day_number(record.get("tick", 0)) == day]
+    return {
+        "modelCalls": len(records_of_day),
+        "promptTokens": sum(record.get("promptTokens", 0) for record in records_of_day),
+        "completionTokens": sum(record.get("completionTokens", 0) for record in records_of_day),
+        "errors": sum(1 for record in records_of_day if record.get("error")),
+    }
+
+
+def living_colonist_names(colonists_reply):
+    return [
+        colonist["name"]
+        for colonist in colonists_reply.get("colonists", [])
+        if not colonist.get("dead") and colonist.get("factionIsPlayer")
+    ]
+
+
+def game_tick(colonists_reply):
+    return colonists_reply.get("state", {}).get("tick", 0)
+
+
+def setting_value(settings_reply, name):
+    for child in settings_reply.get("root", {}).get("children", []):
+        if child.get("name") == name:
+            return child.get("value")
+    return None
+
+
+def describe_wound(hediff):
+    if hediff.get("part"):
+        return f"{hediff['label']} ({hediff['part']})"
+    return hediff["label"]
+
+
+def colonist_score(pawn):
+    return {
+        "name": pawn.get("name"),
+        "food": pawn.get("needs", {}).get("Food"),
+        "mood": pawn.get("moodPercent"),
+        "downed": pawn.get("downed"),
+        "pain": pawn.get("pain"),
+        "bleedRatePerDay": pawn.get("bleedRatePerDay"),
+        "wounds": [describe_wound(hediff) for hediff in pawn.get("hediffs", [])],
+    }
+
+
+def building_counts(building_replies):
+    counts = {}
+    for reply in building_replies:
+        for building in reply.get("buildings", []):
+            counts[building["defName"]] = counts.get(building["defName"], 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def stocked_items_wealth(map_summary_reply):
+    items = map_summary_reply.get("wealth", {}).get("items")
+    return round(items) if items is not None else None
+
+
+def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because):
+    return {
+        "day": day,
+        "tick": game_tick(colonists_reply),
+        "alive": not colonist_died(colonists_reply),
+        "colonists": [colonist_score(pawn) for pawn in pawn_status_reply.get("pawns", [])],
+        "foodStock": None,
+        "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
+        "buildings": building_counts(building_replies),
+        **model_usage_for_day(records, day),
+        "stoppedBecause": stopped_because,
+    }
+
+
+def game_is_loaded(colonists_reply):
+    return bool(colonists_reply.get("state", {}).get("hasCurrentGame"))
+
+
+def colonist_died(colonists_reply):
+    return not living_colonist_names(colonists_reply)
+
+
+def day_limit_passed(tick, last_day):
+    return day_number(tick) > last_day
+
+
+def call_cap_reached(records, day, call_cap):
+    return model_usage_for_day(records, day)["modelCalls"] >= call_cap
+
+
+def agents_turned_themselves_off(settings_reply, agents_wanted_on):
+    return agents_wanted_on and setting_value(settings_reply, SWITCH_SETTING) is not True
+
+
+def time_stopped(recent_ticks):
+    last_ticks = recent_ticks[-(CHUNKS_WITHOUT_TIME_BEFORE_STOP + 1):]
+    return len(last_ticks) > CHUNKS_WITHOUT_TIME_BEFORE_STOP and len(set(last_ticks)) == 1
+
+
+def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, agents_wanted_on, recent_ticks):
+    day = day_number(tick)
+    if not game_is_loaded(colonists_reply):
+        return "no game is loaded"
+    if colonist_died(colonists_reply):
+        return "the colonist died"
+    if day_limit_passed(tick, last_day):
+        return f"the day limit passed: day {last_day} was the last day"
+    if agents_wanted_on and call_cap_reached(records, day, call_cap):
+        return f"the call cap of {call_cap} model calls on day {day} was reached"
+    if agents_turned_themselves_off(settings_reply, agents_wanted_on):
+        return "Colony Agents turned itself off: read the game log for the reason"
+    if time_stopped(recent_ticks):
+        return f"time stopped passing: the tick stayed at {tick} for {CHUNKS_WITHOUT_TIME_BEFORE_STOP} runs, a window may be open"
+    return None
+
+
+def chunk_speed_and_length(speed, lowest_food, colonist_name):
+    if speed != "Superfast":
+        return speed, LONGEST_CHUNK_MS
+    if game.fast_run_refusal("Superfast", LONGEST_SUPERFAST_CHUNK_MS, lowest_food, colonist_name) is None:
+        return "Superfast", LONGEST_SUPERFAST_CHUNK_MS
+    return "Normal", LONGEST_CHUNK_MS
+
+
+def hungriest_colonist(pawn_status_reply):
+    pawns = [pawn for pawn in pawn_status_reply.get("pawns", []) if pawn.get("needs", {}).get("Food") is not None]
+    if not pawns:
+        return None, None
+    hungriest = min(pawns, key=lambda pawn: pawn["needs"]["Food"])
+    return hungriest["needs"]["Food"], hungriest.get("name")
+
+
+def require_success(reply, what):
+    if not reply.get("success"):
+        raise SystemExit(f"STOPPED: {what} failed: {reply.get('message') or reply}")
+    return reply
+
+
+def load_save(call_tool, save_name):
+    if os.environ.get("GAME_FORCE_LOAD") != "1":
+        colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
+        refusal = game.load_refusal(
+            os.path.exists(game.LOAD_PERMISSION_FILE),
+            living_colonist_names(colonists_reply),
+            game_is_loaded(colonists_reply),
+        )
+        if refusal:
+            raise SystemExit(refusal)
+    require_success(call_tool(game.LOAD_TOOL, {"saveName": save_name, "pauseIfNeeded": True}), f"loading {save_name}")
+    call_tool(PAUSE_TOOL, {})
+    if os.path.exists(game.LOAD_PERMISSION_FILE):
+        os.remove(game.LOAD_PERMISSION_FILE)
+
+
+def set_mod_switch(call_tool, agents_on, call_cap):
+    values = {SWITCH_SETTING: agents_on}
+    if call_cap is not None:
+        values[CALL_CAP_SETTING] = call_cap
+    reply = require_success(
+        call_tool(UPDATE_MOD_SETTINGS_TOOL, {"modId": MOD_ID, "values": values, "write": True}),
+        "setting the Colony Agents switch",
+    )
+    return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
+
+
+def play_chunk(call_tool, speed, duration_ms):
+    arguments = {"durationMs": duration_ms, "speed": speed}
+    refusal = game.long_run_refusal(game.PLAY_FOR_TOOL, arguments)
+    if refusal:
+        raise SystemExit(refusal)
+    call_tool(game.PLAY_FOR_TOOL, arguments)
+
+
+def read_all_buildings(call_tool):
+    replies = []
+    offset = 0
+    while offset is not None:
+        reply = call_tool(LIST_BUILDINGS_TOOL, {"playerOnly": True, "offset": offset})
+        replies.append(reply)
+        offset = reply.get("page", {}).get("nextOffset")
+    return replies
+
+
+def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, stopped_because):
+    line = scorecard_line(
+        day,
+        colonists_reply,
+        pawn_status_reply,
+        call_tool(MAP_SUMMARY_TOOL, {}),
+        read_all_buildings(call_tool),
+        records,
+        stopped_because,
+    )
+    with open(os.path.join(run_folder, "days.jsonl"), "a") as days_file:
+        days_file.write(json.dumps(line) + "\n")
+    save_name = f"run-{plan.run_id}-day-{day}"
+    require_success(call_tool(SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
+    print(
+        f"day {day}: alive {line['alive']}, model calls {line['modelCalls']}, "
+        f"tokens {line['promptTokens']}+{line['completionTokens']}, errors {line['errors']}, saved {save_name}",
+        flush=True,
+    )
+
+
+def run_game(call_tool, plan, log_path, run_folder):
+    if os.path.exists(os.path.join(run_folder, "days.jsonl")):
+        raise SystemExit(f"STOPPED: {run_folder} already holds a run. Pick another --id.")
+    os.makedirs(run_folder, exist_ok=True)
+    load_save(call_tool, plan.save_name)
+    call_cap = set_mod_switch(call_tool, plan.agents_on, plan.call_cap)
+    log_offset = log_size(log_path)
+    records = []
+    colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
+    pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
+    day = day_number(game_tick(colonists_reply))
+    last_day = day + plan.days - 1
+    recent_ticks = [game_tick(colonists_reply)]
+    while True:
+        lowest_food, hungriest_name = hungriest_colonist(pawn_status_reply)
+        speed, duration_ms = chunk_speed_and_length(plan.speed, lowest_food, hungriest_name)
+        play_chunk(call_tool, speed, duration_ms)
+        colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
+        pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
+        settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
+        new_records, log_offset = read_new_log_records(log_path, log_offset)
+        records.extend(new_records)
+        tick = game_tick(colonists_reply)
+        recent_ticks.append(tick)
+        reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.agents_on, recent_ticks)
+        if reason or day_number(tick) > day:
+            finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason)
+        if reason:
+            print("STOPPED: " + reason, flush=True)
+            return reason
+        day = day_number(tick)
+
+
+def parse_command_line(words):
+    parser = argparse.ArgumentParser(
+        description="Play a RimWorld save with no human input, score every in-game day and save the game each day."
+    )
+    parser.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"), help="run name, used in the folder and save names")
+    parser.add_argument("--save", default="starting-save", help="save to load first")
+    parser.add_argument("--agents", choices=("on", "off"), default="off", help="the Colony Agents switch for this run")
+    parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
+    parser.add_argument("--speed", choices=SPEEDS, default="Normal")
+    parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per in-game day")
+    return parser.parse_args(words)
+
+
+def main():
+    arguments = parse_command_line(sys.argv[1:])
+    plan = RunPlan(
+        run_id=arguments.id,
+        save_name=arguments.save,
+        agents_on=arguments.agents == "on",
+        days=arguments.days,
+        speed=arguments.speed,
+        call_cap=arguments.call_cap,
+    )
+    run_game(game.call_game_tool_json, plan, MIND_LOG_PATH, os.path.join(RUNS_FOLDER, plan.run_id))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,472 @@
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import game
+import run_game
+
+RECORDED_LIST_COLONISTS_ONE_ALIVE = {
+    "colonists": [
+        {
+            "animal": False,
+            "dead": False,
+            "downed": False,
+            "drafted": False,
+            "factionIsPlayer": True,
+            "fullName": "Zane 'Snorton' Norton",
+            "job": "Wait_Wander",
+            "name": "Snorton",
+            "pawnId": "Thing_Human922",
+            "position": {"x": 119, "z": 125},
+            "spawned": True,
+        }
+    ],
+    "count": 1,
+    "state": {"hasCurrentGame": True, "paused": True, "programState": "Playing", "tick": 444, "timeSpeed": "Paused"},
+    "success": True,
+}
+
+RECORDED_LIST_COLONISTS_NONE = {
+    "colonists": [],
+    "count": 0,
+    "state": {"hasCurrentGame": True, "paused": True, "programState": "Playing", "tick": 90, "timeSpeed": "Paused"},
+    "success": True,
+}
+
+RECORDED_PAWN_STATUS = {
+    "pawns": [
+        {
+            "bleedRatePerDay": 0,
+            "downed": False,
+            "hediffs": [],
+            "inBed": False,
+            "job": "wandering.",
+            "moodPercent": 52,
+            "name": "Snorton",
+            "needs": {"Beauty": 49, "Food": 79, "Mood": 52, "Rest": 98},
+            "pain": 0,
+        }
+    ],
+    "state": {"hasCurrentGame": True, "paused": True, "programState": "Playing", "tick": 444, "timeSpeed": "Paused"},
+    "success": True,
+}
+
+WOUNDED_PAWN_STATUS = {
+    "pawns": [
+        {
+            "bleedRatePerDay": 35,
+            "downed": True,
+            "hediffs": [
+                {"label": "Scratch", "part": "Left leg", "severity": 4.0, "tended": False, "bleeding": True},
+                {"label": "Malnutrition", "part": None, "severity": 0.2, "tended": False, "bleeding": False},
+            ],
+            "moodPercent": 20,
+            "name": "Snorton",
+            "needs": {"Food": 5, "Mood": 20},
+            "pain": 40,
+        }
+    ],
+    "success": True,
+}
+
+
+def mod_settings_reply(agents_play, most_calls_per_day):
+    return {
+        "success": True,
+        "requestedModId": run_game.MOD_ID,
+        "settingsType": "ColonyAgents.Game.ColonyAgentsSettings",
+        "root": {
+            "name": None,
+            "path": "",
+            "valueKind": "object",
+            "children": [
+                {"name": "AgentsPlay", "path": "AgentsPlay", "valueKind": "boolean", "value": agents_play, "children": []},
+                {"name": "MostCallsPerDay", "path": "MostCallsPerDay", "valueKind": "number", "value": most_calls_per_day, "children": []},
+            ],
+        },
+        "topLevelSettingCount": 2,
+    }
+
+
+MAP_SUMMARY = {
+    "success": True,
+    "tick": 60100,
+    "wealth": {"total": 2380.5, "items": 412.7, "buildings": 96.0, "pawns": 1871.8},
+}
+
+BUILDINGS_FIRST_PAGE = {
+    "success": True,
+    "buildings": [{"defName": "Campfire", "label": "Campfire"}, {"defName": "SleepingSpot", "label": "Sleeping spot"}],
+    "page": {"offset": 0, "returned": 2, "total": 3, "nextOffset": 2},
+}
+
+BUILDINGS_LAST_PAGE = {
+    "success": True,
+    "buildings": [{"defName": "Campfire", "label": "Campfire"}],
+    "page": {"offset": 2, "returned": 1, "total": 3, "nextOffset": None},
+}
+
+
+def mind_log_line(tick, prompt_tokens=1200, completion_tokens=80, error=""):
+    return json.dumps(
+        {
+            "tick": tick,
+            "colonist": "Snorton",
+            "action": "eat",
+            "result": "Done",
+            "promptTokens": prompt_tokens,
+            "completionTokens": completion_tokens,
+            "error": error,
+        }
+    )
+
+
+def test_day_number_starts_at_one_and_changes_every_60000_ticks():
+    assert run_game.day_number(0) == 1
+    assert run_game.day_number(59999) == 1
+    assert run_game.day_number(60000) == 2
+    assert run_game.day_number(299999) == 5
+
+
+def test_log_text_keeps_a_half_written_last_line_for_later():
+    text = mind_log_line(100) + "\n" + mind_log_line(200) + "\n" + '{"tick": 3'
+    records, leftover = run_game.parse_log_text(text)
+    assert [record["tick"] for record in records] == [100, 200]
+    assert leftover == '{"tick": 3'
+
+
+def test_new_log_lines_are_read_from_where_the_last_read_stopped(tmp_path):
+    log_path = tmp_path / "minds.jsonl"
+    log_path.write_text(mind_log_line(1) + "\n")
+    offset = run_game.log_size(str(log_path))
+    with open(log_path, "a") as log_file:
+        log_file.write(mind_log_line(2) + "\n")
+    records, next_offset = run_game.read_new_log_records(str(log_path), offset)
+    assert [record["tick"] for record in records] == [2]
+    assert next_offset == log_path.stat().st_size
+
+
+def test_a_missing_log_has_size_zero_and_no_records(tmp_path):
+    missing = str(tmp_path / "none.jsonl")
+    assert run_game.log_size(missing) == 0
+    assert run_game.read_new_log_records(missing, 0) == ([], 0)
+
+
+def test_model_usage_counts_only_the_lines_of_that_day():
+    records = [
+        json.loads(mind_log_line(59000, 1000, 50)),
+        json.loads(mind_log_line(60000, 1100, 60)),
+        json.loads(mind_log_line(61000, 1200, 70, error="HTTP 500: server error")),
+        json.loads(mind_log_line(120000, 999, 9)),
+    ]
+    assert run_game.model_usage_for_day(records, 2) == {
+        "modelCalls": 2,
+        "promptTokens": 2300,
+        "completionTokens": 130,
+        "errors": 1,
+    }
+
+
+def test_scorecard_line_from_recorded_replies():
+    records = [json.loads(mind_log_line(1000)), json.loads(mind_log_line(2000, error="the call failed: timeout"))]
+    line = run_game.scorecard_line(
+        1,
+        RECORDED_LIST_COLONISTS_ONE_ALIVE,
+        RECORDED_PAWN_STATUS,
+        MAP_SUMMARY,
+        [BUILDINGS_FIRST_PAGE, BUILDINGS_LAST_PAGE],
+        records,
+        None,
+    )
+    assert line == {
+        "day": 1,
+        "tick": 444,
+        "alive": True,
+        "colonists": [
+            {"name": "Snorton", "food": 79, "mood": 52, "downed": False, "pain": 0, "bleedRatePerDay": 0, "wounds": []}
+        ],
+        "foodStock": None,
+        "stockedItemsWealth": 413,
+        "buildings": {"Campfire": 2, "SleepingSpot": 1},
+        "modelCalls": 2,
+        "promptTokens": 2400,
+        "completionTokens": 160,
+        "errors": 1,
+        "stoppedBecause": None,
+    }
+
+
+def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
+    line = run_game.scorecard_line(3, RECORDED_LIST_COLONISTS_ONE_ALIVE, WOUNDED_PAWN_STATUS, MAP_SUMMARY, [], [], None)
+    colonist = line["colonists"][0]
+    assert colonist["downed"] is True
+    assert colonist["food"] == 5
+    assert colonist["wounds"] == ["Scratch (Left leg)", "Malnutrition"]
+
+
+def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
+    line = run_game.scorecard_line(
+        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], "the colonist died"
+    )
+    assert line["alive"] is False
+    assert line["colonists"] == []
+    assert line["stoppedBecause"] == "the colonist died"
+
+
+def test_setting_values_are_read_from_the_settings_reply():
+    reply = mod_settings_reply(True, 250)
+    assert run_game.setting_value(reply, "AgentsPlay") is True
+    assert run_game.setting_value(reply, "MostCallsPerDay") == 250
+    assert run_game.setting_value(reply, "NoSuchSetting") is None
+
+
+def test_colonist_died_when_no_living_player_colonist_is_listed():
+    assert run_game.colonist_died(RECORDED_LIST_COLONISTS_NONE) is True
+    assert run_game.colonist_died(RECORDED_LIST_COLONISTS_ONE_ALIVE) is False
+    dead_colonist = json.loads(json.dumps(RECORDED_LIST_COLONISTS_ONE_ALIVE))
+    dead_colonist["colonists"][0]["dead"] = True
+    assert run_game.colonist_died(dead_colonist) is True
+
+
+def test_no_game_loaded_is_its_own_stop_not_a_death():
+    main_menu = {"colonists": [], "state": {"hasCurrentGame": False}, "success": True}
+    reason = run_game.stop_reason(main_menu, mod_settings_reply(False, 250), [], 1000, 5, 250, False, [0, 1000])
+    assert reason == "no game is loaded"
+
+
+def test_stop_when_the_colonist_dies():
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, 250), [], 90, 5, 250, False, [0, 90]
+    )
+    assert reason == "the colonist died"
+
+
+def test_day_limit_passes_only_after_the_last_day_ends():
+    assert run_game.day_limit_passed(5 * 60000 - 1, 5) is False
+    assert run_game.day_limit_passed(5 * 60000, 5) is True
+
+
+def test_stop_when_the_day_limit_passes():
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 300100, 5, 250, False, [298000, 300100]
+    )
+    assert reason == "the day limit passed: day 5 was the last day"
+
+
+def test_call_cap_is_reached_at_the_cap_and_not_one_call_before():
+    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
+    assert run_game.call_cap_reached(records, 1, 3) is True
+    assert run_game.call_cap_reached(records[:2], 1, 3) is False
+    assert run_game.call_cap_reached(records, 2, 3) is False
+
+
+def test_stop_when_the_call_cap_trips_with_agents_on():
+    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, 3), records, 2000, 5, 3, True, [1000, 2000]
+    )
+    assert reason == "the call cap of 3 model calls on day 1 was reached"
+
+
+def test_stop_when_the_mod_turned_itself_off():
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, [1000, 2000]
+    )
+    assert reason == "Colony Agents turned itself off: read the game log for the reason"
+
+
+def test_switch_off_is_expected_in_a_vanilla_run():
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, False, [1000, 2000]
+    )
+    assert reason is None
+
+
+def test_stop_when_time_stops_passing():
+    stalled = [5000, 5000, 5000, 5000]
+    assert run_game.time_stopped(stalled) is True
+    assert run_game.time_stopped([4000, 5000, 5000, 5000]) is False
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 5000, 5, 250, False, stalled
+    )
+    assert reason is not None and reason.startswith("time stopped passing")
+
+
+def test_normal_and_fast_chunks_are_25_seconds():
+    assert run_game.chunk_speed_and_length("Normal", 10, "Snorton") == ("Normal", 25000)
+    assert run_game.chunk_speed_and_length("Fast", 10, "Snorton") == ("Fast", 25000)
+
+
+def test_superfast_chunk_is_10_seconds_when_food_is_80_or_more():
+    assert run_game.chunk_speed_and_length("Superfast", 85, "Snorton") == ("Superfast", 10000)
+
+
+def test_superfast_falls_back_to_normal_below_80_food_or_unknown_food():
+    assert run_game.chunk_speed_and_length("Superfast", 60, "Snorton") == ("Normal", 25000)
+    assert run_game.chunk_speed_and_length("Superfast", None, None) == ("Normal", 25000)
+
+
+def test_every_chunk_passes_the_wrapper_guards():
+    for speed in run_game.SPEEDS:
+        for food in (None, 10, 79, 80, 100):
+            chosen_speed, duration_ms = run_game.chunk_speed_and_length(speed, food, "Snorton")
+            assert game.long_run_refusal(game.PLAY_FOR_TOOL, {"durationMs": duration_ms}) is None
+            assert game.fast_run_refusal(chosen_speed, duration_ms, food, "Snorton") is None
+
+
+def test_ultrafast_is_not_a_choice():
+    assert "Ultrafast" not in run_game.SPEEDS
+    with pytest.raises(SystemExit):
+        run_game.parse_command_line(["--speed", "Ultrafast"])
+
+
+class FakeGame:
+    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0):
+        self.log_path = log_path
+        self.tick = start_tick
+        self.ticks_per_chunk = ticks_per_chunk
+        self.death_tick = death_tick
+        self.calls_per_chunk = calls_per_chunk
+        self.agents_play = False
+        self.most_calls_per_day = 250
+        self.calls = []
+        self.saves = []
+
+    def alive(self):
+        return self.death_tick is None or self.tick < self.death_tick
+
+    def state(self):
+        return {"hasCurrentGame": True, "paused": True, "tick": self.tick}
+
+    def call(self, tool, arguments):
+        self.calls.append((tool, arguments))
+        if tool == game.LOAD_TOOL:
+            return {"success": True, "state": self.state()}
+        if tool == "rimworld_rimworld_pause_game":
+            return {"success": True, "state": self.state()}
+        if tool == "rimworld_rimworld_update_mod_settings":
+            self.agents_play = arguments["values"].get("AgentsPlay", self.agents_play)
+            self.most_calls_per_day = arguments["values"].get("MostCallsPerDay", self.most_calls_per_day)
+            return {"success": True, **mod_settings_reply(self.agents_play, self.most_calls_per_day)}
+        if tool == "rimworld_rimworld_get_mod_settings":
+            return mod_settings_reply(self.agents_play, self.most_calls_per_day)
+        if tool == game.PLAY_FOR_TOOL:
+            with open(self.log_path, "a") as log_file:
+                for index in range(self.calls_per_chunk):
+                    log_file.write(mind_log_line(self.tick + index) + "\n")
+            self.tick += self.ticks_per_chunk
+            return {"success": True, "state": self.state()}
+        if tool == "rimworld_rimworld_list_colonists":
+            reply = json.loads(json.dumps(RECORDED_LIST_COLONISTS_ONE_ALIVE if self.alive() else RECORDED_LIST_COLONISTS_NONE))
+            reply["state"] = self.state()
+            return reply
+        if tool == "rimworld_colony_pawn_status":
+            return RECORDED_PAWN_STATUS if self.alive() else {"pawns": [], "success": True}
+        if tool == "rimworld_rimworld_get_map_summary":
+            return MAP_SUMMARY
+        if tool == "rimworld_rimworld_list_buildings":
+            return BUILDINGS_FIRST_PAGE if arguments.get("offset", 0) == 0 else BUILDINGS_LAST_PAGE
+        if tool == "rimworld_rimworld_save_game":
+            self.saves.append(arguments["saveName"])
+            return {"success": True}
+        raise AssertionError("the driver called an unexpected tool: " + tool)
+
+    def tools_called(self, tool):
+        return [arguments for called, arguments in self.calls if called == tool]
+
+
+def make_plan(**changes):
+    values = {
+        "run_id": "test",
+        "save_name": "starting-save",
+        "agents_on": False,
+        "days": 2,
+        "speed": "Normal",
+        "call_cap": None,
+    }
+    values.update(changes)
+    return run_game.RunPlan(**values)
+
+
+@pytest.fixture
+def run_folders(tmp_path, monkeypatch):
+    monkeypatch.setenv("GAME_FORCE_LOAD", "1")
+    monkeypatch.setattr(game, "LOAD_PERMISSION_FILE", str(tmp_path / ".allow-load"))
+    log_path = tmp_path / "minds.jsonl"
+    log_path.write_text(mind_log_line(1000) + "\n")
+    return str(log_path), str(tmp_path / "runs" / "test")
+
+
+def read_day_lines(run_folder):
+    with open(os.path.join(run_folder, "days.jsonl")) as days_file:
+        return [json.loads(line) for line in days_file]
+
+
+def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day_limit(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path)
+    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    lines = read_day_lines(run_folder)
+    assert reason == "the day limit passed: day 2 was the last day"
+    assert [line["day"] for line in lines] == [1, 2]
+    assert fake.saves == ["run-test-day-1", "run-test-day-2"]
+    assert lines[-1]["stoppedBecause"] == reason
+    assert lines[0]["modelCalls"] == 0
+    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"AgentsPlay": False}
+
+
+def test_the_driver_loads_the_save_once_and_never_again(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, death_tick=100000)
+    run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+    loads = fake.tools_called(game.LOAD_TOOL)
+    assert len(loads) == 1
+    assert loads[0]["saveName"] == "starting-save"
+
+
+def test_the_run_stops_and_saves_when_the_colonist_dies(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, death_tick=100000)
+    reason = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+    lines = read_day_lines(run_folder)
+    assert reason == "the colonist died"
+    assert [(line["day"], line["alive"]) for line in lines] == [(1, True), (2, False)]
+    assert fake.saves == ["run-test-day-1", "run-test-day-2"]
+
+
+def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path, ticks_per_chunk=1500, calls_per_chunk=2)
+    reason = run_game.run_game(fake.call, make_plan(agents_on=True, call_cap=5, days=5), log_path, run_folder)
+    lines = read_day_lines(run_folder)
+    assert reason == "the call cap of 5 model calls on day 1 was reached"
+    assert lines[-1]["modelCalls"] == 6
+    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
+        "AgentsPlay": True,
+        "MostCallsPerDay": 5,
+    }
+
+
+def test_the_driver_refuses_to_write_over_an_earlier_run(run_folders):
+    log_path, run_folder = run_folders
+    os.makedirs(run_folder)
+    with open(os.path.join(run_folder, "days.jsonl"), "w") as days_file:
+        days_file.write("{}\n")
+    fake = FakeGame(log_path)
+    with pytest.raises(SystemExit):
+        run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert fake.calls == []
+
+
+def test_a_refused_load_stops_before_anything_else_runs(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    monkeypatch.delenv("GAME_FORCE_LOAD")
+    fake = FakeGame(log_path)
+    with pytest.raises(SystemExit) as stopped:
+        run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert "Snorton is alive" in str(stopped.value)
+    assert fake.tools_called(game.LOAD_TOOL) == []
