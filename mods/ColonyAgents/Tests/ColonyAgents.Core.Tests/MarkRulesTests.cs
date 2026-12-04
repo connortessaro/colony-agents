@@ -12,8 +12,17 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal("there is no tree at (3,4)", MarkRules.NothingThere(WorkToMark.Chop, 3, 4));
             Assert.Equal("there is no plant at (3,4)", MarkRules.NothingThere(WorkToMark.Harvest, 3, 4));
-            Assert.Equal("there is no wild animal within 2 cells of (3,4)", MarkRules.NothingThere(WorkToMark.Hunt, 3, 4));
+            Assert.Equal("there is no wild animal within 10 cells of (3,4). Animals move. Take a cell from Nearest wild animals and try again",
+                MarkRules.NothingThere(WorkToMark.Hunt, 3, 4));
             Assert.Equal("there is no rock to mine at (3,4)", MarkRules.NothingThere(WorkToMark.Mine, 3, 4));
+        }
+
+        [Fact]
+        public void AHuntRefusalSaysHowFarAroundTheCellTheAnimalMayHaveMoved()
+        {
+            Assert.Equal(10, MarkRules.HuntSearchCells);
+            Assert.Equal("there is no wild animal within 10 cells of (-7,15). Animals move. Take a cell from Nearest wild animals and try again",
+                MarkRules.NothingThere(WorkToMark.Hunt, -7, 15));
         }
 
         [Fact]
