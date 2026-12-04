@@ -24,6 +24,21 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(0, PrioritySeed.Seeded(PassionLevel.Major, workTypeDisabled: true, currentPriority: 0));
         }
 
+        [Theory]
+        [InlineData(PassionLevel.None, 0)]
+        [InlineData(PassionLevel.None, 3)]
+        [InlineData(PassionLevel.Minor, 0)]
+        public void WorkThatRescuesTheDownedGoesToPriorityOneForEveryoneWhoCanDoIt(PassionLevel passion, int current)
+        {
+            Assert.Equal(1, PrioritySeed.Seeded(passion, workTypeDisabled: false, currentPriority: current, rescuesTheDowned: true));
+        }
+
+        [Fact]
+        public void WorkThatRescuesTheDownedStaysOffForAColonistWhoCannotDoIt()
+        {
+            Assert.Equal(0, PrioritySeed.Seeded(PassionLevel.None, workTypeDisabled: true, currentPriority: 0, rescuesTheDowned: true));
+        }
+
         [Fact]
         public void TheStrongestPassionOfTheRelevantSkillsCounts()
         {

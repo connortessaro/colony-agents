@@ -69,7 +69,8 @@ namespace ColonyAgents.Game
             foreach (WorkTypeDef workType in WorkTypesInOrder())
             {
                 int before = pawn.workSettings.GetPriority(workType);
-                int after = PrioritySeed.Seeded(StrongestPassion(pawn, workType), pawn.WorkTypeIsDisabled(workType), before);
+                bool rescuesTheDowned = workType == WorkTypeDefOf.Doctor;
+                int after = PrioritySeed.Seeded(StrongestPassion(pawn, workType), pawn.WorkTypeIsDisabled(workType), before, rescuesTheDowned);
                 if (after == before)
                     continue;
                 pawn.workSettings.SetPriority(workType, after);
@@ -77,6 +78,16 @@ namespace ColonyAgents.Game
             }
             if (seeded.Count > 0)
                 Log.Message("[ColonyAgents] set work priorities from passions for " + pawn.Name.ToStringShort + ": " + string.Join(", ", seeded));
+        }
+
+        public static void AnswerHostilesByFightingIfAble(Pawn pawn)
+        {
+            if (pawn.playerSettings == null)
+                return;
+            bool canDoViolence = !pawn.WorkTagIsDisabled(WorkTags.Violent);
+            HostilityAnswer answer = HostilityRules.AnswerFor(canDoViolence);
+            pawn.playerSettings.hostilityResponse = answer == HostilityAnswer.Attack ? HostilityResponseMode.Attack : HostilityResponseMode.Flee;
+            Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + " answers hostiles by " + (answer == HostilityAnswer.Attack ? "attacking" : "fleeing, being unable to fight"));
         }
 
         private static PassionLevel StrongestPassion(Pawn pawn, WorkTypeDef workType)

@@ -61,10 +61,11 @@ namespace ColonyAgents.Game
             foreach (Pawn pawn in colonists)
             {
                 Mind mind = MindOf(pawn);
-                if (!mind.WorkPrioritiesSeeded)
+                if (!mind.FirstSettingsApplied)
                 {
                     WorkSettings.SeedFromPassions(pawn);
-                    mind.WorkPrioritiesSeeded = true;
+                    WorkSettings.AnswerHostilesByFightingIfAble(pawn);
+                    mind.FirstSettingsApplied = true;
                 }
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;

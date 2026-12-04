@@ -7,10 +7,12 @@ namespace ColonyAgents.Core
 
     public static class PrioritySeed
     {
-        public static int Seeded(PassionLevel strongestPassion, bool workTypeDisabled, int currentPriority)
+        public static int Seeded(PassionLevel strongestPassion, bool workTypeDisabled, int currentPriority, bool rescuesTheDowned = false)
         {
             if (workTypeDisabled)
                 return currentPriority;
+            if (rescuesTheDowned)
+                return 1;
             switch (strongestPassion)
             {
                 case PassionLevel.Major: return 1;
