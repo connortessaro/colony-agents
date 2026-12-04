@@ -42,6 +42,18 @@ namespace ColonyAgents.Game
         {
             while (finished.TryDequeue(out FinishedTurn? turn))
                 Apply(turn);
+            if (Find.TickManager.Paused)
+                AnswerEventsWhilePaused();
+        }
+
+        private void AnswerEventsWhilePaused()
+        {
+            if (!ColonyAgentsMod.Settings.AgentsPlay)
+                return;
+            if (!OverseerTurn.IsDueWhilePaused(ChoiceLetters.WindowHoldsTheGame(), turnInFlight, Environment.TickCount64, nextTurnRealMilliseconds))
+                return;
+            Log.Message("[ColonyAgents] Overseer wakes while the game is paused: an event window waits for an answer");
+            TakeTurn(Find.TickManager.TicksGame);
         }
 
         public override void GameComponentTick()

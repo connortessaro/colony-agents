@@ -21,6 +21,13 @@ namespace ColonyAgents.Game
             return OpenLetters().Select(letter => letter.ID).ToList();
         }
 
+        public static bool WindowHoldsTheGame()
+        {
+            return Find.WindowStack.WindowsForcePause
+                && Find.WindowStack.Windows.Any(window => window is Dialog_NodeTree)
+                && OpenLetters().Any();
+        }
+
         public static List<OpenEvent> OpenEvents()
         {
             return OpenLetters().Select(letter => Describe(Shown(letter))).ToList();
