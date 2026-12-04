@@ -35,6 +35,16 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ThreatToolsMapToTheirActions()
+        {
+            Assert.Equal(new Draft(), Made("draft", "{}"));
+            Assert.Equal(new Undraft(), Made("undraft", "{}"));
+            Assert.Equal(new Attack("Emu"), Made("attack", @"{""label"":""Emu""}"));
+            Assert.Equal(new TakeShelter(), Made("take_shelter", "{}"));
+            Assert.Equal("attack needs a label", ErrorFor("attack", "{}"));
+        }
+
+        [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ActionTools.Names())
@@ -84,7 +94,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, keep_going", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, keep_going, draft, undraft, attack, take_shelter", ErrorFor("dance", "{}"));
         }
     }
 }

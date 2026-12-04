@@ -109,6 +109,10 @@ namespace ColonyAgents.Game
                 MindOf(pawn).PlanNote = PlanNote.Cut(writePlanNote.Text);
                 return new Done(PlanNote.Saved(writePlanNote.Text));
             }
+            if (action is Draft)
+                return Drafting.Draft(pawn);
+            if (action is Undraft)
+                return Drafting.Undraft(pawn);
             JobPlan plan = Hands.Plan(pawn, action);
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
@@ -118,6 +122,8 @@ namespace ColonyAgents.Game
                 JobMaker.ReturnToPool(ready.Job);
                 return new Done(ready.Description);
             }
+            if (pawn.Drafted || action is Attack)
+                return TakeOrderedJob(pawn, ready);
             if (pawn.CurJob?.jobGiver is JobGiver_AgentChoice)
                 pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
             Mind mind = MindOf(pawn);
@@ -135,6 +141,28 @@ namespace ColonyAgents.Game
                 return new Done(ready.Description);
             }
             return new Refused("the game did not start it: you are " + BusyWith(pawn));
+        }
+
+        private ActionResult TakeOrderedJob(Pawn pawn, JobReady ready)
+        {
+            bool draftedHere = !pawn.Drafted;
+            if (draftedHere && Drafting.Draft(pawn) is Refused cannotDraft)
+            {
+                JobMaker.ReturnToPool(ready.Job);
+                return cannotDraft;
+            }
+            pawn.jobs.TryTakeOrderedJob(ready.Job, JobTag.Misc);
+            if (pawn.CurJob != ready.Job)
+            {
+                pawn.jobs.ClearQueuedJobs();
+                string busy = BusyWith(pawn);
+                if (draftedHere)
+                    pawn.drafter.Drafted = false;
+                return new Refused("the game did not start it: you are " + busy);
+            }
+            Mind mind = MindOf(pawn);
+            pawn.jobs.curDriver?.AddFinishAction(condition => mind.Recent.EndRunning(JobEnding.Describe(condition.ToString())));
+            return new Done((draftedHere ? "drafted, " : "") + ready.Description);
         }
 
         public Job? TakePendingJob(Pawn pawn)
@@ -258,7 +286,7 @@ namespace ColonyAgents.Game
                     {
                         ActionResult outcome = Offer(pawn, action);
                         changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action is not Designate && action is not WritePlanNote;
+                        startedJob = changedSomething && action is not Designate && action is not WritePlanNote && action is not Draft && action is not Undraft;
                         result = ActionText.FormatResult(outcome);
                     }
                 }

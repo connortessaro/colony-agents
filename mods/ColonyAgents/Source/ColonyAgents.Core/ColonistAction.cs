@@ -22,6 +22,14 @@ namespace ColonyAgents.Core
 
     public sealed record KeepGoing : ColonistAction;
 
+    public sealed record Draft : ColonistAction;
+
+    public sealed record Undraft : ColonistAction;
+
+    public sealed record Attack(string Label) : ColonistAction;
+
+    public sealed record TakeShelter : ColonistAction;
+
     public abstract record ActionResult;
 
     public sealed record Done(string Description) : ActionResult;

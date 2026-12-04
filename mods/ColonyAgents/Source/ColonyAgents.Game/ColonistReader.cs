@@ -32,6 +32,7 @@ namespace ColonyAgents.Game
                 Gear = BodyReader.Gear(pawn),
                 InSight = SightReader.InSight(pawn),
                 Colony = ColonyReader.Read(pawn),
+                Drafted = pawn.Drafted,
             };
         }
     }
