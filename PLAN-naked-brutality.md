@@ -90,7 +90,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Files: new `Game/Designations.cs`, `Core/ColonistAction.cs`, `Core/ActionText.cs`, `Core/ActionTools.cs`, `Core/ToolCallAction.cs`, `Game/Hands.cs`, `Core/Prompts.cs`.
 - [ ] Change: one new verb, `designate`. It marks a tree to chop, a plant to harvest, an animal to hunt, or a rock to mine at a cell, and refuses with the reason when the cell holds no such thing. Vanilla work AI then does the work, if the colonist's work priorities allow it.
 - [ ] Result you see: marked trees and plants on the map, and the colonist working them through vanilla AI.
-- [ ] Unit: tool mapping tests, refusal text tests, and a test that every tool name has a mapping.
+- [x] Unit: tool mapping tests, refusal text tests, and a test that every tool name has a mapping. 10 new tests, 120 pass, 0 warnings. The files also include new `Core/MarkRules.cs` and `Game/MindsComponent.cs` (`Offer` sends `designate` to `Designations.Mark`, and a marking does not get a "still running" outcome). `Prompts.cs` is unchanged. The new tool is 111 tokens as compact JSON (o200k count), over the 60 aimed for: the JSON for three parameters alone is 66.
 - [ ] Live: on `starting-save`, designations appear and the colonist works them within 5 in-game hours. Fail if no designation appears in 10 model calls.
 - [ ] Perf: tokens per call stay at or below the U4 limit.
 - [ ] Review gate: this is the first unit where the model changes the map.

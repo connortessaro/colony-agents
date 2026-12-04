@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionTools
     {
-        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, keep_going";
+        public const string KnownNames = "goto, haul, eat, rest, flee, hunt, designate, keep_going";
 
         private sealed record Parameter(string Name, string Type, string Description);
 
@@ -24,6 +24,8 @@ namespace ColonyAgents.Core
             new Tool("flee", "Run away from the hostile creatures you can see.", new Parameter[0]),
             new Tool("hunt", "Hunt a wild animal you can see. Needs a ranged weapon in your hands and ammo for it in your inventory, or the hunt ends without a shot.",
                 new[] { new Parameter("label", "string", "The animal label, exactly as written in the text") }),
+            new Tool("designate", "Mark a tree to chop, a ripe plant to harvest, a wild animal to hunt or rock to mine at a cell. Your job goes on; colonists do the work later.",
+                new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
             new Tool("keep_going", "Do nothing new. Your normal routine continues.", new Parameter[0]),
         };
 

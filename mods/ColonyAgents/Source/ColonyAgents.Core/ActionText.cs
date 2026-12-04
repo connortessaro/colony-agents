@@ -7,7 +7,7 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
-        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt";
+        private const string KnownVerbs = "goto, haul, eat, rest, flee, hunt, designate";
 
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
@@ -26,6 +26,7 @@ namespace ColonyAgents.Core
                 case "goto": return ParseGoTo(rest, out action, out error);
                 case "haul": return ParseHaul(rest, out action, out error);
                 case "hunt": return ParseHunt(rest, out action, out error);
+                case "designate": return ParseDesignate(rest, out action, out error);
                 case "eat": return ParseNothingAfter(verb, rest, new Eat(), out action, out error);
                 case "rest": return ParseNothingAfter(verb, rest, new Rest(), out action, out error);
                 case "flee": return ParseNothingAfter(verb, rest, new Flee(), out action, out error);
@@ -42,6 +43,7 @@ namespace ColonyAgents.Core
                 case GoTo goTo: return "goto " + goTo.CellX + " " + goTo.CellZ;
                 case Haul haul: return "haul " + haul.Label + " " + haul.CellX + " " + haul.CellZ;
                 case Hunt hunt: return "hunt " + hunt.Label;
+                case Designate designate: return "designate " + MarkRules.Word(designate.Work) + " " + designate.CellX + " " + designate.CellZ;
                 case Eat: return "eat";
                 case Rest: return "rest";
                 case Flee: return "flee";
@@ -89,6 +91,17 @@ namespace ColonyAgents.Core
             if (rest.Length == 0)
                 return false;
             action = new Hunt(string.Join(" ", rest));
+            error = "";
+            return true;
+        }
+
+        private static bool ParseDesignate(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "designate needs work and two numbers: designate <chop|harvest|hunt|mine> <x> <z>";
+            if (rest.Length != 3 || !MarkRules.TryReadWork(rest[0], out WorkToMark work) || !TryNumber(rest[1], out int x) || !TryNumber(rest[2], out int z))
+                return false;
+            action = new Designate(work, x, z);
             error = "";
             return true;
         }
