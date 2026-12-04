@@ -50,6 +50,7 @@ The units that change what the model may do to the map or in a fight wait for Co
 - Measured: one colonist asks the model about every 10 real seconds, which is 6 calls a minute, before the backoff for repeated "keep going" answers.
 - Estimate: knowledge of the colony and the map adds about 2,500 tokens to each prompt, so a prompt reaches about 4,000. With about 100 calls in the awake part of an in-game day, that is about 400,000 input tokens a day before backoff savings. U4 replaces this with a measurement.
 - Finding: the current limit of 400 calls per game launch ends a one-colonist run after about 67 minutes, which is 4 in-game days. U3 replaces it.
+- Measured, baseline A run `baseline-a-3h` on the first `starting-save-3`: every colonist was at food 0 by the end of day 1, and 3, 3, 2, 1, 1 colonists were alive on days 1 to 5. Cause: the starting items near the landing spot carried the forbidden mark, and vanilla AI never eats a forbidden item. Evidence: a starving colonist only wandered, a hand-ordered "Consume" ate and un-forbade one stack, and the other two colonists then ate from it. The old save is kept as `starting-save-3-forbidden-items`. `starting-save-3` now has all 17 item cells allowed, saved at tick 293. The mod has no verb to allow an item, so an agent could not have fixed this either.
 
 ## U1. Truthful results and vanilla-style eating
 
