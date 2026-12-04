@@ -26,7 +26,8 @@ namespace ColonyAgents.Game
                 if (inGroup.Count == 0)
                     continue;
                 int offset = (int)Math.Round(inGroup.Sum(thought => thought.MoodOffset()), MidpointRounding.AwayFromZero);
-                readings.Add(new ThoughtReading(group.LabelCap.ToString(), offset, inGroup.Count));
+                string label = ThoughtLabel.From(group.LabelCap, group.def.label, group.def.defName);
+                readings.Add(new ThoughtReading(label, offset, inGroup.Count));
             }
             return readings.OrderBy(reading => reading.MoodOffset).ToList();
         }
