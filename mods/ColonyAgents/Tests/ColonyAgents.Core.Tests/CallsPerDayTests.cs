@@ -1,0 +1,56 @@
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class CallsPerDayTests
+    {
+        [Fact]
+        public void LimitIsNotReachedBeforeAnyCall()
+        {
+            var calls = new CallsPerDay();
+            Assert.False(calls.LimitReached(100, 2));
+        }
+
+        [Fact]
+        public void LimitIsReachedAfterThatManyCallsOnOneDay()
+        {
+            var calls = new CallsPerDay();
+            calls.Count(100);
+            Assert.False(calls.LimitReached(200, 2));
+            calls.Count(59_999);
+            Assert.True(calls.LimitReached(59_999, 2));
+        }
+
+        [Fact]
+        public void TheNextInGameDayStartsAtZeroCalls()
+        {
+            var calls = new CallsPerDay();
+            calls.Count(59_000);
+            calls.Count(59_500);
+            Assert.True(calls.LimitReached(59_900, 2));
+            Assert.False(calls.LimitReached(60_000, 2));
+            calls.Count(60_000);
+            Assert.False(calls.LimitReached(61_000, 2));
+        }
+
+        [Fact]
+        public void GoingBackToAnEarlierDayAfterALoadStartsAtZeroCalls()
+        {
+            var calls = new CallsPerDay();
+            calls.Count(130_000);
+            calls.Count(130_100);
+            Assert.False(calls.LimitReached(10_000, 2));
+        }
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(59_999, 1)]
+        [InlineData(60_000, 2)]
+        [InlineData(299_999, 5)]
+        public void DayNumberStartsAtOneAndChangesEvery60000Ticks(int tick, int expectedDay)
+        {
+            Assert.Equal(expectedDay, CallsPerDay.DayNumber(tick));
+        }
+    }
+}
