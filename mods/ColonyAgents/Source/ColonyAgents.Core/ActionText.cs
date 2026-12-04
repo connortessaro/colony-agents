@@ -75,6 +75,8 @@ namespace ColonyAgents.Core
                 case Wear wear: return "wear " + wear.Label;
                 case LookSoil: return "look_soil";
                 case StartFarm: return "start_farm";
+                case SetColonistWork setWork: return "set_work " + setWork.Colonist + " " + setWork.WorkType + " " + setWork.Priority;
+                case Wait: return "wait";
                 default: return action.ToString();
             }
         }

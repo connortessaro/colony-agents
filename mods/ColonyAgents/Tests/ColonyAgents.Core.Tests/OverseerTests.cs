@@ -1,0 +1,102 @@
+using System;
+using System.Linq;
+using System.Text.Json;
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class OverseerTests
+    {
+        private const string TwoCallsReply = @"{""choices"":[{""message"":{""role"":""assistant"",""reasoning_content"":""Plan."",""tool_calls"":[" +
+            @"{""id"":""a"",""type"":""function"",""function"":{""name"":""start_farm"",""arguments"":""{\""thought\"":\""food\""}""}}," +
+            @"{""id"":""b"",""type"":""function"",""function"":{""name"":""set_work"",""arguments"":""{\""thought\"":\""cook\"",\""colonist\"":\""Anna\"",\""type\"":\""Cooking\"",\""priority\"":1}""}}" +
+            @"]}}],""usage"":{""prompt_tokens"":10,""completion_tokens"":5}}";
+
+        private static OverseenColonist Anna => new OverseenColonist("Anna", 27, "hauling steel", FoodPercent: 64, MoodPercent: 51, HealthPercent: 100)
+        {
+            Traits = new[] { "Kind", "Optimist" },
+            Skills = new[] { new SkillReading("Medical", 10, "major passion", false), new SkillReading("Plants", 0, "", false), new SkillReading("Shooting", 0, "", true) },
+            Work = new[] { new WorkPriorityReading("Doctor", 1, false), new WorkPriorityReading("Growing", 0, false), new WorkPriorityReading("Hunting", 0, true) },
+        };
+
+        private static OverseerFacts Facts(double nutrition = 51.3, double nutritionPerDay = 5.6) => new OverseerFacts(new[] { Anna }, new ColonyFacts(), 120, 110)
+        {
+            FoodNutrition = nutrition,
+            FoodNutritionPerDay = nutritionPerDay,
+            Soil = new[] { new SoilPatch(122, 114, 133, 125, 144, 10) },
+        };
+
+        private static string Message(OverseerFacts facts) => OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+
+        [Fact]
+        public void EveryToolCallInAReplyIsKeptInOrder()
+        {
+            ChoseTool chose = Assert.IsType<ChoseTool>(ModelReplyParser.Parse(TwoCallsReply));
+
+            Assert.Equal(new[] { "start_farm", "set_work" }, chose.Calls.Select(call => call.Name));
+            Assert.Equal("start_farm", chose.Call.Name);
+        }
+
+        [Fact]
+        public void SetWorkNamesAColonistAWorkTypeAndAPriority()
+        {
+            Assert.True(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"), out ColonistAction? action, out _));
+            Assert.Equal(new SetColonistWork("Anna", "Cooking", 1), action);
+            Assert.False(ToolCallAction.TryMake(new ToolCall("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":7}"), out _, out string error));
+            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", error);
+            Assert.True(ToolCallAction.TryMake(new ToolCall("wait", "{}"), out ColonistAction? wait, out _));
+            Assert.Equal(new Wait(), wait);
+        }
+
+        [Fact]
+        public void TheOverseerGetsColonyToolsAndNoPersonalOnes()
+        {
+            Assert.Equal(new[] { "zone", "start_farm", "build", "designate", "bill", "set_work", "wait" }, ActionTools.OverseerNames());
+            using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
+            foreach (JsonElement tool in tools.RootElement.EnumerateArray())
+            {
+                JsonElement parameters = tool.GetProperty("function").GetProperty("parameters");
+                Assert.Contains("thought", parameters.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+                Assert.False(parameters.GetProperty("properties").TryGetProperty("about_me", out _));
+            }
+        }
+
+        [Fact]
+        public void TheMessageShowsEachColonistsSkillsAndWork()
+        {
+            string message = Message(Facts());
+
+            Assert.Contains("Anna, 27. Traits: Kind, Optimist. Now: hauling steel. Food 64%, mood 51%, health 100%.", message);
+            Assert.Contains("Skills: Medical 10 (major passion), Plants 0; cannot do: Shooting", message);
+            Assert.Contains("Work: 1 Doctor; off Growing; cannot do Hunting", message);
+        }
+
+        [Fact]
+        public void TheMessageSaysHowManyDaysTheFoodLasts()
+        {
+            Assert.Contains("Food: about 9 days left for 1 colonist", Message(Facts(51.3, 5.6)));
+            Assert.Contains("Food: none left for 1 colonist", Message(Facts(0, 5.6)));
+            Assert.Contains("Food: less than 1 day left for 1 colonist", Message(Facts(2, 5.6)));
+        }
+
+        [Fact]
+        public void TheMessageListsFertileSoilAndHasNoPersonalWorkBlock()
+        {
+            string message = Message(Facts());
+
+            Assert.Contains("(122,114) to (133,125), 144 cells, 10 cells from the colony center", message);
+            Assert.DoesNotContain("Your work priorities", message);
+            Assert.EndsWith("Give your orders now by calling tools. Call several tools at once to give several orders.", message);
+        }
+
+        [Fact]
+        public void TheMessageCarriesThePlanNoteAndTheLastOrders()
+        {
+            string message = OverseerText.UserMessage(Facts(), new OverseerMemory("Farm first.", new[] { new DecisionNote("start_farm", "Done: started the colony farm") }));
+
+            Assert.Contains("My plan note:\nFarm first.", message);
+            Assert.Contains("My last orders, oldest first:\n  start_farm: Done: started the colony farm", message);
+        }
+    }
+}

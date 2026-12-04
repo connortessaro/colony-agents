@@ -58,7 +58,8 @@ namespace ColonyAgents.Core
                 .GroupBy(bench => bench.Label)
                 .Select(group => FormatBench(group.First())), MostBenchKinds));
             AppendBlock(text, "Bills:", Capped(colony.Bills.Select(FormatBill), MostBills));
-            AppendBlock(text, "Your work priorities (1 is done first):", FormatWorkPriorities(colony.WorkPriorities.Take(MostWorkTypes).ToList()));
+            if (colony.WorkPriorities.Count > 0)
+                AppendBlock(text, "Your work priorities (1 is done first):", FormatWorkPriorities(colony.WorkPriorities.Take(MostWorkTypes).ToList()));
             List<string> problems = Problems(colony);
             if (problems.Count > 0)
                 AppendBlock(text, "Problems:", problems);

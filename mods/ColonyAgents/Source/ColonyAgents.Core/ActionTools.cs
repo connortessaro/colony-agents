@@ -56,6 +56,39 @@ namespace ColonyAgents.Core
             new Tool("start_farm", "Start the colony's farm: a growing zone of rice on the best fertile soil near you, sown by the colonist best at Plants. Your job goes on.", new Parameter[0]),
         };
 
+        private static readonly Parameter ZoneKindParameter = new Parameter("kind", "string", "stockpile or growing");
+        private static readonly Parameter ZoneX2 = new Parameter("x2", "integer", "Corner x");
+        private static readonly Parameter ZoneZ2 = new Parameter("z2", "integer", "Corner z");
+
+        private static readonly Tool[] OverseerAll =
+        {
+            new Tool("zone", "Make a zone over the rectangle from cell x,z to x2,z2, at most 144 cells. A stockpile holds items; a growing zone needs fertile soil, and colonists with Growing work sow it.",
+                new[] { ZoneKindParameter, X, Z, ZoneX2, ZoneZ2 }),
+            new Tool("start_farm", "Start the colony's farm: a growing zone of rice on the best fertile soil listed, and the colonist best at Plants gets Growing work first.", new Parameter[0]),
+            new Tool("build", "Place a building at a cell; colonists with Construction work build it. Wood: campfire 20, wall 5, door 25, spots none. A sleeping_spot also covers the cell north of x,z.",
+                new[] { new Parameter("what", "string", "campfire, crafting_spot, sleeping_spot, butcher_spot, wall or door"), X, Z }),
+            new Tool("designate", "Mark at a cell: chop a tree, harvest a ripe plant, hunt a wild animal or mine rock. Colonists with the matching work do it.",
+                new[] { new Parameter("work", "string", "chop, harvest, hunt or mine"), X, Z }),
+            new Tool("bill", "Queue a recipe once at a bench, as listed under Recipes at benches. Colonists with the matching work make it.",
+                new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label") }),
+            new Tool("set_work", "Set one colonist's priority for a work type. Colonists do the work with the lowest number first; 0 means they never do it.",
+                new[] { new Parameter("colonist", "string", "The colonist's name"), new Parameter("type", "string", "The work type"), new Parameter("priority", "integer", "1 first to 4 last, 0 off") }),
+            new Tool("wait", "Give no new orders now; the colony goes on as it is.", new Parameter[0]),
+        };
+
+        public static JsonArray BuildOverseer()
+        {
+            var tools = new JsonArray();
+            foreach (Tool tool in OverseerAll)
+                tools.Add(BuildTool(tool, false));
+            return tools;
+        }
+
+        public static IReadOnlyList<string> OverseerNames()
+        {
+            return OverseerAll.Select(tool => tool.Name).ToList();
+        }
+
         public static JsonArray Build(bool personalActionsOnly = false, IReadOnlyList<string>? offeredNames = null, bool withUnlocks = false)
         {
             var tools = new JsonArray();

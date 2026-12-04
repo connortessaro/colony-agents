@@ -50,6 +50,10 @@ namespace ColonyAgents.Core
 
     public sealed record StartFarm : ColonistAction;
 
+    public sealed record SetColonistWork(string Colonist, string WorkType, int Priority) : ColonistAction;
+
+    public sealed record Wait : ColonistAction;
+
 
     public abstract record ActionResult;
 

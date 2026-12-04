@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace ColonyAgents.Core
+{
+    public sealed record OverseenColonist(string Name, int Age, string Job, int FoodPercent, int MoodPercent, int HealthPercent)
+    {
+        public IReadOnlyList<string> Traits { get; init; } = Array.Empty<string>();
+        public IReadOnlyList<SkillReading> Skills { get; init; } = Array.Empty<SkillReading>();
+        public IReadOnlyList<WorkPriorityReading> Work { get; init; } = Array.Empty<WorkPriorityReading>();
+    }
+
+    public sealed record OverseerFacts(IReadOnlyList<OverseenColonist> Colonists, ColonyFacts Colony, int CenterX, int CenterZ)
+    {
+        public double FoodNutrition { get; init; }
+        public double FoodNutritionPerDay { get; init; }
+        public IReadOnlyList<SoilPatch> Soil { get; init; } = Array.Empty<SoilPatch>();
+    }
+
+    public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
+
+    public static class OverseerText
+    {
+        public static readonly string System =
+            "I am the overseer of a RimWorld colony, in the place of the player. I do not live in the colony: the colonists live their own lives and do the work. I decide what the colony works on: zones, the farm, buildings, bills, what to mark for chopping, harvesting, hunting and mining, and each colonist's work priorities. Everything I know is in the text I am given.\n" +
+            "\n" +
+            "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note.\n" +
+            "\n" +
+            "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.";
+
+        public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
+        {
+            var text = new StringBuilder();
+            text.Append("Colonists:\n");
+            foreach (OverseenColonist colonist in facts.Colonists)
+                AppendColonist(text, colonist);
+            text.Append('\n');
+            text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, facts.Colonists.Count)).Append("\n\n");
+            text.Append("Fertile soil with room for a farm:\n");
+            if (facts.Soil.Count == 0)
+                text.Append("  none seen\n");
+            foreach (SoilPatch patch in facts.Soil)
+                text.Append("  (").Append(patch.FromX).Append(',').Append(patch.FromZ).Append(") to (").Append(patch.ToX).Append(',').Append(patch.ToZ).Append("), ")
+                    .Append(patch.UsableCells).Append(" cells, ").Append(patch.CellsAway).Append(" cells from the colony center\n");
+            text.Append('\n');
+            text.Append(ColonyText.Format(facts.Colony, facts.CenterX, facts.CenterZ).TrimEnd('\n', '\r')).Append("\n\n");
+            if (memory.PlanNote.Length > 0)
+                text.Append("My plan note:\n").Append(memory.PlanNote).Append("\n\n");
+            if (memory.Orders.Count == 0)
+            {
+                text.Append("I have not given any orders yet.\n");
+            }
+            else
+            {
+                text.Append("My last orders, oldest first:\n");
+                foreach (DecisionNote order in memory.Orders)
+                    text.Append("  ").Append(order.Times > 1 ? order.Action + " x" + order.Times : order.Action).Append(": ").Append(order.Result).Append('\n');
+            }
+            text.Append("\nGive your orders now by calling tools. Call several tools at once to give several orders.");
+            return text.ToString();
+        }
+
+        public static string FoodLine(double nutrition, double nutritionPerDay, int colonists)
+        {
+            string forWhom = " for " + colonists + (colonists == 1 ? " colonist" : " colonists");
+            if (nutrition <= 0)
+                return "Food: none left" + forWhom;
+            if (nutritionPerDay <= 0)
+                return "Food: nobody is eating it";
+            double days = nutrition / nutritionPerDay;
+            if (days < 1)
+                return "Food: less than 1 day left" + forWhom;
+            return "Food: about " + (int)Math.Floor(days) + (days < 2 ? " day" : " days") + " left" + forWhom;
+        }
+
+        private static void AppendColonist(StringBuilder text, OverseenColonist colonist)
+        {
+            text.Append("  ").Append(colonist.Name).Append(", ").Append(colonist.Age).Append('.');
+            if (colonist.Traits.Count > 0)
+                text.Append(" Traits: ").Append(string.Join(", ", colonist.Traits)).Append('.');
+            text.Append(" Now: ").Append(colonist.Job.TrimEnd('.')).Append('.');
+            text.Append(" Food ").Append(colonist.FoodPercent).Append("%, mood ").Append(colonist.MoodPercent).Append("%, health ").Append(colonist.HealthPercent).Append("%.\n");
+            List<string> skills = colonist.Skills.Where(skill => !skill.CannotDo)
+                .OrderByDescending(skill => skill.Level)
+                .Select(skill => skill.Passion.Length > 0 ? skill.Name + " " + skill.Level + " (" + skill.Passion + ")" : skill.Name + " " + skill.Level)
+                .ToList();
+            List<string> cannot = colonist.Skills.Where(skill => skill.CannotDo).Select(skill => skill.Name).ToList();
+            text.Append("    Skills: ").Append(string.Join(", ", skills));
+            if (cannot.Count > 0)
+                text.Append("; cannot do: ").Append(string.Join(", ", cannot));
+            text.Append('\n');
+            text.Append("    Work: ").Append(WorkLine(colonist.Work)).Append('\n');
+        }
+
+        private static string WorkLine(IReadOnlyList<WorkPriorityReading> work)
+        {
+            var groups = new List<string>();
+            for (int priority = 1; priority <= WorkRules.LowestPriority; priority++)
+                AddGroup(groups, priority.ToString(), work.Where(each => !each.CannotDo && each.Priority == priority));
+            AddGroup(groups, "off", work.Where(each => !each.CannotDo && each.Priority == 0));
+            AddGroup(groups, "cannot do", work.Where(each => each.CannotDo));
+            return groups.Count == 0 ? "none" : string.Join("; ", groups);
+        }
+
+        private static void AddGroup(List<string> groups, string name, IEnumerable<WorkPriorityReading> members)
+        {
+            List<string> names = members.Select(each => each.WorkType).ToList();
+            if (names.Count > 0)
+                groups.Add(name + " " + string.Join(", ", names));
+        }
+    }
+}

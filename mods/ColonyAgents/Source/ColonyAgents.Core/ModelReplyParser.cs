@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 
 namespace ColonyAgents.Core
@@ -44,9 +45,9 @@ namespace ColonyAgents.Core
                 return new ReplyFailed("the first choice has no message");
             TokenUsage usage = ReadUsage(root);
             string thinking = Text(message, "reasoning_content");
-            ToolCall? call = FirstToolCall(message);
-            if (call != null)
-                return new ChoseTool(call, thinking, usage);
+            List<ToolCall> calls = ToolCalls(message);
+            if (calls.Count > 0)
+                return new ChoseTool(calls[0], thinking, usage) { Calls = calls };
             string content = Text(message, "content");
             if (content.Length > 0)
                 return new SaidOnly(content, thinking, usage);
@@ -67,10 +68,11 @@ namespace ColonyAgents.Core
             return null;
         }
 
-        private static ToolCall? FirstToolCall(JsonElement message)
+        private static List<ToolCall> ToolCalls(JsonElement message)
         {
+            var found = new List<ToolCall>();
             if (!message.TryGetProperty("tool_calls", out JsonElement calls) || calls.ValueKind != JsonValueKind.Array)
-                return null;
+                return found;
             foreach (JsonElement call in calls.EnumerateArray())
             {
                 if (!call.TryGetProperty("function", out JsonElement function) || function.ValueKind != JsonValueKind.Object)
@@ -81,9 +83,9 @@ namespace ColonyAgents.Core
                 string arguments = "{}";
                 if (function.TryGetProperty("arguments", out JsonElement raw))
                     arguments = raw.ValueKind == JsonValueKind.String ? raw.GetString() ?? "{}" : raw.GetRawText();
-                return new ToolCall(name, arguments);
+                found.Add(new ToolCall(name, arguments));
             }
-            return null;
+            return found;
         }
 
         private static TokenUsage ReadUsage(JsonElement root)

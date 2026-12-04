@@ -211,8 +211,6 @@ namespace ColonyAgents.Core.Tests
                 "  none",
                 "Bills:",
                 "  none",
-                "Your work priorities (1 is done first):",
-                "  none",
                 "Alerts:",
                 "  none",
             }) + "\n";

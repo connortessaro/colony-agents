@@ -136,6 +136,12 @@ namespace ColonyAgents.Core
                 case "take_shelter": action = new TakeShelter(); return true;
                 case "look_soil": action = new LookSoil(); return true;
                 case "start_farm": action = new StartFarm(); return true;
+                case "set_work":
+                    if (!TryText(arguments, "colonist", out string colonist) || !TryText(arguments, "type", out string setType) || !TryInt(arguments, "priority", out int setPriority) || !WorkRules.IsPriority(setPriority))
+                        return Fail(call.Name, "needs a colonist, a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
+                    action = new SetColonistWork(colonist, setType, setPriority);
+                    return true;
+                case "wait": action = new Wait(); return true;
                 case "say":
                     if (!TryText(arguments, "to", out string hearer) || !TryText(arguments, "text", out string spoken))
                         return Fail(call.Name, "needs to (a colonist name) and text", out error);

@@ -35,11 +35,11 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ProblemsComeAfterWorkPrioritiesAndBeforeAlerts()
         {
-            string[] lines = Lines(new ColonyFacts { NoGrowingZone = true });
+            string[] lines = Lines(new ColonyFacts { NoGrowingZone = true, WorkPriorities = new[] { new WorkPriorityReading("Cooking", 1, false) } });
             int work = Array.IndexOf(lines, "Your work priorities (1 is done first):");
             int problems = Array.IndexOf(lines, "Problems:");
             int alerts = Array.IndexOf(lines, "Alerts:");
-            Assert.True(work < problems && problems < alerts);
+            Assert.True(work >= 0 && work < problems && problems < alerts);
         }
     }
 }
