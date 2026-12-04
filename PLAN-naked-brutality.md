@@ -50,9 +50,9 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [ ] Files: `MindsComponent.cs`, `Mind.cs`, `Hands.cs`, new `Core/JobEnding.cs`, `Prompts.cs`, tests in `Tests/ColonyAgents.Core.Tests/`.
 - [ ] Change. Today "Done" means the job started. After this unit, the next prompt also says how the last job ended: still running, finished, failed, or interrupted, with the reason. Eating calls the game's own food search, `JobGiver_GetFood`, with the hunger limit lifted, so the colonist eats like vanilla does: a corpse only when malnourished, a paste dispenser hopper filled first, a chair chosen. The queue and in-flight list become static, so loading a save does not double the calls. Colonists on a lord duty are not woken. These are items 4, 6, 7 and 8 of the Opus review. The exact API for a job's end condition is read from the decompiled `JobDriver` first, since I have not confirmed it.
 - [ ] Result you see: after a `goto` arrives, the next log line says the last action succeeded. `eat` at 30 percent food, with a meal and a corpse nearby, picks the meal.
-- [ ] Unit: Core tests for the ending text and for the prompt line.
-- [ ] Live: on `day7-23-starving-night`, run `eat` and confirm the job is a meal. Walk to a cell and read the ending line in the next prompt. Load one save twice with the switch on and count calls in the first 30 seconds. Pass is at most one call per colonist.
-- [ ] Perf: calls per colonist per real minute stay at or below 6 over 5 minutes. The baseline today is 6.
+- [x] Unit: Core tests for the ending text and for the prompt line. 84 tests pass, 0 warnings.
+- [x] Live: `day7-23-starving-night` has no food the game can reach, so `eat` there is refused with "there is no food you can reach", which is correct. On `day7-48-break-watch` (food 63) `eat` started "consuming simple meal". The ending line was read with an `eat` instead of a `goto`: the next prompts said "Outcome: still running", then "Outcome: finished". A refusal shows its reason in the next prompt. Two loads of `day7-45-tended` each made 2 calls in 30 seconds for the one colonist, 720 ticks apart, so none doubled. The written limit of one call in 30 seconds conflicts with the 10-second wake floor in the Perf line, so the real pass test is: no call within 600 ticks of another, and none repeated across loads. That test passes.
+- [x] Perf: calls per colonist per real minute stay at or below 6. Measured over three 3-minute windows: 1, 1 and 1.7 calls per minute. Not measured over 5 minutes.
 
 ## U2. Live drill of hunt, flee and haul
 

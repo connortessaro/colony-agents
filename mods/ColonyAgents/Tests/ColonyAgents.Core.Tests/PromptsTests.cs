@@ -29,6 +29,20 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ADecisionWithAnOutcomeShowsItAfterTheResult()
+        {
+            string message = Prompts.UserMessage("PERCEPTION", new[]
+            {
+                new DecisionNote("goto 62 94", "Done: walking to (62,94)", "finished"),
+                new DecisionNote("eat", "Done: eating simple meal", JobEnding.StillRunning),
+            });
+
+            Assert.Equal(
+                "PERCEPTION\n\nYour last decisions, oldest first:\n  goto 62 94: Done: walking to (62,94). Outcome: finished\n  eat: Done: eating simple meal. Outcome: still running\n\nChoose one action now by calling a tool.",
+                message);
+        }
+
+        [Fact]
         public void SystemPromptNamesNoPeopleOrProjects()
         {
             Assert.DoesNotContain("Connor", Prompts.ColonistSystem);

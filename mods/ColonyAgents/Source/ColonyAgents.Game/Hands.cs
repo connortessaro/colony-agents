@@ -77,11 +77,10 @@ namespace ColonyAgents.Game
                 return new JobRefused("you do not need food");
             if (food.CurLevelPercentage > NotHungryAbovePercent)
                 return new JobRefused("you are not hungry: Food " + Percent(food.CurLevelPercentage) + "%");
-            if (!FoodUtility.TryFindBestFoodSourceFor(pawn, pawn, food.Starving, out Thing source, out ThingDef foodDef))
+            Job? job = new HungerJobGiver().Give(pawn);
+            if (job == null)
                 return new JobRefused("there is no food you can reach");
-            Job job = JobMaker.MakeJob(JobDefOf.Ingest, source);
-            job.count = FoodUtility.WillIngestStackCountOf(pawn, foodDef, foodDef.GetStatValueAbstract(StatDefOf.Nutrition));
-            return new JobReady(job, "eating " + foodDef.label);
+            return new JobReady(job, Describe(job, pawn));
         }
 
         private static JobPlan RestNow(Pawn pawn)
@@ -128,6 +127,12 @@ namespace ColonyAgents.Game
             Job job = JobMaker.MakeJob(JobDefOf.Hunt, animal);
             job.ignoreDesignations = true;
             return new JobReady(job, "hunting " + hunt.Label + " at (" + animal.Position.x + "," + animal.Position.z + ")");
+        }
+
+        private static string Describe(Job job, Pawn pawn)
+        {
+            string report = job.GetReport(pawn).TrimEnd('.');
+            return report.Length == 0 ? report : char.ToLowerInvariant(report[0]) + report.Substring(1);
         }
 
         private static bool CanSee(Pawn viewer, Thing target)

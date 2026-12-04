@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
     public sealed record MindDecision(
         int Tick,
         string Colonist,
-        string Perception,
+        string Prompt,
         string Model,
         string Thinking,
         string ModelSaid,
@@ -24,7 +24,7 @@ namespace ColonyAgents.Core
                 ["tick"] = decision.Tick,
                 ["colonist"] = decision.Colonist,
                 ["model"] = decision.Model,
-                ["perception"] = decision.Perception,
+                ["prompt"] = decision.Prompt,
                 ["thinking"] = decision.Thinking,
                 ["modelSaid"] = decision.ModelSaid,
                 ["action"] = decision.Action,

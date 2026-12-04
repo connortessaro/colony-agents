@@ -3,7 +3,7 @@ using System.Text;
 
 namespace ColonyAgents.Core
 {
-    public sealed record DecisionNote(string Action, string Result);
+    public sealed record DecisionNote(string Action, string Result, string Ending = "");
 
     public static class Prompts
     {
@@ -12,7 +12,7 @@ namespace ColonyAgents.Core
             "\n" +
             "Each turn, choose exactly one action by calling a tool. Your choice replaces what you are doing now, so if your current routine is fine, call keep_going.\n" +
             "\n" +
-            "Staying alive and fed comes first. Eat when you are hungry, rest when you are tired, and keep away from danger. Cells are written (x,z). Use labels and cells exactly as they appear in the text. If an action was refused, the reason is shown under your last decisions: do not repeat it unchanged.";
+            "Staying alive and fed comes first. Eat when you are hungry, rest when you are tired, and keep away from danger. Cells are written (x,z). Use labels and cells exactly as they appear in the text. Under your last decisions, a refusal shows its reason, and each started action shows its outcome: finished, failed, interrupted, or still running. Do not repeat a refused or failed action unchanged.";
 
         public static string UserMessage(string perception, IReadOnlyList<DecisionNote> recent)
         {
@@ -27,7 +27,12 @@ namespace ColonyAgents.Core
             {
                 text.Append("Your last decisions, oldest first:\n");
                 foreach (DecisionNote note in recent)
-                    text.Append("  ").Append(note.Action).Append(": ").Append(note.Result).Append('\n');
+                {
+                    text.Append("  ").Append(note.Action).Append(": ").Append(note.Result);
+                    if (note.Ending.Length > 0)
+                        text.Append(". Outcome: ").Append(note.Ending);
+                    text.Append('\n');
+                }
             }
             text.Append("\nChoose one action now by calling a tool.");
             return text.ToString();

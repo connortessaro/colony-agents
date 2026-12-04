@@ -20,7 +20,7 @@ namespace ColonyAgents.Core.Tests
             JsonElement parsed = JsonDocument.Parse(line).RootElement;
             Assert.Equal(355644, parsed.GetProperty("tick").GetInt32());
             Assert.Equal("Snorton", parsed.GetProperty("colonist").GetString());
-            Assert.Equal("You are Snorton.\nNeeds:\n  Food 35%", parsed.GetProperty("perception").GetString());
+            Assert.Equal("You are Snorton.\nNeeds:\n  Food 35%", parsed.GetProperty("prompt").GetString());
             Assert.Equal("glm-5.3-flash", parsed.GetProperty("model").GetString());
             Assert.Equal("I am hungry.", parsed.GetProperty("thinking").GetString());
             Assert.Equal("eat", parsed.GetProperty("action").GetString());

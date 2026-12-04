@@ -3,10 +3,12 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using ColonyAgents.Core;
 using RimWorld;
 using Verse;
 using Verse.AI;
+using Verse.AI.Group;
 
 namespace ColonyAgents.Game
 {
@@ -15,12 +17,15 @@ namespace ColonyAgents.Game
         private const int TicksPerSecond = 60;
         private const int MostCallsPerLaunch = 400;
 
-        private sealed record FinishedCall(int PawnId, int WakeTick, string Perception, ModelCallResult Result);
+        private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
         private static int callsThisLaunch;
+        private static int loadCounter;
+        private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
+        private static readonly ConcurrentDictionary<int, byte> callsInFlight = new ConcurrentDictionary<int, byte>();
 
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
-        private readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
+        private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private ModelSettings? settings;
 
         public MindsComponent(Verse.Game game)
@@ -49,10 +54,10 @@ namespace ColonyAgents.Game
             long nowMilliseconds = Environment.TickCount64;
             foreach (Pawn pawn in colonists.ToList())
             {
-                if (Hands.CannotActNow(pawn) != null || !pawn.Awake())
+                if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
                 Mind mind = MindOf(pawn);
-                if (!mind.InFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
+                if (!callsInFlight.ContainsKey(pawn.thingIDNumber) && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
                     Wake(pawn);
                 if (!ColonyAgentsMod.Settings.AgentsPlay)
                     return;
@@ -95,7 +100,10 @@ namespace ColonyAgents.Game
                 return new Refused("something more urgent comes first: you are " + BusyWith(pawn));
             }
             if (pawn.CurJob != null && pawn.CurJob.JobIsSameAs(pawn, ready.Job))
+            {
+                pawn.jobs.curDriver?.AddFinishAction(condition => mind.Recent.EndRunning(JobEnding.Describe(condition.ToString())));
                 return new Done(ready.Description);
+            }
             return new Refused("the game did not start it: you are " + BusyWith(pawn));
         }
 
@@ -152,7 +160,7 @@ namespace ColonyAgents.Game
         private void Wake(Pawn pawn)
         {
             Mind mind = MindOf(pawn);
-            if (mind.InFlight)
+            if (callsInFlight.ContainsKey(pawn.thingIDNumber))
             {
                 Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + " is still waiting for the model");
                 return;
@@ -166,21 +174,27 @@ namespace ColonyAgents.Game
             if (settings == null)
                 return;
             string perception = PerceptionText.Format(ColonistReader.Read(pawn));
-            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, Prompts.UserMessage(perception, mind.Recent));
+            string userMessage = Prompts.UserMessage(perception, mind.Recent.Notes);
+            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
-            mind.InFlight = true;
+            callsInFlight[pawnId] = 0;
             callsThisLaunch++;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(pawnId, tick, perception, result)));
+            int callLoadId = loadId;
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, result)));
         }
 
         private void Apply(FinishedCall call)
         {
+            callsInFlight.TryRemove(call.PawnId, out _);
+            if (call.LoadId != loadId)
+            {
+                Log.Message("[ColonyAgents] dropped an answer that belongs to an earlier game");
+                return;
+            }
             Pawn? pawn = FindColonist(call.PawnId);
             string name = pawn != null ? pawn.Name.ToStringShort : "colonist " + call.PawnId;
             Mind? mind = minds.TryGetValue(call.PawnId, out Mind? known) ? known : null;
-            if (mind != null)
-                mind.InFlight = false;
 
             ModelReply reply = ReadReply(call.Result);
             string thinking = "";
@@ -215,7 +229,7 @@ namespace ColonyAgents.Game
                         result = ActionText.FormatResult(outcome);
                     }
                 }
-                mind?.Remember(new DecisionNote(actionText, result));
+                mind?.Recent.Add(new DecisionNote(actionText, result, startedSomething ? JobEnding.StillRunning : ""));
             }
             else if (reply is SaidOnly said)
             {
@@ -239,7 +253,7 @@ namespace ColonyAgents.Game
                 ScheduleNextWake(mind, failed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 
-            var decision = new MindDecision(call.WakeTick, name, call.Perception, settings != null ? settings.Model : "", thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error);
+            var decision = new MindDecision(call.WakeTick, name, call.Prompt, settings != null ? settings.Model : "", thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error);
             WriteLog(MindLogLine.Build(decision));
             Log.Message("[ColonyAgents] " + name + ": " + (actionText.Length > 0 ? actionText + " -> " : "") + result + " (" + call.Result.LatencyMs + " ms, " + usage.PromptTokens + "+" + usage.CompletionTokens + " tokens)");
         }
