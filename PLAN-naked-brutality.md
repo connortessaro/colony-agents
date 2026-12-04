@@ -169,8 +169,13 @@ The units that change what the model may do to the map or in a fight wait for Co
 - [x] Fix 2, `316751f`: the sight list ends the line of an item that lies in a stockpile with ", in storage". In `baseline-b-2`, ten refused calls hauled items that already lay in storage, and the list showed them like items on the ground. 3 new tests, 364 pass. Not yet seen in a live run.
 - [ ] Result you see: a `days.jsonl` for each arm, and a short report of what killed or saved the colonist.
 - [ ] Unit: one test per fix.
-- [ ] Live: pass is at least one colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing. All three alive is the stretch goal.
-- [ ] Perf: model calls per in-game day under the cap, and the token total per day recorded for the quota check.
+- [ ] Live: pass is at least one colonist alive on day 15 with at least 3 meals in stock, a shelter, and clothing. All three alive is the stretch goal. Result, first try (`gate15-filtered-1`, tools filtered by what can work now, 15 days, Superfast, 2026-12-04): one colonist is alive on day 15, and he is a newcomer who joined on day 13. Anna was downed with 37 wounds on day 4 and died on day 5. Shad starved between days 10 and 11, and Stanley between days 12 and 13. Meals in stock read 0 on day 15. So the run meets the letter of the gate and fails its other parts. Fix 2 worked in this run: no call hauled an item already in storage, against ten in `baseline-b-2`.
+  The colony ran out of packaged meals on day 4 and never made food. The first wrong decisions all come from refusals that hid their cause or came from stale cells:
+  - 26 refusals of `designate hunt`, "there is no wild animal within 2 cells". The cells came from the prompt, and at Superfast an animal moves far during one call.
+  - 10 refusals of `eat` with "there is no food you can reach" while raw food or meals stood in the stockpile. The game skips raw food above 30%, skips forbidden food, and counts corpses only with severe malnutrition.
+  - 8 refusals of `hunt` with "no wild X is in sight". The label was copied from a prompt line as "Rat (animal) at (110,123)", or the animal was out of sight.
+  - 6 calls of `allow` on things the model guessed were forbidden. The sight list does not show the mark.
+- [ ] Perf: model calls per in-game day under the cap, and the token total per day recorded for the quota check. Result, `gate15-filtered-1`: 287 calls in 15 days, at most 66 on day 4 for three colonists, under the cap of 250 for each. 1,210,218 prompt tokens and 47,443 completion tokens for the run. Prompts were 3,263 to 4,841 tokens, median 4,254. 32% of the calls were refused.
 
 ## U11. A persistent pawn: voice, journal, intention, reflection and wants
 
