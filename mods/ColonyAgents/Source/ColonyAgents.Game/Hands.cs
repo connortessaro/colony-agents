@@ -139,12 +139,20 @@ namespace ColonyAgents.Game
             ThingWithComps? weapon = pawn.equipment?.Primary;
             if (weapon == null || !weapon.def.IsRangedWeapon)
                 return new JobRefused("hunting needs a ranged weapon. You hold " + (weapon != null ? weapon.LabelNoCount : "nothing"));
-            Pawn? animal = pawn.Map.mapPawns.AllPawnsSpawned
-                .Where(other => other.RaceProps.Animal && other.Faction == null && !other.Dead && LabelMatches(other, hunt.Label) && CanSee(pawn, other) && pawn.CanReserve(other))
+            List<Pawn> matchingWildAnimalsNearestFirst = pawn.Map.mapPawns.AllPawnsSpawned
+                .Where(other => other.RaceProps.Animal && other.Faction == null && !other.Dead && LabelMatches(other, hunt.Label))
                 .OrderBy(other => other.Position.DistanceTo(pawn.Position))
-                .FirstOrDefault();
+                .ToList();
+            Pawn? animal = matchingWildAnimalsNearestFirst.FirstOrDefault(other => CanSee(pawn, other) && pawn.CanReserve(other));
             if (animal == null)
-                return new JobRefused("no wild " + hunt.Label + " is in sight");
+            {
+                string label = NameMatching.WithoutCellAndStackCount(hunt.Label);
+                if (matchingWildAnimalsNearestFirst.Count == 0)
+                    return new JobRefused(HuntRules.NoneOnTheMap(label));
+                Pawn nearest = matchingWildAnimalsNearestFirst[0];
+                int cellsAway = (int)Math.Round(nearest.Position.DistanceTo(pawn.Position), MidpointRounding.AwayFromZero);
+                return new JobRefused(HuntRules.NoneInSight(label, cellsAway));
+            }
             if (!pawn.CanReach(animal, PathEndMode.Touch, Danger.Deadly))
                 return new JobRefused("you cannot reach the " + hunt.Label);
             Job job = JobMaker.MakeJob(JobDefOf.Hunt, animal);
