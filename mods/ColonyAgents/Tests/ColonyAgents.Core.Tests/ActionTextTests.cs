@@ -214,6 +214,15 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ArmTakesTheColonistThenTheWeaponLabelAndFormatsBack()
+        {
+            Assert.Equal(new ArmColonist("Stanley", "Ruger Redhawk"), Parsed("arm Stanley Ruger Redhawk"));
+            Assert.Equal("arm Stanley Ruger Redhawk", new ArmColonist("Stanley", "Ruger Redhawk").Line);
+            Assert.StartsWith("arm needs a colonist and a weapon label", ErrorFor("arm Stanley"));
+            Assert.StartsWith("arm needs a colonist and a weapon label", ErrorFor("arm"));
+        }
+
+        [Fact]
         public void RemovedColonistToolsAreUnknownActions()
         {
             foreach (string line in new[] { "goto 1 2", "haul Steel 1 2", "hunt Hare", "work Cooking 1", "draft", "look_soil" })

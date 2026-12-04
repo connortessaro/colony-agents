@@ -135,22 +135,19 @@ namespace ColonyAgents.Game
             return other.HostileTo(Faction.OfPlayer) || (other.Faction == null && other.NonHumanlikeOrWildMan());
         }
 
-        private static HeldWeapon? Weapon(Pawn pawn)
+        internal static HeldWeapon? Weapon(Pawn pawn)
         {
             ThingWithComps? weapon = pawn.equipment?.Primary;
             if (weapon == null)
                 return null;
             bool isRanged = FloatMenuUtility.UseRangedAttack(pawn);
-            return new HeldWeapon(weapon.LabelNoCount, isRanged, isRanged && HasAmmo(weapon));
+            return new HeldWeapon(weapon.LabelNoCount, isRanged, isRanged && Ammo.HasAmmoOrMagazine(weapon));
         }
 
-        private static bool HasAmmo(ThingWithComps weapon)
+        internal static IEnumerable<Thing> WeaponsOnMap(Map map)
         {
-            ThingComp? ammoUser = weapon.AllComps.FirstOrDefault(comp => comp.GetType().Name == "CompAmmoUser");
-            if (ammoUser == null)
-                return true;
-            object? answer = ammoUser.GetType().GetProperty("HasAndUsesAmmoOrMagazine")?.GetValue(ammoUser);
-            return answer is not bool hasAmmo || hasAmmo;
+            return map.listerThings.ThingsInGroup(ThingRequestGroup.Weapon)
+                .Where(thing => thing.HasComp<CompEquippable>() && thing.Spawned && !thing.Position.Fogged(map));
         }
 
         private static JobPlan EquipWeapon(Pawn pawn, Equip equip)
@@ -160,9 +157,7 @@ namespace ColonyAgents.Game
             ThingWithComps? held = pawn.equipment.Primary;
             if (held != null && LabelMatches(held, equip.Label))
                 return new JobRefused(GearRules.AlreadyHave(GearKind.Weapon, held.LabelNoCount));
-            IEnumerable<Thing> weapons = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.Weapon)
-                .Where(thing => thing.HasComp<CompEquippable>());
-            return TakeGear(pawn, GearKind.Weapon, equip.Label, weapons, JobDefOf.Equip);
+            return TakeGear(pawn, GearKind.Weapon, equip.Label, WeaponsOnMap(pawn.Map), JobDefOf.Equip);
         }
 
         private static JobPlan WearApparel(Pawn pawn, Wear wear)
@@ -177,12 +172,17 @@ namespace ColonyAgents.Game
             return TakeGear(pawn, GearKind.Apparel, wear.Label, clothing, JobDefOf.Wear);
         }
 
-        private static JobPlan TakeGear(Pawn pawn, GearKind kind, string label, IEnumerable<Thing> things, JobDef jobDef)
+        internal static List<Thing> NearestNamed(Pawn pawn, string label, IEnumerable<Thing> things)
         {
-            List<Thing> named = things
+            return things
                 .Where(thing => thing.Spawned && !thing.Position.Fogged(pawn.Map) && LabelMatches(thing, label))
                 .OrderBy(thing => thing.Position.DistanceToSquared(pawn.Position))
                 .ToList();
+        }
+
+        private static JobPlan TakeGear(Pawn pawn, GearKind kind, string label, IEnumerable<Thing> things, JobDef jobDef)
+        {
+            List<Thing> named = NearestNamed(pawn, label, things);
             if (named.Count == 0)
                 return new JobRefused(GearRules.NoneFound(kind, label));
             string? closestRefusal = null;
@@ -197,7 +197,7 @@ namespace ColonyAgents.Game
             return new JobRefused(closestRefusal!);
         }
 
-        private static GearFacts ReadGear(Pawn pawn, GearKind kind, Thing thing)
+        internal static GearFacts ReadGear(Pawn pawn, GearKind kind, Thing thing)
         {
             bool isWeapon = kind == GearKind.Weapon;
             bool gameAllows = EquipmentUtility.CanEquip(thing, pawn, out string gameRefusal);

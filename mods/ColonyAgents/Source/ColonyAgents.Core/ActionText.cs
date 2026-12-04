@@ -41,6 +41,7 @@ namespace ColonyAgents.Core
                 case "set_work": return ParseSetWork(rest, out action, out error);
                 case "defend": return ParseDefend(rest, out action, out error);
                 case "stand_down": return ParseNothingAfter(verb, rest, new StandDown(), out action, out error);
+                case "arm": return ParseArm(rest, out action, out error);
                 case "wait": return ParseNothingAfter(verb, rest, new Wait(), out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names().Concat(ActionTools.OverseerNames()));
@@ -196,6 +197,17 @@ namespace ColonyAgents.Core
             if (rest.Length != 2 || !TryNumber(rest[0], out int x) || !TryNumber(rest[1], out int z))
                 return false;
             action = new DefendCell(x, z);
+            error = "";
+            return true;
+        }
+
+        private static bool ParseArm(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "arm needs a colonist and a weapon label: arm <colonist> <weapon>";
+            if (rest.Length < 2)
+                return false;
+            action = new ArmColonist(rest[0], string.Join(" ", rest[1..]));
             error = "";
             return true;
         }

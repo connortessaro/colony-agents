@@ -10,6 +10,15 @@ namespace ColonyAgents.Core
         public IReadOnlyList<string> Traits { get; init; } = Array.Empty<string>();
         public IReadOnlyList<SkillReading> Skills { get; init; } = Array.Empty<SkillReading>();
         public IReadOnlyList<WorkPriorityReading> Work { get; init; } = Array.Empty<WorkPriorityReading>();
+        public HeldWeapon? Weapon { get; init; }
+        public bool CanDoViolence { get; init; } = true;
+        public bool CanShoot { get; init; } = true;
+    }
+
+    public sealed record LooseWeapon(string Label, int CellX, int CellZ, bool IsRanged)
+    {
+        public bool NeedsAmmo { get; init; }
+        public int AmmoOnMap { get; init; }
     }
 
     public sealed record OverseerFacts(IReadOnlyList<OverseenColonist> Colonists, ColonyFacts Colony, int CenterX, int CenterZ)
@@ -20,14 +29,17 @@ namespace ColonyAgents.Core
         public IReadOnlyList<OverseenHostile> Hostiles { get; init; } = Array.Empty<OverseenHostile>();
         public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
         public IReadOnlyList<RoomReading> EnclosedRooms { get; init; } = Array.Empty<RoomReading>();
+        public IReadOnlyList<LooseWeapon> Weapons { get; init; } = Array.Empty<LooseWeapon>();
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
 
     public static class OverseerText
     {
+        public const int MostWeaponsShown = 10;
+
         public static readonly string System =
-            "I am the overseer of a RimWorld colony, in the place of the player. I do not live in the colony: the colonists live their own lives and do the work. I decide what the colony works on: zones, the farm, buildings, bills, what to mark for chopping, harvesting, hunting and mining, and each colonist's work priorities. Everything I know is in the text I am given.\n" +
+            "I am the overseer of a RimWorld colony, in the place of the player. I do not live in the colony: the colonists live their own lives and do the work. I decide what the colony works on: zones, the farm, buildings, bills, what to mark for chopping, harvesting, hunting and mining, each colonist's work priorities, and which colonist carries which weapon. Everything I know is in the text I am given.\n" +
             "\n" +
             "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note.\n" +
             "\n" +
@@ -42,6 +54,8 @@ namespace ColonyAgents.Core
             text.Append("Colonists:\n");
             foreach (OverseenColonist colonist in facts.Colonists)
                 AppendColonist(text, colonist);
+            text.Append('\n');
+            AppendLooseWeapons(text, facts.Weapons);
             text.Append('\n');
             text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, facts.Colonists.Count)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
@@ -99,6 +113,45 @@ namespace ColonyAgents.Core
                 text.Append("; cannot do: ").Append(string.Join(", ", cannot));
             text.Append('\n');
             text.Append("    Work: ").Append(WorkLine(colonist.Work)).Append('\n');
+            text.Append("    Weapon: ").Append(WeaponText(colonist.Weapon)).Append(". ").Append(FightText(colonist)).Append(".\n");
+        }
+
+        private static string WeaponText(HeldWeapon? weapon)
+        {
+            if (weapon == null)
+                return "no weapon";
+            if (!weapon.IsRanged)
+                return weapon.Label + ", melee";
+            return weapon.Label + (weapon.HasAmmo ? ", ranged, has ammo" : ", ranged, no ammo");
+        }
+
+        private static string FightText(OverseenColonist colonist)
+        {
+            if (!colonist.CanDoViolence)
+                return "Cannot fight: incapable of violence";
+            if (!colonist.CanShoot)
+                return "Can fight in melee only: incapable of shooting";
+            return "Can shoot and fight in melee";
+        }
+
+        private static void AppendLooseWeapons(StringBuilder text, IReadOnlyList<LooseWeapon> weapons)
+        {
+            text.Append("Weapons lying on the home map:\n");
+            if (weapons.Count == 0)
+                text.Append("  none seen\n");
+            foreach (LooseWeapon weapon in weapons.Take(MostWeaponsShown))
+                text.Append("  ").Append(weapon.Label).Append(" at (").Append(weapon.CellX).Append(',').Append(weapon.CellZ).Append("), ").Append(LooseWeaponKind(weapon)).Append('\n');
+            if (weapons.Count > MostWeaponsShown)
+                text.Append("  and ").Append(weapons.Count - MostWeaponsShown).Append(" more\n");
+        }
+
+        private static string LooseWeaponKind(LooseWeapon weapon)
+        {
+            if (!weapon.IsRanged)
+                return "melee";
+            if (!weapon.NeedsAmmo)
+                return "ranged";
+            return weapon.AmmoOnMap > 0 ? "ranged, " + weapon.AmmoOnMap + " rounds of ammo for it on the map" : "ranged, no ammo for it on the map";
         }
 
         private static string WorkLine(IReadOnlyList<WorkPriorityReading> work)

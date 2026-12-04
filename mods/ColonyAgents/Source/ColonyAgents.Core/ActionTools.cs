@@ -66,6 +66,8 @@ namespace ColonyAgents.Core
             new Tool("defend", "Draft every colonist who can fight and is not down, and send them all to cell x,z to fight there together. Drafted colonists do no work; they stay drafted until stand_down or until no hostile is left on the map.",
                 new[] { X, Z }),
             new Tool("stand_down", "Undraft the colonists drafted by defend; they go back to their work.", new Parameter[0]),
+            new Tool("arm", "Send one colonist to a weapon lying on the home map, as listed under Weapons lying on the home map, to equip it; the weapon they hold is dropped. A gun shoots only with ammo for it carried, so the colonist also picks up ammo for a gun when it lies on the map.",
+                new[] { new Parameter("colonist", "string", "The colonist's name"), new Parameter("weapon", "string", "The weapon label, exactly as written in the text") }),
             new Tool("wait", "Give no new orders now; the colony goes on as it is.", new Parameter[0]),
         };
 

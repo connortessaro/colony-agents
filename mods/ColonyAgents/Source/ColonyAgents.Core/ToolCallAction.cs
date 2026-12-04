@@ -138,6 +138,11 @@ namespace ColonyAgents.Core
                     action = new DefendCell(defendX, defendZ);
                     return true;
                 case "stand_down": action = new StandDown(); return true;
+                case "arm":
+                    if (!TryText(arguments, "colonist", out string armColonist) || !TryText(arguments, "weapon", out string armWeapon))
+                        return Fail(call.Name, "needs a colonist and a weapon label", out error);
+                    action = new ArmColonist(armColonist, armWeapon);
+                    return true;
                 case "wait": action = new Wait(); return true;
                 case "say":
                     if (!TryText(arguments, "to", out string hearer) || !TryText(arguments, "text", out string spoken))

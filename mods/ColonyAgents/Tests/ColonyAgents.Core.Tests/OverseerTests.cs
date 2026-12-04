@@ -54,7 +54,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerGetsColonyToolsAndNoPersonalOnes()
         {
-            Assert.Equal(new[] { "zone", "start_farm", "build", "build_room", "designate", "bill", "set_work", "defend", "stand_down", "wait" }, ActionTools.OverseerNames());
+            Assert.Equal(new[] { "zone", "start_farm", "build", "build_room", "designate", "bill", "set_work", "defend", "stand_down", "arm", "wait" }, ActionTools.OverseerNames());
             using JsonDocument tools = JsonDocument.Parse(ActionTools.BuildOverseer().ToJsonString());
             foreach (JsonElement tool in tools.RootElement.EnumerateArray())
             {
@@ -107,6 +107,78 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Contains("(122,114) to (133,125), 144 cells, 10 cells from the colony center", message);
             Assert.EndsWith("Give your orders now by calling tools. Call several tools at once to give several orders.", message);
+        }
+
+        [Fact]
+        public void ArmNamesAColonistAndAWeapon()
+        {
+            IReadOnlyList<string> overseerTools = ActionTools.OverseerNames();
+            Assert.True(ToolCallAction.TryMake(new ToolCall("arm", @"{""colonist"":""Stanley"",""weapon"":""Ruger Redhawk""}"), overseerTools, out ColonistAction? action, out _));
+            Assert.Equal(new ArmColonist("Stanley", "Ruger Redhawk"), action);
+            Assert.False(ToolCallAction.TryMake(new ToolCall("arm", @"{""colonist"":""Stanley""}"), overseerTools, out _, out string error));
+            Assert.Contains("weapon", error);
+        }
+
+        [Fact]
+        public void TheMessageShowsTheWeaponEachColonistHoldsOrThatTheyHoldNone()
+        {
+            OverseenColonist stanley = Anna with { Name = "Stanley", Weapon = new HeldWeapon("Ruger Redhawk", IsRanged: true, HasAmmo: false) };
+            OverseenColonist shad = Anna with { Name = "Shad", Weapon = null };
+
+            string withGun = Message(Facts() with { Colonists = new[] { stanley } });
+            string unarmed = Message(Facts() with { Colonists = new[] { shad } });
+
+            Assert.Contains("Ruger Redhawk", withGun);
+            Assert.Contains("no ammo", withGun);
+            Assert.Contains("no weapon", unarmed);
+        }
+
+        [Fact]
+        public void TheMessageShowsWhetherEachColonistCanFight()
+        {
+            string fighter = Message(Facts() with { Colonists = new[] { Anna } });
+            string peaceful = Message(Facts() with { Colonists = new[] { Anna with { CanDoViolence = false, CanShoot = false } } });
+            string meleeOnly = Message(Facts() with { Colonists = new[] { Anna with { CanShoot = false } } });
+
+            Assert.DoesNotContain("violence", fighter);
+            Assert.Contains("violence", peaceful);
+            Assert.Contains("melee only", meleeOnly);
+        }
+
+        [Fact]
+        public void TheMessageListsLooseWeaponsWithTheirCellsAndAmmoOnTheMap()
+        {
+            var weapons = new[]
+            {
+                new LooseWeapon("Ruger Redhawk", 60, 95, IsRanged: true) { NeedsAmmo = true, AmmoOnMap = 40 },
+                new LooseWeapon("bolt-action rifle", 70, 90, IsRanged: true) { NeedsAmmo = true, AmmoOnMap = 0 },
+                new LooseWeapon("plasteel knife", 61, 96, IsRanged: false),
+            };
+
+            string message = Message(Facts() with { Weapons = weapons });
+
+            Assert.Contains("Ruger Redhawk at (60,95)", message);
+            Assert.Contains("40", message);
+            Assert.Contains("bolt-action rifle at (70,90)", message);
+            Assert.Contains("plasteel knife at (61,96)", message);
+            string rifleLine = message.Split('\n').Single(line => line.Contains("bolt-action rifle"));
+            Assert.Contains("no ammo", rifleLine);
+            string knifeLine = message.Split('\n').Single(line => line.Contains("plasteel knife"));
+            Assert.DoesNotContain("ammo", knifeLine);
+        }
+
+        [Fact]
+        public void ManyLooseWeaponsAreCutAndTheRestCounted()
+        {
+            LooseWeapon[] weapons = Enumerable.Range(0, OverseerText.MostWeaponsShown + 2)
+                .Select(index => new LooseWeapon("club " + index, index, 5, IsRanged: false))
+                .ToArray();
+
+            string message = Message(Facts() with { Weapons = weapons });
+
+            Assert.Contains("club 0 at (0,5)", message);
+            Assert.DoesNotContain("club " + (OverseerText.MostWeaponsShown + 1) + " at", message);
+            Assert.Contains("2 more", message);
         }
 
         [Fact]
