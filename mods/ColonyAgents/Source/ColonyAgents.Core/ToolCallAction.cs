@@ -36,6 +36,39 @@ namespace ColonyAgents.Core
             }
         }
 
+        public static Riders ReadRiders(ToolCall call)
+        {
+            JsonDocument document;
+            try
+            {
+                document = JsonDocument.Parse(call.ArgumentsJson.Trim().Length == 0 ? "{}" : call.ArgumentsJson);
+            }
+            catch (JsonException)
+            {
+                return new Riders("", "", "");
+            }
+            using (document)
+            {
+                JsonElement arguments = document.RootElement;
+                return new Riders(
+                    RecentThoughts.Cut(RiderText(arguments, "thought")),
+                    PlanNote.Cut(RiderText(arguments, "plan")),
+                    IdentityText.Cut(RiderText(arguments, "about_me")));
+            }
+        }
+
+        private static string RiderText(JsonElement arguments, string name)
+        {
+            try
+            {
+                return TryText(arguments, name, out string text) ? text : "";
+            }
+            catch (InvalidOperationException)
+            {
+                return "";
+            }
+        }
+
         private static bool MakeFrom(ToolCall call, JsonElement arguments, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
@@ -61,11 +94,6 @@ namespace ColonyAgents.Core
                     if (!TryText(arguments, "work", out string workWord) || !MarkRules.TryReadWork(workWord, out WorkToMark work) || !TryInt(arguments, "x", out int dx) || !TryInt(arguments, "z", out int dz))
                         return Fail(call.Name, "needs work (chop, harvest, hunt or mine) and integer x and z", out error);
                     action = new Designate(work, dx, dz);
-                    return true;
-                case "note":
-                    if (!TryText(arguments, "text", out string noteText))
-                        return Fail(call.Name, "needs text", out error);
-                    action = new WritePlanNote(noteText);
                     return true;
                 case "build":
                     if (!TryText(arguments, "what", out string whatWord) || !BuildRules.TryReadKind(whatWord, out BuildingKind what) || !TryInt(arguments, "x", out int bx) || !TryInt(arguments, "z", out int bz))

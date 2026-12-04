@@ -1,3 +1,4 @@
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -6,16 +7,69 @@ namespace ColonyAgents.Core.Tests
     public class RecentDecisionsTests
     {
         [Fact]
-        public void OnlyTheLastFiveDecisionsAreKept()
+        public void OnlyTheLastEightDecisionsAreKept()
         {
             var recent = new RecentDecisions();
 
-            for (int number = 1; number <= 7; number++)
+            for (int number = 1; number <= 10; number++)
                 recent.Add(new DecisionNote("goto " + number + " 0", "Done"));
 
-            Assert.Equal(5, recent.Notes.Count);
+            Assert.Equal(8, recent.Notes.Count);
             Assert.Equal("goto 3 0", recent.Notes[0].Action);
-            Assert.Equal("goto 7 0", recent.Notes[4].Action);
+            Assert.Equal("goto 10 0", recent.Notes[7].Action);
+        }
+
+        [Fact]
+        public void ConsecutiveIdenticalDecisionsCollapseIntoOneWithACount()
+        {
+            var recent = new RecentDecisions();
+
+            for (int time = 1; time <= 9; time++)
+                recent.Add(new DecisionNote("eat", "Refused: there is no food you can reach"));
+
+            Assert.Equal(9, Assert.Single(recent.Notes).Times);
+        }
+
+        [Fact]
+        public void TheSameDecisionAfterADifferentOneIsNotCollapsed()
+        {
+            var recent = new RecentDecisions();
+
+            recent.Add(new DecisionNote("eat", "Refused: there is no food you can reach"));
+            recent.Add(new DecisionNote("goto 1 0", "Done: walking"));
+            recent.Add(new DecisionNote("eat", "Refused: there is no food you can reach"));
+            recent.Add(new DecisionNote("eat", "Refused: you are not hungry"));
+
+            Assert.Equal(new[] { 1, 1, 1, 1 }, recent.Notes.Select(note => note.Times));
+        }
+
+        [Fact]
+        public void KeepGoingTakesNoSlot()
+        {
+            var recent = new RecentDecisions();
+            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+
+            for (int number = 1; number <= 8; number++)
+                recent.Add(new DecisionNote("goto " + number + " 0", "Done"));
+
+            Assert.Equal(9, recent.Notes.Count);
+            Assert.Equal(3, recent.Notes[0].Times);
+            Assert.Equal("goto 1 0", recent.Notes[1].Action);
+        }
+
+        [Fact]
+        public void OnlyTheLatestRunOfKeepGoingIsKept()
+        {
+            var recent = new RecentDecisions();
+            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+            recent.Add(new DecisionNote("goto 1 0", "Done"));
+            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+
+            Assert.Equal(new[] { "goto 1 0", "keep going" }, recent.Notes.Select(note => note.Action));
+            Assert.Equal(2, recent.Notes[1].Times);
         }
 
         [Fact]
@@ -47,7 +101,7 @@ namespace ColonyAgents.Core.Tests
         {
             var recent = new RecentDecisions();
             recent.Add(new DecisionNote("goto 1 0", "Done: walking", JobEnding.StillRunning));
-            recent.Add(new DecisionNote("goto 1 0", "Done: walking", JobEnding.StillRunning));
+            recent.Add(new DecisionNote("goto 2 0", "Done: walking", JobEnding.StillRunning));
 
             recent.EndRunning("finished");
 
@@ -71,16 +125,19 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void DecisionsFromASaveKeepTheirTextAndOnlyTheLastFive()
+        public void DecisionsFromASaveKeepTheirTextTheirCountAndOnlyTheLastEight()
         {
             var recent = new RecentDecisions();
             var saved = new[]
             {
                 new DecisionNote("goto 1 0", "Done: walking", "finished"),
                 new DecisionNote("goto 2 0", "Done: walking", "finished"),
-                new DecisionNote("eat", "Refused: you are not hungry"),
-                new DecisionNote("note", "Done: saved your plan note"),
+                new DecisionNote("eat", "Refused: you are not hungry", "", 4),
+                new DecisionNote("hunt Hare", "Refused: you have no ranged weapon"),
                 new DecisionNote("goto 5 0", "Done: walking", "failed, it could not find a path"),
+                new DecisionNote("goto 6 0", "Done: walking", "finished"),
+                new DecisionNote("goto 7 0", "Done: walking", "finished"),
+                new DecisionNote("goto 8 0", "Done: walking", "finished"),
                 new DecisionNote("rest", "Done: going to bed", "interrupted by something else"),
             };
 

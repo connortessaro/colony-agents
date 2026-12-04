@@ -31,7 +31,7 @@ namespace ColonyAgents.Core.Tests
             JsonElement request = Request("https://api.openai.com/v1");
 
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
-            Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "designate", "note", "build", "zone", "bill", "work", "keep_going", "draft", "undraft", "attack", "take_shelter" }, names);
+            Assert.Equal(new[] { "goto", "haul", "eat", "rest", "flee", "hunt", "designate", "build", "zone", "bill", "work", "keep_going", "draft", "undraft", "attack", "take_shelter" }, names);
             Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
             Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
         }
@@ -43,9 +43,28 @@ namespace ColonyAgents.Core.Tests
             JsonElement haul = tools.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "haul").GetProperty("function").GetProperty("parameters");
 
             Assert.Equal("object", haul.GetProperty("type").GetString());
-            Assert.Equal(new[] { "label", "x", "z" }, haul.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray());
+            Assert.Equal(new[] { "thought", "label", "x", "z" }, haul.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray());
             Assert.Equal("integer", haul.GetProperty("properties").GetProperty("x").GetProperty("type").GetString());
             Assert.Equal("string", haul.GetProperty("properties").GetProperty("label").GetProperty("type").GetString());
+        }
+
+        [Fact]
+        public void EveryToolRequiresAThoughtAndOffersPlanAndAboutMe()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+
+            Assert.Equal(16, tools.GetArrayLength());
+            Assert.All(tools.EnumerateArray(), tool =>
+            {
+                JsonElement parameters = tool.GetProperty("function").GetProperty("parameters");
+                string[] required = parameters.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray();
+                Assert.Contains("thought", required);
+                Assert.DoesNotContain("plan", required);
+                Assert.DoesNotContain("about_me", required);
+                Assert.Equal("string", parameters.GetProperty("properties").GetProperty("thought").GetProperty("type").GetString());
+                Assert.Equal("string", parameters.GetProperty("properties").GetProperty("plan").GetProperty("type").GetString());
+                Assert.Equal("string", parameters.GetProperty("properties").GetProperty("about_me").GetProperty("type").GetString());
+            });
         }
 
         [Fact]

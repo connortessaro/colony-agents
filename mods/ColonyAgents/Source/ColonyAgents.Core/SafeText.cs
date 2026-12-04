@@ -27,6 +27,15 @@ namespace ColonyAgents.Core
             return kept.ToString();
         }
 
+        public static string CleanAndCut(string written, int mostCharacters)
+        {
+            string text = WithoutInvalidXml(written).Trim();
+            if (text.Length <= mostCharacters)
+                return text;
+            int keep = char.IsHighSurrogate(text[mostCharacters - 1]) ? mostCharacters - 1 : mostCharacters;
+            return text.Substring(0, keep);
+        }
+
         public static string Cap(string text, int mostCharacters)
         {
             if (text.Length <= mostCharacters)

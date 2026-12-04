@@ -99,15 +99,31 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownVerbListsTheKnownOnes()
         {
-            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, bill, work, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
+            Assert.Equal("unknown action \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, draft, undraft, attack, take_shelter", ErrorFor("dance 1 2"));
         }
 
         [Fact]
-        public void NoteTakesTheRestOfTheLineAsItsTextAndShowsOnlyItsVerb()
+        public void NoteIsNoLongerAnAction()
         {
-            Assert.Equal(new WritePlanNote("chop trees then a campfire"), Parsed("note chop trees  then a campfire"));
-            Assert.Equal("note needs text: note <text>", ErrorFor("note"));
-            Assert.Equal("note", ActionText.Format(new WritePlanNote("chop trees")));
+            Assert.StartsWith("unknown action", ErrorFor("note chop trees"));
+        }
+
+        [Fact]
+        public void RidersShowThePlanAndTheThoughtInFull()
+        {
+            string plan = "chop trees " + new string('a', 500);
+
+            string shown = ActionText.FormatRiders(new Riders("I am cold.", plan, "I am a cook."));
+
+            Assert.Contains(plan, shown);
+            Assert.Contains("I am cold.", shown);
+            Assert.Contains("I am a cook.", shown);
+        }
+
+        [Fact]
+        public void NoRidersShowNothing()
+        {
+            Assert.Equal("", ActionText.FormatRiders(new Riders("", "", "")));
         }
 
         [Fact]

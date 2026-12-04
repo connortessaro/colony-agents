@@ -2,6 +2,8 @@ namespace ColonyAgents.Core
 {
     public sealed record ToolCall(string Name, string ArgumentsJson);
 
+    public sealed record Riders(string Thought, string Plan, string AboutMe);
+
     public sealed record TokenUsage(int PromptTokens, int CompletionTokens);
 
     public abstract record ModelReply;

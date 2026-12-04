@@ -37,7 +37,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TextThatIsNotValidUnicodeIsRefusedNotThrown()
         {
-            Assert.Equal("note arguments hold text that is not valid", ErrorFor("note", @"{""text"":""plan \ud800""}"));
+            Assert.Equal("hunt arguments hold text that is not valid", ErrorFor("hunt", @"{""label"":""hare \ud800""}"));
         }
 
         [Fact]
@@ -84,11 +84,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void NoteMapsToWritingThePlanNoteAndNeedsText()
+        public void NoteIsNoLongerATool()
         {
-            Assert.Equal(new WritePlanNote("chop trees, then a campfire"), Made("note", @"{""text"":""chop trees, then a campfire""}"));
-            Assert.Equal("note needs text", ErrorFor("note", @"{""text"":""  ""}"));
-            Assert.Equal("note needs text", ErrorFor("note", "{}"));
+            Assert.StartsWith("unknown tool", ErrorFor("note", @"{""text"":""chop trees""}"));
+        }
+
+        [Fact]
+        public void RidersDoNotChangeTheAction()
+        {
+            Assert.Equal(new Eat(), Made("eat", @"{""thought"":""I am hungry."",""plan"":""eat, then chop"",""about_me"":""I like food.""}"));
+            Assert.Equal(new GoTo(3, 4), Made("goto", @"{""thought"":""I walk."",""x"":3,""z"":4}"));
+        }
+
+        [Fact]
+        public void AMissingThoughtDoesNotRefuseTheAction()
+        {
+            Assert.Equal(new Eat(), Made("eat", "{}"));
+            Assert.Equal(new Eat(), Made("eat", @"{""thought"":""""}"));
         }
 
         [Fact]
@@ -100,7 +112,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void UnknownToolListsTheKnownOnes()
         {
-            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, note, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter", ErrorFor("dance", "{}"));
+            Assert.Equal("unknown tool \"dance\". Known: goto, haul, eat, rest, flee, hunt, designate, build, zone, bill, work, keep_going, draft, undraft, attack, take_shelter", ErrorFor("dance", "{}"));
         }
 
         [Fact]

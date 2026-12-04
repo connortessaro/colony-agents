@@ -18,8 +18,6 @@ namespace ColonyAgents.Core
 
     public sealed record Designate(WorkToMark Work, int CellX, int CellZ) : ColonistAction;
 
-    public sealed record WritePlanNote(string Text) : ColonistAction;
-
     public enum BuildingKind { Campfire, CraftingSpot, SleepingSpot, ButcherSpot, Wall, Door }
 
     public sealed record PlaceBuilding(BuildingKind What, int CellX, int CellZ) : ColonistAction;
