@@ -13,6 +13,11 @@ namespace ColonyAgents.Game
             return action switch
             {
                 PlaceZone zone => ByFirstAbleColonist(colonists, actor => Placing.MakeZone(actor, zone)),
+                SetAccepts accepts => Stockpiles.Accept(map, accepts),
+                SetStockpilePriority priority => Stockpiles.SetPriority(map, priority),
+                ShrinkZone shrink => ZoneChanges.Shrink(map, shrink),
+                DeleteZone delete => ZoneChanges.Delete(map, delete),
+                Unforbid unforbid => Allowing.Unforbid(map, unforbid),
                 StartFarm => Farming.StartFarmNear(map, OverseerComponent.Center(colonists)),
                 PlaceBuilding building => ByFirstAbleColonist(colonists, actor => Placing.Build(actor, building)),
                 PlaceRoom room => RoomPlacing.Build(map, room),

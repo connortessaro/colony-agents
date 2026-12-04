@@ -57,6 +57,11 @@ namespace ColonyAgents.Core.Tests
             string[] colonyTools =
             {
                 "zone",
+                "accept",
+                "stockpile_priority",
+                "shrink_zone",
+                "delete_zone",
+                "unforbid",
                 "start_farm",
                 "build",
                 "build_room",

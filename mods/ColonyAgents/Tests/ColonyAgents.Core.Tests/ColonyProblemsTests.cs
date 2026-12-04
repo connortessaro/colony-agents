@@ -44,6 +44,41 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AStockpileZoneSaysItsPriorityAndWhatItAccepts()
+        {
+            var accepts = new[]
+            {
+                new CategoryAccepts("foods", Acceptance.Some) { Children = new[] { new CategoryAccepts("meals", Acceptance.All), new CategoryAccepts("raw food", Acceptance.None) } },
+                new CategoryAccepts("weapons", Acceptance.None),
+            };
+            var colony = new ColonyFacts
+            {
+                Zones = new[] { new ZoneReading("Stockpile zone 1", 18, 124, 111) { FreeCells = 4, Stockpile = new StockpileReading(StockpilePriority.Important, accepts) } },
+            };
+
+            string zoneLine = Block(colony, "Zones:").Single();
+
+            Assert.Contains("important", zoneLine);
+            Assert.Contains("only meals", zoneLine);
+        }
+
+        [Fact]
+        public void ForbiddenStacksAreAProblemNamingTheCountAndTheMeals()
+        {
+            string problem = Block(new ColonyFacts { ForbiddenStacks = 6, ForbiddenMeals = 12 }, "Problems:").Single();
+
+            Assert.Contains("6", problem);
+            Assert.Contains("12 meals", problem);
+            Assert.Contains("unforbid", problem);
+        }
+
+        [Fact]
+        public void NoForbiddenStackIsNoProblem()
+        {
+            Assert.DoesNotContain("Problems:", Lines(new ColonyFacts { ForbiddenStacks = 0 }));
+        }
+
+        [Fact]
         public void MoreStacksOutsideStorageThanFreeStockpileCellsIsAProblemNamingTheCounts()
         {
             var colony = new ColonyFacts

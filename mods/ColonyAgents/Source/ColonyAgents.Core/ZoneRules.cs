@@ -1,11 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ColonyAgents.Core
 {
     public sealed record ZoneCells(int Usable, int OutsideMap, int NotSeen, int InAZone, int Blocked, int PoorSoil);
 
     public sealed record ZoneFacts(ZoneKind Kind, int FromX, int FromZ, int ToX, int ToZ, ZoneCells Cells, bool NobodyCanGrow, string PlantLabel);
+
+    public sealed record ZoneCell(int X, int Z);
+
+    public abstract record ShrinkPlan;
+
+    public sealed record CellsToRemove(IReadOnlyList<ZoneCell> Cells, string Done) : ShrinkPlan;
+
+    public sealed record ShrinkRefused(string Reason) : ShrinkPlan;
 
     public static class ZoneRules
     {
@@ -46,6 +55,27 @@ namespace ColonyAgents.Core
             int leftOut = AllCells(facts.Cells) - facts.Cells.Usable;
             string leftOutText = leftOut == 0 ? "" : "; left out " + leftOut + " cells (" + LeftOutReasons(facts.Cells) + ")";
             return made + next + leftOutText;
+        }
+
+        public static ShrinkPlan Shrink(ShrinkZone order, IReadOnlyList<ZoneCell> zoneCells)
+        {
+            int fromX = Math.Min(order.FromX, order.ToX), toX = Math.Max(order.FromX, order.ToX);
+            int fromZ = Math.Min(order.FromZ, order.ToZ), toZ = Math.Max(order.FromZ, order.ToZ);
+            string rectangle = Span(fromX, fromZ, toX, toZ);
+            List<ZoneCell> inside = zoneCells.Where(cell => cell.X >= fromX && cell.X <= toX && cell.Z >= fromZ && cell.Z <= toZ).ToList();
+            if (inside.Count == 0)
+            {
+                string spans = zoneCells.Count == 0 ? "" : "; it spans " + Span(zoneCells.Min(cell => cell.X), zoneCells.Min(cell => cell.Z), zoneCells.Max(cell => cell.X), zoneCells.Max(cell => cell.Z));
+                return new ShrinkRefused("none of the " + zoneCells.Count + " cells of " + order.Zone + " lie in " + rectangle + spans);
+            }
+            int left = zoneCells.Count - inside.Count;
+            string after = left == 0 ? "; no cell is left, so the zone is gone" : "; " + left + " cells are left";
+            return new CellsToRemove(inside, "removed " + inside.Count + " of the " + zoneCells.Count + " cells of " + order.Zone + " in " + rectangle + after);
+        }
+
+        public static string Deleted(string zone, int cellCount)
+        {
+            return "deleted " + zone + " and its " + cellCount + " cells; what lay on it stays where it is";
         }
 
         public static string Word(ZoneKind kind)
