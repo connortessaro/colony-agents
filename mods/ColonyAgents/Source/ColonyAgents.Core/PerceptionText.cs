@@ -118,11 +118,49 @@ namespace ColonyAgents.Core
 
         private static IEnumerable<string> InSightLines(ColonistFacts facts)
         {
-            return ColonyText.Capped(facts.InSight
+            List<SightedThing> inOrder = facts.InSight
                 .Where(sighted => !sighted.StoneChunk)
                 .OrderBy(sighted => ListingRank(sighted.Kind))
-                .ThenBy(sighted => ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ))
-                .Select(sighted => FormatSighted(facts, sighted)), MostThingsInSight);
+                .ThenBy(sighted => DistanceFromColonist(facts, sighted))
+                .ToList();
+            List<SightedThing> nearest = inOrder.Take(MostThingsInSight).ToList();
+            var onAnEarlierLine = new bool[nearest.Count];
+            for (int index = 0; index < nearest.Count; index++)
+            {
+                if (onAnEarlierLine[index])
+                    continue;
+                var thingsOnTheLine = new List<SightedThing> { nearest[index] };
+                if (CanShareALine(nearest[index]))
+                {
+                    for (int later = index + 1; later < nearest.Count; later++)
+                    {
+                        if (ReadsTheSame(nearest[index], nearest[later]))
+                        {
+                            thingsOnTheLine.Add(nearest[later]);
+                            onAnEarlierLine[later] = true;
+                        }
+                    }
+                }
+                yield return FormatSighted(facts, thingsOnTheLine);
+            }
+            int leftOut = inOrder.Count - nearest.Count;
+            if (leftOut > 0)
+                yield return "and " + leftOut + " more";
+        }
+
+        private static bool CanShareALine(SightedThing sighted)
+        {
+            return sighted.Kind == "item" || sighted.Kind == "tree" || sighted.Kind == "building";
+        }
+
+        private static bool ReadsTheSame(SightedThing first, SightedThing other)
+        {
+            return first.Kind == other.Kind && first.Label == other.Label && first.Count == other.Count;
+        }
+
+        private static int DistanceFromColonist(ColonistFacts facts, SightedThing sighted)
+        {
+            return ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
         }
 
         private static int ListingRank(string kind)
@@ -136,16 +174,25 @@ namespace ColonyAgents.Core
             }
         }
 
-        private static string FormatSighted(ColonistFacts facts, SightedThing sighted)
+        private static string FormatSighted(ColonistFacts facts, List<SightedThing> thingsOnTheLine)
         {
-            int distance = ColonyText.CellsAway(facts.CellX, facts.CellZ, sighted.CellX, sighted.CellZ);
-            string seen = WithCount(WithoutAngleBracketTags(sighted.Label), sighted.Count) + " (" + sighted.Kind + ") at (" + sighted.CellX + "," + sighted.CellZ + "), " + ColonyText.AwayText(distance);
-            if (sighted.Job.Length > 0)
-                seen += ". Now: " + sighted.Job.TrimEnd('.');
-            List<string> wounds = GroupedConditions(sighted.Wounds).ToList();
+            SightedThing first = thingsOnTheLine[0];
+            string cells = string.Join(", ", thingsOnTheLine.Select(thing => "(" + thing.CellX + "," + thing.CellZ + ")"));
+            string seen = WithCount(WithoutAngleBracketTags(first.Label), first.Count) + " (" + first.Kind + ") at " + cells + ", " + DistanceText(facts, thingsOnTheLine);
+            if (first.Job.Length > 0)
+                seen += ". Now: " + first.Job.TrimEnd('.');
+            List<string> wounds = GroupedConditions(first.Wounds).ToList();
             if (wounds.Count > 0)
                 seen += ". Wounds: " + string.Join("; ", ColonyText.Capped(wounds, MostWoundGroupsInSight));
             return seen;
+        }
+
+        private static string DistanceText(ColonistFacts facts, List<SightedThing> thingsOnTheLine)
+        {
+            List<int> distances = thingsOnTheLine.Select(thing => DistanceFromColonist(facts, thing)).ToList();
+            int nearest = distances.Min();
+            int farthest = distances.Max();
+            return nearest == farthest ? ColonyText.AwayText(nearest) : nearest + " to " + ColonyText.AwayText(farthest);
         }
 
         private static string WithoutAngleBracketTags(string text)
