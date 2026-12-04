@@ -29,5 +29,6 @@ namespace ColonyAgents.Core
         public bool IsWeapon { get; init; }
         public bool IsApparel { get; init; }
         public bool Forbidden { get; init; }
+        public bool InStorage { get; init; }
     }
 }

@@ -542,6 +542,47 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AnItemInStorageEndsItsLineWithInStorage()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[] { new SightedThing("item", "Steel", 75, 61, 95) { InStorage = true } },
+            };
+
+            Assert.Equal(new[] { "  Steel x75 (item) at (61,95), 2 cells away, in storage" }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void AnItemNotInStorageReadsAsBefore()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[] { new SightedThing("item", "Steel", 75, 61, 95) },
+            };
+
+            Assert.Equal(new[] { "  Steel x75 (item) at (61,95), 2 cells away" }, Block(facts, "In sight"));
+        }
+
+        [Fact]
+        public void ThingsInStorageAndThingsNotInStorageKeepSeparateLines()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("item", "Steel", 75, 60, 95),
+                    new SightedThing("item", "Steel", 75, 61, 95) { InStorage = true },
+                },
+            };
+
+            Assert.Equal(new[]
+            {
+                "  Steel x75 (item) at (60,95), 1 cell away",
+                "  Steel x75 (item) at (61,95), 2 cells away, in storage",
+            }, Block(facts, "In sight"));
+        }
+
+        [Fact]
         public void AGroupSitsWhereItsNearestThingSat()
         {
             ColonistFacts facts = Snorton() with
