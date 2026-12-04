@@ -126,6 +126,11 @@ namespace ColonyAgents.Core
                         return Fail(call.Name, "needs a colonist, a type and an integer priority from 0 to " + WorkRules.LowestPriority, out error);
                     action = new SetColonistWork(colonist, setType, setPriority);
                     return true;
+                case "arm":
+                    if (!TryText(arguments, "colonist", out string armColonist) || !TryText(arguments, "weapon", out string armWeapon))
+                        return Fail(call.Name, "needs a colonist and a weapon label", out error);
+                    action = new ArmColonist(armColonist, armWeapon);
+                    return true;
                 case "wait": action = new Wait(); return true;
                 case "say":
                     if (!TryText(arguments, "to", out string hearer) || !TryText(arguments, "text", out string spoken))

@@ -109,6 +109,12 @@ namespace ColonyAgents.Core
         public override bool StartsJob => false;
     }
 
+    public sealed record ArmColonist(string Colonist, string Weapon) : ColonistAction
+    {
+        public override string Line => "arm " + Colonist + " " + Weapon;
+        public override bool StartsJob => false;
+    }
+
     public sealed record Wait : ColonistAction
     {
         public override string Line => "wait";

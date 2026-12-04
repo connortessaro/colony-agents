@@ -38,6 +38,7 @@ namespace ColonyAgents.Core
                 case "designate": return ParseDesignate(rest, out action, out error);
                 case "bill": return ParseBill(rest, out action, out error);
                 case "set_work": return ParseSetWork(rest, out action, out error);
+                case "arm": return ParseArm(rest, out action, out error);
                 case "wait": return ParseNothingAfter(verb, rest, new Wait(), out action, out error);
                 default:
                     error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ActionTools.Names().Concat(ActionTools.OverseerNames()));
@@ -168,6 +169,17 @@ namespace ColonyAgents.Core
             if (rest.Length < 3 || !TryNumber(rest[^1], out int priority) || !WorkRules.IsPriority(priority))
                 return false;
             action = new SetColonistWork(rest[0], string.Join(" ", rest[1..^1]), priority);
+            error = "";
+            return true;
+        }
+
+        private static bool ParseArm(string[] rest, out ColonistAction? action, out string error)
+        {
+            action = null;
+            error = "arm needs a colonist and a weapon label: arm <colonist> <weapon>";
+            if (rest.Length < 2)
+                return false;
+            action = new ArmColonist(rest[0], string.Join(" ", rest[1..]));
             error = "";
             return true;
         }

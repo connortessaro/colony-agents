@@ -78,6 +78,7 @@ namespace ColonyAgents.Game
                 FoodNutrition = FoodOnMap(map),
                 FoodNutritionPerDay = colonists.Sum(DailyFood),
                 Soil = Farming.BestSoil(map, center, SoilPatchesShown),
+                Weapons = Arming.LooseWeapons(map, center),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ActionTools.BuildOverseer());
@@ -168,6 +169,8 @@ namespace ColonyAgents.Game
                     return Farming.StartFarmNear(map, Center(colonists));
                 case SetColonistWork setWork:
                     return SetWork(colonists, setWork);
+                case ArmColonist arm:
+                    return Arming.Arm(colonists, arm);
                 case PlaceZone zone:
                     return ByFirstAbleColonist(colonists, actor => Placing.MakeZone(actor, zone));
                 case PlaceBuilding building:
@@ -215,6 +218,9 @@ namespace ColonyAgents.Game
                 Traits = BodyReader.Traits(pawn),
                 Skills = BodyReader.Skills(pawn),
                 Work = WorkSettings.Priorities(pawn),
+                Weapon = Hands.Weapon(pawn),
+                CanDoViolence = !pawn.WorkTagIsDisabled(WorkTags.Violent),
+                CanShoot = !pawn.WorkTagIsDisabled(WorkTags.Shooting),
             };
         }
 

@@ -52,6 +52,8 @@ namespace ColonyAgents.Core
                 new[] { new Parameter("recipe", "string", "The recipe"), new Parameter("bench", "string", "The bench label"), new Parameter("keep", "integer", "How many of the product to keep in stock") }),
             new Tool("set_work", "Set one colonist's priority for a work type. Colonists do the work with the lowest number first; 0 means they never do it.",
                 new[] { new Parameter("colonist", "string", "The colonist's name"), new Parameter("type", "string", "The work type"), new Parameter("priority", "integer", "1 first to 4 last, 0 off") }),
+            new Tool("arm", "Send one colonist to a weapon lying on the home map, as listed under Weapons lying on the home map, to equip it; the weapon they hold is dropped. A gun shoots only with ammo for it carried, so the colonist also picks up ammo for a gun when it lies on the map.",
+                new[] { new Parameter("colonist", "string", "The colonist's name"), new Parameter("weapon", "string", "The weapon label, exactly as written in the text") }),
             new Tool("wait", "Give no new orders now; the colony goes on as it is.", new Parameter[0]),
         };
 
