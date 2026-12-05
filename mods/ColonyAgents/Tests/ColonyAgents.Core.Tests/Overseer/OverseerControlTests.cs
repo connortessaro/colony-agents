@@ -69,8 +69,8 @@ namespace ColonyAgents.Core.Tests
         {
             DecisionNote note = OverseerControl.DroppedReplyNote("control changed hands while the model was thinking");
 
-            Assert.StartsWith("Refused", note.Result);
-            Assert.Contains("control changed hands", note.Result);
+            Refused refused = Assert.IsType<Refused>(note.Result);
+            Assert.Contains("control changed hands", refused.Reason);
         }
     }
 }

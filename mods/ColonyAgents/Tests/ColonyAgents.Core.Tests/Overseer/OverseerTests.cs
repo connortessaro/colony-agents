@@ -205,7 +205,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheMessageCarriesTheLastOrders()
         {
-            string message = OverseerText.UserMessage(Facts(), new OverseerMemory(new[] { new DecisionNote("start_farm", "Done: started the colony farm") }));
+            string message = OverseerText.UserMessage(Facts(), new OverseerMemory(new[] { new DecisionNote("start_farm", new Done("started the colony farm")) }));
 
             Assert.Contains("My last orders, oldest first:\n  start_farm: Done: started the colony farm", message);
         }
@@ -233,8 +233,8 @@ namespace ColonyAgents.Core.Tests
             var restored = new RecentDecisions(16);
             restored.AddSaved(new[]
             {
-                new DecisionNote("start_farm", "Done: started the colony farm"),
-                new DecisionNote("hunt Hare", "Refused: no hare is in reach", Times: 3),
+                new DecisionNote("start_farm", new Done("started the colony farm")),
+                new DecisionNote("hunt Hare", new Refused("no hare is in reach"), Times: 3),
             });
 
             string message = OverseerText.UserMessage(Facts(), new OverseerMemory(restored.Notes));

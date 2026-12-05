@@ -65,12 +65,12 @@ namespace ColonyAgents.Game
 
         public static SavedDecision From(DecisionNote note)
         {
-            return new SavedDecision { Action = note.Action, Result = note.Result, Ending = note.Ending, Times = note.Times };
+            return new SavedDecision { Action = note.Action, Result = ActionText.FormatResult(note.Result), Ending = note.Ending, Times = note.Times };
         }
 
         public DecisionNote ToNote()
         {
-            return new DecisionNote(Action ?? "", Result ?? "", Ending ?? "", Times);
+            return new DecisionNote(Action ?? "", ActionText.ParseResult(Result ?? ""), Ending ?? "", Times);
         }
 
         public void ExposeData()

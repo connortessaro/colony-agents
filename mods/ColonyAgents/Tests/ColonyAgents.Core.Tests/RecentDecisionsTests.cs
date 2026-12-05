@@ -12,7 +12,7 @@ namespace ColonyAgents.Core.Tests
             var recent = new RecentDecisions();
 
             for (int number = 1; number <= 10; number++)
-                recent.Add(new DecisionNote("goto " + number + " 0", "Done"));
+                recent.Add(new DecisionNote("goto " + number + " 0", new Done("")));
 
             Assert.Equal(8, recent.Notes.Count);
             Assert.Equal("goto 3 0", recent.Notes[0].Action);
@@ -25,7 +25,7 @@ namespace ColonyAgents.Core.Tests
             var recent = new RecentDecisions();
 
             for (int time = 1; time <= 9; time++)
-                recent.Add(new DecisionNote("eat", "Refused: there is no food you can reach"));
+                recent.Add(new DecisionNote("eat", new Refused("there is no food you can reach")));
 
             Assert.Equal(9, Assert.Single(recent.Notes).Times);
         }
@@ -35,10 +35,10 @@ namespace ColonyAgents.Core.Tests
         {
             var recent = new RecentDecisions();
 
-            recent.Add(new DecisionNote("eat", "Refused: there is no food you can reach"));
-            recent.Add(new DecisionNote("goto 1 0", "Done: walking"));
-            recent.Add(new DecisionNote("eat", "Refused: there is no food you can reach"));
-            recent.Add(new DecisionNote("eat", "Refused: you are not hungry"));
+            recent.Add(new DecisionNote("eat", new Refused("there is no food you can reach")));
+            recent.Add(new DecisionNote("goto 1 0", new Done("walking")));
+            recent.Add(new DecisionNote("eat", new Refused("there is no food you can reach")));
+            recent.Add(new DecisionNote("eat", new Refused("you are not hungry")));
 
             Assert.Equal(new[] { 1, 1, 1, 1 }, recent.Notes.Select(note => note.Times));
         }
@@ -47,12 +47,12 @@ namespace ColonyAgents.Core.Tests
         public void KeepGoingTakesNoSlot()
         {
             var recent = new RecentDecisions();
-            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
-            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
-            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+            recent.Add(new DecisionNote("keep going", new Done("you keep doing what you were doing")));
+            recent.Add(new DecisionNote("keep going", new Done("you keep doing what you were doing")));
+            recent.Add(new DecisionNote("keep going", new Done("you keep doing what you were doing")));
 
             for (int number = 1; number <= 8; number++)
-                recent.Add(new DecisionNote("goto " + number + " 0", "Done"));
+                recent.Add(new DecisionNote("goto " + number + " 0", new Done("")));
 
             Assert.Equal(9, recent.Notes.Count);
             Assert.Equal(3, recent.Notes[0].Times);
@@ -63,10 +63,10 @@ namespace ColonyAgents.Core.Tests
         public void OnlyTheLatestRunOfKeepGoingIsKept()
         {
             var recent = new RecentDecisions();
-            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
-            recent.Add(new DecisionNote("goto 1 0", "Done"));
-            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
-            recent.Add(new DecisionNote("keep going", "Done: you keep doing what you were doing"));
+            recent.Add(new DecisionNote("keep going", new Done("you keep doing what you were doing")));
+            recent.Add(new DecisionNote("goto 1 0", new Done("")));
+            recent.Add(new DecisionNote("keep going", new Done("you keep doing what you were doing")));
+            recent.Add(new DecisionNote("keep going", new Done("you keep doing what you were doing")));
 
             Assert.Equal(new[] { "goto 1 0", "keep going" }, recent.Notes.Select(note => note.Action));
             Assert.Equal(2, recent.Notes[1].Times);
@@ -77,12 +77,17 @@ namespace ColonyAgents.Core.Tests
         {
             var recent = new RecentDecisions();
 
-            recent.Add(new DecisionNote(new string('a', 8000), new string('b', 8000)));
+            recent.Add(new DecisionNote(new string('a', 8000), new Refused(new string('b', 8000))));
+            recent.Add(new DecisionNote("goto 1 0", new Done(new string('c', 8000))));
 
             Assert.Equal(RecentDecisions.MostActionCharacters, recent.Notes[0].Action.Length);
             Assert.EndsWith("...", recent.Notes[0].Action);
-            Assert.Equal(RecentDecisions.MostResultCharacters, recent.Notes[0].Result.Length);
-            Assert.EndsWith("...", recent.Notes[0].Result);
+            foreach (DecisionNote note in recent.Notes)
+            {
+                string resultText = ActionText.FormatResult(note.Result);
+                Assert.Equal(RecentDecisions.MostResultCharacters, resultText.Length);
+                Assert.EndsWith("...", resultText);
+            }
         }
 
         [Fact]
@@ -90,18 +95,18 @@ namespace ColonyAgents.Core.Tests
         {
             var recent = new RecentDecisions();
 
-            recent.Add(new DecisionNote("note\u0001", "Refused: bad\u0002 text"));
+            recent.Add(new DecisionNote("note\u0001", new Refused("bad\u0002 text")));
 
             Assert.Equal("note", recent.Notes[0].Action);
-            Assert.Equal("Refused: bad text", recent.Notes[0].Result);
+            Assert.Equal(new Refused("bad text"), recent.Notes[0].Result);
         }
 
         [Fact]
         public void EndingARunJobFillsEveryNoteStillRunning()
         {
             var recent = new RecentDecisions();
-            recent.Add(new DecisionNote("goto 1 0", "Done: walking", JobEnding.StillRunning));
-            recent.Add(new DecisionNote("goto 2 0", "Done: walking", JobEnding.StillRunning));
+            recent.Add(new DecisionNote("goto 1 0", new Done("walking"), JobEnding.StillRunning));
+            recent.Add(new DecisionNote("goto 2 0", new Done("walking"), JobEnding.StillRunning));
 
             recent.EndRunning("finished");
 
@@ -113,9 +118,9 @@ namespace ColonyAgents.Core.Tests
         public void EndingARunJobLeavesRefusedAndFinishedNotesAlone()
         {
             var recent = new RecentDecisions();
-            recent.Add(new DecisionNote("eat", "Refused: you are not hungry"));
-            recent.Add(new DecisionNote("goto 1 0", "Done: walking", "finished"));
-            recent.Add(new DecisionNote("rest", "Done: going to bed", JobEnding.StillRunning));
+            recent.Add(new DecisionNote("eat", new Refused("you are not hungry")));
+            recent.Add(new DecisionNote("goto 1 0", new Done("walking"), "finished"));
+            recent.Add(new DecisionNote("rest", new Done("going to bed"), JobEnding.StillRunning));
 
             recent.EndRunning("interrupted by something else");
 
@@ -130,15 +135,15 @@ namespace ColonyAgents.Core.Tests
             var recent = new RecentDecisions();
             var saved = new[]
             {
-                new DecisionNote("goto 1 0", "Done: walking", "finished"),
-                new DecisionNote("goto 2 0", "Done: walking", "finished"),
-                new DecisionNote("eat", "Refused: you are not hungry", "", 4),
-                new DecisionNote("hunt Hare", "Refused: you have no ranged weapon"),
-                new DecisionNote("goto 5 0", "Done: walking", "failed, it could not find a path"),
-                new DecisionNote("goto 6 0", "Done: walking", "finished"),
-                new DecisionNote("goto 7 0", "Done: walking", "finished"),
-                new DecisionNote("goto 8 0", "Done: walking", "finished"),
-                new DecisionNote("rest", "Done: going to bed", "interrupted by something else"),
+                new DecisionNote("goto 1 0", new Done("walking"), "finished"),
+                new DecisionNote("goto 2 0", new Done("walking"), "finished"),
+                new DecisionNote("eat", new Refused("you are not hungry"), "", 4),
+                new DecisionNote("hunt Hare", new Refused("you have no ranged weapon")),
+                new DecisionNote("goto 5 0", new Done("walking"), "failed, it could not find a path"),
+                new DecisionNote("goto 6 0", new Done("walking"), "finished"),
+                new DecisionNote("goto 7 0", new Done("walking"), "finished"),
+                new DecisionNote("goto 8 0", new Done("walking"), "finished"),
+                new DecisionNote("rest", new Done("going to bed"), "interrupted by something else"),
             };
 
             recent.AddSaved(saved);
@@ -151,7 +156,7 @@ namespace ColonyAgents.Core.Tests
         {
             var recent = new RecentDecisions();
 
-            recent.AddSaved(new[] { new DecisionNote("rest", "Done: going to bed", JobEnding.StillRunning) });
+            recent.AddSaved(new[] { new DecisionNote("rest", new Done("going to bed"), JobEnding.StillRunning) });
 
             Assert.Equal("not known, the game was saved and loaded while it ran", recent.Notes[0].Ending);
         }

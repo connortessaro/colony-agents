@@ -22,7 +22,7 @@ namespace ColonyAgents.Core.Tests
                 "PLAN-TEXT",
                 new[] { "THOUGHT-ONE", "THOUGHT-TWO" },
                 new[] { new RememberedFailure("FAILED-ACTION", "FAILED-REASON", 2, 100) },
-                new[] { new DecisionNote("DECISION-ACTION", "DECISION-RESULT") });
+                new[] { new DecisionNote("DECISION-ACTION", new Done("DECISION-RESULT")) });
 
             string message = Prompts.UserMessage("PERCEPTION", memory);
 
@@ -59,8 +59,8 @@ namespace ColonyAgents.Core.Tests
             {
                 Decisions = new[]
                 {
-                    new DecisionNote("goto 62 94", "Done: walking to (62,94)", "finished"),
-                    new DecisionNote("eat", "Refused: you are not hungry: Food 91%"),
+                    new DecisionNote("goto 62 94", new Done("walking to (62,94)"), "finished"),
+                    new DecisionNote("eat", new Refused("you are not hungry: Food 91%")),
                 },
             };
 
@@ -84,9 +84,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ACollapsedDecisionShowsHowManyTimesItWasMade()
         {
-            var memory = NothingRemembered with { Decisions = new[] { new DecisionNote("keep going", "Done: you keep doing what you were doing", "", 3) } };
+            var memory = NothingRemembered with { Decisions = new[] { new DecisionNote("keep going", new Done("you keep doing what you were doing"), "", 3) } };
 
-            string once = Prompts.UserMessage("PERCEPTION", NothingRemembered with { Decisions = new[] { new DecisionNote("keep going", "Done: you keep doing what you were doing") } });
+            string once = Prompts.UserMessage("PERCEPTION", NothingRemembered with { Decisions = new[] { new DecisionNote("keep going", new Done("you keep doing what you were doing")) } });
             string threeTimes = Prompts.UserMessage("PERCEPTION", memory);
 
             Assert.DoesNotContain("3", once);
@@ -98,7 +98,7 @@ namespace ColonyAgents.Core.Tests
         {
             var memory = NothingRemembered with
             {
-                Decisions = new[] { new DecisionNote("DECISION-ACTION", "DECISION-RESULT") },
+                Decisions = new[] { new DecisionNote("DECISION-ACTION", new Done("DECISION-RESULT")) },
                 Heard = new[] { new HeardWord("Anna", "FIRST-WORDS"), new HeardWord("Shad", "SECOND-WORDS") },
             };
 

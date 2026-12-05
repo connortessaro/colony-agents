@@ -125,9 +125,9 @@ namespace ColonyAgents.Game
             Defense.ForgetUndrafted(map, Defenders);
             if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count, control.Plays))
                 return;
-            string result = ActionText.FormatResult(Defense.StandDown(map, Defenders));
+            ActionResult result = Defense.StandDown(map, Defenders);
             orders.Add(new DecisionNote("stand_down (automatic: no hostile is left)", result));
-            Log.Message("[ColonyAgents] Overseer: no hostile is left -> stand_down -> " + result);
+            Log.Message("[ColonyAgents] Overseer: no hostile is left -> stand_down -> " + ActionText.FormatResult(result));
         }
 
         private void WatchForChoices()
@@ -209,22 +209,22 @@ namespace ColonyAgents.Game
                     if (riders.Thought.Length > 0)
                         thoughts.Add(riders.Thought);
                     string actionText;
-                    string result;
+                    ActionResult result;
                     if (!ToolCallAction.TryMake(call, turn.Tools, out ColonistAction? action, out string toolError))
                     {
                         actionText = call.Name + " " + call.ArgumentsJson;
-                        result = "Refused: " + toolError;
+                        result = new Refused(toolError);
                     }
                     else
                     {
                         actionText = action.Line;
                         result = map == null || colonists.Count == 0
-                            ? "Refused: there is no colony to order now"
-                            : ActionText.FormatResult(GiveOrder(map, colonists, action));
+                            ? new Refused("there is no colony to order now")
+                            : GiveOrder(map, colonists, action);
                     }
                     orders.Add(new DecisionNote(actionText, result));
                     actions.Add(actionText);
-                    results.Add(result);
+                    results.Add(ActionText.FormatResult(result));
                 }
             }
             else if (reply is SaidOnly said)

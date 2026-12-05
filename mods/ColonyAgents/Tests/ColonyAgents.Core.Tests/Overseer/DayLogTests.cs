@@ -121,7 +121,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheMessageShowsTheDayLogBeforeMyOrders()
         {
-            var memory = new OverseerMemory(new[] { new DecisionNote("wait", "Done: no new orders") })
+            var memory = new OverseerMemory(new[] { new DecisionNote("wait", new Done("no new orders")) })
             {
                 Days = new[] { new DayRecord(1) { Died = new[] { "Bob" } } },
             };

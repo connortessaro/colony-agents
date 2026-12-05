@@ -27,7 +27,7 @@ namespace ColonyAgents.Core
             DecisionNote cleaned = note with
             {
                 Action = SafeText.Cap(SafeText.WithoutInvalidXml(note.Action), MostActionCharacters),
-                Result = SafeText.Cap(SafeText.WithoutInvalidXml(note.Result), MostResultCharacters),
+                Result = Cleaned(note.Result),
                 Times = Math.Max(1, note.Times),
             };
             if (notes.Count > 0 && SameDecision(notes[^1], cleaned))
@@ -42,9 +42,26 @@ namespace ColonyAgents.Core
                 notes.RemoveAt(0);
         }
 
+        private static ActionResult Cleaned(ActionResult result)
+        {
+            return result switch
+            {
+                Done done => done with { Description = CleanedText(done.Description, ActionText.DonePrefix) },
+                Refused refused => refused with { Reason = CleanedText(refused.Reason, ActionText.RefusedPrefix) },
+                _ => result,
+            };
+        }
+
+        private static string CleanedText(string text, string prefix)
+        {
+            return SafeText.Cap(SafeText.WithoutInvalidXml(text), MostResultCharacters - prefix.Length);
+        }
+
         private static bool SameDecision(DecisionNote earlier, DecisionNote later)
         {
-            return earlier.Action == later.Action && earlier.Result == later.Result && earlier.Ending == later.Ending;
+            return earlier.Action == later.Action
+                && ActionText.FormatResult(earlier.Result) == ActionText.FormatResult(later.Result)
+                && earlier.Ending == later.Ending;
         }
 
         public void AddSaved(IEnumerable<DecisionNote> saved)

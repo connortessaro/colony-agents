@@ -16,18 +16,18 @@ namespace ColonyAgents.Core.Tests
             foreach (ToolCall call in calls.Take(8))
             {
                 string actionText;
-                string result;
+                ActionResult result;
                 if (!ToolCallAction.TryMake(call, offered, out ColonistAction? action, out string toolError))
                 {
                     actionText = call.Name + " " + call.ArgumentsJson;
-                    result = "Refused: " + toolError;
+                    result = new Refused(toolError);
                 }
                 else
                 {
                     actionText = action.Line;
                     result = give == null
-                        ? "Refused: there is no colony to order now"
-                        : ActionText.FormatResult(give(action));
+                        ? new Refused("there is no colony to order now")
+                        : give(action);
                 }
                 notes.Add(new DecisionNote(actionText, result));
             }
@@ -66,7 +66,7 @@ namespace ColonyAgents.Core.Tests
         {
             ToolSet offered = ToolSets.ForOverseer(pawnMindsPlay: false);
             var orders = new RecentDecisions(16);
-            orders.Add(new DecisionNote("stand_down (automatic: no hostile is left)", ActionText.FormatResult(new Done("nobody was drafted"))));
+            orders.Add(new DecisionNote("stand_down (automatic: no hostile is left)", new Done("nobody was drafted")));
             var firstReply = new[]
             {
                 new ToolCall("start_farm", @"{""thought"":""food first""}"),
@@ -98,12 +98,12 @@ namespace ColonyAgents.Core.Tests
         public void TheLastDecisionsSectionReadsTheSameAsBefore()
         {
             var decisions = new RecentDecisions();
-            decisions.Add(new DecisionNote("fly", "Refused: unknown tool \"fly\". Known: eat, rest"));
-            decisions.Add(new DecisionNote("eat", "Refused: the colonist is gone"));
-            decisions.Add(new DecisionNote("rest", "Refused: the AI minds were turned off before this answer came back"));
-            decisions.Add(new DecisionNote("goto 62 94", ActionText.FormatResult(new Done("walking to (62,94)")), JobEnding.StillRunning));
-            decisions.Add(new DecisionNote("eat", ActionText.FormatResult(new Refused("you are not hungry: Food 91%"))));
-            decisions.Add(new DecisionNote("eat", ActionText.FormatResult(new Refused("you are not hungry: Food 91%"))));
+            decisions.Add(new DecisionNote("fly", new Refused("unknown tool \"fly\". Known: eat, rest")));
+            decisions.Add(new DecisionNote("eat", new Refused("the colonist is gone")));
+            decisions.Add(new DecisionNote("rest", new Refused("the AI minds were turned off before this answer came back")));
+            decisions.Add(new DecisionNote("goto 62 94", new Done("walking to (62,94)"), JobEnding.StillRunning));
+            decisions.Add(new DecisionNote("eat", new Refused("you are not hungry: Food 91%")));
+            decisions.Add(new DecisionNote("eat", new Refused("you are not hungry: Food 91%")));
 
             Assert.Equal(
                 "My last decisions, oldest first:\n" +

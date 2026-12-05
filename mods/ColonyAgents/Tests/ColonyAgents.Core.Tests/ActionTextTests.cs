@@ -152,6 +152,21 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AResultSavedAsTextComesBackAsTheSameKindAndText()
+        {
+            ActionResult[] results = { new Done("walking to (62,94)"), new Refused("you are not tired: Rest 90%"), new Done(""), new Refused("") };
+
+            foreach (ActionResult result in results)
+                Assert.Equal(result, ActionText.ParseResult(ActionText.FormatResult(result)));
+        }
+
+        [Fact]
+        public void SavedTextWithNoKnownLabelIsReadAsDone()
+        {
+            Assert.Equal(new Done("walking"), ActionText.ParseResult("walking"));
+        }
+
+        [Fact]
         public void EatRestAndFleeRefuseExtraWords()
         {
             Assert.Equal("eat takes nothing after it", ErrorFor("eat simple meal"));

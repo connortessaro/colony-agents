@@ -194,7 +194,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheMessageShowsTheProgressLinesNearMyLastOrders()
         {
-            var memory = new OverseerMemory(new[] { new DecisionNote("wait", "Done: no new orders") })
+            var memory = new OverseerMemory(new[] { new DecisionNote("wait", new Done("no new orders")) })
             {
                 OrderProgress = new[] { "build bed 4 4 (day 2): 0 of 1 built" },
             };

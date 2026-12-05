@@ -3,7 +3,7 @@ using System.Text;
 
 namespace ColonyAgents.Core
 {
-    public sealed record DecisionNote(string Action, string Result, string Ending = "", int Times = 1);
+    public sealed record DecisionNote(string Action, ActionResult Result, string Ending = "", int Times = 1);
 
     public sealed record MindMemory(
         string AboutMe,
@@ -62,7 +62,7 @@ namespace ColonyAgents.Core
                 text.Append("My last decisions, oldest first:\n");
                 foreach (DecisionNote note in memory.Decisions)
                 {
-                    text.Append("  ").Append(WithTimes(note.Action, note.Times)).Append(": ").Append(note.Result);
+                    text.Append("  ").Append(WithTimes(note.Action, note.Times)).Append(": ").Append(ActionText.FormatResult(note.Result));
                     if (note.Ending.Length > 0)
                         text.Append(". Outcome: ").Append(note.Ending);
                     text.Append('\n');

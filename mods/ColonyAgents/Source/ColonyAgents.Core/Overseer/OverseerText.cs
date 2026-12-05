@@ -179,7 +179,7 @@ namespace ColonyAgents.Core
             {
                 text.Append("My last orders, oldest first:\n");
                 foreach (DecisionNote order in memory.Orders)
-                    text.Append("  ").Append(order.Times > 1 ? order.Action + " x" + order.Times : order.Action).Append(": ").Append(order.Result).Append('\n');
+                    text.Append("  ").Append(order.Times > 1 ? order.Action + " x" + order.Times : order.Action).Append(": ").Append(ActionText.FormatResult(order.Result)).Append('\n');
             }
             text.Append("\nGive your orders now by calling tools. Call several tools at once to give several orders.");
             return text.ToString();

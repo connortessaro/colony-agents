@@ -29,7 +29,7 @@ namespace ColonyAgents.Core
 
         public static DecisionNote DroppedReplyNote(string reason)
         {
-            return new DecisionNote("(a reply that arrived late)", "Refused: " + reason + ", so none of its orders were given");
+            return new DecisionNote("(a reply that arrived late)", new Refused(reason + ", so none of its orders were given"));
         }
     }
 }

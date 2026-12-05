@@ -19,7 +19,7 @@ namespace ColonyAgents.Game
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, string Model, ModelCallResult Result);
 
-        private sealed record ChosenToolOutcome(string ActionText, string Result, Riders Riders, bool ChangedSomething);
+        private sealed record ChosenToolOutcome(string ActionText, ActionResult Result, Riders Riders, bool ChangedSomething);
 
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
@@ -280,7 +280,7 @@ namespace ColonyAgents.Game
             {
                 ChosenToolOutcome outcome = OfferChosenTool(pawn, mind, chose.Calls[0]);
                 changedSomething = outcome.ChangedSomething;
-                decision = decision with { Thinking = chose.Thinking, Usage = chose.Usage, Action = outcome.ActionText, Result = outcome.Result, Riders = outcome.Riders };
+                decision = decision with { Thinking = chose.Thinking, Usage = chose.Usage, Action = outcome.ActionText, Result = ActionText.FormatResult(outcome.Result), Riders = outcome.Riders };
             }
             else if (reply is SaidOnly said)
             {
@@ -313,31 +313,30 @@ namespace ColonyAgents.Game
             if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
                 MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
             string actionText;
-            string result;
+            ActionResult result;
             bool changedSomething = false;
             bool startedJob = false;
             if (action == null)
             {
                 actionText = call.Name + " " + call.ArgumentsJson;
-                result = "Refused: " + toolError;
+                result = new Refused(toolError);
             }
             else
             {
                 actionText = action.Line;
                 if (pawn == null)
-                    result = "Refused: the colonist is gone";
+                    result = new Refused("the colonist is gone");
                 else if (!ColonyAgentsMod.Settings.PawnMindsPlay)
-                    result = "Refused: the AI minds were turned off before this answer came back";
+                    result = new Refused("the AI minds were turned off before this answer came back");
                 else
                 {
-                    ActionResult outcome = Offer(pawn, action);
-                    if (outcome is Refused refused)
+                    result = Offer(pawn, action);
+                    if (result is Refused refused)
                         mind?.Failures.Remember(actionText, refused.Reason, Find.TickManager.TicksGame);
                     else
                         mind?.Failures.Forget(actionText);
-                    changedSomething = outcome is Done && action is not KeepGoing;
+                    changedSomething = result is Done && action is not KeepGoing;
                     startedJob = changedSomething && action.StartsJob;
-                    result = ActionText.FormatResult(outcome);
                 }
             }
             mind?.Recent.Add(new DecisionNote(actionText, result, startedJob ? JobEnding.StillRunning : ""));

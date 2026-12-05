@@ -7,6 +7,9 @@ namespace ColonyAgents.Core
 {
     public static class ActionText
     {
+        public const string DonePrefix = "Done: ";
+        public const string RefusedPrefix = "Refused: ";
+
         public static bool TryParse(string line, [NotNullWhen(true)] out ColonistAction? action, out string error)
         {
             action = null;
@@ -54,10 +57,19 @@ namespace ColonyAgents.Core
         {
             switch (result)
             {
-                case Done done: return "Done: " + done.Description;
-                case Refused refused: return "Refused: " + refused.Reason;
+                case Done done: return DonePrefix + done.Description;
+                case Refused refused: return RefusedPrefix + refused.Reason;
                 default: return result.ToString();
             }
+        }
+
+        public static ActionResult ParseResult(string text)
+        {
+            if (text.StartsWith(RefusedPrefix, StringComparison.Ordinal))
+                return new Refused(text.Substring(RefusedPrefix.Length));
+            if (text.StartsWith(DonePrefix, StringComparison.Ordinal))
+                return new Done(text.Substring(DonePrefix.Length));
+            return new Done(text);
         }
 
         public static string FormatRiders(Riders riders)
