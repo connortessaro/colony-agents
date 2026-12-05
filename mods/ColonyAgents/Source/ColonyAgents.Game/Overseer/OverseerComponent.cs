@@ -17,7 +17,7 @@ namespace ColonyAgents.Game
         private const int SoilPatchesShown = 2;
         private const int TicksPerDay = 60000;
 
-        private sealed record FinishedTurn(int LoadId, int Handovers, int Tick, string Prompt, IReadOnlyList<OrderTarget> EndedOrders, ModelSettings Settings, ModelCallResult Result);
+        private sealed record FinishedTurn(int LoadId, int Handovers, int Tick, string Prompt, IReadOnlyList<OrderTarget> EndedOrders, ToolSet Tools, ModelSettings Settings, ModelCallResult Result);
 
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedTurn> finished = new ConcurrentQueue<FinishedTurn>();
@@ -191,12 +191,13 @@ namespace ColonyAgents.Game
             OrderProgressReport progress = outcomes.Update(order => OrderProgressReader.Read(map, order.Target), tick);
             string message = OverseerText.UserMessage(facts, Memory(orders.Notes, progress.Lines));
             bool pawnMindsPlay = ColonyAgentsMod.Settings.PawnMindsPlay;
-            string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, ToolSets.ForOverseer(pawnMindsPlay).Schema());
+            ToolSet tools = ToolSets.ForOverseer(pawnMindsPlay);
+            string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, tools.Schema());
             Log.Message("[ColonyAgents] Overseer asks the model (" + wakes.Reason + ")");
             schedule.Sent();
             int turnLoadId = loadId;
             int turnHandovers = control.Handovers;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, progress.Ended, settings, result)));
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, progress.Ended, tools, settings, result)));
         }
 
         private void Stop(string reason)
@@ -246,7 +247,7 @@ namespace ColonyAgents.Game
                         thoughts.Add(riders.Thought);
                     string actionText;
                     string result;
-                    if (!ToolCallAction.TryMake(call, ToolSets.ForOverseer(ColonyAgentsMod.Settings.PawnMindsPlay), out ColonistAction? action, out string toolError))
+                    if (!ToolCallAction.TryMake(call, turn.Tools, out ColonistAction? action, out string toolError))
                     {
                         actionText = call.Name + " " + call.ArgumentsJson;
                         result = "Refused: " + toolError;
