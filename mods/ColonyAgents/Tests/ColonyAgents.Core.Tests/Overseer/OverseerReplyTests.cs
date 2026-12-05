@@ -70,6 +70,24 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheNextPromptShowsEachRecordWithItsResult()
+        {
+            var hunt = new ToolCall("designate", @"{""thought"":""meat"",""work"":""hunt"",""label"":""Hare""}");
+            ToolCall[] calls = { StartFarm, new ToolCall("dig", @"{""x"":1}"), hunt, hunt, hunt };
+            IReadOnlyList<OrderRecord> records = OverseerReply.Handle(calls, Offered, action => action is StartFarm ? new Done("started the colony farm") : new Refused("no hare is in reach"));
+            var orders = new RecentDecisions(16);
+            foreach (OrderRecord record in records)
+                orders.Add(new DecisionNote(record.ActionLine, record.Result));
+
+            string message = OverseerText.UserMessage(new OverseerFacts(new OverseenColonist[0], new ColonyFacts(), 0, 0), new OverseerMemory(orders.Notes));
+
+            string[] lines = message.Split('\n');
+            Assert.Single(lines, line => line.Contains("start_farm") && line.Contains("Done") && line.Contains("started the colony farm"));
+            Assert.Single(lines, line => line.Contains("dig") && line.Contains("Refused") && line.Contains("unknown tool"));
+            Assert.Single(lines, line => line.Contains("designate hunt Hare x3") && line.Contains("Refused") && line.Contains("no hare is in reach"));
+        }
+
+        [Fact]
         public void CallsPastTheTurnLimitAreNotGiven()
         {
             int given = 0;
