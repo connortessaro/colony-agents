@@ -46,47 +46,22 @@ namespace ColonyAgents.Game
         public static SavedTrackedOrder From(TrackedOrder order)
         {
             var saved = new SavedTrackedOrder { Order = order.Order, GivenTick = order.GivenTick, LastSteps = order.LastSteps, LastAdvanceTick = order.LastAdvanceTick };
-            switch (order.Target)
+            SavedOrderTarget? target = SavedOrderTarget.From(order.Target);
+            if (target == null)
             {
-                case BlueprintsTarget blueprints:
-                    saved.Kind = "blueprints";
-                    saved.Blueprints = blueprints.Placed.Select(placed => placed.DefName + "|" + (placed.IsFloor ? "floor" : "thing") + "|" + placed.X + "|" + placed.Z).ToList();
-                    break;
-                case BillTarget bill:
-                    saved.Kind = "bill";
-                    saved.Id = bill.BillId;
-                    break;
-                case StockpileTarget stockpile:
-                    saved.Kind = "stockpile";
-                    saved.Id = stockpile.ZoneId.ToString();
-                    break;
-                case ResearchTarget research:
-                    saved.Kind = "research";
-                    saved.Id = research.ProjectDefName;
-                    break;
+                Log.Warning("[ColonyAgents] cannot save the target of the order \"" + order.Order + "\" (" + order.Target.GetType().Name + "); the order will be forgotten on load");
+                return saved;
             }
+            saved.Kind = target.Kind;
+            saved.Id = target.Id;
+            saved.Blueprints = target.Blueprints?.ToList();
             return saved;
         }
 
         public TrackedOrder? ToOrder()
         {
-            OrderTarget? target = Kind switch
-            {
-                "blueprints" => new BlueprintsTarget((Blueprints ?? new List<string>()).Select(ReadBlueprint).OfType<PlacedBlueprint>().ToList()),
-                "bill" => new BillTarget(Id ?? ""),
-                "stockpile" => int.TryParse(Id, out int zoneId) ? new StockpileTarget(zoneId) : null,
-                "research" => new ResearchTarget(Id ?? ""),
-                _ => null,
-            };
+            OrderTarget? target = new SavedOrderTarget(Kind ?? "", Id ?? "", Blueprints).ToTarget();
             return target == null ? null : new TrackedOrder(Order ?? "", target, GivenTick, LastSteps, LastAdvanceTick);
-        }
-
-        private static PlacedBlueprint? ReadBlueprint(string saved)
-        {
-            string[] parts = (saved ?? "").Split('|');
-            if (parts.Length != 4 || !int.TryParse(parts[2], out int x) || !int.TryParse(parts[3], out int z))
-                return null;
-            return new PlacedBlueprint(parts[0], parts[1] == "floor", x, z);
         }
 
         public void ExposeData()
