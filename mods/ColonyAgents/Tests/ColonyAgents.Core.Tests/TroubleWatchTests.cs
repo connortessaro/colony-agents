@@ -217,7 +217,7 @@ namespace ColonyAgents.Core.Tests
 
             string message = OverseerText.UserMessage(
                 new OverseerFacts(Array.Empty<OverseenColonist>(), new ColonyFacts(), 0, 0) { Troubles = watch.Active },
-                new OverseerMemory("", Array.Empty<DecisionNote>()));
+                new OverseerMemory(Array.Empty<DecisionNote>()));
 
             foreach (Trouble trouble in watch.Active)
                 Assert.Contains(trouble.Cause, message);

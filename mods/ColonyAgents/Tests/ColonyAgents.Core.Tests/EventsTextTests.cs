@@ -108,7 +108,7 @@ namespace ColonyAgents.Core.Tests
                 RecentLetters = new[] { new RecentLetter("Raid: pirates", HoursAgo: 3) },
             };
 
-            string message = OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            string message = OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
 
             Assert.Contains("#1234", message);
             Assert.Contains("Raid: pirates", message);

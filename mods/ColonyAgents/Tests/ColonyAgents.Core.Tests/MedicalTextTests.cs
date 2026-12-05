@@ -11,7 +11,7 @@ namespace ColonyAgents.Core.Tests
         private static string Message(OverseenColonist colonist, OverseerFacts? facts = null)
         {
             OverseerFacts withColonist = (facts ?? new OverseerFacts(Array.Empty<OverseenColonist>(), new ColonyFacts(), 0, 0)) with { Colonists = new[] { colonist } };
-            return OverseerText.UserMessage(withColonist, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            return OverseerText.UserMessage(withColonist, new OverseerMemory(Array.Empty<DecisionNote>()));
         }
 
         private static string HealthLine(string message)

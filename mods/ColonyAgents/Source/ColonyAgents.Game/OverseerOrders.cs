@@ -47,6 +47,8 @@ namespace ColonyAgents.Game
                 DressColonist dress => Clothing.Dress(colonists, dress),
                 ChangeApparelPolicy policy => Clothing.ChangePolicy(policy),
                 AnswerEvent answer => ChoiceLetters.Answer(answer),
+                SetGoal goal => Overseer().ChangeGoals(goal),
+                CloseGoal goal => Overseer().ChangeGoals(goal),
                 Wait => new Done("no new orders"),
                 _ => new Refused("the overseer cannot order " + action.Line),
             };
@@ -55,6 +57,11 @@ namespace ColonyAgents.Game
         private static HashSet<int> Defenders()
         {
             return Current.Game.GetComponent<OverseerComponent>().Defenders;
+        }
+
+        private static OverseerComponent Overseer()
+        {
+            return Current.Game.GetComponent<OverseerComponent>();
         }
 
         private static ActionResult SetWork(List<Pawn> colonists, SetColonistWork setWork)

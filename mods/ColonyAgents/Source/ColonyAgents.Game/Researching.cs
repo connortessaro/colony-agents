@@ -29,7 +29,7 @@ namespace ColonyAgents.Game
             ResearchProject found = ((ResearchFound)pick).Project;
             ResearchProjectDef def = VisibleProjects().First(project => project.label == found.Label);
             Find.ResearchManager.SetCurrentProject(def);
-            return new Done(ResearchRules.Done(found, facts));
+            return new Done(ResearchRules.Done(found, facts)) { Target = new ResearchTarget(def.defName) };
         }
 
         private static IEnumerable<ResearchProjectDef> VisibleProjects()

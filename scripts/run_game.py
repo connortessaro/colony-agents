@@ -108,7 +108,9 @@ def keep_run_mind_lines(run_folder, records):
 
 
 def model_usage_for_day(records, day):
-    records_of_day = [record for record in records if day_number(record.get("tick", 0)) == day]
+    records_of_day = [
+        record for record in records if day_number(record.get("tick", 0)) == day and "kind" not in record
+    ]
     return {
         "modelCalls": len(records_of_day),
         "promptTokens": sum(record.get("promptTokens", 0) for record in records_of_day),

@@ -133,7 +133,7 @@ namespace ColonyAgents.Core.Tests
                 Clothing = new ClothingFacts(Policies, new[] { new ColonistClothes("Ana", "Soldier", new[] { "cloth parka" }, -20, 31) }),
             };
 
-            string message = OverseerText.UserMessage(facts, new OverseerMemory("", new DecisionNote[0]));
+            string message = OverseerText.UserMessage(facts, new OverseerMemory(new DecisionNote[0]));
 
             Assert.Contains("cloth parka", message.Split('\n').Single(line => line.Contains("Ana")));
         }

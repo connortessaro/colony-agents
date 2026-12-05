@@ -182,6 +182,15 @@ def test_model_usage_counts_only_the_lines_of_that_day():
     }
 
 
+def test_day_and_goal_lines_are_not_counted_as_model_calls():
+    records = [
+        json.loads(mind_log_line(61000, 1000, 50)),
+        {"tick": 120000, "kind": "day", "dayEnded": 2, "line": "Day 2: quiet."},
+        {"tick": 70000, "kind": "goal", "change": "set", "number": 1},
+    ]
+    assert run_game.model_usage_for_day(records, 2)["modelCalls"] == 1
+
+
 def test_scorecard_line_from_recorded_replies():
     records = [json.loads(mind_log_line(1000)), json.loads(mind_log_line(2000, error="the call failed: timeout"))]
     line = run_game.scorecard_line(

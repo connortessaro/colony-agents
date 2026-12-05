@@ -54,7 +54,13 @@ namespace ColonyAgents.Core
         public ClothingFacts? Clothing { get; init; }
     }
 
-    public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
+    public sealed record OverseerMemory(IReadOnlyList<DecisionNote> Orders)
+    {
+        public IReadOnlyList<Goal> Goals { get; init; } = Array.Empty<Goal>();
+        public int Today { get; init; } = 1;
+        public IReadOnlyList<string> OrderProgress { get; init; } = Array.Empty<string>();
+        public IReadOnlyList<DayRecord> Days { get; init; } = Array.Empty<DayRecord>();
+    }
 
     public static class OverseerText
     {
@@ -63,7 +69,9 @@ namespace ColonyAgents.Core
         public static readonly string System =
             "I am the overseer of a RimWorld colony, in the place of the player. I do not live in the colony: the colonists live their own lives and do the work. I decide what the colony works on: zones, the farm, buildings, bills, what to mark for chopping, harvesting, hunting and mining, each colonist's work priorities, and which colonist carries which weapon. Everything I know is in the text I am given.\n" +
             "\n" +
-            "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note.\n" +
+            "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence.\n" +
+            "\n" +
+            "I keep goals under My goals: with set_goal I set a long-term goal for the season and short-term goals for the next day or two, each with what I will see in the game when it is done, and I work toward them every turn. When the game shows a goal is reached I close it with close_goal as done, and I drop a goal that no longer makes sense. Under " + OrderOutcomes.Header.TrimEnd(':') + " the game tells me how my buildings, bills, stockpiles and research are coming along; when one has made no progress I fix the cause it names instead of giving the same order again. Under " + DayLog.Header.TrimEnd(':') + " I read what happened on earlier days, so I learn from raids, injuries and deaths.\n" +
             "\n" +
             "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. With build I can place any building listed under " + BuildCatalog.Header + ", from beds, stoves and coolers to research benches and turrets; I name a material only when I want a particular one. Research unlocks better buildings: I pick a project with research, make sure the colony has a research bench, and give a colonist Research work. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
             "\n" +
@@ -86,6 +94,7 @@ namespace ColonyAgents.Core
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {
             var text = new StringBuilder();
+            text.Append(GoalList.Section(memory.Goals, memory.Today)).Append("\n\n");
             text.Append(TroubleRules.Section(facts.Troubles)).Append('\n');
             text.Append(HostileText.Section(facts.Hostiles, facts.Colonists, facts.Defenders, facts.CenterX, facts.CenterZ));
             text.Append(DefensesText.Line(facts.Defenses)).Append("\n\n");
@@ -118,8 +127,10 @@ namespace ColonyAgents.Core
             text.Append(BuildCatalog.Section(facts.CanBuild, facts.StuffOnMap)).Append("\n\n");
             if (facts.Research != null)
                 text.Append(ResearchRules.Section(facts.Research)).Append("\n\n");
-            if (memory.PlanNote.Length > 0)
-                text.Append("My plan note:\n").Append(memory.PlanNote).Append("\n\n");
+            if (memory.Days.Count > 0)
+                text.Append(DayLog.Section(memory.Days)).Append("\n\n");
+            if (memory.OrderProgress.Count > 0)
+                text.Append(OrderOutcomes.Section(memory.OrderProgress)).Append("\n\n");
             if (memory.Orders.Count == 0)
             {
                 text.Append("I have not given any orders yet.\n");

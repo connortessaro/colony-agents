@@ -156,7 +156,7 @@ namespace ColonyAgents.Core.Tests
                 Routines = new RoutineFacts(new[] { new ColonistRoutine("Ana", ScheduleRules.Default, "Indoors") }, Areas),
             };
 
-            string message = OverseerText.UserMessage(facts, new OverseerMemory("", new DecisionNote[0]));
+            string message = OverseerText.UserMessage(facts, new OverseerMemory(new DecisionNote[0]));
 
             Assert.Contains("Indoors", message.Split('\n').Single(line => line.Contains("Ana")));
         }

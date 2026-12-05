@@ -9,7 +9,7 @@ using Verse;
 
 namespace ColonyAgents.Game
 {
-    public class OverseerComponent : GameComponent
+    public partial class OverseerComponent : GameComponent
     {
         public const string Name = "Overseer";
         private const long LeastRealMillisecondsBetweenTurns = 10000;
@@ -29,7 +29,6 @@ namespace ColonyAgents.Game
         private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
         private readonly ResearchPace researchPace = new ResearchPace();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
-        private string planNote = "";
         private bool turnInFlight;
         private int lastTurnTick = -OverseerTurn.TicksBetweenTurns;
         private bool hostilesOnMap;
@@ -64,6 +63,7 @@ namespace ColonyAgents.Game
                 return;
             WatchForTrouble();
             WatchForChoices();
+            WatchDay(tick);
             if (!ColonyAgentsMod.Settings.AgentsPlay)
                 return;
             if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
@@ -73,8 +73,7 @@ namespace ColonyAgents.Game
 
         public override void ExposeData()
         {
-            Scribe_Values.Look(ref planNote, "overseerPlanNote", "");
-            planNote ??= "";
+            ExposeMemory();
             List<int>? defenderIds = Defenders.ToList();
             Scribe_Collections.Look(ref defenderIds, "overseerDefenders", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
@@ -148,7 +147,7 @@ namespace ColonyAgents.Game
                 Routines = Routines.Read(map, colonists),
                 Clothing = Clothing.Read(colonists),
             };
-            string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
+            string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
             turnInFlight = true;
             troubleWatch.TurnTaken();
@@ -188,8 +187,6 @@ namespace ColonyAgents.Game
                     Riders riders = ToolCallAction.ReadRiders(call);
                     if (riders.Thought.Length > 0)
                         thoughts.Add(riders.Thought);
-                    if (riders.Plan.Length > 0)
-                        planNote = riders.Plan;
                     string actionText;
                     string result;
                     if (!ToolCallAction.TryMake(call, ToolSets.Overseer, out ColonistAction? action, out string toolError))
@@ -202,7 +199,7 @@ namespace ColonyAgents.Game
                         actionText = action.Line;
                         result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.AgentsPlay
                             ? "Refused: there is no colony to order now"
-                            : ActionText.FormatResult(OverseerOrders.Order(map, colonists, action));
+                            : ActionText.FormatResult(GiveOrder(map, colonists, action));
                     }
                     orders.Add(new DecisionNote(actionText, result));
                     actions.Add(actionText);
@@ -222,7 +219,7 @@ namespace ColonyAgents.Game
                 results.Add("no orders: " + error);
             }
 
-            var turnRiders = new Riders(string.Join(" / ", thoughts), planNote, "");
+            var turnRiders = new Riders(string.Join(" / ", thoughts), "", "");
             var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, thinking, modelSaid, string.Join("; ", actions), string.Join(" | ", results), turn.Result.LatencyMs, usage, error, turnRiders);
             MindsComponent.WriteLog(MindLogLine.Build(decision));
             for (int index = 0; index < results.Count; index++)

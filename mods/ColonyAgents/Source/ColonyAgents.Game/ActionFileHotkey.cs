@@ -57,7 +57,7 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] action: no colony to order");
                 return;
             }
-            Log.Message("[ColonyAgents] action: " + OverseerComponent.Name + " \"" + line + "\" -> " + ActionText.FormatResult(OverseerOrders.Order(map, colonists, action)));
+            Log.Message("[ColonyAgents] action: " + OverseerComponent.Name + " \"" + line + "\" -> " + ActionText.FormatResult(Current.Game.GetComponent<OverseerComponent>().GiveOrder(map, colonists, action)));
         }
 
         private static void OfferToAColonist(string line, ColonistAction action)
