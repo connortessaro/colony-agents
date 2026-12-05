@@ -27,7 +27,7 @@ namespace ColonyAgents.Game
         {
             return Find.Archive.ArchivablesListForReading
                 .OfType<Letter>()
-                .Where(letter => (letter.def == LetterDefOf.ThreatBig || letter.def == LetterDefOf.ThreatSmall) && CallsPerDay.DayNumber(letter.arrivalTick) == day)
+                .Where(letter => (letter.def == LetterDefOf.ThreatBig || letter.def == LetterDefOf.ThreatSmall) && GameTime.DayNumber(letter.arrivalTick) == day)
                 .Select(letter => letter.Label.Resolve().StripTags())
                 .ToList();
         }

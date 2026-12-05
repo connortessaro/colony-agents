@@ -60,9 +60,8 @@ namespace ColonyAgents.Core
     {
         public const string Header = "Progress of my orders, read from the game:";
         public const int MostTracked = 10;
-        public const int TicksPerHour = 2500;
-        public const int StallTicks = 6 * TicksPerHour;
-        public const int GiveUpTicks = 3 * CallsPerDay.TicksPerDay;
+        public const int StallTicks = 6 * GameTime.TicksPerHour;
+        public const int GiveUpTicks = 3 * GameTime.TicksPerDay;
         private const int MostOrderCharacters = 100;
 
         private readonly List<TrackedOrder> tracked = new List<TrackedOrder>();
@@ -98,7 +97,7 @@ namespace ColonyAgents.Core
             foreach (TrackedOrder order in tracked.ToList())
             {
                 OrderReading reading = read(order);
-                string name = order.Order + " (day " + CallsPerDay.DayNumber(order.GivenTick) + ")";
+                string name = order.Order + " (day " + GameTime.DayNumber(order.GivenTick) + ")";
                 string progress = OutcomeRules.ProgressText(reading.Progress);
                 OrderState state = OutcomeRules.State(reading.Progress);
                 if (state != OrderState.Open)
@@ -115,12 +114,12 @@ namespace ColonyAgents.Core
                 int idleTicks = tick - now.LastAdvanceTick;
                 if (idleTicks >= GiveUpTicks)
                 {
-                    lines.Add(name + ": given up after " + idleTicks / CallsPerDay.TicksPerDay + " days without progress, " + progress + ". Likely cause: " + OutcomeRules.CauseText(reading.Causes));
+                    lines.Add(name + ": given up after " + idleTicks / GameTime.TicksPerDay + " days without progress, " + progress + ". Likely cause: " + OutcomeRules.CauseText(reading.Causes));
                     ended.Add(now.Target);
                 }
                 else if (idleTicks >= StallTicks)
                 {
-                    lines.Add(name + ": no progress for " + idleTicks / TicksPerHour + " hours, " + progress + ". Likely cause: " + OutcomeRules.CauseText(reading.Causes));
+                    lines.Add(name + ": no progress for " + idleTicks / GameTime.TicksPerHour + " hours, " + progress + ". Likely cause: " + OutcomeRules.CauseText(reading.Causes));
                 }
                 else
                 {

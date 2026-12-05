@@ -11,9 +11,8 @@ namespace ColonyAgents.Core
     public sealed class MessagesToOverseer
     {
         public const int MostKept = 5;
-        public const int TicksPerHour = 2500;
-        public const int ShownForTicks = 24 * TicksPerHour;
-        public const int TicksBetweenUrgentTurns = TicksPerHour;
+        public const int ShownForTicks = 24 * GameTime.TicksPerHour;
+        public const int TicksBetweenUrgentTurns = GameTime.TicksPerHour;
         public const string Header = "Colonists told me:";
 
         private readonly List<MessageToOverseer> kept = new List<MessageToOverseer>();
@@ -44,7 +43,7 @@ namespace ColonyAgents.Core
         {
             return kept
                 .Where(message => now - message.Tick < ShownForTicks)
-                .Select(message => new ToldOverseer(message.Colonist, message.Text, (now - message.Tick) / TicksPerHour))
+                .Select(message => new ToldOverseer(message.Colonist, message.Text, (now - message.Tick) / GameTime.TicksPerHour))
                 .ToList();
         }
 

@@ -7,7 +7,6 @@ namespace ColonyAgents.Core
         private const int TicksBetweenTurns = 7500;
         private const int TicksBetweenTurnsInAFight = 600;
         private const long LeastRealMillisecondsBetweenTurns = 10000;
-        private const int TicksPerHour = 2500;
 
         private readonly OverseerWakes wakes;
         private bool turnInFlight;
@@ -84,7 +83,7 @@ namespace ColonyAgents.Core
                 return new StatusView(StatusKind.Thinking, 0, "");
             if (FailuresInARow > 0)
                 return new StatusView(StatusKind.Retrying, RoundUp(nextTurnRealMilliseconds - nowMilliseconds, 1000), "");
-            return new StatusView(StatusKind.Waiting, RoundUp(NextTimedTurnTick - tick, TicksPerHour), "");
+            return new StatusView(StatusKind.Waiting, RoundUp(NextTimedTurnTick - tick, GameTime.TicksPerHour), "");
         }
 
         private static int RoundUp(long amount, int unit)

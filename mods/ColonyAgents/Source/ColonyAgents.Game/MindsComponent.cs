@@ -233,7 +233,7 @@ namespace ColonyAgents.Game
             int mostCallsPerDay = CallsPerDay.MostForColony(mostCallsPerColonist, colonistCount);
             if (callsPerDay.LimitReached(Find.TickManager.TicksGame, mostCallsPerDay))
             {
-                TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + CallsPerDay.DayNumber(Find.TickManager.TicksGame));
+                TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + GameTime.DayNumber(Find.TickManager.TicksGame));
                 return;
             }
             ModelSettings? settings = ColonyAgentsMod.ReadModelFile(out string problem);

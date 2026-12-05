@@ -74,15 +74,5 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(expected, CallsPerDay.MostForColony(perColonist, colonists));
         }
-
-        [Theory]
-        [InlineData(0, 1)]
-        [InlineData(59_999, 1)]
-        [InlineData(60_000, 2)]
-        [InlineData(299_999, 5)]
-        public void DayNumberStartsAtOneAndChangesEvery60000Ticks(int tick, int expectedDay)
-        {
-            Assert.Equal(expectedDay, CallsPerDay.DayNumber(tick));
-        }
     }
 }

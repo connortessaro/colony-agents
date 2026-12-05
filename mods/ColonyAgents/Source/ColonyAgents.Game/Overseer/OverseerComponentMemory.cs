@@ -21,7 +21,7 @@ namespace ColonyAgents.Game
 
         private static int Today()
         {
-            return CallsPerDay.DayNumber(Find.TickManager.TicksGame);
+            return GameTime.DayNumber(Find.TickManager.TicksGame);
         }
 
         private OverseerMemory Memory(IReadOnlyList<DecisionNote> orderNotes, IReadOnlyList<string> orderProgress)
@@ -75,7 +75,7 @@ namespace ColonyAgents.Game
             Map? map = Find.AnyPlayerHomeMap;
             if (map == null)
                 return;
-            int day = CallsPerDay.DayNumber(tick);
+            int day = GameTime.DayNumber(tick);
             if (today == null)
             {
                 StartDay(map, day);

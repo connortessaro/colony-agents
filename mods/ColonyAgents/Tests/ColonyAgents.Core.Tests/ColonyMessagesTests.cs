@@ -8,7 +8,7 @@ namespace ColonyAgents.Core.Tests
 {
     public class ColonyMessagesTests
     {
-        private const int Hour = MessagesToOverseer.TicksPerHour;
+        private const int Hour = GameTime.TicksPerHour;
         private static readonly string[] Colonists = { "Anna", "Shad", "Stanley" };
 
         [Fact]

@@ -8,7 +8,7 @@ namespace ColonyAgents.Core
 
     public sealed class FailureMemory
     {
-        public const int TicksRemembered = CallsPerDay.TicksPerDay;
+        public const int TicksRemembered = GameTime.TicksPerDay;
         public const int MostRemembered = 8;
 
         private readonly List<RememberedFailure> failures = new List<RememberedFailure>();

@@ -4,7 +4,6 @@ namespace ColonyAgents.Core
 {
     public sealed class CallsPerDay
     {
-        public const int TicksPerDay = 60_000;
         public const int DefaultMostCallsPerDay = 250;
 
         public CallsPerDay()
@@ -26,20 +25,15 @@ namespace ColonyAgents.Core
             return mostPerColonist * Math.Max(1, colonistCount);
         }
 
-        public static int DayNumber(int tick)
-        {
-            return tick / TicksPerDay + 1;
-        }
-
         public bool LimitReached(int tick, int mostCallsPerDay)
         {
-            int callsToday = DayNumber(tick) == CountedDay ? CallsOnCountedDay : 0;
+            int callsToday = GameTime.DayNumber(tick) == CountedDay ? CallsOnCountedDay : 0;
             return callsToday >= mostCallsPerDay;
         }
 
         public void Count(int tick)
         {
-            int day = DayNumber(tick);
+            int day = GameTime.DayNumber(tick);
             if (day != CountedDay)
             {
                 CountedDay = day;

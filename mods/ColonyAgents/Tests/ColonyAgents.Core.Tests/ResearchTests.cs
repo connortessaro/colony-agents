@@ -169,7 +169,7 @@ namespace ColonyAgents.Core.Tests
         {
             var pace = new ResearchPace();
             pace.DaysLeft("electricity", 0.10, 0);
-            double? days = pace.DaysLeft("electricity", 0.30, ResearchPace.TicksPerDay);
+            double? days = pace.DaysLeft("electricity", 0.30, GameTime.TicksPerDay);
             Assert.NotNull(days);
             Assert.Equal(3.5, days!.Value, 3);
         }
@@ -179,8 +179,8 @@ namespace ColonyAgents.Core.Tests
         {
             var pace = new ResearchPace();
             pace.DaysLeft("electricity", 0.10, 0);
-            Assert.Null(pace.DaysLeft("stonecutting", 0.50, ResearchPace.TicksPerDay));
-            Assert.Null(pace.DaysLeft("stonecutting", 0.50, ResearchPace.TicksPerDay * 2));
+            Assert.Null(pace.DaysLeft("stonecutting", 0.50, GameTime.TicksPerDay));
+            Assert.Null(pace.DaysLeft("stonecutting", 0.50, GameTime.TicksPerDay * 2));
         }
 
         [Fact]

@@ -10,7 +10,6 @@ namespace ColonyAgents.Game
     public static class OverseerFactsReader
     {
         private const int SoilPatchesShown = 2;
-        private const int TicksPerDay = 60000;
 
         public static OverseerFacts Read(Map map, List<Pawn> colonists, HashSet<int> defenders, IReadOnlyList<Trouble> troubles, ResearchPace researchPace)
         {
@@ -90,7 +89,7 @@ namespace ColonyAgents.Game
         private static double DailyFood(Pawn pawn)
         {
             Need_Food? food = pawn.needs?.food;
-            return food == null ? 0 : food.FoodFallPerTickAssumingCategory(HungerCategory.Fed) * TicksPerDay;
+            return food == null ? 0 : food.FoodFallPerTickAssumingCategory(HungerCategory.Fed) * GenDate.TicksPerDay;
         }
 
         private static int Percent(float? level)

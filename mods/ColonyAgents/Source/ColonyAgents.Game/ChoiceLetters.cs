@@ -10,7 +10,6 @@ namespace ColonyAgents.Game
 {
     public static class ChoiceLetters
     {
-        private const int TicksPerHour = 2500;
         private static readonly FieldInfo OptionTextField = typeof(DiaOption).GetField("text", BindingFlags.Instance | BindingFlags.NonPublic)!;
         private static readonly FieldInfo WindowNodeField = typeof(Dialog_NodeTree).GetField("curNode", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
@@ -40,7 +39,7 @@ namespace ColonyAgents.Game
             return Find.LetterStack.LettersListForReading
                 .Where(letter => !open.Contains(letter))
                 .TakeLast(EventsText.MostRecentLetters)
-                .Select(letter => new RecentLetter(Plain(letter.Label), (now - letter.arrivalTick) / TicksPerHour))
+                .Select(letter => new RecentLetter(Plain(letter.Label), (now - letter.arrivalTick) / GenDate.TicksPerHour))
                 .ToList();
         }
 
@@ -88,7 +87,7 @@ namespace ColonyAgents.Game
         private static OpenEvent Describe(ShownChoices shown)
         {
             ChoiceLetter letter = shown.Letter;
-            int? hoursLeft = letter.TimeoutActive ? Math.Max(0, (letter.disappearAtTick - Find.TickManager.TicksGame) / TicksPerHour) : null;
+            int? hoursLeft = letter.TimeoutActive ? Math.Max(0, (letter.disappearAtTick - Find.TickManager.TicksGame) / GenDate.TicksPerHour) : null;
             return new OpenEvent(
                 letter.ID,
                 Plain(letter.Label),

@@ -2,8 +2,7 @@ namespace ColonyAgents.Core
 {
     public sealed class ResearchPace
     {
-        public const int TicksPerDay = 60000;
-        public const int LeastTicksWatched = TicksPerDay / 2;
+        public const int LeastTicksWatched = GameTime.TicksPerDay / 2;
 
         private string watchedProject = "";
         private double doneWhenFirstSeen;
@@ -21,7 +20,7 @@ namespace ColonyAgents.Core
             int ticksWatched = tick - tickWhenFirstSeen;
             if (ticksWatched < LeastTicksWatched)
                 return null;
-            double donePerDay = (doneFraction - doneWhenFirstSeen) * TicksPerDay / ticksWatched;
+            double donePerDay = (doneFraction - doneWhenFirstSeen) * GameTime.TicksPerDay / ticksWatched;
             if (donePerDay <= 0)
                 return null;
             return (1 - doneFraction) / donePerDay;

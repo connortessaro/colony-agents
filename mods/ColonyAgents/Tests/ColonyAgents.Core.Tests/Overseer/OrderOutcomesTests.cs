@@ -8,8 +8,8 @@ namespace ColonyAgents.Core.Tests
 {
     public class OrderOutcomesTests
     {
-        private const int Hour = 2500;
-        private const int Day = 60000;
+        private const int Hour = GameTime.TicksPerHour;
+        private const int Day = GameTime.TicksPerDay;
 
         private static readonly BlueprintsTarget Walls = new BlueprintsTarget(new[] { new PlacedBlueprint("Wall", false, 1, 1), new PlacedBlueprint("Wall", false, 1, 2) });
         private static readonly BillTarget Meals = new BillTarget("Bill_7");
