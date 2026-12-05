@@ -92,25 +92,6 @@ namespace ColonyAgents.Game
             TakeTurn(tick);
         }
 
-        public override void ExposeData()
-        {
-            ExposeMemory();
-            OverseerMode mode = control.Mode;
-            string stopReason = control.StopReason;
-            Scribe_Values.Look(ref mode, "overseerMode", OverseerMode.Off);
-            Scribe_Values.Look(ref stopReason, "overseerStopReason", "");
-            if (Scribe.mode == LoadSaveMode.LoadingVars)
-                control = new OverseerControl(mode, 0, stopReason ?? "");
-            List<int>? defenderIds = Defenders.ToList();
-            Scribe_Collections.Look(ref defenderIds, "overseerDefenders", LookMode.Value);
-            if (Scribe.mode == LoadSaveMode.LoadingVars)
-            {
-                Defenders.Clear();
-                if (defenderIds != null)
-                    Defenders.UnionWith(defenderIds);
-            }
-        }
-
         private void WatchForTrouble()
         {
             Map? map = Find.AnyPlayerHomeMap;

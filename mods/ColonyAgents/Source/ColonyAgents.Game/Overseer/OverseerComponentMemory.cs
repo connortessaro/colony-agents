@@ -140,7 +140,7 @@ namespace ColonyAgents.Game
             }
         }
 
-        private void ExposeMemory()
+        public override void ExposeData()
         {
             List<SavedGoal>? savedGoals = goals.Open.Select(SavedGoal.From).ToList();
             int nextGoalNumber = goals.NextNumber;
@@ -148,6 +148,9 @@ namespace ColonyAgents.Game
             List<SavedDay>? savedDays = dayLog.Days.Select(SavedDay.From).ToList();
             SavedDay? savedToday = today == null ? null : SavedDay.From(today);
             List<SavedDecision>? savedLastOrders = orders.Notes.Select(SavedDecision.From).ToList();
+            OverseerMode mode = control.Mode;
+            string stopReason = control.StopReason;
+            List<int>? defenderIds = Defenders.ToList();
             Scribe_Collections.Look(ref savedLastOrders, "overseerLastOrders", LookMode.Deep);
             Scribe_Collections.Look(ref savedGoals, "overseerGoals", LookMode.Deep);
             Scribe_Values.Look(ref nextGoalNumber, "overseerNextGoalNumber", 1);
@@ -155,6 +158,9 @@ namespace ColonyAgents.Game
             Scribe_Collections.Look(ref savedDays, "overseerDayLog", LookMode.Deep);
             Scribe_Deep.Look(ref savedToday, "overseerToday");
             Scribe_Values.Look(ref todayFirstThingId, "overseerTodayFirstThingId");
+            Scribe_Values.Look(ref mode, "overseerMode", OverseerMode.Off);
+            Scribe_Values.Look(ref stopReason, "overseerStopReason", "");
+            Scribe_Collections.Look(ref defenderIds, "overseerDefenders", LookMode.Value);
             if (Scribe.mode != LoadSaveMode.LoadingVars)
                 return;
             goals.Restore((savedGoals ?? new List<SavedGoal>()).Where(goal => goal != null).Select(goal => goal.ToGoal()), nextGoalNumber);
@@ -162,6 +168,10 @@ namespace ColonyAgents.Game
             dayLog.Restore((savedDays ?? new List<SavedDay>()).Where(day => day != null).Select(day => day.ToDay()));
             today = savedToday?.ToDay();
             orders.AddSaved((savedLastOrders ?? new List<SavedDecision>()).Where(order => order != null).Select(order => order.ToNote()));
+            control = new OverseerControl(mode, 0, stopReason ?? "");
+            Defenders.Clear();
+            if (defenderIds != null)
+                Defenders.UnionWith(defenderIds);
         }
     }
 }
