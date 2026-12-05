@@ -41,11 +41,6 @@ namespace ColonyAgents.Game
                 .ToList();
         }
 
-        public static bool IsMeal(Thing thing)
-        {
-            return thing.def.IsIngestible && thing.def.ingestible.IsMeal;
-        }
-
         private static ForbiddenStack Stack(Thing thing)
         {
             ThingCategoryDef root = ThingCategoryNodeDatabase.RootNode.catDef;
@@ -55,7 +50,7 @@ namespace ColonyAgents.Game
                 .Select(category => category.label)
                 .Distinct()
                 .ToList();
-            return new ForbiddenStack(thing.def.label ?? thing.def.defName, thing.stackCount, IsMeal(thing)) { Categories = categories };
+            return new ForbiddenStack(thing.def.label ?? thing.def.defName, thing.stackCount, FoodReader.IsMeal(thing)) { Categories = categories };
         }
     }
 }

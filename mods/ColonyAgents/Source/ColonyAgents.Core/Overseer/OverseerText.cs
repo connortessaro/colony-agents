@@ -34,6 +34,7 @@ namespace ColonyAgents.Core
     public sealed record OverseerFacts(IReadOnlyList<OverseenColonist> Colonists, ColonyFacts Colony, int CenterX, int CenterZ)
     {
         public double FoodNutrition { get; init; }
+        public double ForbiddenFoodNutrition { get; init; }
         public double FoodNutritionPerDay { get; init; }
         public int PrisonersEating { get; init; }
         public int AnimalsEatingStoredFood { get; init; }
@@ -137,7 +138,7 @@ namespace ColonyAgents.Core
                 text.Append(MoodText.Section(facts.Moods)).Append("\n\n");
             AppendLooseWeapons(text, facts.Weapons);
             text.Append('\n');
-            text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, new FoodEaters(facts.Colonists.Count, facts.PrisonersEating, facts.AnimalsEatingStoredFood))).Append("\n\n");
+            text.Append(FoodLine(facts.FoodNutrition, facts.ForbiddenFoodNutrition, facts.FoodNutritionPerDay, new FoodEaters(facts.Colonists.Count, facts.PrisonersEating, facts.AnimalsEatingStoredFood))).Append("\n\n");
             text.Append(MedicalText.MedicineLine(facts.Medicine)).Append('\n');
             text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
@@ -186,17 +187,24 @@ namespace ColonyAgents.Core
             return text.ToString();
         }
 
-        public static string FoodLine(double nutrition, double nutritionPerDay, FoodEaters eaters)
+        public static string FoodLine(double nutrition, double forbiddenNutrition, double nutritionPerDay, FoodEaters eaters)
         {
             string forWhom = " for " + EatersText(eaters);
+            string forbidden = forbiddenNutrition > 0 && nutritionPerDay > 0
+                ? ", plus " + DaysText(forbiddenNutrition / nutritionPerDay) + " in forbidden food that colonists eat only after unforbid"
+                : "";
             if (nutrition <= 0)
-                return "Food: none left" + forWhom;
+                return "Food: none left" + forWhom + forbidden;
             if (nutritionPerDay <= 0)
                 return "Food: nobody is eating it";
-            double days = nutrition / nutritionPerDay;
+            return "Food: " + DaysText(nutrition / nutritionPerDay) + " left" + forWhom + forbidden;
+        }
+
+        private static string DaysText(double days)
+        {
             if (days < 1)
-                return "Food: less than 1 day left" + forWhom;
-            return "Food: about " + (int)Math.Floor(days) + (days < 2 ? " day" : " days") + " left" + forWhom;
+                return "less than 1 day";
+            return "about " + (int)Math.Floor(days) + (days < 2 ? " day" : " days");
         }
 
         private static string EatersText(FoodEaters eaters)

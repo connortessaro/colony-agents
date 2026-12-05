@@ -45,7 +45,7 @@ namespace ColonyAgents.Game
             List<Zone_Growing> farms = home.zoneManager.AllZones.OfType<Zone_Growing>().ToList();
             return new ColonyState(
                 Tick: tick,
-                UsableMeals: UsableMeals.Count(MealStacks(home)),
+                UsableMeals: FoodReader.Supply(home).UsableMeals,
                 Medicine: counter.AllCountedAmounts.Where(counted => counted.Key.IsMedicine).Sum(counted => counted.Value),
                 Silver: counter.Silver,
                 Wood: counter.GetCount(ThingDefOf.WoodLog),
@@ -55,23 +55,6 @@ namespace ColonyAgents.Game
             {
                 Overseer = Current.Game.GetComponent<OverseerComponent>()?.Status() ?? new StatusView(StatusKind.Off, 0, ""),
             };
-        }
-
-        private static IEnumerable<MealStack> MealStacks(Map home)
-        {
-            foreach (Thing meal in home.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver).Where(IsMeal))
-                yield return new MealStack(meal.stackCount, Fogged: meal.Position.Fogged(home), Forbidden: meal.IsForbidden(Faction.OfPlayer), NotFresh: meal.IsNotFresh());
-            foreach (Pawn colonist in home.mapPawns.FreeColonistsSpawned)
-            {
-                IEnumerable<Thing> heldThings = colonist.inventory.innerContainer.Concat(colonist.carryTracker.innerContainer);
-                foreach (Thing meal in heldThings.Where(IsMeal))
-                    yield return new MealStack(meal.stackCount, Fogged: false, Forbidden: false, NotFresh: meal.IsNotFresh());
-            }
-        }
-
-        private static bool IsMeal(Thing thing)
-        {
-            return thing.def.IsIngestible && thing.def.ingestible.IsMeal;
         }
 
         private static void Write(ColonyState state)

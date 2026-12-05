@@ -91,6 +91,16 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheDaysOfFoodLeaveOutForbiddenFoodAndTheMessageCountsItApart()
+        {
+            string message = Message(Facts(11.2, 5.6) with { ForbiddenFoodNutrition = 28 });
+
+            Assert.Contains("about 2 days left for 1 colonist", message);
+            Assert.Contains("about 5 days", message);
+            Assert.Contains("unforbid", message);
+        }
+
+        [Fact]
         public void TheMessageSaysWhetherTheColonyHasARoofedRoom()
         {
             Assert.Contains("no roofed room", Message(Facts()));

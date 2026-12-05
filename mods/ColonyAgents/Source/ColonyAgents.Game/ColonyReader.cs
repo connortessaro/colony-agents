@@ -51,9 +51,9 @@ namespace ColonyAgents.Game
                     })
                     .ToList(),
                 StacksOutsideStorage = stacksOutsideStorage.Count,
-                MealsOutsideStorage = stacksOutsideStorage.Where(thing => thing.def.IsIngestible && thing.def.ingestible.IsMeal).Sum(thing => thing.stackCount),
+                MealsOutsideStorage = stacksOutsideStorage.Where(FoodReader.IsMeal).Sum(thing => thing.stackCount),
                 ForbiddenStacks = forbidden.Count,
-                ForbiddenMeals = forbidden.Where(Allowing.IsMeal).Sum(thing => thing.stackCount),
+                ForbiddenMeals = forbidden.Where(FoodReader.IsMeal).Sum(thing => thing.stackCount),
                 Benches = Bills.BenchesNearestFirst(map, pawn.Position)
                     .Select(bench => new BenchReading(Bills.BenchLabel(bench), bench.Position.x, bench.Position.z, Bills.OfferedRecipes(bench)))
                     .ToList(),
