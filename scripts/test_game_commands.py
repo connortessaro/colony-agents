@@ -167,3 +167,32 @@ def test_a_failed_load_keeps_the_permission_file(run_command, tmp_path):
         {"rimworld_rimworld_list_colonists": ONE_LIVING_COLONIST, game.LOAD_TOOL: {"success": False}},
     )
     assert permission_file.exists()
+
+
+def pawn_status(name, food=79, bleeding=False):
+    hediffs = [{"label": "Scratch", "part": "Left leg", "bleeding": True}] if bleeding else []
+    return {
+        "name": name,
+        "job": "wandering.",
+        "needs": {"Beauty": 49, "Food": food, "Mood": 52, "Rest": 98},
+        "hediffs": hediffs,
+        "bleedRatePerDay": 35 if bleeding else 0,
+        "pain": 0,
+        "downed": False,
+    }
+
+
+def status_replies(colonists_reply, statuses, pawns_on_map=()):
+    return {
+        "rimworld_rimworld_list_colonists": colonists_reply,
+        "rimworld_colony_pawn_status": {"pawns": statuses, "success": True},
+        "rimworld_colony_map_grid": {"pawns": list(pawns_on_map), "success": True},
+        "rimworld_rimworld_list_letters": {"letters": [], "success": True},
+        "rimworld_rimworld_list_alerts": {"alerts": [], "success": True},
+    }
+
+
+def test_status_reads_the_needs_the_pawn_status_reply_carries(run_command):
+    exit_code, out, _, _ = run_command(["status"], status_replies(ONE_LIVING_COLONIST, [pawn_status("Snorton")]))
+    assert exit_code == 0
+    assert "Snorton" in out

@@ -236,7 +236,7 @@ def describe_state():
         needs = status["needs"]
         parts.append(
             f"{colonist['name']} food {needs['Food']} mood {needs['Mood']} "
-            f"sleep {needs['Sleep']} job: {status['job']}"
+            f"sleep {needs.get('Rest')} job: {status['job']}"
         )
     else:
         parts.append("NO LIVING COLONIST")
