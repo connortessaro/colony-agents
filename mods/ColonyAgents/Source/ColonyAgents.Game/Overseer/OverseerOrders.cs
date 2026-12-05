@@ -77,9 +77,9 @@ namespace ColonyAgents.Game
 
         private static ActionResult SetWork(List<Pawn> colonists, SetColonistWork setWork)
         {
-            Pawn? colonist = colonists.FirstOrDefault(each => NameMatching.Same(setWork.Colonist, each.Name.ToStringShort));
+            Pawn? colonist = Colonists.Named(colonists, setWork.Colonist);
             if (colonist == null)
-                return new Refused("there is no colonist named " + setWork.Colonist + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
+                return Colonists.NoneNamed(colonists, setWork.Colonist);
             return WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
         }
 

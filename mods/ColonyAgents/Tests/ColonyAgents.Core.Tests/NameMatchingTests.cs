@@ -89,5 +89,15 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(new[] { "Crafting spot" }, NameMatching.Matching(asked, new[] { "Crafting spot", "Butcher spot" }));
         }
+
+        [Fact]
+        public void AnUnknownColonistIsRefusedWithTheColonistsThatExist()
+        {
+            string refusal = NameMatching.NoColonistNamed("Bob", new[] { "Anna", "Tom" });
+
+            Assert.Contains("Bob", refusal);
+            Assert.Contains("Anna", refusal);
+            Assert.Contains("Tom", refusal);
+        }
     }
 }

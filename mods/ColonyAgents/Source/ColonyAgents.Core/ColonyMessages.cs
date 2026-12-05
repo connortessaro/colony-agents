@@ -102,7 +102,7 @@ namespace ColonyAgents.Core
             if (hearers.Count == 1)
                 return true;
             if (hearers.Count == 0)
-                refusal = "there is no colonist named " + to + ". Colonists: " + string.Join(", ", colonists) + ", or everyone";
+                refusal = NameMatching.NoColonistNamed(to, colonists) + ", or everyone";
             else
                 refusal = "several colonists match " + to + ": " + string.Join(", ", hearers) + ". Use the whole name";
             return false;

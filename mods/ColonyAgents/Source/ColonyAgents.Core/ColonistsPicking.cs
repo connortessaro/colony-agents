@@ -19,7 +19,7 @@ namespace ColonyAgents.Core
                 return new ColonistsFound(names);
             List<string> found = names.Where(name => NameMatching.Same(asked, name)).ToList();
             if (found.Count == 0)
-                return new ColonistsRefused("there is no colonist named " + asked + ". Colonists: " + string.Join(", ", names) + ", or all");
+                return new ColonistsRefused(NameMatching.NoColonistNamed(asked, names) + ", or all");
             return new ColonistsFound(found.Take(1).ToList());
         }
     }

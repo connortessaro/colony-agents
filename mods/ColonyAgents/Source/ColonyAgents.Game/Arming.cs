@@ -11,9 +11,9 @@ namespace ColonyAgents.Game
     {
         public static ActionResult Arm(List<Pawn> colonists, ArmColonist order)
         {
-            Pawn? colonist = colonists.FirstOrDefault(each => NameMatching.Same(order.Colonist, each.Name.ToStringShort));
+            Pawn? colonist = Colonists.Named(colonists, order.Colonist);
             if (colonist == null)
-                return new Refused("there is no colonist named " + order.Colonist + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
+                return Colonists.NoneNamed(colonists, order.Colonist);
             string name = colonist.Name.ToStringShort;
             string? cannot = ArmRules.ColonistRefusal(name, colonist.Downed, colonist.InMentalState, colonist.WorkTagIsDisabled(WorkTags.Violent));
             if (cannot != null)

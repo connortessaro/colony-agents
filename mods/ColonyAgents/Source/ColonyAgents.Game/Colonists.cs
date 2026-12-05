@@ -14,7 +14,7 @@ namespace ColonyAgents.Game
 
         public static Refused NoneNamed(List<Pawn> colonists, string name)
         {
-            return new Refused("there is no colonist named " + name + ". Colonists: " + string.Join(", ", colonists.Select(each => each.Name.ToStringShort)));
+            return new Refused(NameMatching.NoColonistNamed(name, colonists.Select(each => each.Name.ToStringShort)));
         }
     }
 }

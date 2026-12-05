@@ -9,6 +9,11 @@ namespace ColonyAgents.Core
         private static readonly Regex TrailingCell = new Regex(@"\s+at\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*$", RegexOptions.IgnoreCase);
         private static readonly Regex KindInParentheses = new Regex(@"\s*\(\s*(animal|item|tree|building|colonist|hostile|visitor)\s*\)", RegexOptions.IgnoreCase);
 
+        public static string NoColonistNamed(string asked, IEnumerable<string> colonists)
+        {
+            return "there is no colonist named " + asked + ". Colonists: " + string.Join(", ", colonists);
+        }
+
         public static bool Same(string asked, string name)
         {
             string key = Key(asked);

@@ -20,7 +20,7 @@ namespace ColonyAgents.Core
                 NegotiatorCandidate? named = candidates.FirstOrDefault(candidate => NameMatching.Same(asked, candidate.Name));
                 if (named == null)
                 {
-                    refusal = "there is no colonist named " + asked + ". Colonists: " + string.Join(", ", candidates.Select(candidate => candidate.Name));
+                    refusal = NameMatching.NoColonistNamed(asked, candidates.Select(candidate => candidate.Name));
                     return null;
                 }
                 if (named.CannotTrade.Length > 0)

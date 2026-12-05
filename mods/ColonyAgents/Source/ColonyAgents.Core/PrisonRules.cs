@@ -173,7 +173,7 @@ namespace ColonyAgents.Core
             {
                 index = IndexOf(captors, captor => NameMatching.Same(asked, captor.Name));
                 if (index < 0)
-                    refusal = "there is no colonist named " + asked + ". Colonists: " + string.Join(", ", captors.Select(captor => captor.Name));
+                    refusal = NameMatching.NoColonistNamed(asked, captors.Select(captor => captor.Name));
                 else if (captors[index].WhyNotAble.Length > 0)
                     refusal = captors[index].Name + " " + captors[index].WhyNotAble;
                 else if (!captors[index].CanReach)
