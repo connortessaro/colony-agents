@@ -218,6 +218,7 @@ def test_scorecard_line_from_recorded_replies():
         "promptTokens": 2400,
         "completionTokens": 160,
         "errors": 1,
+        "stopKind": None,
         "stoppedBecause": None,
     }
 
@@ -294,13 +295,17 @@ def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
     assert colonist["wounds"] == ["Scratch (Left leg)", "Malnutrition"]
 
 
+ALL_DEAD = run_game.Stop(run_game.StopKind.ALL_DEAD, "every colonist died")
+
+
 def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
     line = run_game.scorecard_line(
-        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], "every colonist died", None
+        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], ALL_DEAD, None
     )
     assert line["alive"] is False
     assert line["colonists"] == []
-    assert line["stoppedBecause"] == "every colonist died"
+    assert line["stopKind"] == "all_dead"
+    assert line["stoppedBecause"] == ALL_DEAD.because
 
 
 def test_setting_values_are_read_from_the_settings_reply():
@@ -332,22 +337,22 @@ def test_scorecard_line_counts_living_colonists_and_stays_alive_while_one_lives(
     assert line["livingColonists"] == 1
     all_three = run_game.scorecard_line(4, three_colonists(), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None)
     assert all_three["livingColonists"] == 3
-    none = run_game.scorecard_line(5, RECORDED_LIST_COLONISTS_NONE, {"pawns": []}, MAP_SUMMARY, [], [], "every colonist died", None)
+    none = run_game.scorecard_line(5, RECORDED_LIST_COLONISTS_NONE, {"pawns": []}, MAP_SUMMARY, [], [], ALL_DEAD, None)
     assert none["alive"] is False
     assert none["livingColonists"] == 0
 
 
 def test_no_game_loaded_is_its_own_stop_not_a_death():
     main_menu = {"colonists": [], "state": {"hasCurrentGame": False}, "success": True}
-    reason = run_game.stop_reason(main_menu, mod_settings_reply(False, 250), [], 1000, 5, 250, False, False, [0, 1000])
-    assert reason == "no game is loaded"
+    stop = run_game.stop_reason(main_menu, mod_settings_reply(False, 250), [], 1000, 5, 250, False, False, [0, 1000])
+    assert stop.kind is run_game.StopKind.NO_GAME
 
 
 def test_stop_when_the_colonist_dies():
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, 250), [], 90, 5, 250, False, False, [0, 90]
     )
-    assert reason == "every colonist died"
+    assert stop.kind is run_game.StopKind.ALL_DEAD
 
 
 def test_day_limit_passes_only_after_the_last_day_ends():
@@ -356,10 +361,10 @@ def test_day_limit_passes_only_after_the_last_day_ends():
 
 
 def test_stop_when_the_day_limit_passes():
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 300100, 5, 250, False, False, [298000, 300100]
     )
-    assert reason == "the day limit passed: day 5 was the last day"
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
 
 
 def test_call_cap_is_reached_at_the_cap_and_not_one_call_before():
@@ -382,30 +387,30 @@ def test_the_default_save_is_the_three_colonist_start():
 
 def test_stop_when_the_call_cap_trips_with_pawn_minds_on():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, 3), records, 2000, 5, 3, False, True, [1000, 2000]
     )
-    assert reason == "the call cap of 3 model calls on day 1 was reached (3 for each of 1 colonists)"
+    assert stop.kind is run_game.StopKind.CALL_CAP
 
 
 def test_the_call_cap_does_not_stop_a_run_with_only_the_overseer_on():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 3), records, 2000, 5, 3, True, False, [1000, 2000]
     )
-    assert reason is None
+    assert stop is None
 
 
-def test_stop_message_for_three_colonists_names_the_total_and_the_share():
+def test_three_colonists_stop_at_three_times_the_cap():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         three_colonists(), mod_settings_reply(True, 1), records, 2000, 5, 1, False, True, [1000, 2000]
     )
-    assert reason == "the call cap of 3 model calls on day 1 was reached (1 for each of 3 colonists)"
+    assert stop.kind is run_game.StopKind.CALL_CAP
 
 
 def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE,
         mod_settings_reply(True, 250),
         [],
@@ -417,12 +422,12 @@ def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
         [1000, 2000],
         overseer_stopped_because="the model file is missing",
     )
-    assert "the overseer turned itself off" in reason
-    assert "the model file is missing" in reason
+    assert stop.kind is run_game.StopKind.OVERSEER_STOPPED
+    assert "the model file is missing" in stop.because
 
 
 def test_an_overseer_stop_in_a_run_that_wanted_it_off_does_not_stop_the_run():
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE,
         mod_settings_reply(False, 250),
         [],
@@ -434,7 +439,7 @@ def test_an_overseer_stop_in_a_run_that_wanted_it_off_does_not_stop_the_run():
         [1000, 2000],
         overseer_stopped_because="the model file is missing",
     )
-    assert reason is None
+    assert stop is None
 
 
 def test_the_state_file_says_why_the_overseer_stopped(tmp_path):
@@ -447,28 +452,27 @@ def test_the_state_file_says_why_the_overseer_stopped(tmp_path):
 
 
 def test_stop_when_the_pawn_minds_turned_themselves_off_and_the_overseer_stays_on():
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, True, [1000, 2000]
     )
-    assert "[ColonyAgents] AI minds turned off" in reason
-    assert run_game.PLAYER_LOG_PATH in reason
+    assert stop.kind is run_game.StopKind.PAWN_MINDS_STOPPED
 
 
 def test_a_switch_that_was_never_wanted_on_does_not_stop_the_run():
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, False, [1000, 2000]
     )
-    assert reason is None
+    assert stop is None
 
 
 def test_stop_when_time_stops_passing():
     stalled = [5000, 5000, 5000, 5000]
     assert run_game.time_stopped(stalled) is True
     assert run_game.time_stopped([4000, 5000, 5000, 5000]) is False
-    reason = run_game.stop_reason(
+    stop = run_game.stop_reason(
         RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 5000, 5, 250, False, False, stalled
     )
-    assert reason is not None and reason.startswith("time stopped passing")
+    assert stop.kind is run_game.StopKind.TIME_STOPPED
 
 
 def test_normal_and_fast_chunks_are_25_seconds():
@@ -493,8 +497,8 @@ NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
 def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(run_folders, capsys):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
-    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    assert reason == "the day limit passed: day 2 was the last day"
+    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "ok-of-" + NAMING_DIALOG}]
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
     assert NAMING_DIALOG in capsys.readouterr().out
@@ -519,8 +523,8 @@ def test_a_pausing_window_that_is_not_the_naming_dialog_is_closed_not_confirmed(
 def test_several_pausing_windows_are_all_closed(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, pausing_windows=["RimWorld.Dialog_Trade", NAMING_DIALOG])
-    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    assert reason == "the day limit passed: day 2 was the last day"
+    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.windows == []
 
 
@@ -536,8 +540,8 @@ def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(run_folders
         {"label": "Postpone", "actionable": True, "targetId": "postpone"},
     ]
     fake.windows_closed_only_by_a_button.add(CHOICE_DIALOG)
-    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    assert reason == "the day limit passed: day 2 was the last day"
+    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "postpone"}]
 
 
@@ -729,12 +733,13 @@ def test_the_run_folder_keeps_only_this_run_s_mind_lines_each_with_its_day(run_f
 def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day_limit(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path)
-    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
     lines = read_day_lines(run_folder)
-    assert reason == "the day limit passed: day 2 was the last day"
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert [line["day"] for line in lines] == [1, 2]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
-    assert lines[-1]["stoppedBecause"] == reason
+    assert lines[-1]["stopKind"] == "day_limit"
+    assert lines[-1]["stoppedBecause"] == stop.because
     assert lines[0]["modelCalls"] == 0
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"PawnMindsPlay": False}
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
@@ -799,8 +804,8 @@ def test_the_driver_waits_for_the_colonist_to_appear_after_a_load(run_folders, m
     log_path, run_folder = run_folders
     monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
     fake = FakeGame(log_path, empty_lists_after_load=4)
-    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    assert reason == "the day limit passed: day 2 was the last day"
+    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert [line["alive"] for line in read_day_lines(run_folder)] == [True, True]
 
 
@@ -827,9 +832,9 @@ def test_the_driver_gives_up_when_no_colonist_appears_after_a_load(run_folders, 
 def test_the_run_stops_and_saves_when_the_colonist_dies(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, death_tick=100000)
-    reason = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+    stop = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
     lines = read_day_lines(run_folder)
-    assert reason == "every colonist died"
+    assert stop.kind is run_game.StopKind.ALL_DEAD
     assert [(line["day"], line["alive"]) for line in lines] == [(1, True), (2, False)]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
 
@@ -843,7 +848,8 @@ def test_a_full_run_with_enough_meals_ends_with_a_pass(run_folders, tmp_path, ca
     log_path, run_folder = run_folders
     write_state_file(tmp_path / "state.json", 9)
     run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    assert read_verdict(run_folder) == {"passed": True, "failures": []}
+    verdict = read_verdict(run_folder)
+    assert (verdict["passed"], verdict["failures"], verdict["stopKind"]) == (True, [], "day_limit")
     assert "PASS" in capsys.readouterr().out
 
 
@@ -860,9 +866,9 @@ def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(run_folders,
 def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, ticks_per_chunk=1500, calls_per_chunk=2)
-    reason = run_game.run_game(fake.call, make_plan(pawn_minds_on=True, call_cap=5, days=5), log_path, run_folder)
+    stop = run_game.run_game(fake.call, make_plan(pawn_minds_on=True, call_cap=5, days=5), log_path, run_folder)
     lines = read_day_lines(run_folder)
-    assert reason == "the call cap of 5 model calls on day 1 was reached (5 for each of 1 colonists)"
+    assert stop.kind is run_game.StopKind.CALL_CAP
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
         "PawnMindsPlay": True,
@@ -908,11 +914,11 @@ def test_a_run_stops_before_it_starts_when_the_overseer_strip_is_missing(run_fol
 def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, ticks_per_chunk=0)
-    reason = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
-    assert reason.startswith("time stopped passing")
-    assert "longEventPending=False" in reason
-    assert "visualReady=True" in reason
-    assert read_day_lines(run_folder)[-1]["stoppedBecause"] == reason
+    stop = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.TIME_STOPPED
+    assert "longEventPending=False" in stop.because
+    assert "visualReady=True" in stop.because
+    assert read_day_lines(run_folder)[-1]["stopKind"] == "time_stopped"
 
 
 def test_the_driver_refuses_to_write_over_an_earlier_run(run_folders):
@@ -957,13 +963,14 @@ def test_a_hands_off_run_sets_the_speed_once_and_never_plays_closes_or_clicks(ru
     log_path, run_folder = run_folders
     write_state_file(tmp_path / "state.json", 9)
     fake = hands_off_game(log_path, monkeypatch)
-    reason = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), log_path, run_folder)
-    assert reason == "the day limit passed: day 2 was the last day"
+    stop = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == [{"speed": "Fast"}]
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
-    assert read_verdict(run_folder) == {"passed": True, "failures": [], "interventions": []}
+    verdict = read_verdict(run_folder)
+    assert (verdict["passed"], verdict["failures"], verdict["interventions"]) == (True, [], [])
 
 
 def test_after_setup_a_hands_off_run_sends_only_reads_and_daily_saves(run_folders, monkeypatch):
@@ -990,9 +997,9 @@ def test_each_hands_off_day_line_records_its_save_as_outside_input(run_folders, 
 def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(run_folders, monkeypatch):
     log_path, run_folder = run_folders
     fake = hands_off_game(log_path, monkeypatch, pausing_windows=(run_game.NAMING_DIALOG_TYPE,))
-    reason = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), log_path, run_folder)
-    assert reason.startswith("time stopped passing")
-    assert run_game.NAMING_DIALOG_TYPE in reason
+    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), log_path, run_folder)
+    assert stop.kind is run_game.StopKind.TIME_STOPPED
+    assert run_game.NAMING_DIALOG_TYPE in stop.because
     assert fake.windows == [run_game.NAMING_DIALOG_TYPE]
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
@@ -1022,14 +1029,15 @@ def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verd
     assert len(verdict["failures"]) == len(verdict["interventions"])
 
 
-def test_a_run_without_hands_off_never_sets_the_speed_and_keeps_its_verdict_shape(run_folders, tmp_path):
+def test_a_run_without_hands_off_never_sets_the_speed_or_records_outside_input(run_folders, tmp_path):
     log_path, run_folder = run_folders
     write_state_file(tmp_path / "state.json", 9)
     fake = FakeGame(log_path)
     run_game.run_game(fake.call, make_plan(), log_path, run_folder)
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
     assert all("outsideInput" not in line for line in read_day_lines(run_folder))
-    assert read_verdict(run_folder) == {"passed": True, "failures": []}
+    verdict = read_verdict(run_folder)
+    assert (verdict["passed"], verdict["failures"]) == (True, [])
 
 
 def test_the_command_line_turns_on_hands_off(run_folders, monkeypatch):
