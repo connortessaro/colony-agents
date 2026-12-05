@@ -47,7 +47,7 @@ namespace ColonyAgents.Core
         private static LineReading ReadLine(string[] words)
         {
             int numbersAt = 0;
-            while (numbersAt < words.Length && !int.TryParse(words[numbersAt], out _))
+            while (numbersAt < words.Length && !NumberWords.IsWholeNumber(words[numbersAt]))
                 numbersAt++;
             int numberCount = words.Length - numbersAt;
             if (numbersAt == 0 || (numberCount != 2 && numberCount != 4))

@@ -40,7 +40,7 @@ namespace ColonyAgents.Core
             if (words.Length == 0)
                 return new LineNotRead(Help);
             var values = new Dictionary<string, string>();
-            if (words.Length > 1 && int.TryParse(words[^1], out _))
+            if (words.Length > 1 && NumberWords.IsWholeNumber(words[^1]))
             {
                 values["count"] = words[^1];
                 words = words[..^1];

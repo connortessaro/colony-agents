@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace ColonyAgents.Core
 {
@@ -80,15 +79,10 @@ namespace ColonyAgents.Core
         {
             for (int index = 0; index + 1 < words.Length; index++)
             {
-                if (IsWholeNumber(words[index]) && IsWholeNumber(words[index + 1]))
+                if (NumberWords.IsWholeNumber(words[index]) && NumberWords.IsWholeNumber(words[index + 1]))
                     return index;
             }
             return -1;
-        }
-
-        private static bool IsWholeNumber(string word)
-        {
-            return int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
         }
 
         public static bool TryReadFacing(string word, out Facing facing)

@@ -37,7 +37,7 @@ namespace ColonyAgents.Core
 
         private static LineReading ReadLine(string[] words)
         {
-            if (words.Length == 2 && int.TryParse(words[0], out _) && int.TryParse(words[1], out _))
+            if (words.Length == 2 && NumberWords.IsWholeNumber(words[0]) && NumberWords.IsWholeNumber(words[1]))
                 return new WordsByName(new Dictionary<string, string> { ["x"] = words[0], ["z"] = words[1] });
             if (words.Length == 0)
                 return new LineNotRead(Help);

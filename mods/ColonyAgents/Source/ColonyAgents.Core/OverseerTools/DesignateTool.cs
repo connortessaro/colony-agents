@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace ColonyAgents.Core
@@ -65,14 +64,14 @@ namespace ColonyAgents.Core
         {
             if (words.Length > 0 && IsHunt(words[0]))
                 return ReadHuntLine(words[1..]);
-            if (words.Length != 3 || !MarkRules.TryReadWork(words[0], out _) || !IsNumber(words[1]) || !IsNumber(words[2]))
+            if (words.Length != 3 || !MarkRules.TryReadWork(words[0], out _) || !NumberWords.IsWholeNumber(words[1]) || !NumberWords.IsWholeNumber(words[2]))
                 return new LineNotRead(Help);
             return new WordsByName(new Dictionary<string, string> { ["work"] = words[0], ["x"] = words[1], ["z"] = words[2] });
         }
 
         private static LineReading ReadHuntLine(string[] words)
         {
-            int numbersAtEnd = Enumerable.Reverse(words).TakeWhile(IsNumber).Count();
+            int numbersAtEnd = Enumerable.Reverse(words).TakeWhile(NumberWords.IsWholeNumber).Count();
             string[] label = words[..^numbersAtEnd];
             string[] numbers = words[^numbersAtEnd..];
             if (label.Length == 0 || numbers.Length > 3)
@@ -91,11 +90,6 @@ namespace ColonyAgents.Core
         private static bool IsHunt(string word)
         {
             return word.Trim().ToLowerInvariant() == HuntWord;
-        }
-
-        private static bool IsNumber(string word)
-        {
-            return int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
         }
     }
 }

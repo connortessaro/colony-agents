@@ -53,7 +53,7 @@ namespace ColonyAgents.Core
 
         private static LineReading ReadLine(string[] words)
         {
-            if (words.Length < 4 || !words.Take(4).All(word => int.TryParse(word, out _)))
+            if (words.Length < 4 || !words.Take(4).All(NumberWords.IsWholeNumber))
                 return new LineNotRead(Help);
             var values = new Dictionary<string, string>
             {
@@ -77,7 +77,7 @@ namespace ColonyAgents.Core
             string trimmed = word.TrimEnd(',');
             if (BuildTool.TryReadFacing(trimmed, out _))
                 return true;
-            return afterADoorWord && int.TryParse(trimmed, out _) && BuildTool.TryReadFacing(wordBefore.TrimEnd(','), out _);
+            return afterADoorWord && NumberWords.IsWholeNumber(trimmed) && BuildTool.TryReadFacing(wordBefore.TrimEnd(','), out _);
         }
     }
 }

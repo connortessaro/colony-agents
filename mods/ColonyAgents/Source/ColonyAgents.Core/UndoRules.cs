@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace ColonyAgents.Core
@@ -39,7 +38,7 @@ namespace ColonyAgents.Core
 
         public static LineReading ReadLine(string[] words, string help)
         {
-            if ((words.Length != 2 && words.Length != 4) || !words.All(IsNumber))
+            if ((words.Length != 2 && words.Length != 4) || !words.All(NumberWords.IsWholeNumber))
                 return new LineNotRead(help);
             var values = new Dictionary<string, string> { ["x"] = words[0], ["z"] = words[1] };
             if (words.Length == 4)
@@ -48,11 +47,6 @@ namespace ColonyAgents.Core
                 values["z2"] = words[3];
             }
             return new WordsByName(values);
-        }
-
-        private static bool IsNumber(string word)
-        {
-            return int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
         }
     }
 

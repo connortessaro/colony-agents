@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace ColonyAgents.Core
 {
@@ -71,7 +70,7 @@ namespace ColonyAgents.Core
                 values["colonist"] = string.Join(" ", words[(by + 1)..]);
                 words = words[..by];
             }
-            if (words.Length == 2 && IsNumber(words[0]) && IsNumber(words[1]))
+            if (words.Length == 2 && NumberWords.IsWholeNumber(words[0]) && NumberWords.IsWholeNumber(words[1]))
             {
                 values["x"] = words[0];
                 values["z"] = words[1];
@@ -85,11 +84,6 @@ namespace ColonyAgents.Core
                 return new LineNotRead(Help);
             }
             return new WordsByName(values);
-        }
-
-        private static bool IsNumber(string word)
-        {
-            return int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
         }
     }
 }

@@ -55,7 +55,7 @@ namespace ColonyAgents.Core
 
         private static LineReading ReadLine(string[] words)
         {
-            if (words.Length < 4 || !words.Take(4).All(word => int.TryParse(word, out _)))
+            if (words.Length < 4 || !words.Take(4).All(NumberWords.IsWholeNumber))
                 return new LineNotRead(Help);
             var values = new Dictionary<string, string>
             {
@@ -67,7 +67,7 @@ namespace ColonyAgents.Core
             int materialStart = 4;
             if (words.Length > 4 && BuildTool.TryReadFacing(words[4], out _))
             {
-                materialStart = words.Length > 5 && int.TryParse(words[5], out _) ? 6 : 5;
+                materialStart = words.Length > 5 && NumberWords.IsWholeNumber(words[5]) ? 6 : 5;
                 values["gate"] = string.Join(" ", words[4..materialStart]);
             }
             if (materialStart < words.Length)

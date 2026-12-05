@@ -48,7 +48,7 @@ namespace ColonyAgents.Core
 
         private static LineReading ReadLine(string[] words)
         {
-            if (words.Length < 6 || !words.Take(5).All(word => int.TryParse(word, out _)))
+            if (words.Length < 6 || !words.Take(5).All(NumberWords.IsWholeNumber))
                 return new LineNotRead(Help);
             var values = new Dictionary<string, string>
             {
