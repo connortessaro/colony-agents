@@ -442,19 +442,19 @@ def test_stop_when_time_stops_passing():
 
 
 def test_normal_and_fast_chunks_are_25_seconds():
-    assert run_game.chunk_speed_and_length("Normal") == ("Normal", 25000)
-    assert run_game.chunk_speed_and_length("Fast") == ("Fast", 25000)
+    assert run_game.chunk_length_ms("Normal") == 25000
+    assert run_game.chunk_length_ms("Fast") == 25000
 
 
 def test_superfast_chunk_is_10_seconds_whatever_the_food():
-    assert run_game.chunk_speed_and_length("Superfast") == ("Superfast", 10000)
+    assert run_game.chunk_length_ms("Superfast") == 10000
 
 
 def test_every_chunk_passes_the_wrapper_guards():
     for speed in run_game.SPEEDS:
-        chosen_speed, duration_ms = run_game.chunk_speed_and_length(speed)
+        duration_ms = run_game.chunk_length_ms(speed)
         assert game.long_run_refusal(game.PLAY_FOR_TOOL, {"durationMs": duration_ms}) is None
-        assert game.fast_run_refusal(chosen_speed, duration_ms) is None
+        assert game.fast_run_refusal(speed, duration_ms) is None
 
 
 NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
@@ -861,6 +861,7 @@ def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(paths):
     assert stop.kind is run_game.StopKind.TIME_STOPPED
     assert "longEventPending=False" in stop.because
     assert "visualReady=True" in stop.because
+    assert "pausing windows: none" in stop.because
     assert read_day_lines(paths)[-1]["stopKind"] == "time_stopped"
 
 
@@ -947,14 +948,14 @@ def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(
 def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verdict(paths, monkeypatch, tmp_path):
     write_state_file(tmp_path / "state.json", 9)
     fake = hands_off_game(paths, monkeypatch)
-    let_time_pass = run_game.let_time_pass
+    wait_one_chunk = run_game.wait_one_chunk
     press = {"key": "H", "ctrl": True, "shift": True}
 
-    def press_the_action_hotkey_then_let_time_pass(call_tool, plan):
+    def press_the_action_hotkey_then_wait(call_tool, plan):
         call_tool("rimworld_rimworld_press_key", press)
-        let_time_pass(call_tool, plan)
+        wait_one_chunk(call_tool, plan)
 
-    monkeypatch.setattr(run_game, "let_time_pass", press_the_action_hotkey_then_let_time_pass)
+    monkeypatch.setattr(run_game, "wait_one_chunk", press_the_action_hotkey_then_wait)
     run_game.run_game(fake.call, make_plan(hands_off=True), paths)
     verdict = read_verdict(paths)
     assert fake.tools_called("rimworld_rimworld_press_key") == []
@@ -971,7 +972,7 @@ def test_a_run_without_hands_off_never_sets_the_speed_or_records_outside_input(p
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
     assert all("outsideInput" not in line for line in read_day_lines(paths))
     verdict = read_verdict(paths)
-    assert (verdict["passed"], verdict["failures"]) == (True, [])
+    assert (verdict["passed"], verdict["failures"], verdict["interventions"]) == (True, [], [])
 
 
 def test_the_command_line_turns_on_hands_off(paths, monkeypatch):

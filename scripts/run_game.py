@@ -320,17 +320,14 @@ def write_verdict(run_folder, verdict):
     print("FAIL: " + "; ".join(failures) if failures else "PASS", flush=True)
 
 
-class HandsOffGuard:
-    def __init__(self, call_tool):
-        self.call_tool = call_tool
-        self.day = None
-        self.interventions = []
-
-    def call(self, tool, arguments):
-        if tool in TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN:
-            return self.call_tool(tool, arguments)
-        self.interventions.append({"tool": tool, "arguments": arguments, "day": self.day})
+def guard_after_setup(call_tool, plan, day, interventions):
+    def call_tool_after_setup(tool, arguments):
+        if not plan.hands_off or tool in TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN:
+            return call_tool(tool, arguments)
+        interventions.append({"tool": tool, "arguments": arguments, "day": day})
         return {"success": False, "message": f"REFUSED: a hands-off run sends no {tool} after setup"}
+
+    return call_tool_after_setup
 
 
 def stop_reason(plan, start, check):
@@ -365,10 +362,10 @@ def stop_reason(plan, start, check):
     return None
 
 
-def chunk_speed_and_length(speed):
+def chunk_length_ms(speed):
     if speed == "Superfast":
-        return speed, LONGEST_SUPERFAST_CHUNK_MS
-    return speed, LONGEST_CHUNK_MS
+        return LONGEST_SUPERFAST_CHUNK_MS
+    return LONGEST_CHUNK_MS
 
 
 def stall_report(call_tool):
@@ -465,22 +462,25 @@ def dismiss_pausing_windows(call_tool):
     return dismissed
 
 
-def play_chunk(call_tool, speed, duration_ms):
-    arguments = {"durationMs": duration_ms, "speed": speed}
+def play_one_chunk(call_tool, plan):
+    for window_type in dismiss_pausing_windows(call_tool):
+        print(f"closed the pausing window {window_type} before the next run", flush=True)
+    arguments = {"durationMs": chunk_length_ms(plan.speed), "speed": plan.speed}
     refusal = game.long_run_refusal(game.PLAY_FOR_TOOL, arguments)
     if refusal:
         raise SystemExit(refusal)
     call_tool(game.PLAY_FOR_TOOL, arguments)
 
 
-def let_time_pass(call_tool, plan):
-    speed, duration_ms = chunk_speed_and_length(plan.speed)
+def wait_one_chunk(call_tool, plan):
+    time.sleep(chunk_length_ms(plan.speed) / 1000)
+
+
+def start_time(call_tool, plan):
     if plan.hands_off:
-        time.sleep(duration_ms / 1000)
-        return
-    for window_type in dismiss_pausing_windows(call_tool):
-        print(f"closed the pausing window {window_type} before the next run", flush=True)
-    play_chunk(call_tool, speed, duration_ms)
+        call_tool(SET_TIME_SPEED_TOOL, {"speed": plan.speed})
+        return wait_one_chunk
+    return play_one_chunk
 
 
 def read_all_buildings(call_tool):
@@ -512,10 +512,9 @@ def finish_day(call_tool, plan, run_folder, day, check, stop, game_errors):
 
 
 def run_game(call_tool, plan, paths):
-    run_folder = paths.run_folder
-    if os.path.exists(os.path.join(run_folder, "days.jsonl")):
-        raise SystemExit(f"STOPPED: {run_folder} already holds a run. Pick another --id.")
-    os.makedirs(run_folder, exist_ok=True)
+    if os.path.exists(os.path.join(paths.run_folder, "days.jsonl")):
+        raise SystemExit(f"STOPPED: {paths.run_folder} already holds a run. Pick another --id.")
+    os.makedirs(paths.run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
     call_cap = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
@@ -532,19 +531,17 @@ def run_game(call_tool, plan, paths):
         call_cap=call_cap,
     )
     recent_ticks = [game_tick(colonists_reply)]
-    guard = HandsOffGuard(call_tool)
-    if plan.hands_off:
-        call_tool(SET_TIME_SPEED_TOOL, {"speed": plan.speed})
-        call_tool = guard.call
+    let_time_pass = start_time(call_tool, plan)
+    interventions = []
     while True:
-        guard.day = day
-        let_time_pass(call_tool, plan)
-        colonists_reply = call_tool(game.LIST_COLONISTS_TOOL, {})
-        pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
-        settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
+        call_tool_after_setup = guard_after_setup(call_tool, plan, day, interventions)
+        let_time_pass(call_tool_after_setup, plan)
+        colonists_reply = call_tool_after_setup(game.LIST_COLONISTS_TOOL, {})
+        pawn_status_reply = call_tool_after_setup(PAWN_STATUS_TOOL, {})
+        settings_reply = call_tool_after_setup(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
         new_records, log_offset = read_new_log_records(paths.minds_log, log_offset)
         records.extend(new_records)
-        keep_run_mind_lines(run_folder, new_records)
+        keep_run_mind_lines(paths.run_folder, new_records)
         new_game_errors, game_log_offset = read_new_game_errors(paths.game_log, game_log_offset)
         game_errors.extend(new_game_errors)
         recent_ticks.append(game_tick(colonists_reply))
@@ -558,24 +555,21 @@ def run_game(call_tool, plan, paths):
         )
         stop = stop_reason(plan, start, check)
         if stop and stop.kind is StopKind.TIME_STOPPED:
-            because = stop.because
-            if plan.hands_off:
-                because = f"{because}; pausing windows: {pausing_window_names(call_tool)}"
-            stop = replace(stop, because=f"{because}; game flags: {stall_report(call_tool)}")
+            pausing_windows_named = f"pausing windows: {pausing_window_names(call_tool_after_setup)}"
+            game_flags = f"game flags: {stall_report(call_tool_after_setup)}"
+            stop = replace(stop, because=f"{stop.because}; {pausing_windows_named}; {game_flags}")
         if day_number(check.tick) > day and not stop:
-            finish_day(call_tool, plan, run_folder, day, check, None, game_errors)
+            finish_day(call_tool_after_setup, plan, paths.run_folder, day, check, None, game_errors)
             game_errors = []
         if stop:
-            line = finish_day(call_tool, plan, run_folder, day, check, stop, game_errors)
+            line = finish_day(call_tool_after_setup, plan, paths.run_folder, day, check, stop, game_errors)
             print("STOPPED: " + stop.because, flush=True)
             stopped_early_because = None if day_limit_passed(check.tick, start.last_day) else stop.because
             living_names = game.living_colonist_names(check.colonists_reply)
             failures = gate_failures(start.starting_names, living_names, line["usableMeals"], stopped_early_because)
-            failures += intervention_failures(guard.interventions)
-            verdict = {"passed": not failures, "failures": failures, "stopKind": stop.kind.value}
-            if plan.hands_off:
-                verdict["interventions"] = guard.interventions
-            write_verdict(run_folder, verdict)
+            failures += intervention_failures(interventions)
+            verdict = {"passed": not failures, "failures": failures, "stopKind": stop.kind.value, "interventions": interventions}
+            write_verdict(paths.run_folder, verdict)
             return stop
         day = day_number(check.tick)
 
