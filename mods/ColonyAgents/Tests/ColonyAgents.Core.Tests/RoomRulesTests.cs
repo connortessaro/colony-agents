@@ -10,10 +10,10 @@ namespace ColonyAgents.Core.Tests
         private static readonly PlaceRoom ThreeByThree = new PlaceRoom(10, 20, 3, 3);
 
         private static IReadOnlyList<CheckedRoomCell> AllOpen(PlaceRoom room) =>
-            RoomRules.Cells(room).Select(cell => new CheckedRoomCell(cell, AlreadyStands: false, Refusal: null)).ToList();
+            RoomRules.Plan(room).Cells.Select(cell => new CheckedRoomCell(cell, AlreadyStands: false, Refusal: null)).ToList();
 
         private static RoomFacts Facts(IReadOnlyList<CheckedRoomCell> cells, int woodNeeded = 100, int woodOnMap = 300) => new RoomFacts(
-            ThreeByThree, cells,
+            new[] { new CellSpan(11, 21, 13, 23) }, cells,
             NobodyCanConstruct: false, NobodyHasConstructionOn: false, SkillNeeded: 0, BestSkillLevel: 5,
             Materials: new[] { new MaterialCount("wood", woodNeeded, woodOnMap) });
 
@@ -23,7 +23,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheCellsAreTheWholeRingAroundTheInnerArea()
         {
-            IReadOnlyList<RoomCell> cells = RoomRules.Cells(ThreeByThree);
+            IReadOnlyList<RoomCell> cells = RoomRules.Plan(ThreeByThree).Cells;
 
             Assert.Equal(16, cells.Count);
             Assert.Equal(16, cells.Select(cell => (cell.X, cell.Z)).Distinct().Count());
@@ -38,7 +38,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void AWiderRoomHasARingSizedToItsSides()
         {
-            IReadOnlyList<RoomCell> cells = RoomRules.Cells(new PlaceRoom(0, 0, 4, 6));
+            IReadOnlyList<RoomCell> cells = RoomRules.Plan(new PlaceRoom(0, 0, 4, 6)).Cells;
 
             Assert.Equal(2 * (4 + 2) + 2 * 6, cells.Count);
             Assert.Contains(cells, cell => cell.X == 5 && cell.Z == 7);
@@ -48,18 +48,18 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ExactlyOneCellIsADoorInTheMiddleOfTheLowZWall()
         {
-            List<RoomCell> doors = RoomRules.Cells(ThreeByThree).Where(cell => cell.What == RoomPiece.Door).ToList();
+            List<RoomCell> doors = RoomRules.Plan(ThreeByThree).Cells.Where(cell => cell.What == RoomPiece.Door).ToList();
 
             RoomCell door = Assert.Single(doors);
             Assert.Equal((12, 20), (door.X, door.Z));
-            Assert.All(RoomRules.Cells(ThreeByThree).Where(cell => cell.What != RoomPiece.Door), cell => Assert.Equal(RoomPiece.Wall, cell.What));
+            Assert.All(RoomRules.Plan(ThreeByThree).Cells.Where(cell => cell.What != RoomPiece.Door), cell => Assert.Equal(RoomPiece.Wall, cell.What));
         }
 
         [Fact]
         public void SidesOutsideTheAllowedRangeAreRefusedWithTheRange()
         {
-            string? tooNarrow = RoomRules.SizeRefusal(new PlaceRoom(0, 0, 2, 5));
-            string? tooDeep = RoomRules.SizeRefusal(new PlaceRoom(0, 0, 5, 10));
+            string? tooNarrow = RoomRules.ShapeRefusal(new PlaceRoom(0, 0, 2, 5));
+            string? tooDeep = RoomRules.ShapeRefusal(new PlaceRoom(0, 0, 5, 13));
 
             Assert.NotNull(tooNarrow);
             Assert.Contains("width", tooNarrow);
@@ -67,7 +67,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Contains(RoomRules.LargestInnerSide.ToString(), tooNarrow);
             Assert.NotNull(tooDeep);
             Assert.Contains("depth", tooDeep);
-            Assert.Null(RoomRules.SizeRefusal(new PlaceRoom(0, 0, RoomRules.SmallestInnerSide, RoomRules.LargestInnerSide)));
+            Assert.Null(RoomRules.ShapeRefusal(new PlaceRoom(0, 0, RoomRules.SmallestInnerSide, RoomRules.LargestInnerSide)));
         }
 
         [Fact]

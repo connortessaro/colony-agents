@@ -21,6 +21,7 @@ namespace ColonyAgents.Game
                 StartFarm => Farming.StartFarmNear(map, OverseerComponent.Center(colonists)),
                 PlaceBuilding building => ByFirstAbleColonist(colonists, actor => Placing.Build(actor, building)),
                 PlaceRoom room => RoomPlacing.Build(map, room),
+                PlaceRoomRow row => RoomPlacing.BuildRow(map, row),
                 ConnectPower connect => PowerLines.Connect(map, connect),
                 Designate designate => ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate)),
                 QueueBill bill => ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill)),
