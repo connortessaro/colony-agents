@@ -25,7 +25,7 @@ namespace ColonyAgents.Core
             Make)
         {
             TextHelp = Help,
-            ReadLine = ReadLine,
+            ReadLine = words => ReadRuleWhatIn(words, Help, "stockpile"),
         };
 
         private static MakeResult Make(ToolArguments arguments)
@@ -36,16 +36,16 @@ namespace ColonyAgents.Core
             return new Made(new SetAccepts(stockpile, rule, what));
         }
 
-        private static LineReading ReadLine(string[] words)
+        public static LineReading ReadRuleWhatIn(string[] words, string help, string place)
         {
             int inWord = Array.FindLastIndex(words, word => word.Equals("in", StringComparison.OrdinalIgnoreCase));
             if (inWord < 2 || inWord == words.Length - 1)
-                return new LineNotRead(Help);
+                return new LineNotRead(help);
             return new WordsByName(new Dictionary<string, string>
             {
                 ["rule"] = words[0],
                 ["what"] = string.Join(" ", words[1..inWord]),
-                ["stockpile"] = string.Join(" ", words[(inWord + 1)..]),
+                [place] = string.Join(" ", words[(inWord + 1)..]),
             });
         }
     }

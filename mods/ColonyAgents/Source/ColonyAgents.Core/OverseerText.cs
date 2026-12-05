@@ -46,6 +46,7 @@ namespace ColonyAgents.Core
         public IReadOnlyList<UnpoweredBuilding> Unpowered { get; init; } = Array.Empty<UnpoweredBuilding>();
         public TemperatureFacts? Temperatures { get; init; }
         public RoutineFacts? Routines { get; init; }
+        public ClothingFacts? Clothing { get; init; }
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -66,6 +67,8 @@ namespace ColonyAgents.Core
             "Heaters, coolers, lamps and many benches need power: a generator, a battery for the surplus, and conduit to the buildings that need it, which connect_power lays once I have placed them with build. Power shows each net and the buildings on no net.\n" +
             "\n" +
             "Winter and heat waves kill: I build heaters in rooms too cold for colonists, coolers in rooms too hot, and a cooler in a closed storeroom to make a freezer below 0 C where food keeps. With schedule I give colonists hours to sleep, work and rest, and with allowed_area and restrict I keep them indoors during a raid or a cold snap, then let them go with restrict anywhere.\n" +
+            "\n" +
+            "I dress colonists for the season with dress and apparel_policy: warm clothes such as a parka or tuque before the outdoor temperature drops below the comfortable range shown under Clothing, and armor for fighters; a bill at a tailoring bench makes what the stockpiles lack. When one of my orders was a mistake I undo it: cancel removes blueprints and frames, unmark removes marks, deconstruct takes down a finished building, and delete_area removes an allowed area.\n" +
             "\n" +
             "A downed, hurt or sick colonist needs a colonist with Doctor work at a high priority to carry them to bed and tend them. I mark one or two beds as medical with medical_bed so patients lie there, and I keep medicine on hand, because tending without medicine heals poorly.\n" +
             "\n" +
@@ -94,6 +97,8 @@ namespace ColonyAgents.Core
                 text.Append(TemperatureText.Section(facts.Temperatures)).Append("\n\n");
             if (facts.Routines != null)
                 text.Append(SchedulesAndAreasText.Section(facts.Routines)).Append("\n\n");
+            if (facts.Clothing != null)
+                text.Append(ClothingText.Section(facts.Clothing)).Append("\n\n");
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");

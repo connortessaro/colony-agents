@@ -51,6 +51,21 @@ namespace ColonyAgents.Core
             return new ExistingArea(area.Label);
         }
 
+        public static AreaPick PickToDelete(string asked, IReadOnlyList<AreaReading> areas)
+        {
+            AreaReading? found = areas.FirstOrDefault(area => NameMatching.Same(asked, area.Label));
+            if (found == null)
+                return new AreaRefused("there is no area called " + asked + ". Areas: " + Labels(areas));
+            if (found.IsHome)
+                return new AreaRefused(found.Label + " is the home area, which the game does not let anyone delete");
+            return new ExistingArea(found.Label);
+        }
+
+        public static string Deleted(string label, IReadOnlyList<string> colonistsLetGo)
+        {
+            return "deleted the allowed area " + label + (colonistsLetGo.Count == 0 ? "" : "; " + string.Join(", ", colonistsLetGo) + " were kept to it and may now go anywhere");
+        }
+
         public static string CellsAdded(string label, int added, int total, bool made)
         {
             return (made ? "made the allowed area " + label + " and added " : "added ") + added + " cells to " + label + ", which now has " + total + " cells";
