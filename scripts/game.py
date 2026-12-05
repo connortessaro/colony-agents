@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 import urllib.request
+from dataclasses import dataclass
+from typing import Callable
 
 GABS_URL = "http://localhost:8765/mcp"
 GAME_ID = "rimworld"
@@ -31,6 +33,10 @@ PLAY_UNTIL_LETTER_TOOL = "rimworld_rimworld_play_until_letter"
 TIME_TOOLS = ("rimworld_rimworld_play_for", "rimworld_rimworld_play_until_letter")
 LOAD_TOOL = "rimworld_rimworld_load_game_ready"
 LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
+
+
+class WrongUsage(Exception):
+    pass
 
 
 def post_to_gabs(tool_name, arguments):
@@ -262,10 +268,9 @@ def tool_names_from_text(text, query):
     return names
 
 
-def list_tools(query):
+def list_tools(words):
     text = post_to_gabs("games_tool_names", {"gameId": GAME_ID, "limit": 200})
-    for name in tool_names_from_text(text, query):
-        print(name)
+    return "\n".join(tool_names_from_text(text, words[0] if words else None))
 
 
 def pick_gizmo_by_label(gizmos, label):
@@ -492,7 +497,7 @@ def format_map(x, z, width, height, cells, pawns):
 
 def read_map(words):
     if len(words) != 4:
-        return "usage: ./game map <x> <z> <width> <height>   (x,z is the south-west corner; each side 1 to 32)"
+        raise WrongUsage()
     x, z, width, height = (int(word) for word in words)
     refusal = map_rect_refusal(width, height)
     if refusal:
@@ -551,7 +556,7 @@ def take_look(words):
             "The game is not paused or changed."
         )
     if len(words) != 4:
-        return "usage: ./game look            (the whole screen)\n       ./game look <x> <z> <width> <height>   (a map rectangle, max about 40 wide)"
+        raise WrongUsage()
     x, z, width, height = (int(word) for word in words)
     reply = call_game_tool_json(
         "rimworld_rimworld_screenshot_cell_rect",
@@ -706,7 +711,7 @@ def press_ui_button(words):
 
 def press_key(words):
     if not words:
-        return "usage: ./game key <KeyName> [modifiers]   e.g. ./game key Escape   ./game key Space"
+        raise WrongUsage()
     key = words[0]
     arguments = {"key": key}
     if len(words) > 1:
@@ -729,96 +734,105 @@ def open_tab(name):
     return f"opened the {chosen['label']} tab and paused the game. Run ./game look to see it, ./game ui for its buttons, ./game ui-reset to close it."
 
 
-def run_click_command(words):
+def click_command(words):
     draft = "--draft" in words
     words = [word for word in words if word != "--draft"]
     if len(words) < 3:
-        print("usage: ./game click <pawn> <x> <z> [label] [--draft]")
-        sys.exit(1)
+        raise WrongUsage()
     label = words[3] if len(words) > 3 else None
-    text = click_cell_menu(words[0], int(words[1]), int(words[2]), label, draft)
-    print(text)
-    if text.startswith("REFUSED"):
-        sys.exit(3)
+    return click_cell_menu(words[0], int(words[1]), int(words[2]), label, draft)
 
 
-def run_gizmo_command(words):
+def gizmo_command(words):
     if len(words) < 2:
-        print("usage: ./game gizmo <pawn> <label>")
-        sys.exit(1)
-    text = press_gizmo(words[0], words[1])
-    print(text)
-    if text.startswith("REFUSED"):
-        sys.exit(3)
+        raise WrongUsage()
+    return press_gizmo(words[0], words[1])
 
 
-def main():
-    if len(sys.argv) < 2:
-        print("usage: ./game map <x> <z> <w> <h> | look [x z w h] | ui | press <label> | key <Key> | open-tab <name> | click <pawn> <x> <z> [label] [--draft] | gizmo <pawn> <label> | ui-reset | status | animals | list [word] | <tool> [json]")
-        sys.exit(1)
-    command = sys.argv[1]
-    if command == "list":
-        list_tools(sys.argv[2] if len(sys.argv) > 2 else None)
-        return
-    if command == "animals":
-        print(describe_animals_and_hostiles())
-        return
-    if command == "status":
-        print(describe_status())
-        return
-    if command == "ui-reset":
-        print(reset_ui())
-        return
-    if command == "click":
-        run_click_command(sys.argv[2:])
-        return
-    if command == "gizmo":
-        run_gizmo_command(sys.argv[2:])
-        return
-    if command == "look":
-        print(take_look(sys.argv[2:]))
-        return
-    if command == "map":
-        map_text = read_map(sys.argv[2:])
-        print(map_text)
-        if map_text.startswith("REFUSED"):
-            sys.exit(3)
-        return
-    if command == "ui":
-        print(describe_ui())
-        return
-    if command == "press":
-        if len(sys.argv) < 3:
-            print('usage: ./game press <x,y>   or   ./game press "<button label>"   (both come from ./game ui)')
-            sys.exit(1)
-        print(press_ui_button(sys.argv[2:]))
-        return
-    if command == "key":
-        print(press_key(sys.argv[2:]))
-        return
-    if command == "open-tab":
-        if len(sys.argv) < 3:
-            print("usage: ./game open-tab <name>   e.g. Work, Research, Architect, Animals")
-            sys.exit(1)
-        print(open_tab(" ".join(sys.argv[2:])))
-        return
-    arguments = parse_arguments(sys.argv[2] if len(sys.argv) > 2 else "{}")
-    refusal = long_run_refusal(command, arguments) or refusal_for(command, arguments)
-    arguments = with_safe_run_limit(command, arguments)
+def press_command(words):
+    if not words:
+        raise WrongUsage()
+    return press_ui_button(words)
+
+
+def open_tab_command(words):
+    if not words:
+        raise WrongUsage()
+    return open_tab(" ".join(words))
+
+
+@dataclass(frozen=True)
+class Command:
+    run: Callable[[list[str]], str]
+    words: str
+    purpose: str
+
+
+COMMANDS = {
+    "status": Command(lambda words: describe_status(), "", "one read: tick, food, mood, job, wounds, hostiles, letters, alerts"),
+    "animals": Command(lambda words: describe_animals_and_hostiles(), "", "every animal and hostile, nearest first"),
+    "map": Command(read_map, "<x> <z> <w> <h>", "a map rectangle as text; x,z is the south-west corner, each side 1 to 32"),
+    "look": Command(take_look, "[<x> <z> <w> <h>]", "a screenshot of the whole screen, or of a map rectangle about 40 wide at most"),
+    "ui": Command(lambda words: describe_ui(), "", "the buttons on screen as {\"x,y\": \"name\"}, and the bottom bar tabs"),
+    "press": Command(press_command, '<x,y> | "<label>"', "click a button by its point or label, both from ./game ui"),
+    "key": Command(press_key, "<KeyName> [modifiers]", "press a key, e.g. Escape or Space"),
+    "open-tab": Command(open_tab_command, "<name>", "open a bottom bar tab, e.g. Work, Research, Architect, Animals"),
+    "click": Command(click_command, "<pawn> <x> <z> [label] [--draft]", "right-click a cell: list the menu, or choose an option by label"),
+    "gizmo": Command(gizmo_command, "<pawn> <label>", 'press a button under the selected pawn, e.g. "Fire at will"'),
+    "ui-reset": Command(lambda words: reset_ui(), "", "close a stuck menu, drop an armed designator, close a tab, pause"),
+    "list": Command(list_tools, "[word]", "every game tool, or only those containing the word"),
+}
+
+
+def command_usage(name, command):
+    return " ".join(part for part in ("./game", name, command.words) if part)
+
+
+def usage_text():
+    lines = ["usage:"]
+    for name, command in COMMANDS.items():
+        lines.append(f"  {command_usage(name, command):<46} {command.purpose}")
+    lines.append(f"  {'./game <tool> [json]':<46} call a game tool by its full name; put \"timeoutMs\" in the json for a long call")
+    return "\n".join(lines)
+
+
+def call_tool_by_name(tool, words):
+    arguments = parse_arguments(words[0] if words else "{}")
+    refusal = long_run_refusal(tool, arguments) or refusal_for(tool, arguments)
+    arguments = with_safe_run_limit(tool, arguments)
     if refusal:
         print(refusal, file=sys.stderr)
         sys.exit(3)
-    text = call_game_tool(command, arguments)
+    text = call_game_tool(tool, arguments)
     print(text)
-    if command in TIME_TOOLS:
+    if tool in TIME_TOOLS:
         print(describe_state(), file=sys.stderr)
-    if command == LOAD_TOOL:
+    if tool == LOAD_TOOL:
         try:
             loaded = json.loads(text).get("success")
         except json.JSONDecodeError:
             loaded = False
         if loaded:
             use_up_load_permission()
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(usage_text())
+        sys.exit(1)
+    name, words = sys.argv[1], sys.argv[2:]
+    command = COMMANDS.get(name)
+    if command is None:
+        call_tool_by_name(name, words)
+        return
+    try:
+        text = command.run(words)
+    except WrongUsage:
+        print(f"usage: {command_usage(name, command)}   {command.purpose}")
+        sys.exit(1)
+    print(text)
+    if text.startswith("REFUSED"):
+        sys.exit(3)
 
 
 if __name__ == "__main__":

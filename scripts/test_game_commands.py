@@ -71,7 +71,19 @@ def test_no_command_prints_a_usage_that_names_every_command(run_command):
     assert bridge.calls == []
 
 
-@pytest.mark.parametrize("words", [["press"], ["open-tab"], ["click", "Snorton", "10"], ["gizmo", "Snorton"]])
+@pytest.mark.parametrize(
+    "words",
+    [
+        ["press"],
+        ["open-tab"],
+        ["click", "Snorton", "10"],
+        ["click", "Snorton", "10", "--draft"],
+        ["gizmo", "Snorton"],
+        ["map", "1", "2"],
+        ["look", "1"],
+        ["key"],
+    ],
+)
 def test_a_command_missing_its_words_prints_usage_and_sends_nothing(run_command, words):
     exit_code, _, _, bridge = run_command(words)
     assert exit_code == 1
