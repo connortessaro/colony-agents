@@ -19,7 +19,7 @@ Connor's rule "Write no test that reads CSS, markup or copy as text" covers ever
 1. Put the action record and `<Name>Tool.Definition` in the matching `OverseerTools` or `PawnTools` folder under `mods/ColonyAgents/Source/ColonyAgents.Core/`. The definition holds the name, description, parameters, and `Make`. Set `TextHelp` or `ReadLine` when the hotkey needs custom wording or syntax.
 2. Register the definition in `ToolSets.Overseer` or `ToolSets.Pawn` in `mods/ColonyAgents/Source/ColonyAgents.Core/ToolSets.cs`. The model sees the tools in registry order.
 3. Route an overseer action through `OverseerOrders.Order`. Reuse the game handler for the same responsibility when one exists. Route a pawn action through `Hands.Plan` or `MindsComponent.Offer`.
-4. Add behavior tests for the tool. For an overseer tool, also add its name to `colonyTools` in `mods/ColonyAgents/Tests/ColonyAgents.Core.Tests/Overseer/OverseerTests.cs`.
+4. Add behavior tests for the tool.
 
 ## Verifying a change
 

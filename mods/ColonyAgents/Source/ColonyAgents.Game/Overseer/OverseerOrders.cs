@@ -61,8 +61,14 @@ namespace ColonyAgents.Game
                 SetGoal goal => Overseer().ChangeGoals(goal),
                 CloseGoal goal => Overseer().ChangeGoals(goal),
                 Wait => new Done("no new orders"),
-                _ => new Refused("the overseer cannot order " + action.Line),
+                _ => NoHandler(action),
             };
+        }
+
+        private static ActionResult NoHandler(ColonistAction action)
+        {
+            Log.Error("[ColonyAgents] the overseer has no handler for " + action.GetType().Name);
+            return new Refused("the overseer cannot order " + action.Line);
         }
 
         private static HashSet<int> Defenders()

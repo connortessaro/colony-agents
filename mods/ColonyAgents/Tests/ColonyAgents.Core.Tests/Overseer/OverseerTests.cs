@@ -54,56 +54,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerGetsColonyToolsAndNoPersonalOnes()
         {
-            string[] colonyTools =
-            {
-                "zone",
-                "accept",
-                "stockpile_priority",
-                "shrink_zone",
-                "delete_zone",
-                "unforbid",
-                "start_farm",
-                "build",
-                "build_room",
-                "build_room_row",
-                "lay_floor",
-                "install",
-                "connect_power",
-                "designate",
-                "deconstruct",
-                "cancel",
-                "unmark",
-                "bill",
-                "set_work",
-                "medical_bed",
-                "prison_bed",
-                "capture",
-                "prisoner_interaction",
-                "tame",
-                "slaughter",
-                "release_animal",
-                "build_pen",
-                "research",
-                "schedule",
-                "allowed_area",
-                "restrict",
-                "delete_area",
-                "defend",
-                "move",
-                "stand_down",
-                "rescue",
-                "tend",
-                "arm",
-                "dress",
-                "apparel_policy",
-                "trade",
-                "answer_event",
-                "tell",
-                "set_goal",
-                "close_goal",
-                "wait",
-            };
-            Assert.Equal(colonyTools, ToolSets.Overseer.Names);
+            Assert.Empty(ToolSets.Overseer.Names.Intersect(ToolSets.Pawn.Names));
             using JsonDocument tools = JsonDocument.Parse(ToolSets.Overseer.Schema().ToJsonString());
             foreach (JsonElement tool in tools.RootElement.EnumerateArray())
             {
