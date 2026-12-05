@@ -47,6 +47,7 @@ namespace ColonyAgents.Core
         public TemperatureFacts? Temperatures { get; init; }
         public RoutineFacts? Routines { get; init; }
         public ClothingFacts? Clothing { get; init; }
+        public PrisonFacts Prison { get; init; } = PrisonFacts.None;
     }
 
     public sealed record OverseerMemory(string PlanNote, IReadOnlyList<DecisionNote> Orders);
@@ -76,6 +77,8 @@ namespace ColonyAgents.Core
             "\n" +
             "An event such as a stranger asking to join waits under Events waiting for my answer, and nobody answers it but me: I answer it with answer_event before it expires. Accepting a joiner gives the colony one more worker and one more colonist to feed.\n" +
             "\n" +
+            "Prisoners are how a small colony grows: after a raid I capture downed raiders worth having with capture, into a prisoner bed that prison_bed makes of a built bed in a closed room with a door. I set prisoner_interaction to recruit, keep a colonist on Warden work to feed them and talk them down, and remember that each prisoner eats.\n" +
+            "\n" +
             "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
@@ -101,6 +104,9 @@ namespace ColonyAgents.Core
                 text.Append(SchedulesAndAreasText.Section(facts.Routines)).Append("\n\n");
             if (facts.Clothing != null)
                 text.Append(ClothingText.Section(facts.Clothing)).Append("\n\n");
+            string prison = PrisonText.Section(facts.Prison, facts.Colonists);
+            if (prison.Length > 0)
+                text.Append(prison).Append('\n');
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");
