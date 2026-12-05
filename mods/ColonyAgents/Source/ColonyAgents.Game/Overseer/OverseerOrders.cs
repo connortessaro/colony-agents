@@ -6,7 +6,7 @@ namespace ColonyAgents.Game
 {
     public static class OverseerOrders
     {
-        public static ActionResult Order(Map map, List<Pawn> colonists, ColonistAction action)
+        public static ActionResult Order(Map map, List<Pawn> colonists, ColonistAction action, HashSet<int> defenders)
         {
             return action switch
             {
@@ -44,10 +44,10 @@ namespace ColonyAgents.Game
                 AddToAllowedArea addToArea => Routines.AddToArea(map, addToArea),
                 RestrictColonist restrict => Routines.Restrict(map, colonists, restrict),
                 DeleteArea deleteArea => Undoing.DeleteArea(map, colonists, deleteArea),
-                DefendCell defend => Defense.Defend(map, colonists, defend, Defenders()),
-                MoveColonist move => Moving.Move(map, colonists, move, Defenders()),
-                StandDown standDown when standDown.Colonist.Length > 0 => Moving.StandDownOne(colonists, standDown.Colonist, Defenders()),
-                StandDown => Defense.StandDown(map, Defenders()),
+                DefendCell defend => Defense.Defend(map, colonists, defend, defenders),
+                MoveColonist move => Moving.Move(map, colonists, move, defenders),
+                StandDown standDown when standDown.Colonist.Length > 0 => Moving.StandDownOne(colonists, standDown.Colonist, defenders),
+                StandDown => Defense.StandDown(map, defenders),
                 RescueColonist rescue => Caring.Rescue(colonists, rescue),
                 TendColonist tend => Caring.Tend(colonists, tend),
                 ArmColonist arm => Arming.Arm(colonists, arm),
@@ -56,9 +56,6 @@ namespace ColonyAgents.Game
                 TradeGoods trade => Trading.Trade(map, colonists, trade),
                 AnswerEvent answer => ChoiceLetters.Answer(answer),
                 TellColonists tell => Telling.Tell(colonists, tell),
-                SetGoal goal => Overseer().ChangeGoals(goal),
-                CloseGoal goal => Overseer().ChangeGoals(goal),
-                Wait => new Done("no new orders"),
                 _ => NoHandler(action),
             };
         }
@@ -67,16 +64,6 @@ namespace ColonyAgents.Game
         {
             Log.Error("[ColonyAgents] the overseer has no handler for " + action.GetType().Name);
             return new Refused("the overseer cannot order " + action.Line);
-        }
-
-        private static HashSet<int> Defenders()
-        {
-            return Current.Game.GetComponent<OverseerComponent>().Defenders;
-        }
-
-        private static OverseerComponent Overseer()
-        {
-            return Current.Game.GetComponent<OverseerComponent>();
         }
 
         private static ActionResult SetWork(List<Pawn> colonists, SetColonistWork setWork)

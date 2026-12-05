@@ -26,11 +26,14 @@ namespace ColonyAgents.Game
 
         public static List<Pawn> DraftedDefenders(Map map, HashSet<int> defenders)
         {
-            List<Pawn> drafted = map.mapPawns.FreeColonistsSpawned
+            return map.mapPawns.FreeColonistsSpawned
                 .Where(pawn => defenders.Contains(pawn.thingIDNumber) && pawn.Drafted)
                 .ToList();
-            defenders.IntersectWith(drafted.Select(pawn => pawn.thingIDNumber));
-            return drafted;
+        }
+
+        public static void ForgetUndrafted(Map map, HashSet<int> defenders)
+        {
+            defenders.IntersectWith(DraftedDefenders(map, defenders).Select(pawn => pawn.thingIDNumber));
         }
 
         public static ActionResult Defend(Map map, List<Pawn> colonists, DefendCell order, HashSet<int> defenders)

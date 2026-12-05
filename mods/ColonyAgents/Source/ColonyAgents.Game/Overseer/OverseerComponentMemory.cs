@@ -38,8 +38,15 @@ namespace ColonyAgents.Game
 
         internal ActionResult GiveOrder(Map map, List<Pawn> colonists, ColonistAction action)
         {
+            switch (action)
+            {
+                case SetGoal or CloseGoal:
+                    return ChangeGoals(action);
+                case Wait:
+                    return new Done("no new orders");
+            }
             HashSet<int> blueprintsBefore = OrderProgressReader.BlueprintIds(map);
-            ActionResult result = OverseerOrders.Order(map, colonists, action);
+            ActionResult result = OverseerOrders.Order(map, colonists, action, Defenders);
             if (result is not Done done)
                 return result;
             OrderTarget? target = done.Target ?? OrderProgressReader.NewBlueprints(map, blueprintsBefore);
@@ -50,7 +57,7 @@ namespace ColonyAgents.Game
             return result;
         }
 
-        internal ActionResult ChangeGoals(ColonistAction order)
+        private ActionResult ChangeGoals(ColonistAction order)
         {
             ActionResult result = order is SetGoal set
                 ? goals.Set(set, Today(), out GoalChange? change)

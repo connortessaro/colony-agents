@@ -122,6 +122,7 @@ namespace ColonyAgents.Game
             IReadOnlyList<Trouble> begun = wakes.Trouble.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
             if (begun.Count > 0)
                 Log.Message("[ColonyAgents] Overseer wakes early: " + string.Join("; ", begun.Select(trouble => trouble.Cause)));
+            Defense.ForgetUndrafted(map, Defenders);
             if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count, control.Plays))
                 return;
             string result = ActionText.FormatResult(Defense.StandDown(map, Defenders));
