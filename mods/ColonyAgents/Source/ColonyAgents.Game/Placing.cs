@@ -8,11 +8,8 @@ namespace ColonyAgents.Game
 {
     public static class Placing
     {
-        public static ActionResult Build(Pawn pawn, PlaceBuilding order)
+        public static ActionResult Build(Map map, PlaceBuilding order)
         {
-            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
-                return new Refused(cannotAct.Reason);
-            Map map = pawn.Map;
             if (map != Find.CurrentMap)
                 return new Refused("the colony is not on the map in view, and only that map can be built on");
             var cell = new IntVec3(order.CellX, 0, order.CellZ);
@@ -70,11 +67,8 @@ namespace ColonyAgents.Game
             return new Done(BuildRules.Placed(facts));
         }
 
-        public static ActionResult MakeZone(Pawn pawn, PlaceZone order)
+        public static ActionResult MakeZone(Map map, PlaceZone order)
         {
-            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
-                return new Refused(cannotAct.Reason);
-            Map map = pawn.Map;
             if (map != Find.CurrentMap)
                 return new Refused("the colony is not on the map in view, and only that map can be zoned");
             string? tooBig = ZoneRules.TooBig(order);
