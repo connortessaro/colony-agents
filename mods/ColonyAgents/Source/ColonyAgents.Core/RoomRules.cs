@@ -7,10 +7,14 @@ namespace ColonyAgents.Core
 
     public sealed record RoomCell(RoomPiece What, int X, int Z);
 
+    public sealed record RoomDoor(Facing Side, int? At = null);
+
+    public sealed record RoomPlan(IReadOnlyList<RoomCell> Cells, IReadOnlyList<CellSpan> Insides);
+
     public sealed record CheckedRoomCell(RoomCell Cell, bool AlreadyStands, string? Refusal);
 
     public sealed record RoomFacts(
-        PlaceRoom Room,
+        IReadOnlyList<CellSpan> Insides,
         IReadOnlyList<CheckedRoomCell> Cells,
         bool NobodyCanConstruct,
         bool NobodyHasConstructionOn,
@@ -21,25 +25,35 @@ namespace ColonyAgents.Core
     public static class RoomRules
     {
         public const int SmallestInnerSide = 3;
-        public const int LargestInnerSide = 9;
+        public const int LargestInnerSide = 12;
+        public const int MostRoomsInARow = 8;
+        public const string DoorsHelp = "a side, north, east, south or west, each optionally followed by the door's position along that wall, such as east 2, north";
         private const int MostBlockedCellsNamed = 3;
 
-        public static string? SizeRefusal(PlaceRoom room)
+        public static string? ShapeRefusal(PlaceRoom room)
         {
             if (!IsAllowedSide(room.InnerWidth))
                 return "a room's inner width must be " + SmallestInnerSide + " to " + LargestInnerSide + " cells, not " + room.InnerWidth;
             if (!IsAllowedSide(room.InnerDepth))
                 return "a room's inner depth must be " + SmallestInnerSide + " to " + LargestInnerSide + " cells, not " + room.InnerDepth;
+            foreach (RoomDoor door in room.Doors)
+            {
+                int wallLength = WallLength(room, door.Side);
+                if (door.At is int at && (at < 1 || at > wallLength))
+                    return "a door on the " + BuildTool.Word(door.Side) + " wall must be at 1 to " + wallLength + ", counted from its "
+                        + (door.Side == Facing.North || door.Side == Facing.South ? "west" : "south") + " end, not " + at;
+            }
             return null;
         }
 
-        public static IReadOnlyList<RoomCell> Cells(PlaceRoom room)
+        public static RoomPlan Plan(PlaceRoom room)
         {
             int fromX = room.CornerX;
             int fromZ = room.CornerZ;
             int toX = fromX + room.InnerWidth + 1;
             int toZ = fromZ + room.InnerDepth + 1;
-            int doorX = fromX + 1 + (room.InnerWidth - 1) / 2;
+            IReadOnlyList<RoomDoor> doors = room.Doors.Count == 0 ? new[] { new RoomDoor(Facing.South) } : room.Doors;
+            HashSet<(int X, int Z)> doorCells = doors.Select(door => DoorCell(room, door)).ToHashSet();
             var cells = new List<RoomCell>();
             for (int x = fromX; x <= toX; x++)
             {
@@ -48,11 +62,49 @@ namespace ColonyAgents.Core
                     bool onTheRing = x == fromX || x == toX || z == fromZ || z == toZ;
                     if (!onTheRing)
                         continue;
-                    RoomPiece what = x == doorX && z == fromZ ? RoomPiece.Door : RoomPiece.Wall;
-                    cells.Add(new RoomCell(what, x, z));
+                    cells.Add(new RoomCell(doorCells.Contains((x, z)) ? RoomPiece.Door : RoomPiece.Wall, x, z));
                 }
             }
-            return cells;
+            return new RoomPlan(cells, new[] { new CellSpan(fromX + 1, fromZ + 1, toX - 1, toZ - 1) });
+        }
+
+        public static string? ShapeRefusal(PlaceRoomRow row)
+        {
+            if (row.Count < 1 || row.Count > MostRoomsInARow)
+                return "a row holds 1 to " + MostRoomsInARow + " rooms, not " + row.Count;
+            return ShapeRefusal(RoomInRow(row, 0));
+        }
+
+        public static RoomPlan Plan(PlaceRoomRow row)
+        {
+            List<RoomPlan> rooms = Enumerable.Range(0, row.Count).Select(index => Plan(RoomInRow(row, index))).ToList();
+            List<RoomCell> cells = rooms
+                .SelectMany(room => room.Cells)
+                .GroupBy(cell => (cell.X, cell.Z))
+                .Select(sameCell => sameCell.FirstOrDefault(cell => cell.What == RoomPiece.Door) ?? sameCell.First())
+                .ToList();
+            return new RoomPlan(cells, rooms.SelectMany(room => room.Insides).ToList());
+        }
+
+        public static bool TryReadDoors(string text, out IReadOnlyList<RoomDoor> doors)
+        {
+            var read = new List<RoomDoor>();
+            doors = read;
+            foreach (string word in text.Split(new[] { ' ', ',', ';' }, System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (BuildTool.TryReadFacing(word, out Facing side))
+                    read.Add(new RoomDoor(side));
+                else if (int.TryParse(word, out int at) && read.Count > 0 && read[^1].At == null)
+                    read[^1] = read[^1] with { At = at };
+                else
+                    return false;
+            }
+            return read.Count > 0;
+        }
+
+        public static string DoorsText(IReadOnlyList<RoomDoor> doors)
+        {
+            return string.Join(" ", doors.Select(door => BuildTool.Word(door.Side) + (door.At is int at ? " " + at : "")));
         }
 
         public static IReadOnlyList<RoomCell> ToPlace(IReadOnlyList<CheckedRoomCell> cells)
@@ -84,31 +136,63 @@ namespace ColonyAgents.Core
 
         public static string Placed(RoomFacts facts)
         {
-            PlaceRoom room = facts.Room;
-            string inner = Cell(room.CornerX + 1, room.CornerZ + 1) + " to " + Cell(room.CornerX + room.InnerWidth, room.CornerZ + room.InnerDepth);
-            string roof = "once the walls and door stand, the game marks the room's roof and colonists build it as Construction work";
+            string insides = JoinAnd(facts.Insides.Select(inside => Cell(inside.FromX, inside.FromZ) + " to " + Cell(inside.ToX, inside.ToZ)).ToList());
+            bool oneRoom = facts.Insides.Count == 1;
+            string roof = "once the walls and doors stand, the game marks the roof of each closed room and colonists build it as Construction work";
             IReadOnlyList<RoomCell> toPlace = ToPlace(facts.Cells);
             if (toPlace.Count == 0)
-                return "the walls and door around the room with inner cells " + inner + " already stand or are planned; " + roof;
+                return "the walls and doors around " + (oneRoom ? "the room" : facts.Insides.Count + " rooms") + " with inner cells " + insides + " already stand or are planned; " + roof;
 
             var placed = new List<string>();
             int walls = toPlace.Count(cell => cell.What == RoomPiece.Wall);
+            int doors = toPlace.Count(cell => cell.What == RoomPiece.Door);
             if (walls > 0)
                 placed.Add(walls + (walls == 1 ? " wall" : " walls"));
-            if (toPlace.Any(cell => cell.What == RoomPiece.Door))
-                placed.Add("a door");
-            RoomCell door = facts.Cells.Select(cell => cell.Cell).First(cell => cell.What == RoomPiece.Door);
+            if (doors > 0)
+                placed.Add(doors == 1 ? "a door" : doors + " doors");
+            List<RoomCell> allDoors = facts.Cells.Select(cell => cell.Cell).Where(cell => cell.What == RoomPiece.Door).ToList();
+            string doorCells = (allDoors.Count == 1 ? "door at " : "doors at ") + JoinAnd(allDoors.Select(door => Cell(door.X, door.Z)).ToList());
             string needing = facts.Materials.Count == 0 ? "" : " needing " + string.Join(" and ", facts.Materials.Select(material => material.Needed + " " + material.Label));
             int standing = facts.Cells.Count(cell => cell.AlreadyStands);
-            string kept = standing == 0 ? "" : "; " + standing + " of its cells already had a wall or door";
+            string kept = standing == 0 ? "" : "; " + standing + " of its cells already had a wall or door, which stay";
             string next = facts.NobodyHasConstructionOn ? "nobody has Construction work on yet; set_work turns it on" : "colonists build it as Construction work";
-            return "placed blueprints for " + string.Join(" and ", placed) + " around a room with inner cells " + inner + ", door at " + Cell(door.X, door.Z)
+            return "placed blueprints for " + string.Join(" and ", placed) + " around " + (oneRoom ? "a room" : facts.Insides.Count + " rooms") + " with inner cells " + insides + ", " + doorCells
                 + needing + kept + "; " + next + "; " + roof;
         }
 
         private static bool IsAllowedSide(int side)
         {
             return side >= SmallestInnerSide && side <= LargestInnerSide;
+        }
+
+        private static PlaceRoom RoomInRow(PlaceRoomRow row, int index)
+        {
+            bool runsAlongX = row.DoorSide == Facing.North || row.DoorSide == Facing.South;
+            int x = runsAlongX ? row.CornerX + index * (row.InnerWidth + 1) : row.CornerX;
+            int z = runsAlongX ? row.CornerZ : row.CornerZ + index * (row.InnerDepth + 1);
+            return new PlaceRoom(x, z, row.InnerWidth, row.InnerDepth) { Doors = new[] { new RoomDoor(row.DoorSide) } };
+        }
+
+        private static int WallLength(PlaceRoom room, Facing side)
+        {
+            return side == Facing.North || side == Facing.South ? room.InnerWidth : room.InnerDepth;
+        }
+
+        private static (int X, int Z) DoorCell(PlaceRoom room, RoomDoor door)
+        {
+            int at = door.At ?? 1 + (WallLength(room, door.Side) - 1) / 2;
+            switch (door.Side)
+            {
+                case Facing.North: return (room.CornerX + at, room.CornerZ + room.InnerDepth + 1);
+                case Facing.East: return (room.CornerX + room.InnerWidth + 1, room.CornerZ + at);
+                case Facing.West: return (room.CornerX, room.CornerZ + at);
+                default: return (room.CornerX + at, room.CornerZ);
+            }
+        }
+
+        private static string JoinAnd(IReadOnlyList<string> parts)
+        {
+            return parts.Count <= 1 ? string.Join("", parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
         }
 
         private static string CellRefusal(CheckedRoomCell cell)

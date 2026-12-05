@@ -11,26 +11,42 @@ namespace ColonyAgents.Game
     {
         public static ActionResult Build(Map map, PlaceRoom order)
         {
-            string? sizeRefusal = RoomRules.SizeRefusal(order);
-            if (sizeRefusal != null)
-                return new Refused(sizeRefusal);
+            string? shapeRefusal = RoomRules.ShapeRefusal(order);
+            if (shapeRefusal != null)
+                return new Refused(shapeRefusal);
+            return Place(map, RoomRules.Plan(order), order.Material);
+        }
+
+        public static ActionResult BuildRow(Map map, PlaceRoomRow order)
+        {
+            string? shapeRefusal = RoomRules.ShapeRefusal(order);
+            if (shapeRefusal != null)
+                return new Refused(shapeRefusal);
+            return Place(map, RoomRules.Plan(order), order.Material);
+        }
+
+        private static ActionResult Place(Map map, RoomPlan plan, string askedMaterial)
+        {
             if (map != Find.CurrentMap)
                 return new Refused("the colony is not on the map in view, and only that map can be built on");
             ThingDef wallDef = ThingDefOf.Wall;
             ThingDef doorDef = ThingDefOf.Door;
 
-            IReadOnlyList<RoomCell> cells = RoomRules.Cells(order);
-            HashSet<RoomCell> standing = cells.Where(cell => AlreadyStands(map, cell)).ToHashSet();
-            List<RoomCell> notStanding = cells.Where(cell => !standing.Contains(cell)).ToList();
+            HashSet<RoomCell> standing = plan.Cells.Where(cell => AlreadyStands(map, cell)).ToHashSet();
+            List<RoomCell> notStanding = plan.Cells.Where(cell => !standing.Contains(cell)).ToList();
             int wallCount = notStanding.Count(cell => cell.What == RoomPiece.Wall);
             int doorCount = notStanding.Count(cell => cell.What == RoomPiece.Door);
-            ThingDef stuff = StuffWithEnoughOnMap(map, wallDef, doorDef, wallCount, doorCount);
+            MaterialPick pick = BuildCatalog.PickMaterial(RoomBuildable(map, wallDef, doorDef, wallCount, doorCount), askedMaterial);
+            if (pick is MaterialRefused refusedMaterial)
+                return new Refused(refusedMaterial.Reason);
+            MaterialChoice material = ((MaterialFound)pick).Choice;
+            ThingDef stuff = GenStuff.AllowedStuffsFor(wallDef).First(each => each.label == material.Stuff);
 
             var wallDesignator = new Designator_Build(wallDef);
             var doorDesignator = new Designator_Build(doorDef);
             wallDesignator.SetStuffDef(stuff);
             doorDesignator.SetStuffDef(stuff);
-            List<CheckedRoomCell> checkedCells = cells
+            List<CheckedRoomCell> checkedCells = plan.Cells
                 .Select(cell => standing.Contains(cell)
                     ? new CheckedRoomCell(cell, AlreadyStands: true, Refusal: null)
                     : new CheckedRoomCell(cell, AlreadyStands: false, CellRefusal(map, cell, cell.What == RoomPiece.Door ? doorDesignator : wallDesignator)))
@@ -38,13 +54,13 @@ namespace ColonyAgents.Game
 
             List<Pawn> builders = map.mapPawns.FreeColonistsSpawned.Where(each => !each.WorkTypeIsDisabled(WorkTypeDefOf.Construction)).ToList();
             var facts = new RoomFacts(
-                Room: order,
+                Insides: plan.Insides,
                 Cells: checkedCells,
                 NobodyCanConstruct: builders.Count == 0,
                 NobodyHasConstructionOn: !builders.Any(each => each.workSettings?.WorkIsActive(WorkTypeDefOf.Construction) ?? false),
                 SkillNeeded: Math.Max(wallDef.constructionSkillPrerequisite, doorDef.constructionSkillPrerequisite),
                 BestSkillLevel: builders.Count == 0 ? 0 : builders.Max(each => each.skills?.GetSkill(SkillDefOf.Construction)?.Level ?? 0),
-                Materials: MaterialsOnMap(map, wallDef, doorDef, stuff, wallCount, doorCount));
+                Materials: material.Materials);
             string? refusal = RoomRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
@@ -55,6 +71,15 @@ namespace ColonyAgents.Game
                 designator.DesignateSingleCell(new IntVec3(cell.X, 0, cell.Z));
             }
             return new Done(RoomRules.Placed(facts));
+        }
+
+        private static Buildable RoomBuildable(Map map, ThingDef wallDef, ThingDef doorDef, int wallCount, int doorCount)
+        {
+            List<MaterialChoice> choices = GenStuff.AllowedStuffsFor(wallDef)
+                .Where(stuff => stuff.stuffProps.CanMake(doorDef))
+                .Select(stuff => new MaterialChoice(stuff.label, stuff.stuffProps.canSuggestUseDefaultStuff, MaterialsOnMap(map, wallDef, doorDef, stuff, wallCount, doorCount)))
+                .ToList();
+            return new Buildable("room", "", 0, Array.Empty<MaterialAmount>(), GenStuff.DefaultStuffFor(wallDef)?.label ?? "", choices);
         }
 
         private static bool AlreadyStands(Map map, RoomCell cell)
@@ -86,17 +111,6 @@ namespace ColonyAgents.Game
                 return "it is still unexplored";
             AcceptanceReport check = designator.CanDesignateCell(position);
             return check.Accepted ? null : check.Reason ?? "";
-        }
-
-        private static ThingDef StuffWithEnoughOnMap(Map map, ThingDef wallDef, ThingDef doorDef, int wallCount, int doorCount)
-        {
-            ThingDef defaultStuff = GenStuff.DefaultStuffFor(wallDef);
-            IEnumerable<ThingDef> otherStuff = DefDatabase<ThingDef>.AllDefs
-                .Where(def => def.IsStuff && def != defaultStuff && def.stuffProps.canSuggestUseDefaultStuff && def.stuffProps.CanMake(wallDef) && def.stuffProps.CanMake(doorDef))
-                .OrderByDescending(def => CountOnMap(map, def));
-            ThingDef? enough = new[] { defaultStuff }.Concat(otherStuff)
-                .FirstOrDefault(stuff => MaterialsOnMap(map, wallDef, doorDef, stuff, wallCount, doorCount).All(material => material.OnMap >= material.Needed));
-            return enough ?? defaultStuff;
         }
 
         private static List<MaterialCount> MaterialsOnMap(Map map, ThingDef wallDef, ThingDef doorDef, ThingDef stuff, int wallCount, int doorCount)

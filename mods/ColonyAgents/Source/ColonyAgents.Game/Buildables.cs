@@ -18,7 +18,16 @@ namespace ColonyAgents.Game
                 .ToList();
         }
 
-        public static BuildLock? Lock(ThingDef def, Map map)
+        public static List<TerrainDef> AllFloorDefs()
+        {
+            return DefDatabase<TerrainDef>.AllDefs
+                .Where(def => def.BuildableByPlayer && def.canGenerateDefaultDesignator && !def.label.NullOrEmpty())
+                .OrderBy(def => def.uiOrder)
+                .ThenBy(def => def.label)
+                .ToList();
+        }
+
+        public static BuildLock? Lock(BuildableDef def, Map map)
         {
             List<string> missingResearch = (def.researchPrerequisites ?? new List<ResearchProjectDef>())
                 .Concat(def.designationCategory.researchPrerequisites ?? new List<ResearchProjectDef>())
@@ -38,7 +47,7 @@ namespace ColonyAgents.Game
         public static IReadOnlyList<Buildable> CanBuildNow(Map map)
         {
             var counts = new Dictionary<ThingDef, int>();
-            return AllDefs().Where(def => Lock(def, map) == null).Select(def => Read(def, map, counts)).ToList();
+            return AllDefs().Cast<BuildableDef>().Concat(AllFloorDefs()).Where(def => Lock(def, map) == null).Select(def => Read(def, map, counts)).ToList();
         }
 
         public static IReadOnlyList<MaterialAmount> StuffOnMap(Map map)
@@ -50,7 +59,7 @@ namespace ColonyAgents.Game
                 .ToList();
         }
 
-        public static Buildable Read(ThingDef def, Map map, Dictionary<ThingDef, int> counts)
+        public static Buildable Read(BuildableDef def, Map map, Dictionary<ThingDef, int> counts)
         {
             List<MaterialAmount> fixedCost = (def.CostList ?? new List<ThingDefCountClass>())
                 .Select(cost => new MaterialAmount(cost.thingDef.label, cost.count))
@@ -71,7 +80,7 @@ namespace ColonyAgents.Game
             return GenStuff.AllowedStuffsFor(def).FirstOrDefault(stuff => stuff.label == label);
         }
 
-        private static bool OtherwiseAllowed(ThingDef def)
+        private static bool OtherwiseAllowed(BuildableDef def)
         {
             TechLevel playerTech = Faction.OfPlayer.def.techLevel;
             if (def.minTechLevelToBuild != TechLevel.Undefined && playerTech < def.minTechLevelToBuild)
@@ -85,7 +94,7 @@ namespace ColonyAgents.Game
             return def.discoveryPrerequisites == null || !def.discoveryPrerequisites.Any(Find.HiddenItemsManager.Hidden);
         }
 
-        private static List<MaterialCount> Materials(ThingDef def, ThingDef? stuff, Map map, Dictionary<ThingDef, int> counts)
+        private static List<MaterialCount> Materials(BuildableDef def, ThingDef? stuff, Map map, Dictionary<ThingDef, int> counts)
         {
             return def.CostListAdjusted(stuff, errorOnNullStuff: false)
                 .Select(cost => new MaterialCount(cost.thingDef.label, cost.count, CachedCount(map, cost.thingDef, counts)))
@@ -102,7 +111,7 @@ namespace ColonyAgents.Game
             return count;
         }
 
-        private static int CountOnMap(Map map, ThingDef material)
+        public static int CountOnMap(Map map, ThingDef material)
         {
             return map.listerThings.ThingsOfDef(material).Sum(thing => thing.stackCount);
         }

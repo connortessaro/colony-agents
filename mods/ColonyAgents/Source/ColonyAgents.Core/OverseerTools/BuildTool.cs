@@ -92,7 +92,7 @@ namespace ColonyAgents.Core
             return int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
         }
 
-        private static bool TryReadFacing(string word, out Facing facing)
+        public static bool TryReadFacing(string word, out Facing facing)
         {
             foreach (Facing each in Enum.GetValues(typeof(Facing)))
             {
