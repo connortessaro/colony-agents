@@ -209,7 +209,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToReadTheProgressOfItsOrders()
         {
-            Assert.Contains(OrderOutcomes.Header.TrimEnd(':'), OverseerText.System);
+            Assert.Contains(OrderOutcomes.Header.TrimEnd(':'), OverseerText.SystemFor(ToolSets.Overseer));
         }
     }
 }

@@ -89,10 +89,10 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldHowPowerWorks()
         {
-            Assert.Contains("connect_power", OverseerText.System);
-            Assert.Contains("generator", OverseerText.System);
-            Assert.Contains("batter", OverseerText.System);
-            Assert.Contains("heater", OverseerText.System, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("connect_power", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("generator", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("batter", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("heater", OverseerText.SystemFor(ToolSets.Overseer), StringComparison.OrdinalIgnoreCase);
         }
     }
 }

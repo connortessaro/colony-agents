@@ -121,8 +121,8 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerKnowsToDressColonistsForTheSeason()
         {
-            Assert.Contains("dress", OverseerText.System);
-            Assert.Contains("apparel_policy", OverseerText.System);
+            Assert.Contains("dress", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("apparel_policy", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

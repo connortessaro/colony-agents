@@ -154,7 +154,7 @@ namespace ColonyAgents.Game
             string message = OverseerText.UserMessage(facts, Memory(orders.Notes, progress.Lines));
             bool pawnMindsPlay = ColonyAgentsMod.Settings.PawnMindsPlay;
             ToolSet tools = ToolSets.ForOverseer(pawnMindsPlay);
-            string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, tools.Schema());
+            string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(tools), message, tools.Schema());
             Log.Message("[ColonyAgents] Overseer asks the model (" + wakes.Reason + ")");
             schedule.Sent();
             int turnLoadId = loadId;

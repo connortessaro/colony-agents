@@ -194,14 +194,14 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.DoesNotContain("plan", ToolNames(ToolSets.Overseer, "wait"));
             Assert.Contains("plan", ToolNames(ToolSets.Pawn, "keep_going"));
-            Assert.DoesNotContain("plan note", OverseerText.System);
+            Assert.DoesNotContain("plan note", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]
         public void TheOverseerIsToldToSetAndCloseGoals()
         {
-            Assert.Contains("set_goal", OverseerText.System);
-            Assert.Contains("close_goal", OverseerText.System);
+            Assert.Contains("set_goal", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("close_goal", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         private static string[] ToolNames(ToolSet tools, string tool)

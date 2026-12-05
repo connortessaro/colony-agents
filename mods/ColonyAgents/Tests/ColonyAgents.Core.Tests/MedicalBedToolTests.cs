@@ -25,9 +25,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldHowToCareForTheSickAndWounded()
         {
-            Assert.Contains("medical_bed", OverseerText.System);
-            Assert.Contains("Doctor", OverseerText.System);
-            Assert.Contains("medicine", OverseerText.System);
+            Assert.Contains("medical_bed", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("Doctor", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("medicine", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

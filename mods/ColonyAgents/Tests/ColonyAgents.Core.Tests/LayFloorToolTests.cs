@@ -157,9 +157,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToPlanRoomsAndFloorThem()
         {
-            Assert.Contains("build_room_row", OverseerText.System);
-            Assert.Contains("lay_floor", OverseerText.System);
-            Assert.Contains("kitchen", OverseerText.System);
+            Assert.Contains("build_room_row", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("lay_floor", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("kitchen", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

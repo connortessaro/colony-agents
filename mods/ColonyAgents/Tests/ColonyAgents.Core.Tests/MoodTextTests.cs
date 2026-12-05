@@ -152,9 +152,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToFixTheThoughtsBehindALowMoodBeforeSchedulingRecreation()
         {
-            Assert.Contains(MoodText.Header, OverseerText.System);
-            Assert.Contains("chairs", OverseerText.System);
-            Assert.Contains("install", OverseerText.System);
+            Assert.Contains(MoodText.Header, OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("chairs", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("install", OverseerText.SystemFor(ToolSets.Overseer));
         }
     }
 }

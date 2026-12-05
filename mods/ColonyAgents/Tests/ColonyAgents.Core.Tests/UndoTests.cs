@@ -46,9 +46,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerKnowsHowToUndoAMistake()
         {
-            Assert.Contains("cancel", OverseerText.System);
-            Assert.Contains("unmark", OverseerText.System);
-            Assert.Contains("deconstruct", OverseerText.System);
+            Assert.Contains("cancel", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("unmark", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("deconstruct", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

@@ -188,8 +188,8 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerSystemNamesTellAndTheColonistMessages()
         {
-            Assert.Contains("tell", OverseerText.System.Split(' ', ',', '.', ':', ';'));
-            Assert.Contains(MessagesToOverseer.Header.TrimEnd(':'), OverseerText.System);
+            Assert.Contains("tell", OverseerText.SystemFor(ToolSets.Overseer).Split(' ', ',', '.', ':', ';'));
+            Assert.Contains(MessagesToOverseer.Header.TrimEnd(':'), OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

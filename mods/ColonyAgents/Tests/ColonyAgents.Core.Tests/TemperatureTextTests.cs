@@ -138,9 +138,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToHeatColdRoomsAndCoolHotOnes()
         {
-            Assert.Contains("heater", OverseerText.System);
-            Assert.Contains("cooler", OverseerText.System);
-            Assert.Contains("freezer", OverseerText.System);
+            Assert.Contains("heater", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("cooler", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("freezer", OverseerText.SystemFor(ToolSets.Overseer));
         }
     }
 }

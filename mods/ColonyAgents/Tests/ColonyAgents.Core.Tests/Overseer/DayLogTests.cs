@@ -137,7 +137,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldWhereToReadEarlierDays()
         {
-            Assert.Contains(DayLog.Header.TrimEnd(':'), OverseerText.System);
+            Assert.Contains(DayLog.Header.TrimEnd(':'), OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

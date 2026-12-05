@@ -186,9 +186,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToUseSchedulesAndAreas()
         {
-            Assert.Contains("schedule", OverseerText.System);
-            Assert.Contains("restrict", OverseerText.System);
-            Assert.Contains("allowed_area", OverseerText.System);
+            Assert.Contains("schedule", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("restrict", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("allowed_area", OverseerText.SystemFor(ToolSets.Overseer));
         }
     }
 }

@@ -32,11 +32,11 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldHowToFightWithCoverRescueAndTending()
         {
-            Assert.Contains("cover", OverseerText.System);
-            Assert.Contains("move", OverseerText.System);
-            Assert.Contains("rescue", OverseerText.System);
-            Assert.Contains("tend", OverseerText.System);
-            Assert.Contains("sandbags", OverseerText.System);
+            Assert.Contains("cover", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("move", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("rescue", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("tend", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("sandbags", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]

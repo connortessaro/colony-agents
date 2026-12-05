@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -217,14 +218,26 @@ namespace ColonyAgents.Core.Tests
 
             Assert.DoesNotContain("tell", tools.Names);
             Assert.False(ToolCallAction.TryMake(new ToolCall("tell", @"{""thought"":""plan"",""to"":""all"",""text"":""we build a freezer""}"), tools, out _, out _));
-            Assert.DoesNotContain(MessagesToOverseer.Header.TrimEnd(':'), OverseerText.SystemFor(pawnMindsPlay: false));
+            Assert.DoesNotContain(MessagesToOverseer.Header.TrimEnd(':'), OverseerText.SystemFor(tools));
         }
 
         [Fact]
-        public void WithAIMindsTheOverseerKeepsEveryToolAndTheWholePrompt()
+        public void WithAIMindsTheOverseerKeepsEveryTool()
         {
             Assert.Equal(ToolSets.Overseer.Names, ToolSets.ForOverseer(pawnMindsPlay: true).Names);
-            Assert.Equal(OverseerText.System, OverseerText.SystemFor(pawnMindsPlay: true));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void EveryToolTheSystemTextNamesIsOffered(bool pawnMindsPlay)
+        {
+            ToolSet offered = ToolSets.ForOverseer(pawnMindsPlay);
+            string[] words = Regex.Split(OverseerText.SystemFor(offered), "[^A-Za-z_]+");
+
+            IEnumerable<string> named = ToolSets.Overseer.Names.Where(words.Contains);
+
+            Assert.All(named, name => Assert.Contains(name, offered.Names));
         }
 
         [Fact]

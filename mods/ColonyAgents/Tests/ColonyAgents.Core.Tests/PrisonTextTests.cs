@@ -132,10 +132,10 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToCaptureKeepAPrisonAndRecruit()
         {
-            Assert.Contains("capture", OverseerText.System);
-            Assert.Contains("prison_bed", OverseerText.System);
-            Assert.Contains("prisoner_interaction", OverseerText.System);
-            Assert.Contains("Warden", OverseerText.System);
+            Assert.Contains("capture", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("prison_bed", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("prisoner_interaction", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("Warden", OverseerText.SystemFor(ToolSets.Overseer));
         }
     }
 }

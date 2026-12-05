@@ -117,8 +117,8 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheOverseerIsToldToAnswerEventsAndWhatAJoinerMeans()
         {
-            Assert.Contains("answer_event", OverseerText.System);
-            Assert.Contains("join", OverseerText.System);
+            Assert.Contains("answer_event", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("join", OverseerText.SystemFor(ToolSets.Overseer));
         }
     }
 }

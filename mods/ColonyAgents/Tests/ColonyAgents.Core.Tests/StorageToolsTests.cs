@@ -71,9 +71,9 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheSystemPromptNamesTheToolsThatKeepMealsUsable()
         {
-            Assert.Contains("accept", OverseerText.System);
-            Assert.Contains("unforbid", OverseerText.System);
-            Assert.Contains("meals", OverseerText.System);
+            Assert.Contains("accept", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("unforbid", OverseerText.SystemFor(ToolSets.Overseer));
+            Assert.Contains("meals", OverseerText.SystemFor(ToolSets.Overseer));
         }
 
         [Fact]
