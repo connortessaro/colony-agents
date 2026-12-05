@@ -28,7 +28,33 @@ namespace ColonyAgents.Game
             return new RoomTemperature(role, cell.x, cell.z, room.Temperature, room.CellCount, room.OpenRoofCount == 0)
             {
                 Climate = climateByRoom.TryGetValue(room, out List<string>? labels) ? labels : new List<string>(),
+                Quality = IsBedroomDiningOrRecRoom(room) ? Quality(room) : null,
             };
+        }
+
+        private static bool IsBedroomDiningOrRecRoom(Room room)
+        {
+            return room.Role == RoomRoleDefOf.Bedroom || room.Role == RoomRoleDefOf.Barracks
+                || room.Role?.Worker is RoomRoleWorker_DiningRoom || room.Role?.Worker is RoomRoleWorker_RecRoom;
+        }
+
+        private static RoomQuality Quality(Room room)
+        {
+            return new RoomQuality(Stage(room, RoomStatDefOf.Impressiveness), Stage(room, RoomStatDefOf.Beauty), Stage(room, RoomStatDefOf.Cleanliness), Stage(room, RoomStatDefOf.Space))
+            {
+                Owners = room.ContainedBeds
+                    .Where(bed => bed.def.building.bed_humanlike && !bed.ForPrisoners && !bed.Medical)
+                    .SelectMany(bed => bed.OwnersForReading)
+                    .Select(pawn => pawn.Name.ToStringShort)
+                    .Distinct()
+                    .ToList(),
+            };
+        }
+
+        private static string Stage(Room room, RoomStatDef stat)
+        {
+            float score = room.GetStat(stat);
+            return stat.GetScoreStage(score)?.label ?? stat.ScoreToString(score);
         }
 
         private static Dictionary<Room, List<string>> ClimateBuildingsByRoom(Map map)

@@ -53,6 +53,7 @@ namespace ColonyAgents.Core
         public RoutineFacts? Routines { get; init; }
         public ClothingFacts? Clothing { get; init; }
         public PrisonFacts Prison { get; init; } = PrisonFacts.None;
+        public MoodFacts? Moods { get; init; }
     }
 
     public sealed record OverseerMemory(IReadOnlyList<DecisionNote> Orders)
@@ -82,6 +83,8 @@ namespace ColonyAgents.Core
             "\n" +
             "Heaters, coolers, lamps and many benches need power: a generator, a battery for the surplus, and conduit to the buildings that need it, which connect_power lays once I have placed them with build. Power shows each net and the buildings on no net.\n" +
             "\n" +
+            "Mental breaks wreck a colony. When a mood is low I read its thoughts under " + MoodText.Header + " and fix their cause before I schedule more joy: a table and chairs in a dining room, a bed in a private bedroom, floors, Cleaning work, art placed with install, recreation buildings, warmth.\n" +
+            "\n" +
             "Winter and heat waves kill: I build heaters in rooms too cold for colonists, coolers in rooms too hot, and a cooler in a closed storeroom to make a freezer below 0 C where food keeps. With schedule I give colonists hours to sleep, work and rest, and with allowed_area and restrict I keep them indoors during a raid or a cold snap, then let them go with restrict anywhere.\n" +
             "\n" +
             "I dress colonists for the season with dress and apparel_policy: warm clothes such as a parka or tuque before the outdoor temperature drops below the comfortable range shown under Clothing, and armor for fighters; a bill at a tailoring bench makes what the stockpiles lack. When one of my orders was a mistake I undo it: cancel removes blueprints and frames, unmark removes marks, deconstruct takes down a finished building, and delete_area removes an allowed area.\n" +
@@ -106,6 +109,8 @@ namespace ColonyAgents.Core
             foreach (OverseenColonist colonist in facts.Colonists)
                 AppendColonist(text, colonist);
             text.Append('\n');
+            if (facts.Moods != null)
+                text.Append(MoodText.Section(facts.Moods)).Append("\n\n");
             AppendLooseWeapons(text, facts.Weapons);
             text.Append('\n');
             text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, facts.Colonists.Count)).Append("\n\n");

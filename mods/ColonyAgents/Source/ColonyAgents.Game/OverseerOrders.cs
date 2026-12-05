@@ -23,6 +23,7 @@ namespace ColonyAgents.Game
                 PlaceRoom room => RoomPlacing.Build(map, room),
                 PlaceRoomRow row => RoomPlacing.BuildRow(map, row),
                 LayFloor floor => Flooring.Lay(map, floor),
+                InstallItem install => Installing.Install(map, install),
                 ConnectPower connect => PowerLines.Connect(map, connect),
                 Designate designate => ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate)),
                 DeconstructBuildings deconstruct => Undoing.MarkToDeconstruct(map, deconstruct),

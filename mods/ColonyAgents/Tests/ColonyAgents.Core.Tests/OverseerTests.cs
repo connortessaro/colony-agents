@@ -67,6 +67,7 @@ namespace ColonyAgents.Core.Tests
                 "build_room",
                 "build_room_row",
                 "lay_floor",
+                "install",
                 "connect_power",
                 "designate",
                 "deconstruct",
