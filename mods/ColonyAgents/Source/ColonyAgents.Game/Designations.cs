@@ -6,11 +6,8 @@ namespace ColonyAgents.Game
 {
     public static class Designations
     {
-        public static ActionResult Mark(Pawn pawn, Designate designate)
+        public static ActionResult Mark(Map map, Designate designate)
         {
-            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
-                return new Refused(cannotAct.Reason);
-            Map map = pawn.Map;
             if (map != Find.CurrentMap)
                 return new Refused("the colony is not on the map in view, and only that map can be marked");
             var cell = new IntVec3(designate.CellX, 0, designate.CellZ);

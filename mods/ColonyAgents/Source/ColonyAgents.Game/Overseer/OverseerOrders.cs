@@ -25,7 +25,7 @@ namespace ColonyAgents.Game
                 LayFloor floor => Flooring.Lay(map, floor),
                 InstallItem install => Installing.Install(map, install),
                 ConnectPower connect => PowerLines.Connect(map, connect),
-                Designate designate => ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate)),
+                Designate designate => Designations.Mark(map, designate),
                 HuntAnimals hunt => Hunting.Mark(map, colonists, hunt),
                 DeconstructBuildings deconstruct => Undoing.MarkToDeconstruct(map, deconstruct),
                 CancelPlans cancel => Undoing.Cancel(map, cancel),
