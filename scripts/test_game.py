@@ -1,6 +1,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import game
@@ -102,6 +104,16 @@ def test_call_game_tool_acknowledges_the_open_item_and_retries_the_call_once(mon
         "games_call_tool",
     ]
     assert gabs.calls_to("games_ack_attention") == [{"gameId": "rimworld", "attentionId": "attn_2"}]
+
+
+def test_a_reply_that_is_not_json_stops_the_script_naming_the_tool(monkeypatch):
+    gabs = FakeGabs([""])
+    monkeypatch.setattr(game, "post_to_gabs", gabs.post_to_gabs)
+
+    with pytest.raises(SystemExit) as stopped:
+        game.call_game_tool_json("rimworld_rimworld_load_game_ready", {})
+
+    assert "rimworld_rimworld_load_game_ready" in str(stopped.value)
 
 
 def test_load_refused_after_a_restart_with_no_game_loaded():

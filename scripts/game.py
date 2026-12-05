@@ -93,7 +93,13 @@ def call_game_tool(tool, arguments):
 
 
 def call_game_tool_json(tool, arguments):
-    return json.loads(call_game_tool(tool, arguments))
+    text = call_game_tool(tool, arguments)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise SystemExit(
+            f"STOPPED: {tool} gave no JSON reply, so the game may not be running: {text[:300] or 'empty reply'}"
+        )
 
 
 def living_colonists():
