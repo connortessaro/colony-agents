@@ -42,7 +42,7 @@ namespace ColonyAgents.Game
                 return new Done(theBed + " is already " + kind);
             List<string> formerOwners = bed.OwnersForReading.Select(owner => owner.Name.ToStringShort).ToList();
             bed.Medical = order.Medical;
-            string lost = formerOwners.Count == 0 ? "" : "; " + string.Join(", ", formerOwners) + " no longer own it";
+            string lost = formerOwners.Count == 0 ? "" : "; " + string.Join(", ", formerOwners) + (formerOwners.Count == 1 ? " no longer owns it" : " no longer own it");
             return new Done(theBed + " is now " + kind + lost);
         }
     }
