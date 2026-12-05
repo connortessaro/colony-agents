@@ -562,6 +562,7 @@ class FakeGame:
         self.most_calls_per_day = 250
         self.calls = []
         self.saves = []
+        self.speed = "Paused"
 
     def alive(self):
         return self.death_tick is None or self.tick < self.death_tick
@@ -607,14 +608,10 @@ class FakeGame:
             self.windows.remove(arguments["windowType"])
             return {"success": True}
         if tool == game.PLAY_FOR_TOOL:
-            with open(self.log_path, "a") as log_file:
-                for index in range(self.calls_per_chunk):
-                    log_file.write(mind_log_line(self.tick + index) + "\n")
-            with open(run_game.PLAYER_LOG_PATH, "a") as game_log_file:
-                for line in self.game_log_lines_per_chunk:
-                    game_log_file.write(line + "\n")
-            if not self.windows:
-                self.tick += self.ticks_per_chunk
+            self.pass_one_chunk()
+            return {"success": True, "state": self.state()}
+        if tool == run_game.SET_TIME_SPEED_TOOL:
+            self.speed = arguments["speed"]
             return {"success": True, "state": self.state()}
         if tool == "rimworld_rimworld_list_colonists" and getattr(self, "empty_lists_left", 0) > 0:
             self.empty_lists_left -= 1
@@ -644,6 +641,20 @@ class FakeGame:
             }
         raise AssertionError("the driver called an unexpected tool: " + tool)
 
+    def pass_one_chunk(self):
+        with open(self.log_path, "a") as log_file:
+            for index in range(self.calls_per_chunk):
+                log_file.write(mind_log_line(self.tick + index) + "\n")
+        with open(run_game.PLAYER_LOG_PATH, "a") as game_log_file:
+            for line in self.game_log_lines_per_chunk:
+                game_log_file.write(line + "\n")
+        if not self.windows:
+            self.tick += self.ticks_per_chunk
+
+    def sleep(self, seconds):
+        if self.speed != "Paused":
+            self.pass_one_chunk()
+
     def tools_called(self, tool):
         return [arguments for called, arguments in self.calls if called == tool]
 
@@ -657,6 +668,7 @@ def make_plan(**changes):
         "days": 2,
         "speed": "Normal",
         "call_cap": None,
+        "hands_off": False,
     }
     values.update(changes)
     return run_game.RunPlan(**values)
@@ -883,3 +895,100 @@ def test_a_refused_load_stops_before_anything_else_runs(run_folders, monkeypatch
         run_game.run_game(fake.call, make_plan(), log_path, run_folder)
     assert "Snorton is alive" in str(stopped.value)
     assert fake.tools_called(game.LOAD_TOOL) == []
+
+
+def hands_off_game(log_path, monkeypatch, **fake_settings):
+    fake = FakeGame(log_path, **fake_settings)
+    monkeypatch.setattr(run_game.time, "sleep", fake.sleep)
+    return fake
+
+
+def test_a_hands_off_run_sets_the_speed_once_and_never_plays_closes_or_clicks(run_folders, monkeypatch, tmp_path):
+    log_path, run_folder = run_folders
+    write_state_file(tmp_path / "state.json", 9)
+    fake = hands_off_game(log_path, monkeypatch)
+    reason = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), log_path, run_folder)
+    assert reason == "the day limit passed: day 2 was the last day"
+    assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == [{"speed": "Fast"}]
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert read_verdict(run_folder) == {"passed": True, "failures": [], "interventions": []}
+
+
+def test_after_setup_a_hands_off_run_sends_only_reads_and_daily_saves(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    fake = hands_off_game(log_path, monkeypatch)
+    run_game.run_game(fake.call, make_plan(hands_off=True), log_path, run_folder)
+    tools_in_order = [tool for tool, arguments in fake.calls]
+    after_setup = tools_in_order[tools_in_order.index(run_game.SET_TIME_SPEED_TOOL) + 1:]
+    assert set(after_setup) <= run_game.READ_TOOLS | {run_game.SAVE_TOOL}
+
+
+def test_each_hands_off_day_line_records_its_save_as_outside_input(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    fake = hands_off_game(log_path, monkeypatch)
+    run_game.run_game(fake.call, make_plan(hands_off=True), log_path, run_folder)
+    saves_in_day_lines = [
+        [entry["arguments"]["saveName"] for entry in line["outsideInput"] if entry["tool"] == run_game.SAVE_TOOL]
+        for line in read_day_lines(run_folder)
+    ]
+    assert saves_in_day_lines == [["run-test-day-1"], ["run-test-day-2"]]
+    assert fake.saves == ["run-test-day-1", "run-test-day-2"]
+
+
+def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    fake = hands_off_game(log_path, monkeypatch, pausing_windows=(run_game.NAMING_DIALOG_TYPE,))
+    reason = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), log_path, run_folder)
+    assert reason.startswith("time stopped passing")
+    assert run_game.NAMING_DIALOG_TYPE in reason
+    assert fake.windows == [run_game.NAMING_DIALOG_TYPE]
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
+    verdict = read_verdict(run_folder)
+    assert verdict["passed"] is False
+    assert verdict["interventions"] == []
+
+
+def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verdict(run_folders, monkeypatch, tmp_path):
+    log_path, run_folder = run_folders
+    write_state_file(tmp_path / "state.json", 9)
+    fake = hands_off_game(log_path, monkeypatch)
+    let_time_pass = run_game.let_time_pass
+    press = {"key": "H", "ctrl": True, "shift": True}
+
+    def press_the_action_hotkey_then_let_time_pass(call_tool, plan):
+        call_tool("rimworld_rimworld_press_key", press)
+        let_time_pass(call_tool, plan)
+
+    monkeypatch.setattr(run_game, "let_time_pass", press_the_action_hotkey_then_let_time_pass)
+    run_game.run_game(fake.call, make_plan(hands_off=True), log_path, run_folder)
+    verdict = read_verdict(run_folder)
+    assert fake.tools_called("rimworld_rimworld_press_key") == []
+    assert verdict["passed"] is False
+    assert verdict["interventions"][0] == {"tool": "rimworld_rimworld_press_key", "arguments": press, "day": 1}
+    assert {intervention["day"] for intervention in verdict["interventions"]} == {1, 2}
+    assert len(verdict["failures"]) == len(verdict["interventions"])
+
+
+def test_a_run_without_hands_off_never_sets_the_speed_and_keeps_its_verdict_shape(run_folders, tmp_path):
+    log_path, run_folder = run_folders
+    write_state_file(tmp_path / "state.json", 9)
+    fake = FakeGame(log_path)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
+    assert all("outsideInput" not in line for line in read_day_lines(run_folder))
+    assert read_verdict(run_folder) == {"passed": True, "failures": []}
+
+
+def test_the_command_line_turns_on_hands_off(run_folders, monkeypatch):
+    log_path, run_folder = run_folders
+    monkeypatch.setattr(sys, "argv", ["run_game.py", "--id", "test", "--hands-off"])
+    monkeypatch.setattr(run_game, "MIND_LOG_PATH", log_path)
+    monkeypatch.setattr(run_game, "RUNS_FOLDER", os.path.dirname(run_folder))
+    fake = hands_off_game(log_path, monkeypatch)
+    monkeypatch.setattr(game, "call_game_tool_json", fake.call)
+    run_game.main()
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
+    assert len(fake.tools_called(run_game.SET_TIME_SPEED_TOOL)) == 1

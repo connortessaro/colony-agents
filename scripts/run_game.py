@@ -42,6 +42,19 @@ UI_STATE_TOOL = "rimworld_rimworld_get_ui_state"
 CLOSE_WINDOW_TOOL = "rimworld_rimworld_close_window"
 UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
 CLICK_UI_TARGET_TOOL = "rimworld_rimworld_click_ui_target"
+SET_TIME_SPEED_TOOL = "rimworld_rimworld_set_time_speed"
+READ_TOOLS = frozenset(
+    {
+        LIST_COLONISTS_TOOL,
+        PAWN_STATUS_TOOL,
+        GET_MOD_SETTINGS_TOOL,
+        UI_STATE_TOOL,
+        MAP_SUMMARY_TOOL,
+        LIST_BUILDINGS_TOOL,
+        CELLS_INFO_TOOL,
+    }
+)
+TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN = READ_TOOLS | {SAVE_TOOL}
 NAMING_DIALOG_TYPE = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
 MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK = 5
 STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
@@ -56,6 +69,7 @@ class RunPlan:
     days: int
     speed: str
     call_cap: int | None
+    hands_off: bool
 
 
 def day_number(tick):
@@ -247,10 +261,31 @@ def gate_failures(starting_names, living_names, usable_meals, stopped_early_beca
     return failures
 
 
-def write_verdict(run_folder, failures):
+def intervention_failures(interventions):
+    return [
+        f"the runner tried to send {intervention['tool']} on day {intervention['day']} in a hands-off run"
+        for intervention in interventions
+    ]
+
+
+def write_verdict(run_folder, verdict):
     with open(os.path.join(run_folder, "verdict.json"), "w") as verdict_file:
-        json.dump({"passed": not failures, "failures": failures}, verdict_file)
+        json.dump(verdict, verdict_file)
+    failures = verdict["failures"]
     print("FAIL: " + "; ".join(failures) if failures else "PASS", flush=True)
+
+
+class HandsOffGuard:
+    def __init__(self, call_tool):
+        self.call_tool = call_tool
+        self.day = None
+        self.interventions = []
+
+    def call(self, tool, arguments):
+        if tool in TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN:
+            return self.call_tool(tool, arguments)
+        self.interventions.append({"tool": tool, "arguments": arguments, "day": self.day})
+        return {"success": False, "message": f"REFUSED: a hands-off run sends no {tool} after setup"}
 
 
 def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, overseer_wanted_on, pawn_minds_wanted_on, recent_ticks):
@@ -345,14 +380,21 @@ def button_that_dismisses(call_tool, window):
     return None
 
 
+def pausing_windows(call_tool):
+    return [window for window in call_tool(UI_STATE_TOOL, {}).get("windows", []) if window.get("forcePause")]
+
+
+def pausing_window_names(call_tool):
+    return ", ".join(window["type"] for window in pausing_windows(call_tool)) or "none"
+
+
 def dismiss_pausing_windows(call_tool):
     dismissed = []
     for _ in range(MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK):
-        windows = call_tool(UI_STATE_TOOL, {}).get("windows", [])
-        pausing_windows = [window for window in windows if window.get("forcePause")]
-        if not pausing_windows:
+        windows_open = pausing_windows(call_tool)
+        if not windows_open:
             break
-        window = pausing_windows[0]
+        window = windows_open[0]
         button = button_that_dismisses(call_tool, window)
         if button:
             call_tool(CLICK_UI_TARGET_TOOL, {"targetId": button})
@@ -368,6 +410,16 @@ def play_chunk(call_tool, speed, duration_ms):
     if refusal:
         raise SystemExit(refusal)
     call_tool(game.PLAY_FOR_TOOL, arguments)
+
+
+def let_time_pass(call_tool, plan):
+    speed, duration_ms = chunk_speed_and_length(plan.speed)
+    if plan.hands_off:
+        time.sleep(duration_ms / 1000)
+        return
+    for window_type in dismiss_pausing_windows(call_tool):
+        print(f"closed the pausing window {window_type} before the next run", flush=True)
+    play_chunk(call_tool, speed, duration_ms)
 
 
 def read_all_buildings(call_tool):
@@ -393,9 +445,11 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
     )
     line.update(farm_in_state_file(STATE_FILE_PATH))
     line.update(game_errors_line(game_errors))
+    save_name = f"run-{plan.run_id}-day-{day}"
+    if plan.hands_off:
+        line["outsideInput"] = [{"tool": SAVE_TOOL, "arguments": {"saveName": save_name}}]
     with open(os.path.join(run_folder, "days.jsonl"), "a") as days_file:
         days_file.write(json.dumps(line) + "\n")
-    save_name = f"run-{plan.run_id}-day-{day}"
     require_success(call_tool(SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
     print(
         f"day {day}: {line['livingColonists']} colonists living, model calls {line['modelCalls']}, "
@@ -423,11 +477,13 @@ def run_game(call_tool, plan, log_path, run_folder):
     day = day_number(game_tick(colonists_reply))
     last_day = day + plan.days - 1
     recent_ticks = [game_tick(colonists_reply)]
+    guard = HandsOffGuard(call_tool)
+    if plan.hands_off:
+        call_tool(SET_TIME_SPEED_TOOL, {"speed": plan.speed})
+        call_tool = guard.call
     while True:
-        speed, duration_ms = chunk_speed_and_length(plan.speed)
-        for window_type in dismiss_pausing_windows(call_tool):
-            print(f"closed the pausing window {window_type} before the next run", flush=True)
-        play_chunk(call_tool, speed, duration_ms)
+        guard.day = day
+        let_time_pass(call_tool, plan)
         colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
         pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
         settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
@@ -440,6 +496,8 @@ def run_game(call_tool, plan, log_path, run_folder):
         recent_ticks.append(tick)
         reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.overseer_on, plan.pawn_minds_on, recent_ticks)
         if reason and reason.startswith("time stopped passing"):
+            if plan.hands_off:
+                reason = f"{reason}; pausing windows: {pausing_window_names(call_tool)}"
             reason = f"{reason}; game flags: {stall_report(call_tool)}"
         if day_number(tick) > day and not reason:
             finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason, game_errors)
@@ -449,7 +507,12 @@ def run_game(call_tool, plan, log_path, run_folder):
             print("STOPPED: " + reason, flush=True)
             stopped_early_because = None if day_limit_passed(tick, last_day) else reason
             living_names = living_colonist_names(colonists_reply)
-            write_verdict(run_folder, gate_failures(starting_names, living_names, line["usableMeals"], stopped_early_because))
+            failures = gate_failures(starting_names, living_names, line["usableMeals"], stopped_early_because)
+            failures += intervention_failures(guard.interventions)
+            verdict = {"passed": not failures, "failures": failures}
+            if plan.hands_off:
+                verdict["interventions"] = guard.interventions
+            write_verdict(run_folder, verdict)
             return reason
         day = day_number(tick)
 
@@ -465,6 +528,11 @@ def parse_command_line(words):
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
     parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per colonist per in-game day")
+    parser.add_argument(
+        "--hands-off",
+        action="store_true",
+        help="after setup, set the speed once and only read the game; refuse and count every other input",
+    )
     return parser.parse_args(words)
 
 
@@ -478,6 +546,7 @@ def main():
         days=arguments.days,
         speed=arguments.speed,
         call_cap=arguments.call_cap,
+        hands_off=arguments.hands_off,
     )
     run_game(game.call_game_tool_json, plan, MIND_LOG_PATH, os.path.join(RUNS_FOLDER, plan.run_id))
 
