@@ -187,7 +187,7 @@ namespace ColonyAgents.Core.Tests
         public void TheOverseerMessageCarriesTheResearchSection()
         {
             var facts = new OverseerFacts(Array.Empty<OverseenColonist>(), new ColonyFacts(), 0, 0) { Research = Facts() };
-            string message = OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            string message = OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
             Assert.Contains("stonecutting 300", message);
         }
 

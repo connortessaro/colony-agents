@@ -130,7 +130,7 @@ namespace ColonyAgents.Core.Tests
                 Temperatures = Facts(new RoomTemperature("bedroom", 12, 30, 5, 24, true)),
             };
 
-            string message = OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            string message = OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
 
             Assert.Contains("too cold", LineFor(message, "(12,30)"));
         }

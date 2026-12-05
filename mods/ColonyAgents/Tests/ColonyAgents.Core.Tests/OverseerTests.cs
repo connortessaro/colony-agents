@@ -28,7 +28,7 @@ namespace ColonyAgents.Core.Tests
             Soil = new[] { new SoilPatch(122, 114, 133, 125, 144, 10) },
         };
 
-        private static string Message(OverseerFacts facts) => OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+        private static string Message(OverseerFacts facts) => OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
 
         [Fact]
         public void EveryToolCallInAReplyIsKeptInOrder()
@@ -86,6 +86,8 @@ namespace ColonyAgents.Core.Tests
                 "dress",
                 "apparel_policy",
                 "answer_event",
+                "set_goal",
+                "close_goal",
                 "wait",
             };
             Assert.Equal(colonyTools, ToolSets.Overseer.Names);
@@ -228,11 +230,10 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void TheMessageCarriesThePlanNoteAndTheLastOrders()
+        public void TheMessageCarriesTheLastOrders()
         {
-            string message = OverseerText.UserMessage(Facts(), new OverseerMemory("Farm first.", new[] { new DecisionNote("start_farm", "Done: started the colony farm") }));
+            string message = OverseerText.UserMessage(Facts(), new OverseerMemory(new[] { new DecisionNote("start_farm", "Done: started the colony farm") }));
 
-            Assert.Contains("My plan note:\nFarm first.", message);
             Assert.Contains("My last orders, oldest first:\n  start_farm: Done: started the colony farm", message);
         }
     }

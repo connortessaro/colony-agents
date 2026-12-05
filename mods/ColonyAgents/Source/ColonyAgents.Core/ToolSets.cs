@@ -48,7 +48,9 @@ namespace ColonyAgents.Core
             DressTool.Definition,
             ApparelPolicyTool.Definition,
             AnswerEventTool.Definition,
+            SetGoalTool.Definition,
+            CloseGoalTool.Definition,
             WaitTool.Definition,
-        });
+        }, offersPlan: false);
     }
 }

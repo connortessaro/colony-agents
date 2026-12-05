@@ -11,10 +11,12 @@ namespace ColonyAgents.Core
         private static readonly ToolParameter AboutMe = new ToolParameter("about_me", "string", "", false);
 
         private readonly ToolDefinition[] tools;
+        private readonly bool offersPlan;
 
-        public ToolSet(ToolDefinition[] tools)
+        public ToolSet(ToolDefinition[] tools, bool offersPlan = true)
         {
             this.tools = tools;
+            this.offersPlan = offersPlan;
             Names = tools.Select(tool => tool.Name).ToList();
         }
 
@@ -33,7 +35,7 @@ namespace ColonyAgents.Core
             return schema;
         }
 
-        private static JsonObject SchemaOf(ToolDefinition tool)
+        private JsonObject SchemaOf(ToolDefinition tool)
         {
             var properties = new JsonObject();
             var required = new JsonArray();
@@ -63,12 +65,13 @@ namespace ColonyAgents.Core
             };
         }
 
-        private static IEnumerable<ToolParameter> WithRiders(ToolDefinition tool)
+        private IEnumerable<ToolParameter> WithRiders(ToolDefinition tool)
         {
             yield return Thought;
             foreach (ToolParameter parameter in tool.Parameters)
                 yield return parameter;
-            yield return Plan;
+            if (offersPlan)
+                yield return Plan;
             if (tool.AsksAboutMe)
                 yield return AboutMe;
         }

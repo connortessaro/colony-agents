@@ -79,7 +79,7 @@ namespace ColonyAgents.Core.Tests
                 Unpowered = new[] { new UnpoweredBuilding("electric heater", 118, 92) },
             };
 
-            string message = OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            string message = OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
 
             Assert.Contains("(120,95)", message);
             Assert.Contains("(118,92)", message);
