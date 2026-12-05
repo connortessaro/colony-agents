@@ -115,8 +115,7 @@ namespace ColonyAgents.Game
                 Bill_Production? bill = bench.BillStack.Bills.OfType<Bill_Production>().FirstOrDefault(each => each.GetUniqueLoadID() == target.BillId);
                 if (bill == null)
                     continue;
-                string product = bill.recipe.ProducedThingDef?.label ?? bill.recipe.label;
-                var progress = new BillProgress(true, product, bill.recipe.WorkerCounter.CountProducts(bill), bill.targetCount);
+                var progress = new BillProgress(true, Bills.ProductName(bill),bill.recipe.WorkerCounter.CountProducts(bill), bill.targetCount);
                 var causes = new List<StallCause>();
                 WorkTypeDef? workType = Bills.WorkTypeFor(bench, bill.recipe);
                 if (workType != null)

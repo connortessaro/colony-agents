@@ -173,6 +173,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ABillIsNamedByWhatTheGameCountsInStock()
+        {
+            Assert.Equal("raw meat", BillRules.ProductName(countedProducts: "raw meat", producedThing: null, recipe: "butcher creature"));
+            Assert.Equal("stone blocks", BillRules.ProductName(countedProducts: "stone blocks", producedThing: "granite blocks", recipe: "make granite blocks"));
+            Assert.Equal("simple meal", BillRules.ProductName(countedProducts: null, producedThing: "simple meal", recipe: "cook simple meal"));
+            Assert.Equal("burn apparel", BillRules.ProductName(countedProducts: "", producedThing: null, recipe: "burn apparel"));
+        }
+
+        [Fact]
+        public void AStandingButcherBillSaysItKeepsRawMeatInStock()
+        {
+            string queued = BillRules.Queued(SimpleMeal() with { Recipe = "butcher creature", Product = "raw meat", Keep = 20, CountsProduct = true });
+
+            Assert.Contains("20 raw meat", queued);
+        }
+
+        [Fact]
         public void AStandingBillWhoseProductTheGameCannotCountRunsForever()
         {
             Assert.StartsWith("queued butcher creature at the Butcher spot at (60,95) forever, because the game cannot count what it makes",

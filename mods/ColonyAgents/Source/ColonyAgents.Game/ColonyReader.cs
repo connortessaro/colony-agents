@@ -146,7 +146,7 @@ namespace ColonyAgents.Game
                 else if (production.repeatMode == BillRepeatModeDefOf.RepeatCount)
                     parts.Add(production.repeatCount + " left");
                 else if (production.repeatMode == BillRepeatModeDefOf.TargetCount)
-                    parts.Add("have " + production.recipe.WorkerCounter.CountProducts(production) + " of " + production.targetCount);
+                    parts.Add("have " + production.recipe.WorkerCounter.CountProducts(production) + " of " + production.targetCount + " " + Bills.ProductName(production));
                 if (production.paused)
                     parts.Add("paused");
             }
