@@ -53,6 +53,7 @@ namespace ColonyAgents.Core
         public RoutineFacts? Routines { get; init; }
         public ClothingFacts? Clothing { get; init; }
         public PrisonFacts Prison { get; init; } = PrisonFacts.None;
+        public AnimalFacts Animals { get; init; } = AnimalFacts.None;
     }
 
     public sealed record OverseerMemory(IReadOnlyList<DecisionNote> Orders)
@@ -92,6 +93,8 @@ namespace ColonyAgents.Core
             "\n" +
             "Prisoners are how a small colony grows: after a raid I capture downed raiders worth having with capture, into a prisoner bed that prison_bed makes of a built bed in a closed room with a door. I set prisoner_interaction to recruit, keep a colonist on Warden work to feed them and talk them down, and remember that each prisoner eats.\n" +
             "\n" +
+            "Animals give meat, milk, eggs and wool, and some haul or fight: I tame useful ones with tame when there is food for them, keep grazers in a pen made with build_pen, give a colonist Handling work, and slaughter the extra before winter when food is short.\n" +
+            "\n" +
             "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
@@ -122,6 +125,9 @@ namespace ColonyAgents.Core
             string prison = PrisonText.Section(facts.Prison, facts.Colonists);
             if (prison.Length > 0)
                 text.Append(prison).Append('\n');
+            string animals = AnimalText.Section(facts.Animals, facts.Colonists);
+            if (animals.Length > 0)
+                text.Append(animals).Append('\n');
             text.Append("Fertile soil with room for a farm:\n");
             if (facts.Soil.Count == 0)
                 text.Append("  none seen\n");
