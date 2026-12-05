@@ -54,6 +54,8 @@ namespace ColonyAgents.Core
         Gone,
     }
 
+    public sealed record OrderProgressReport(IReadOnlyList<string> Lines, IReadOnlyList<OrderTarget> Ended);
+
     public sealed class OrderOutcomes
     {
         public const string Header = "Progress of my orders, read from the game:";
@@ -83,9 +85,16 @@ namespace ColonyAgents.Core
                 tracked.RemoveAt(0);
         }
 
-        public IReadOnlyList<string> Update(Func<TrackedOrder, OrderReading> read, int tick)
+        public void Forget(IEnumerable<OrderTarget> ended)
+        {
+            var endedTargets = ended.ToHashSet();
+            tracked.RemoveAll(order => endedTargets.Contains(order.Target));
+        }
+
+        public OrderProgressReport Update(Func<TrackedOrder, OrderReading> read, int tick)
         {
             var lines = new List<string>();
+            var ended = new List<OrderTarget>();
             foreach (TrackedOrder order in tracked.ToList())
             {
                 OrderReading reading = read(order);
@@ -95,7 +104,7 @@ namespace ColonyAgents.Core
                 if (state != OrderState.Open)
                 {
                     lines.Add(name + ": " + (state == OrderState.Finished ? "finished, " : "gone, ") + progress);
-                    tracked.Remove(order);
+                    ended.Add(order.Target);
                     continue;
                 }
                 int steps = OutcomeRules.Steps(reading.Progress);
@@ -107,7 +116,7 @@ namespace ColonyAgents.Core
                 if (idleTicks >= GiveUpTicks)
                 {
                     lines.Add(name + ": given up after " + idleTicks / CallsPerDay.TicksPerDay + " days without progress, " + progress + ". Likely cause: " + OutcomeRules.CauseText(reading.Causes));
-                    tracked.Remove(now);
+                    ended.Add(now.Target);
                 }
                 else if (idleTicks >= StallTicks)
                 {
@@ -118,7 +127,7 @@ namespace ColonyAgents.Core
                     lines.Add(name + ": " + progress);
                 }
             }
-            return lines;
+            return new OrderProgressReport(lines, ended);
         }
 
         public static string Section(IReadOnlyList<string> lines)

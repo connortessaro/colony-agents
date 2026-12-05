@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
         private const int SoilPatchesShown = 2;
         private const int TicksPerDay = 60000;
 
-        private sealed record FinishedTurn(int LoadId, int Handovers, int Tick, string Prompt, ModelSettings Settings, ModelCallResult Result);
+        private sealed record FinishedTurn(int LoadId, int Handovers, int Tick, string Prompt, IReadOnlyList<OrderTarget> EndedOrders, ModelSettings Settings, ModelCallResult Result);
 
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedTurn> finished = new ConcurrentQueue<FinishedTurn>();
@@ -197,7 +197,8 @@ namespace ColonyAgents.Game
                 Animals = Animals.Read(map, center),
                 Traders = Trading.Read(map, colonists),
             };
-            string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
+            OrderProgressReport progress = outcomes.Update(order => OrderProgressReader.Read(map, order.Target), tick);
+            string message = OverseerText.UserMessage(facts, Memory(orders.Notes, progress.Lines));
             bool pawnMindsPlay = ColonyAgentsMod.Settings.PawnMindsPlay;
             string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, ToolSets.ForOverseer(pawnMindsPlay).Schema());
             Log.Message("[ColonyAgents] Overseer asks the model (" + WakeReason() + ")");
@@ -205,7 +206,7 @@ namespace ColonyAgents.Game
             MarkEarlyTurnsTaken();
             int turnLoadId = loadId;
             int turnHandovers = control.Handovers;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, settings, result)));
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, progress.Ended, settings, result)));
         }
 
         private void Stop(string reason)
@@ -230,7 +231,10 @@ namespace ColonyAgents.Game
             }
             turnInFlight = false;
             ModelReply reply = MindsComponent.ReadReply(turn.Result);
-            string retryNote = PlanNextTry(RequestRules.Outcome(turn.Result.Status, reply), turn.Result.Status);
+            RequestOutcome outcome = RequestRules.Outcome(turn.Result.Status, reply);
+            if (outcome == RequestOutcome.Answered)
+                outcomes.Forget(turn.EndedOrders);
+            string retryNote = PlanNextTry(outcome, turn.Result.Status);
 
             Map? map = Find.AnyPlayerHomeMap;
             List<Pawn> colonists = map?.mapPawns.FreeColonistsSpawned.ToList() ?? new List<Pawn>();

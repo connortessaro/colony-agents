@@ -24,13 +24,13 @@ namespace ColonyAgents.Game
             return CallsPerDay.DayNumber(Find.TickManager.TicksGame);
         }
 
-        private OverseerMemory Memory(Map map, IReadOnlyList<DecisionNote> orderNotes)
+        private OverseerMemory Memory(IReadOnlyList<DecisionNote> orderNotes, IReadOnlyList<string> orderProgress)
         {
             return new OverseerMemory(orderNotes)
             {
                 Goals = goals.Open,
                 Today = Today(),
-                OrderProgress = outcomes.Update(order => OrderProgressReader.Read(map, order.Target), Find.TickManager.TicksGame),
+                OrderProgress = orderProgress,
                 Days = dayLog.Days,
                 FromColonists = messagesFromColonists.Recent(Find.TickManager.TicksGame),
             };

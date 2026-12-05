@@ -16,7 +16,7 @@ namespace ColonyAgents.Core.Tests
 
         private static OrderReading Reading(OrderProgress progress, params StallCause[] causes) => new OrderReading(progress, causes);
 
-        private static IReadOnlyList<string> Update(OrderOutcomes outcomes, int tick, OrderReading reading) => outcomes.Update(order => reading, tick);
+        private static IReadOnlyList<string> Update(OrderOutcomes outcomes, int tick, OrderReading reading) => outcomes.Update(order => reading, tick).Lines;
 
         [Fact]
         public void AnOpenOrderShowsItsProgressReadFromTheGame()
@@ -34,16 +34,34 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AFinishedOrderIsReportedOnceThenDropped()
+        public void AFinishedOrderIsReportedUntilTheModelHasReadIt()
         {
             var outcomes = new OrderOutcomes();
             outcomes.Track("build bed 4 4", Walls, 0, new BlueprintProgress(0, 0, 1, 0));
+            OrderReading built = Reading(new BlueprintProgress(Built: 1, Frames: 0, Waiting: 0, Removed: 0));
 
-            string line = Update(outcomes, Hour, Reading(new BlueprintProgress(Built: 1, Frames: 0, Waiting: 0, Removed: 0))).Single();
+            OrderProgressReport unanswered = outcomes.Update(order => built, Hour);
+            OrderProgressReport retried = outcomes.Update(order => built, 2 * Hour);
+            outcomes.Forget(retried.Ended);
 
-            Assert.Contains("finished", line);
+            Assert.Contains("finished", unanswered.Lines.Single());
+            Assert.Contains("finished", retried.Lines.Single());
+            Assert.Equal(new OrderTarget[] { Walls }, retried.Ended);
             Assert.Empty(outcomes.Tracked);
-            Assert.Empty(Update(outcomes, 2 * Hour, Reading(new BlueprintProgress(1, 0, 0, 0))));
+            Assert.Empty(Update(outcomes, 3 * Hour, built));
+        }
+
+        [Fact]
+        public void ForgettingEndedOrdersKeepsTheOpenOnes()
+        {
+            var outcomes = new OrderOutcomes();
+            outcomes.Track("build bed 4 4", Walls, 0, new BlueprintProgress(0, 0, 1, 0));
+            outcomes.Track("bill simple meal at fueled stove keep 10", Meals, 0, new BillProgress(true, "simple meal", 0, 10));
+
+            OrderProgressReport report = outcomes.Update(order => order.Target == Walls ? Reading(new BlueprintProgress(1, 0, 0, 0)) : Reading(new BillProgress(true, "simple meal", 2, 10)), Hour);
+            outcomes.Forget(report.Ended);
+
+            Assert.Equal(Meals, outcomes.Tracked.Single().Target);
         }
 
         [Fact]
@@ -59,7 +77,7 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void AnOrderWhoseTargetIsGoneIsReportedOnceThenDropped()
+        public void AnOrderWhoseTargetIsGoneIsReportedThenForgotten()
         {
             Assert.Equal(OrderState.Gone, OutcomeRules.State(new BillProgress(false, "", 0, 0)));
             Assert.Equal(OrderState.Gone, OutcomeRules.State(new StockpileProgress(false, 0, 0, 0)));
@@ -68,7 +86,10 @@ namespace ColonyAgents.Core.Tests
 
             var outcomes = new OrderOutcomes();
             outcomes.Track("bill simple meal at fueled stove keep 10", Meals, 0, new BillProgress(true, "simple meal", 0, 10));
-            Assert.Contains("removed", Update(outcomes, Hour, Reading(new BillProgress(false, "", 0, 0))).Single());
+            OrderProgressReport report = outcomes.Update(order => Reading(new BillProgress(false, "", 0, 0)), Hour);
+            outcomes.Forget(report.Ended);
+
+            Assert.Contains("removed", report.Lines.Single());
             Assert.Empty(outcomes.Tracked);
         }
 
@@ -107,10 +128,11 @@ namespace ColonyAgents.Core.Tests
             outcomes.Track("research electricity", new ResearchTarget("Electricity"), 0, new ResearchProgress(false, true, 10));
             OrderReading stuck = Reading(new ResearchProgress(false, true, 10), new NoResearchBench());
 
-            string last = Update(outcomes, OrderOutcomes.GiveUpTicks, stuck).Single();
+            OrderProgressReport report = outcomes.Update(order => stuck, OrderOutcomes.GiveUpTicks);
+            outcomes.Forget(report.Ended);
 
-            Assert.Contains("given up", last);
-            Assert.Contains("research bench", last);
+            Assert.Contains("given up", report.Lines.Single());
+            Assert.Contains("research bench", report.Lines.Single());
             Assert.Empty(outcomes.Tracked);
             Assert.Equal(3 * Day, OrderOutcomes.GiveUpTicks);
         }
