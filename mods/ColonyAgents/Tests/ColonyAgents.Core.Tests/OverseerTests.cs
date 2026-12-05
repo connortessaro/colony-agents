@@ -96,6 +96,7 @@ namespace ColonyAgents.Core.Tests
                 "arm",
                 "dress",
                 "apparel_policy",
+                "trade",
                 "answer_event",
                 "tell",
                 "set_goal",

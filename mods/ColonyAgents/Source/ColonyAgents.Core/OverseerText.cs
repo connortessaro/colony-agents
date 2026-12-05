@@ -59,6 +59,7 @@ namespace ColonyAgents.Core
         public PrisonFacts Prison { get; init; } = PrisonFacts.None;
         public MoodFacts? Moods { get; init; }
         public AnimalFacts Animals { get; init; } = AnimalFacts.None;
+        public IReadOnlyList<TraderFacts> Traders { get; init; } = Array.Empty<TraderFacts>();
     }
 
     public sealed record OverseerMemory(IReadOnlyList<DecisionNote> Orders)
@@ -97,6 +98,8 @@ namespace ColonyAgents.Core
             "\n" +
             "A downed, hurt or sick colonist needs a colonist with Doctor work at a high priority to carry them to bed and tend them. I mark one or two beds as medical with medical_bed so patients lie there, and I keep medicine on hand, because tending without medicine heals poorly.\n" +
             "\n" +
+            "Traders visit: a caravan on the map, or a ship in orbit I reach through a powered comms console. With trade I buy what the colony lacks, such as medicine, components, food or weapons, and sell its surplus, keeping enough silver for medicine and components.\n" +
+            "\n" +
             "An event such as a stranger asking to join waits under Events waiting for my answer, and nobody answers it but me: I answer it with answer_event before it expires. Accepting a joiner gives the colony one more worker and one more colonist to feed.\n" +
             "\n" +
             "Prisoners are how a small colony grows: after a raid I capture downed raiders worth having with capture, into a prisoner bed that prison_bed makes of a built bed in a closed room with a door. I set prisoner_interaction to recruit, keep a colonist on Warden work to feed them and talk them down, and remember that each prisoner eats.\n" +
@@ -115,6 +118,9 @@ namespace ColonyAgents.Core
             text.Append(HostileText.Section(facts.Hostiles, facts.Colonists, facts.Defenders, facts.CenterX, facts.CenterZ));
             text.Append(DefensesText.Line(facts.Defenses)).Append("\n\n");
             text.Append(EventsText.Section(facts.Events, facts.RecentLetters)).Append('\n');
+            string traders = TraderText.Section(facts.Traders);
+            if (traders.Length > 0)
+                text.Append(traders).Append("\n\n");
             text.Append("Colonists:\n");
             foreach (OverseenColonist colonist in facts.Colonists)
                 AppendColonist(text, colonist);

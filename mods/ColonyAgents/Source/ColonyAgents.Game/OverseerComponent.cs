@@ -153,6 +153,7 @@ namespace ColonyAgents.Game
                 Prison = Prisons.Read(map, center),
                 Moods = MoodReader.Read(map, colonists),
                 Animals = Animals.Read(map, center),
+                Traders = Trading.Read(map, colonists),
             };
             string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());

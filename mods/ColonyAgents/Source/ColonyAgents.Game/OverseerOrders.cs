@@ -54,6 +54,7 @@ namespace ColonyAgents.Game
                 ArmColonist arm => Arming.Arm(colonists, arm),
                 DressColonist dress => Clothing.Dress(colonists, dress),
                 ChangeApparelPolicy policy => Clothing.ChangePolicy(policy),
+                TradeGoods trade => Trading.Trade(map, colonists, trade),
                 AnswerEvent answer => ChoiceLetters.Answer(answer),
                 TellColonists tell => Telling.Tell(colonists, tell),
                 SetGoal goal => Overseer().ChangeGoals(goal),
