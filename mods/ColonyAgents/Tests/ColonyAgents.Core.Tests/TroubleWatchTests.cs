@@ -8,21 +8,10 @@ namespace ColonyAgents.Core.Tests
 {
     public class TroubleWatchTests
     {
-        private const int Tick = 1000;
-        private const int TimedTurnTick = 8000;
-        private const long Now = 50000;
-        private const long RealMinimumPassed = 40000;
-        private const long RealMinimumNotPassed = 55000;
-
         private static readonly ColonistTroubleFacts Anna = new ColonistTroubleFacts(1, "Anna") { Mood = 0.6, MinorBreakThreshold = 0.35 };
         private static readonly ColonistTroubleFacts Bob = new ColonistTroubleFacts(2, "Bob") { Mood = 0.6, MinorBreakThreshold = 0.35 };
 
         private static TroubleFacts Calm(params ColonistTroubleFacts[] colonists) => new TroubleFacts(0, colonists.Length == 0 ? new[] { Anna, Bob } : colonists);
-
-        private static bool Due(TroubleWatch watch, bool turnInFlight = false, int tick = Tick, long nextTurnRealMilliseconds = RealMinimumPassed)
-        {
-            return OverseerTurn.IsDue(watch.OwedTurn.IsOwed, turnInFlight, tick, TimedTurnTick, Now, nextTurnRealMilliseconds);
-        }
 
         private static IReadOnlyList<string> See(TroubleWatch watch, TroubleFacts facts)
         {
@@ -30,34 +19,22 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void WithNothingWrongTheOverseerWaitsForItsTimedTurn()
+        public void WithNothingWrongTheOverseerIsNotWoken()
         {
             var watch = new TroubleWatch();
 
             Assert.Empty(See(watch, Calm()));
-            Assert.False(Due(watch));
-            Assert.True(Due(watch, tick: TimedTurnTick));
+            Assert.False(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
-        public void HostilesArrivingMakeATurnDueBeforeTheTimedTurn()
+        public void HostilesArrivingWakeTheOverseer()
         {
             var watch = new TroubleWatch();
 
             string cause = Assert.Single(See(watch, Calm() with { Hostiles = 2 }));
             Assert.Contains("2 hostile", cause);
-            Assert.True(Due(watch));
-        }
-
-        [Fact]
-        public void AnEarlyTurnStillWaitsForTheRealTimeMinimumAndForATurnInFlight()
-        {
-            var watch = new TroubleWatch();
-            See(watch, Calm() with { Hostiles = 2 });
-
-            Assert.False(Due(watch, nextTurnRealMilliseconds: RealMinimumNotPassed));
-            Assert.False(Due(watch, turnInFlight: true));
-            Assert.True(Due(watch));
+            Assert.True(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -69,7 +46,7 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Empty(See(watch, Calm() with { Hostiles = 2 }));
             Assert.Empty(See(watch, Calm() with { Hostiles = 5 }));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -79,7 +56,7 @@ namespace ColonyAgents.Core.Tests
             See(watch, Calm() with { Hostiles = 2 });
 
             Assert.Empty(See(watch, Calm()));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -91,7 +68,7 @@ namespace ColonyAgents.Core.Tests
             See(watch, Calm());
 
             Assert.Single(See(watch, Calm() with { Hostiles = 1 }));
-            Assert.True(Due(watch));
+            Assert.True(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -103,10 +80,10 @@ namespace ColonyAgents.Core.Tests
             string cause = Assert.Single(See(watch, Calm(Anna with { Downed = true }, Bob)));
             Assert.Contains("Anna", cause);
             Assert.Contains("downed", cause);
-            Assert.True(Due(watch));
+            Assert.True(watch.OwedTurn.IsOwed);
             watch.OwedTurn.Taken();
             Assert.Empty(See(watch, Calm(Anna with { Downed = true }, Bob)));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -174,7 +151,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Empty(See(watch, Calm(Anna with { Mood = 0.41 }, Bob)));
             Assert.Empty(See(watch, Calm(Anna with { Mood = 0.39 }, Bob)));
             Assert.Empty(See(watch, Calm(Anna with { Mood = 0.30 }, Bob)));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -194,7 +171,7 @@ namespace ColonyAgents.Core.Tests
             var watch = new TroubleWatch();
 
             Assert.Empty(See(watch, Calm(Anna with { Mood = 0.42 }, Bob)));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
         }
 
         [Fact]

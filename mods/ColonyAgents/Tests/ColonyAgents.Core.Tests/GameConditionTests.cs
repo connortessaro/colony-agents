@@ -8,11 +8,6 @@ namespace ColonyAgents.Core.Tests
 {
     public class GameConditionTests
     {
-        private const int Tick = 1000;
-        private const int TimedTurnTick = 8000;
-        private const long Now = 50000;
-        private const long RealMinimumPassed = 40000;
-
         private static readonly ColonistTroubleFacts Anna = new ColonistTroubleFacts(1, "Anna") { Mood = 0.6, MinorBreakThreshold = 0.35 };
 
         private static readonly GameConditionReading ColdSnap = new GameConditionReading("ColdSnap", "Cold snap", HoursLeft: 70);
@@ -21,18 +16,16 @@ namespace ColonyAgents.Core.Tests
 
         private static TroubleFacts With(params GameConditionReading[] conditions) => new TroubleFacts(0, new[] { Anna }) { Conditions = conditions };
 
-        private static bool Due(TroubleWatch watch) => OverseerTurn.IsDue(watch.OwedTurn.IsOwed, turnInFlight: false, Tick, TimedTurnTick, Now, RealMinimumPassed);
-
         private static IReadOnlyList<string> See(TroubleWatch watch, TroubleFacts facts) => watch.See(TroubleRules.Find(facts)).Select(trouble => trouble.Cause).ToList();
 
         [Fact]
-        public void AColdSnapStartingMakesATurnDueBeforeTheTimedTurn()
+        public void AColdSnapStartingWakesTheOverseer()
         {
             var watch = new TroubleWatch();
 
             string cause = Assert.Single(See(watch, With(ColdSnap)));
             Assert.Contains("Cold snap", cause);
-            Assert.True(Due(watch));
+            Assert.True(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -43,7 +36,7 @@ namespace ColonyAgents.Core.Tests
             watch.OwedTurn.Taken();
 
             Assert.Empty(See(watch, With(ColdSnap with { HoursLeft = 60 })));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
             Assert.Single(watch.Active);
         }
 
@@ -56,7 +49,7 @@ namespace ColonyAgents.Core.Tests
 
             string cause = Assert.Single(See(watch, With(ColdSnap, SolarFlare)));
             Assert.Contains("Solar flare", cause);
-            Assert.True(Due(watch));
+            Assert.True(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -65,7 +58,7 @@ namespace ColonyAgents.Core.Tests
             var watch = new TroubleWatch();
 
             Assert.Empty(See(watch, With(Aurora)));
-            Assert.False(Due(watch));
+            Assert.False(watch.OwedTurn.IsOwed);
             Assert.Empty(watch.Active);
         }
 

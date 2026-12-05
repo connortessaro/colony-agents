@@ -5,12 +5,23 @@ namespace ColonyAgents.Core.Tests
 {
     public class OverseerStatusTests
     {
+        private const int AnsweredTick = 100_000;
+        private const long AnsweredAt = 1_000_000;
+        private const long FailedAt = 2_000_000;
         private static readonly OverseerControl Playing = new OverseerControl(OverseerMode.Play, 1);
+
+        private static TurnSchedule AnsweredSchedule()
+        {
+            var schedule = new TurnSchedule(new OverseerWakes());
+            schedule.Sent();
+            schedule.Answered(AnsweredTick, AnsweredAt);
+            return schedule;
+        }
 
         [Fact]
         public void AnOverseerNobodyStartedIsOff()
         {
-            StatusView status = OverseerStatus.Read(new OverseerControl(OverseerMode.Off, 0), turnInFlight: false, failuresInARow: 0, millisecondsUntilNextTry: 0, ticksUntilTimedTurn: 0);
+            StatusView status = new TurnSchedule(new OverseerWakes()).Status(new OverseerControl(OverseerMode.Off, 0), 0, 0);
 
             Assert.Equal(StatusKind.Off, status.Kind);
         }
@@ -20,16 +31,21 @@ namespace ColonyAgents.Core.Tests
         {
             OverseerControl stopped = Playing.Stop("the service refused the key (HTTP 401)");
 
-            StatusView status = OverseerStatus.Read(stopped, turnInFlight: false, failuresInARow: 0, millisecondsUntilNextTry: 0, ticksUntilTimedTurn: 0);
+            StatusView status = AnsweredSchedule().Status(stopped, AnsweredTick, AnsweredAt);
 
             Assert.Equal(StatusKind.Stopped, status.Kind);
             Assert.Equal("the service refused the key (HTTP 401)", status.Reason);
         }
 
         [Fact]
-        public void AnOverseerWaitingForTheModelIsThinking()
+        public void AnOverseerWaitingForTheModelIsThinkingEvenAfterFailures()
         {
-            StatusView status = OverseerStatus.Read(Playing, turnInFlight: true, failuresInARow: 2, millisecondsUntilNextTry: 0, ticksUntilTimedTurn: 0);
+            TurnSchedule schedule = AnsweredSchedule();
+            schedule.Sent();
+            schedule.Failed(FailedAt);
+            schedule.Sent();
+
+            StatusView status = schedule.Status(Playing, AnsweredTick, FailedAt);
 
             Assert.Equal(StatusKind.Thinking, status.Kind);
         }
@@ -37,15 +53,19 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void AfterAFailedRequestTheStatusCountsTheSecondsToTheRetry()
         {
-            StatusView status = OverseerStatus.Read(Playing, turnInFlight: false, failuresInARow: 2, millisecondsUntilNextTry: 44_200, ticksUntilTimedTurn: 0);
+            TurnSchedule schedule = AnsweredSchedule();
+            schedule.Sent();
+            schedule.Failed(FailedAt);
 
-            Assert.Equal(new StatusView(StatusKind.Retrying, 45, ""), status);
+            StatusView status = schedule.Status(Playing, AnsweredTick, FailedAt + 15_800);
+
+            Assert.Equal(new StatusView(StatusKind.Retrying, 15, ""), status);
         }
 
         [Fact]
         public void BetweenTurnsTheStatusCountsTheHoursToTheNextTimedTurn()
         {
-            StatusView status = OverseerStatus.Read(Playing, turnInFlight: false, failuresInARow: 0, millisecondsUntilNextTry: 0, ticksUntilTimedTurn: 5_100);
+            StatusView status = AnsweredSchedule().Status(Playing, AnsweredTick + 2_400, AnsweredAt);
 
             Assert.Equal(new StatusView(StatusKind.Waiting, 3, ""), status);
         }
@@ -53,7 +73,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ATurnThatIsAlreadyDueCountsZeroHours()
         {
-            StatusView status = OverseerStatus.Read(Playing, turnInFlight: false, failuresInARow: 0, millisecondsUntilNextTry: 0, ticksUntilTimedTurn: -300);
+            StatusView status = AnsweredSchedule().Status(Playing, AnsweredTick + 7_800, AnsweredAt);
 
             Assert.Equal(0, status.Number);
         }
