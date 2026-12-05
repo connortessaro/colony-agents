@@ -55,6 +55,7 @@ namespace ColonyAgents.Core
             ArmTool.Definition,
             DressTool.Definition,
             ApparelPolicyTool.Definition,
+            TradeTool.Definition,
             AnswerEventTool.Definition,
             TellTool.Definition,
             SetGoalTool.Definition,
