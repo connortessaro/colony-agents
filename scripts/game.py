@@ -553,11 +553,12 @@ def take_look(words):
     return f"SCREENSHOT {reply['path']}\n" + cell_image_note(x, z, width, height, pixels_per_cell)
 
 
-def fetch_ui_surfaces():
+def fetch_ui_surfaces(call_tool=None):
+    call_tool = call_tool or call_game_tool_json
     surfaces = []
     offset = 0
     for _ in range(20):
-        layout = call_game_tool_json("rimworld_rimworld_get_ui_layout", {"offset": offset})
+        layout = call_tool("rimworld_rimworld_get_ui_layout", {"offset": offset})
         surfaces.extend(layout.get("surfaces", []))
         next_offset = layout.get("page", {}).get("nextOffset")
         if next_offset is None:

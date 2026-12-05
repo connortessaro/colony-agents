@@ -9,5 +9,5 @@
   <loadAfter>
     <li>ludeon.rimworld</li>
   </loadAfter>
-  <description>Gives each colonist an AI mind. Turn it on in Options, Mod Settings, Colony Agents. It needs a model file at ~/.colony-agents.conf.</description>
+  <description>An AI overseer plays your colony. Press Play on the strip at the top of the screen, and Take control to play yourself again. Each colonist can also get an AI mind: turn that on in Options, Mod Settings, Colony Agents. Both need a model file at ~/.colony-agents.conf.</description>
 </ModMetaData>

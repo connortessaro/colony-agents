@@ -85,7 +85,7 @@ WOUNDED_PAWN_STATUS = {
 }
 
 
-def mod_settings_reply(overseer_plays, pawn_minds_play, most_calls_per_day):
+def mod_settings_reply(pawn_minds_play, most_calls_per_day):
     return {
         "success": True,
         "requestedModId": run_game.MOD_ID,
@@ -95,12 +95,11 @@ def mod_settings_reply(overseer_plays, pawn_minds_play, most_calls_per_day):
             "path": "",
             "valueKind": "object",
             "children": [
-                {"name": "OverseerPlays", "path": "OverseerPlays", "valueKind": "boolean", "value": overseer_plays, "children": []},
                 {"name": "PawnMindsPlay", "path": "PawnMindsPlay", "valueKind": "boolean", "value": pawn_minds_play, "children": []},
                 {"name": "MostCallsPerDay", "path": "MostCallsPerDay", "valueKind": "number", "value": most_calls_per_day, "children": []},
             ],
         },
-        "topLevelSettingCount": 3,
+        "topLevelSettingCount": 2,
     }
 
 
@@ -305,8 +304,7 @@ def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
 
 
 def test_setting_values_are_read_from_the_settings_reply():
-    reply = mod_settings_reply(True, False, 250)
-    assert run_game.setting_value(reply, "OverseerPlays") is True
+    reply = mod_settings_reply(False, 250)
     assert run_game.setting_value(reply, "PawnMindsPlay") is False
     assert run_game.setting_value(reply, "MostCallsPerDay") == 250
     assert run_game.setting_value(reply, "NoSuchSetting") is None
@@ -341,13 +339,13 @@ def test_scorecard_line_counts_living_colonists_and_stays_alive_while_one_lives(
 
 def test_no_game_loaded_is_its_own_stop_not_a_death():
     main_menu = {"colonists": [], "state": {"hasCurrentGame": False}, "success": True}
-    reason = run_game.stop_reason(main_menu, mod_settings_reply(False, False, 250), [], 1000, 5, 250, False, False, [0, 1000])
+    reason = run_game.stop_reason(main_menu, mod_settings_reply(False, 250), [], 1000, 5, 250, False, False, [0, 1000])
     assert reason == "no game is loaded"
 
 
 def test_stop_when_the_colonist_dies():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, False, 250), [], 90, 5, 250, False, False, [0, 90]
+        RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, 250), [], 90, 5, 250, False, False, [0, 90]
     )
     assert reason == "every colonist died"
 
@@ -359,7 +357,7 @@ def test_day_limit_passes_only_after_the_last_day_ends():
 
 def test_stop_when_the_day_limit_passes():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, False, 250), [], 300100, 5, 250, False, False, [298000, 300100]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 300100, 5, 250, False, False, [298000, 300100]
     )
     assert reason == "the day limit passed: day 5 was the last day"
 
@@ -385,7 +383,7 @@ def test_the_default_save_is_the_three_colonist_start():
 def test_stop_when_the_call_cap_trips_with_pawn_minds_on():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, True, 3), records, 2000, 5, 3, False, True, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, 3), records, 2000, 5, 3, False, True, [1000, 2000]
     )
     assert reason == "the call cap of 3 model calls on day 1 was reached (3 for each of 1 colonists)"
 
@@ -393,7 +391,7 @@ def test_stop_when_the_call_cap_trips_with_pawn_minds_on():
 def test_the_call_cap_does_not_stop_a_run_with_only_the_overseer_on():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, False, 3), records, 2000, 5, 3, True, False, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 3), records, 2000, 5, 3, True, False, [1000, 2000]
     )
     assert reason is None
 
@@ -401,22 +399,56 @@ def test_the_call_cap_does_not_stop_a_run_with_only_the_overseer_on():
 def test_stop_message_for_three_colonists_names_the_total_and_the_share():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
     reason = run_game.stop_reason(
-        three_colonists(), mod_settings_reply(False, True, 1), records, 2000, 5, 1, False, True, [1000, 2000]
+        three_colonists(), mod_settings_reply(True, 1), records, 2000, 5, 1, False, True, [1000, 2000]
     )
     assert reason == "the call cap of 3 model calls on day 1 was reached (1 for each of 3 colonists)"
 
 
 def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, True, 250), [], 2000, 5, 250, True, True, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE,
+        mod_settings_reply(True, 250),
+        [],
+        2000,
+        5,
+        250,
+        True,
+        True,
+        [1000, 2000],
+        overseer_stopped_because="the model file is missing",
     )
-    assert "[ColonyAgents] overseer turned off" in reason
-    assert run_game.PLAYER_LOG_PATH in reason
+    assert "the overseer turned itself off" in reason
+    assert "the model file is missing" in reason
+
+
+def test_an_overseer_stop_in_a_run_that_wanted_it_off_does_not_stop_the_run():
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE,
+        mod_settings_reply(False, 250),
+        [],
+        2000,
+        5,
+        250,
+        False,
+        False,
+        [1000, 2000],
+        overseer_stopped_because="the model file is missing",
+    )
+    assert reason is None
+
+
+def test_the_state_file_says_why_the_overseer_stopped(tmp_path):
+    state_path = tmp_path / "state.json"
+    assert run_game.overseer_stop_reason_in_state_file(str(state_path)) is None
+    state_path.write_text(json.dumps({"overseerStatus": "waiting", "overseerStopReason": ""}))
+    assert run_game.overseer_stop_reason_in_state_file(str(state_path)) is None
+    state_path.write_text(json.dumps({"overseerStatus": "stopped", "overseerStopReason": "the service refused the key (HTTP 401)"}))
+    assert run_game.overseer_stop_reason_in_state_file(str(state_path)) == "the service refused the key (HTTP 401)"
 
 
 def test_stop_when_the_pawn_minds_turned_themselves_off_and_the_overseer_stays_on():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, False, 250), [], 2000, 5, 250, True, True, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, True, [1000, 2000]
     )
     assert "[ColonyAgents] AI minds turned off" in reason
     assert run_game.PLAYER_LOG_PATH in reason
@@ -424,7 +456,7 @@ def test_stop_when_the_pawn_minds_turned_themselves_off_and_the_overseer_stays_o
 
 def test_a_switch_that_was_never_wanted_on_does_not_stop_the_run():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, False, 250), [], 2000, 5, 250, True, False, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, False, [1000, 2000]
     )
     assert reason is None
 
@@ -434,7 +466,7 @@ def test_stop_when_time_stops_passing():
     assert run_game.time_stopped(stalled) is True
     assert run_game.time_stopped([4000, 5000, 5000, 5000]) is False
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, False, 250), [], 5000, 5, 250, False, False, stalled
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 5000, 5, 250, False, False, stalled
     )
     assert reason is not None and reason.startswith("time stopped passing")
 
@@ -471,14 +503,8 @@ def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(run_fol
 def test_a_naming_dialog_without_an_ok_button_is_closed(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
-    original_call = fake.call
-
-    def call_without_ok_button(tool, arguments):
-        if tool == run_game.UI_LAYOUT_TOOL:
-            return {"success": True, "surfaces": []}
-        return original_call(tool, arguments)
-
-    run_game.run_game(call_without_ok_button, make_plan(), log_path, run_folder)
+    fake.window_buttons[NAMING_DIALOG] = []
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
 
 
@@ -504,32 +530,13 @@ CHOICE_DIALOG = "RimWorld.Dialog_NodeTreeWithFactionInfo"
 def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, pausing_windows=[CHOICE_DIALOG])
-    original_call = fake.call
-    buttons = [
+    fake.window_buttons[CHOICE_DIALOG] = [
         {"label": "Accept", "actionable": True, "targetId": "accept"},
         {"label": "Reject", "actionable": True, "targetId": "reject"},
         {"label": "Postpone", "actionable": True, "targetId": "postpone"},
     ]
-
-    def call_with_a_choice_dialog(tool, arguments):
-        if tool == run_game.UI_STATE_TOOL:
-            reply = original_call(tool, arguments)
-            for window in reply["windows"]:
-                window["closeOnCancel"] = False
-            return reply
-        if tool == run_game.UI_LAYOUT_TOOL:
-            fake.calls.append((tool, arguments))
-            return {"success": True, "surfaces": [{"type": window_type, "elements": buttons} for window_type in fake.windows]}
-        if tool == run_game.CLOSE_WINDOW_TOOL:
-            fake.calls.append((tool, arguments))
-            return {"success": False, "error": "the window cannot be closed"}
-        if tool == run_game.CLICK_UI_TARGET_TOOL:
-            fake.calls.append((tool, arguments))
-            fake.windows.remove(CHOICE_DIALOG)
-            return {"success": True}
-        return original_call(tool, arguments)
-
-    reason = run_game.run_game(call_with_a_choice_dialog, make_plan(), log_path, run_folder)
+    fake.windows_closed_only_by_a_button.add(CHOICE_DIALOG)
+    reason = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
     assert reason == "the day limit passed: day 2 was the last day"
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "postpone"}]
 
@@ -552,17 +559,23 @@ class FakeGame:
         self.log_path = log_path
         self.game_log_lines_per_chunk = game_log_lines_per_chunk
         self.windows = list(pausing_windows)
+        self.window_buttons = {}
+        self.windows_closed_only_by_a_button = set()
         self.empty_lists_after_load = empty_lists_after_load
         self.tick = start_tick
         self.ticks_per_chunk = ticks_per_chunk
         self.death_tick = death_tick
         self.calls_per_chunk = calls_per_chunk
         self.overseer_plays = False
+        self.no_strip = False
         self.pawn_minds_play = False
         self.most_calls_per_day = 250
         self.calls = []
         self.saves = []
         self.speed = "Paused"
+
+    def buttons_of(self, window_type):
+        return self.window_buttons.get(window_type, [{"label": "OK", "actionable": True, "targetId": "ok-of-" + window_type}])
 
     def alive(self):
         return self.death_tick is None or self.tick < self.death_tick
@@ -578,32 +591,41 @@ class FakeGame:
         if tool == "rimworld_rimworld_pause_game":
             return {"success": True, "state": self.state()}
         if tool == "rimworld_rimworld_update_mod_settings":
-            self.overseer_plays = arguments["values"].get("OverseerPlays", self.overseer_plays)
             self.pawn_minds_play = arguments["values"].get("PawnMindsPlay", self.pawn_minds_play)
             self.most_calls_per_day = arguments["values"].get("MostCallsPerDay", self.most_calls_per_day)
-            return {"success": True, **mod_settings_reply(self.overseer_plays, self.pawn_minds_play, self.most_calls_per_day)}
+            return {"success": True, **mod_settings_reply(self.pawn_minds_play, self.most_calls_per_day)}
         if tool == "rimworld_rimworld_get_mod_settings":
-            return mod_settings_reply(self.overseer_plays, self.pawn_minds_play, self.most_calls_per_day)
+            return mod_settings_reply(self.pawn_minds_play, self.most_calls_per_day)
         if tool == run_game.UI_STATE_TOOL:
             return {
                 "success": True,
                 "windowsForcePause": bool(self.windows),
-                "windows": [{"type": window_type, "forcePause": True} for window_type in self.windows],
-            }
-        if tool == run_game.UI_LAYOUT_TOOL:
-            return {
-                "success": True,
-                "surfaces": [
-                    {
-                        "type": window_type,
-                        "elements": [{"label": "OK", "actionable": True, "targetId": "ok-of-" + window_type}],
-                    }
+                "windows": [
+                    {"type": window_type, "forcePause": True, "closeOnCancel": window_type not in self.windows_closed_only_by_a_button}
                     for window_type in self.windows
                 ],
             }
-        if tool == run_game.CLICK_UI_TARGET_TOOL:
-            self.windows.remove(arguments["targetId"][len("ok-of-"):])
+        if tool == run_game.UI_LAYOUT_TOOL:
+            strip_button = "Take control" if self.overseer_plays else "Play"
+            strip = [] if self.no_strip else [
+                {
+                    "type": "ColonyAgents.Game.OverseerStrip",
+                    "elements": [{"label": strip_button, "actionable": True, "targetId": "strip-button"}],
+                }
+            ]
+            return {
+                "success": True,
+                "surfaces": strip + [{"type": window_type, "elements": self.buttons_of(window_type)} for window_type in self.windows],
+            }
+        if tool == run_game.CLICK_UI_TARGET_TOOL and arguments["targetId"] == "strip-button":
+            self.overseer_plays = not self.overseer_plays
             return {"success": True}
+        if tool == run_game.CLICK_UI_TARGET_TOOL:
+            pressed = [window_type for window_type in self.windows if any(button["targetId"] == arguments["targetId"] for button in self.buttons_of(window_type))]
+            self.windows.remove(pressed[0])
+            return {"success": True}
+        if tool == run_game.CLOSE_WINDOW_TOOL and arguments["windowType"] in self.windows_closed_only_by_a_button:
+            return {"success": False, "error": "the window cannot be closed"}
         if tool == run_game.CLOSE_WINDOW_TOOL:
             self.windows.remove(arguments["windowType"])
             return {"success": True}
@@ -714,7 +736,8 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
     assert lines[-1]["stoppedBecause"] == reason
     assert lines[0]["modelCalls"] == 0
-    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"OverseerPlays": False, "PawnMindsPlay": False}
+    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"PawnMindsPlay": False}
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
 
 
 GATE_RUN_NULL_REFERENCE_LINES = (
@@ -842,13 +865,12 @@ def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_
     assert reason == "the call cap of 5 model calls on day 1 was reached (5 for each of 1 colonists)"
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
-        "OverseerPlays": False,
         "PawnMindsPlay": True,
         "MostCallsPerDay": 5,
     }
 
 
-def update_values_sent_for_command_line(run_folders, monkeypatch, words):
+def game_after_command_line(run_folders, monkeypatch, words):
     log_path, run_folder = run_folders
     monkeypatch.setattr(sys, "argv", ["run_game.py", "--id", "test", *words])
     monkeypatch.setattr(run_game, "MIND_LOG_PATH", log_path)
@@ -856,14 +878,31 @@ def update_values_sent_for_command_line(run_folders, monkeypatch, words):
     fake = FakeGame(log_path)
     monkeypatch.setattr(game, "call_game_tool_json", fake.call)
     run_game.main()
-    return fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"]
+    return fake
 
 
-def test_the_command_line_sends_both_switches(run_folders, monkeypatch):
-    assert update_values_sent_for_command_line(run_folders, monkeypatch, ["--overseer", "on"]) == {
-        "OverseerPlays": True,
-        "PawnMindsPlay": False,
-    }
+def test_the_command_line_presses_play_on_the_overseer_strip(run_folders, monkeypatch):
+    fake = game_after_command_line(run_folders, monkeypatch, ["--overseer", "on"])
+    assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {"PawnMindsPlay": False}
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "strip-button"}]
+    assert fake.overseer_plays is True
+
+
+def test_a_run_without_the_overseer_takes_control_of_a_save_it_was_playing(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path)
+    fake.overseer_plays = True
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert fake.overseer_plays is False
+
+
+def test_a_run_stops_before_it_starts_when_the_overseer_strip_is_missing(run_folders):
+    log_path, run_folder = run_folders
+    fake = FakeGame(log_path)
+    fake.no_strip = True
+    with pytest.raises(SystemExit) as stopped:
+        run_game.run_game(fake.call, make_plan(overseer_on=True), log_path, run_folder)
+    assert "OverseerStrip" in str(stopped.value)
 
 
 def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):

@@ -27,6 +27,7 @@ namespace ColonyAgents.Game
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
         private readonly TroubleWatch troubleWatch = new TroubleWatch();
         private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
+        private readonly OwedTurn playPressed = new OwedTurn();
         private readonly ResearchPace researchPace = new ResearchPace();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private bool turnInFlight;
@@ -34,20 +35,44 @@ namespace ColonyAgents.Game
         private int lastTurnTick = -OverseerTurn.TicksBetweenTurns;
         private bool hostilesOnMap;
         private long nextTurnRealMilliseconds;
-        private OverseerControl control = new OverseerControl(ModeFromSwitch(), 0);
+        private OverseerControl control = new OverseerControl(OverseerMode.Off, 0);
 
         public OverseerComponent(Verse.Game game)
         {
         }
 
-        private static OverseerMode ModeFromSwitch()
+        internal bool Plays => control.Plays;
+
+        internal StatusView Status()
         {
-            return ColonyAgentsMod.Settings.OverseerPlays ? OverseerMode.Play : OverseerMode.Off;
+            int ticksUntilTimedTurn = OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap) - Find.TickManager.TicksGame;
+            return OverseerStatus.Read(control, turnInFlight, failuresInARow, nextTurnRealMilliseconds - Environment.TickCount64, ticksUntilTimedTurn);
+        }
+
+        internal void PressPlay()
+        {
+            control = control.Hand(OverseerMode.Play);
+            failuresInARow = 0;
+            nextTurnRealMilliseconds = 0;
+            Defenders.Clear();
+            playPressed.Owe();
+            Log.Message("[ColonyAgents] the player pressed Play: the overseer plays the colony");
+        }
+
+        internal void TakeControl()
+        {
+            control = control.Hand(OverseerMode.Off);
+            Log.Message("[ColonyAgents] the player took control: the overseer gives no more orders");
+        }
+
+        public override void GameComponentOnGUI()
+        {
+            if (!Find.WindowStack.IsOpen<OverseerStrip>())
+                Find.WindowStack.Add(new OverseerStrip());
         }
 
         public override void GameComponentUpdate()
         {
-            control = control.Hand(ModeFromSwitch());
             while (finished.TryDequeue(out FinishedTurn? turn))
                 Apply(turn);
             if (Find.TickManager.Paused)
@@ -56,7 +81,7 @@ namespace ColonyAgents.Game
 
         private void AnswerEventsWhilePaused()
         {
-            if (!ColonyAgentsMod.Settings.OverseerPlays)
+            if (!control.Plays)
                 return;
             if (!OverseerTurn.IsDueWhilePaused(ChoiceLetters.WindowHoldsTheGame(), turnInFlight, Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
@@ -72,9 +97,9 @@ namespace ColonyAgents.Game
             WatchForTrouble();
             WatchForChoices();
             WatchDay(tick);
-            if (!ColonyAgentsMod.Settings.OverseerPlays)
+            if (!control.Plays)
                 return;
-            if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed || messagesFromColonists.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
+            if (!OverseerTurn.IsDue(playPressed.IsOwed || troubleWatch.TurnOwed || choiceWatch.TurnOwed || messagesFromColonists.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -82,6 +107,12 @@ namespace ColonyAgents.Game
         public override void ExposeData()
         {
             ExposeMemory();
+            OverseerMode mode = control.Mode;
+            string stopReason = control.StopReason;
+            Scribe_Values.Look(ref mode, "overseerMode", OverseerMode.Off);
+            Scribe_Values.Look(ref stopReason, "overseerStopReason", "");
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+                control = new OverseerControl(mode, 0, stopReason ?? "");
             List<int>? defenderIds = Defenders.ToList();
             Scribe_Collections.Look(ref defenderIds, "overseerDefenders", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
@@ -102,10 +133,7 @@ namespace ColonyAgents.Game
             IReadOnlyList<Trouble> begun = troubleWatch.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
             if (begun.Count > 0)
                 Log.Message("[ColonyAgents] Overseer wakes early: " + string.Join("; ", begun.Select(trouble => trouble.Cause)));
-            bool overseerPlays = ColonyAgentsMod.Settings.OverseerPlays;
-            if (!overseerPlays)
-                Defenders.Clear();
-            if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count, overseerPlays))
+            if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count, control.Plays))
                 return;
             string result = ActionText.FormatResult(Defense.StandDown(map, Defenders));
             orders.Add(new DecisionNote("stand_down (automatic: no hostile is left)", result));
@@ -129,7 +157,7 @@ namespace ColonyAgents.Game
             ModelSettings? settings = ColonyAgentsMod.ReadModelFile(out string problem);
             if (settings == null)
             {
-                TurnOff(problem);
+                Stop(problem);
                 return;
             }
             IntVec3 center = Center(colonists);
@@ -174,18 +202,15 @@ namespace ColonyAgents.Game
             string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, ToolSets.ForOverseer(pawnMindsPlay).Schema());
             Log.Message("[ColonyAgents] Overseer asks the model (" + WakeReason() + ")");
             turnInFlight = true;
-            troubleWatch.TurnTaken();
-            choiceWatch.TurnTaken();
-            messagesFromColonists.TurnTaken();
+            MarkEarlyTurnsTaken();
             int turnLoadId = loadId;
             int turnHandovers = control.Handovers;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, settings, result)));
         }
 
-        internal static void TurnOff(string reason)
+        private void Stop(string reason)
         {
-            ColonyAgentsMod.Settings.OverseerPlays = false;
-            ColonyAgentsMod.Settings.Write();
+            control = control.Stop(reason);
             Log.Message("[ColonyAgents] overseer turned off: " + reason);
             Messages.Message("Overseer turned off: " + reason, MessageTypeDefOf.RejectInput, false);
         }
@@ -236,7 +261,7 @@ namespace ColonyAgents.Game
                     else
                     {
                         actionText = action.Line;
-                        result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.OverseerPlays
+                        result = map == null || colonists.Count == 0
                             ? "Refused: there is no colony to order now"
                             : ActionText.FormatResult(GiveOrder(map, colonists, action));
                     }
@@ -267,6 +292,8 @@ namespace ColonyAgents.Game
 
         private string WakeReason()
         {
+            if (playPressed.IsOwed)
+                return "the player pressed Play";
             if (troubleWatch.TurnOwed)
                 return "trouble began";
             if (choiceWatch.TurnOwed)
@@ -279,9 +306,7 @@ namespace ColonyAgents.Game
         private void DropReply(FinishedTurn turn, string reason)
         {
             turnInFlight = false;
-            troubleWatch.TurnFailed();
-            choiceWatch.TurnFailed();
-            messagesFromColonists.TurnFailed();
+            OweEarlyTurnsAgain();
             orders.Add(OverseerControl.DroppedReplyNote(reason));
             var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, "", "", "", "dropped: " + reason, turn.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             MindsComponent.WriteLog(MindLogLine.Build(decision));
@@ -298,18 +323,32 @@ namespace ColonyAgents.Game
                 nextTurnRealMilliseconds = now + LeastRealMillisecondsBetweenTurns;
                 return "";
             }
-            troubleWatch.TurnFailed();
-            choiceWatch.TurnFailed();
-            messagesFromColonists.TurnFailed();
+            OweEarlyTurnsAgain();
             if (outcome == RequestOutcome.KeyRefused)
             {
-                TurnOff("the service refused the key (HTTP " + status + ")");
+                Stop("the service refused the key (HTTP " + status + ")");
                 return "";
             }
             failuresInARow++;
             int waitSeconds = RequestRules.RetryWaitSeconds(failuresInARow);
             nextTurnRealMilliseconds = now + waitSeconds * 1000L;
             return "; trying again in " + waitSeconds + " s (failure " + failuresInARow + " in a row)";
+        }
+
+        private void MarkEarlyTurnsTaken()
+        {
+            playPressed.Taken();
+            troubleWatch.TurnTaken();
+            choiceWatch.TurnTaken();
+            messagesFromColonists.TurnTaken();
+        }
+
+        private void OweEarlyTurnsAgain()
+        {
+            playPressed.Failed();
+            troubleWatch.TurnFailed();
+            choiceWatch.TurnFailed();
+            messagesFromColonists.TurnFailed();
         }
 
         private static OverseenColonist Overseen(Pawn pawn)

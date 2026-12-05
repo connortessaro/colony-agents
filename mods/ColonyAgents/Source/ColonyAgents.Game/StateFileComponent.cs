@@ -21,15 +21,22 @@ namespace ColonyAgents.Game
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "state.json");
         }
 
+        public override void LoadedGame()
+        {
+            WriteNow();
+        }
+
         public override void GameComponentTick()
         {
-            int tick = Find.TickManager.TicksGame;
-            if (tick % TicksBetweenWrites != 0)
-                return;
+            if (Find.TickManager.TicksGame % TicksBetweenWrites == 0)
+                WriteNow();
+        }
+
+        private static void WriteNow()
+        {
             Map? home = Find.AnyPlayerHomeMap;
-            if (home == null)
-                return;
-            Write(ReadState(home, tick));
+            if (home != null)
+                Write(ReadState(home, Find.TickManager.TicksGame));
         }
 
         private static ColonyState ReadState(Map home, int tick)
@@ -44,7 +51,10 @@ namespace ColonyAgents.Game
                 Wood: counter.GetCount(ThingDefOf.WoodLog),
                 Steel: counter.GetCount(ThingDefOf.Steel),
                 GrowingCells: farms.Sum(farm => farm.CellCount),
-                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)));
+                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)))
+            {
+                Overseer = Current.Game.GetComponent<OverseerComponent>()?.Status() ?? new StatusView(StatusKind.Off, 0, ""),
+            };
         }
 
         private static IEnumerable<MealStack> MealStacks(Map home)

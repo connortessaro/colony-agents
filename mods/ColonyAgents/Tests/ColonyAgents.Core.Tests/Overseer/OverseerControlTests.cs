@@ -41,6 +41,30 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void StoppingTurnsTheOverseerOffWithTheReason()
+        {
+            OverseerControl stopped = new OverseerControl(OverseerMode.Play, 2).Stop("the model file is missing");
+
+            Assert.Equal(new OverseerControl(OverseerMode.Off, 3, "the model file is missing"), stopped);
+        }
+
+        [Fact]
+        public void StoppingWhileOffIsNotAHandover()
+        {
+            OverseerControl stopped = new OverseerControl(OverseerMode.Off, 1).Stop("the service refused the key");
+
+            Assert.Equal(1, stopped.Handovers);
+        }
+
+        [Fact]
+        public void PressingPlayAfterAStopForgetsTheReason()
+        {
+            OverseerControl playing = new OverseerControl(OverseerMode.Play, 0).Stop("the service refused the key").Hand(OverseerMode.Play);
+
+            Assert.Equal(new OverseerControl(OverseerMode.Play, 2), playing);
+        }
+
+        [Fact]
         public void TheModelLearnsThatADroppedReplyGaveNoOrders()
         {
             DecisionNote note = OverseerControl.DroppedReplyNote("control changed hands while the model was thinking");

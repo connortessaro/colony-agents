@@ -33,7 +33,21 @@ namespace ColonyAgents.Core.Tests
             using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
 
             Assert.Equal(0, parsed.RootElement.GetProperty("usableMeals").GetInt32());
-            Assert.Equal(8, parsed.RootElement.EnumerateObject().Count());
+            Assert.Equal(10, parsed.RootElement.EnumerateObject().Count());
+        }
+
+        [Fact]
+        public void TheJsonTextSaysWhetherTheOverseerPlaysOrWhyItStopped()
+        {
+            var state = new ColonyState(Tick: 2500, UsableMeals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0)
+            {
+                Overseer = new StatusView(StatusKind.Stopped, 0, "the model file is missing"),
+            };
+
+            using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
+
+            Assert.Equal("stopped", parsed.RootElement.GetProperty("overseerStatus").GetString());
+            Assert.Equal("the model file is missing", parsed.RootElement.GetProperty("overseerStopReason").GetString());
         }
     }
 }

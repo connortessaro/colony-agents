@@ -12,7 +12,6 @@ import game
 
 TICKS_PER_DAY = 60000
 MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
-OVERSEER_SETTING = "OverseerPlays"
 PAWN_MINDS_SETTING = "PawnMindsPlay"
 CALL_CAP_SETTING = "MostCallsPerDay"
 DEFAULT_CALL_CAP = 250
@@ -56,6 +55,9 @@ READ_TOOLS = frozenset(
 )
 TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN = READ_TOOLS | {SAVE_TOOL}
 NAMING_DIALOG_TYPE = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
+OVERSEER_STRIP_TYPE = "ColonyAgents.Game.OverseerStrip"
+PLAY_BUTTON = "Play"
+TAKE_CONTROL_BUTTON = "Take control"
 MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK = 5
 STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
 
@@ -200,6 +202,14 @@ def farm_in_state_file(state_path):
     return {key: state[key] for key in ("growingCells", "cropsSown") if key in state}
 
 
+def overseer_stop_reason_in_state_file(state_path):
+    if not os.path.exists(state_path):
+        return None
+    with open(state_path) as state_file:
+        state = json.load(state_file)
+    return state.get("overseerStopReason") if state.get("overseerStatus") == "stopped" else None
+
+
 def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stopped_because, usable_meals):
     return {
         "day": day,
@@ -288,7 +298,18 @@ class HandsOffGuard:
         return {"success": False, "message": f"REFUSED: a hands-off run sends no {tool} after setup"}
 
 
-def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, overseer_wanted_on, pawn_minds_wanted_on, recent_ticks):
+def stop_reason(
+    colonists_reply,
+    settings_reply,
+    records,
+    tick,
+    last_day,
+    call_cap,
+    overseer_wanted_on,
+    pawn_minds_wanted_on,
+    recent_ticks,
+    overseer_stopped_because=None,
+):
     day = day_number(tick)
     if not game_is_loaded(colonists_reply):
         return "no game is loaded"
@@ -300,8 +321,8 @@ def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_c
     if pawn_minds_wanted_on and call_cap_reached(records, day, call_cap, colonist_count):
         total = calls_allowed_for_colony(call_cap, colonist_count)
         return f"the call cap of {total} model calls on day {day} was reached ({call_cap} for each of {colonist_count} colonists)"
-    if turned_itself_off(settings_reply, OVERSEER_SETTING, overseer_wanted_on):
-        return f"the overseer turned itself off: the reason is on a [ColonyAgents] overseer turned off line in {PLAYER_LOG_PATH}"
+    if overseer_wanted_on and overseer_stopped_because is not None:
+        return f"the overseer turned itself off: {overseer_stopped_because}"
     if turned_itself_off(settings_reply, PAWN_MINDS_SETTING, pawn_minds_wanted_on):
         return f"the AI minds turned themselves off: the reason is on a [ColonyAgents] AI minds turned off line in {PLAYER_LOG_PATH}"
     if time_stopped(recent_ticks):
@@ -351,8 +372,8 @@ def wait_for_colonist_then_pause(call_tool):
     raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
 
 
-def set_mod_switches(call_tool, overseer_on, pawn_minds_on, call_cap):
-    values = {OVERSEER_SETTING: overseer_on, PAWN_MINDS_SETTING: pawn_minds_on}
+def set_mod_switches(call_tool, pawn_minds_on, call_cap):
+    values = {PAWN_MINDS_SETTING: pawn_minds_on}
     if call_cap is not None:
         values[CALL_CAP_SETTING] = call_cap
     reply = require_success(
@@ -362,8 +383,20 @@ def set_mod_switches(call_tool, overseer_on, pawn_minds_on, call_cap):
     return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
 
 
+def hand_the_overseer(call_tool, overseer_on):
+    shown_when_done, to_press = (TAKE_CONTROL_BUTTON, PLAY_BUTTON) if overseer_on else (PLAY_BUTTON, TAKE_CONTROL_BUTTON)
+    if button_target(call_tool, OVERSEER_STRIP_TYPE, shown_when_done):
+        return
+    target = button_target(call_tool, OVERSEER_STRIP_TYPE, to_press)
+    if target is None:
+        raise SystemExit(f"STOPPED: no {OVERSEER_STRIP_TYPE} window with a {to_press} button is on screen")
+    require_success(call_tool(CLICK_UI_TARGET_TOOL, {"targetId": target}), f"pressing {to_press} on the overseer strip")
+    if button_target(call_tool, OVERSEER_STRIP_TYPE, shown_when_done) is None:
+        raise SystemExit(f"STOPPED: the overseer strip did not show {shown_when_done} after {to_press} was pressed")
+
+
 def button_target(call_tool, window_type, label):
-    for surface in call_tool(UI_LAYOUT_TOOL, {}).get("surfaces", []):
+    for surface in game.fetch_ui_surfaces(call_tool):
         if surface.get("type") != window_type:
             continue
         for element in surface.get("elements", []):
@@ -466,7 +499,8 @@ def run_game(call_tool, plan, log_path, run_folder):
     os.makedirs(run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
-    call_cap = set_mod_switches(call_tool, plan.overseer_on, plan.pawn_minds_on, plan.call_cap)
+    call_cap = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
+    hand_the_overseer(call_tool, plan.overseer_on)
     log_offset = log_size(log_path)
     records = []
     game_log_offset = log_size(PLAYER_LOG_PATH)
@@ -494,7 +528,18 @@ def run_game(call_tool, plan, log_path, run_folder):
         game_errors.extend(new_game_errors)
         tick = game_tick(colonists_reply)
         recent_ticks.append(tick)
-        reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.overseer_on, plan.pawn_minds_on, recent_ticks)
+        reason = stop_reason(
+            colonists_reply,
+            settings_reply,
+            records,
+            tick,
+            last_day,
+            call_cap,
+            plan.overseer_on,
+            plan.pawn_minds_on,
+            recent_ticks,
+            overseer_stopped_because=overseer_stop_reason_in_state_file(STATE_FILE_PATH),
+        )
         if reason and reason.startswith("time stopped passing"):
             if plan.hands_off:
                 reason = f"{reason}; pausing windows: {pausing_window_names(call_tool)}"

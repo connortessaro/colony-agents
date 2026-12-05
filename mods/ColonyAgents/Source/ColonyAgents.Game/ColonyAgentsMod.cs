@@ -49,7 +49,7 @@ namespace ColonyAgents.Game
         {
             var list = new Listing_Standard();
             list.Begin(inRect);
-            list.CheckboxLabeled("Let the overseer play the colony", ref Settings.OverseerPlays);
+            list.Label("Each colony has its own overseer switch: the Play and Take control button at the top of the screen.");
             list.Gap();
             list.CheckboxLabeled("Let AI minds play the colonists", ref Settings.PawnMindsPlay);
             list.Gap();
