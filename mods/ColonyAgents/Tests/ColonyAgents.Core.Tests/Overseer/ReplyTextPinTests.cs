@@ -10,28 +10,9 @@ namespace ColonyAgents.Core.Tests
     {
         private static readonly OverseerFacts Facts = new OverseerFacts(new[] { new OverseenColonist("Anna", 27, "hauling steel", 64, 51, 100) }, new ColonyFacts(), 120, 110);
 
-        private static List<DecisionNote> NotesForReply(IReadOnlyList<ToolCall> calls, ToolSet offered, Func<ColonistAction, ActionResult>? give)
+        private static IEnumerable<DecisionNote> NotesForReply(IReadOnlyList<ToolCall> calls, ToolSet offered, Func<ColonistAction, ActionResult> give)
         {
-            var notes = new List<DecisionNote>();
-            foreach (ToolCall call in calls.Take(8))
-            {
-                string actionText;
-                ActionResult result;
-                if (!ToolCallAction.TryMake(call, offered, out ColonistAction? action, out string toolError))
-                {
-                    actionText = call.Name + " " + call.ArgumentsJson;
-                    result = new Refused(toolError);
-                }
-                else
-                {
-                    actionText = action.Line;
-                    result = give == null
-                        ? new Refused("there is no colony to order now")
-                        : give(action);
-                }
-                notes.Add(new DecisionNote(actionText, result));
-            }
-            return notes;
+            return OverseerReply.Handle(calls, offered, give).Select(record => new DecisionNote(record.ActionLine, record.Result));
         }
 
         private static string LastOrdersSection(RecentDecisions orders)
@@ -78,7 +59,7 @@ namespace ColonyAgents.Core.Tests
             };
             foreach (DecisionNote note in NotesForReply(firstReply, offered, Give))
                 orders.Add(note);
-            foreach (DecisionNote note in NotesForReply(new[] { new ToolCall("wait", @"{""thought"":""nothing to do""}") }, offered, null))
+            foreach (DecisionNote note in NotesForReply(new[] { new ToolCall("wait", @"{""thought"":""nothing to do""}") }, offered, action => new Refused("there is no colony to order now")))
                 orders.Add(note);
             orders.Add(OverseerControl.DroppedReplyNote(OverseerControl.ControlChangedHands));
 

@@ -12,7 +12,6 @@ namespace ColonyAgents.Game
     public partial class OverseerComponent : GameComponent
     {
         public const string Name = "Overseer";
-        private const int MostOrdersPerTurn = 8;
         private const int MostOrdersRemembered = 16;
 
         private sealed record FinishedTurn(int LoadId, int Handovers, int Tick, string Prompt, IReadOnlyList<OrderTarget> EndedOrders, ToolSet Tools, ModelSettings Settings, ModelCallResult Result);
@@ -189,62 +188,47 @@ namespace ColonyAgents.Game
                 outcomes.Forget(turn.EndedOrders);
             string retryNote = PlanNextTry(outcome, turn.Result.Status);
 
+            var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, "", "", "", "", turn.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
+            var logLines = new List<string>();
+            switch (reply)
+            {
+                case ChoseTool chose:
+                    IReadOnlyList<OrderRecord> records = GiveOrders(chose.Calls, turn.Tools);
+                    string thoughts = string.Join(" / ", records.Select(record => record.Thought).Where(thought => thought.Length > 0));
+                    decision = decision with
+                    {
+                        Thinking = chose.Thinking,
+                        Usage = chose.Usage,
+                        Action = string.Join("; ", records.Select(record => record.ActionLine)),
+                        Result = string.Join(" | ", records.Select(record => ActionText.FormatResult(record.Result))),
+                        Riders = new Riders(thoughts, "", ""),
+                    };
+                    logLines.AddRange(records.Select(record => record.ActionLine + " -> " + ActionText.FormatResult(record.Result)));
+                    break;
+                case SaidOnly said:
+                    decision = decision with { Thinking = said.Thinking, Usage = said.Usage, ModelSaid = said.Text, Result = "no orders: the model answered with text and no tool call" };
+                    logLines.Add(decision.Result);
+                    break;
+                case ReplyFailed failed:
+                    decision = decision with { Error = failed.Reason, Result = "no orders: " + failed.Reason + retryNote };
+                    logLines.Add(decision.Result);
+                    break;
+            }
+            MindsLog.Write(MindLogLine.Build(decision));
+            foreach (string line in logLines)
+                Log.Message("[ColonyAgents] Overseer: " + line);
+        }
+
+        private IReadOnlyList<OrderRecord> GiveOrders(IReadOnlyList<ToolCall> calls, ToolSet offered)
+        {
             Map? map = Find.AnyPlayerHomeMap;
             List<Pawn> colonists = map?.mapPawns.FreeColonistsSpawned.ToList() ?? new List<Pawn>();
-            var actions = new List<string>();
-            var results = new List<string>();
-            var thoughts = new List<string>();
-            string thinking = "";
-            string modelSaid = "";
-            string error = "";
-            TokenUsage usage = new TokenUsage(0, 0);
-
-            if (reply is ChoseTool chose)
-            {
-                thinking = chose.Thinking;
-                usage = chose.Usage;
-                foreach (ToolCall call in chose.Calls.Take(MostOrdersPerTurn))
-                {
-                    Riders riders = ToolCallAction.ReadRiders(call);
-                    if (riders.Thought.Length > 0)
-                        thoughts.Add(riders.Thought);
-                    string actionText;
-                    ActionResult result;
-                    if (!ToolCallAction.TryMake(call, turn.Tools, out ColonistAction? action, out string toolError))
-                    {
-                        actionText = call.Name + " " + call.ArgumentsJson;
-                        result = new Refused(toolError);
-                    }
-                    else
-                    {
-                        actionText = action.Line;
-                        result = map == null || colonists.Count == 0
-                            ? new Refused("there is no colony to order now")
-                            : GiveOrder(map, colonists, action);
-                    }
-                    orders.Add(new DecisionNote(actionText, result));
-                    actions.Add(actionText);
-                    results.Add(ActionText.FormatResult(result));
-                }
-            }
-            else if (reply is SaidOnly said)
-            {
-                modelSaid = said.Text;
-                thinking = said.Thinking;
-                usage = said.Usage;
-                results.Add("no orders: the model answered with text and no tool call");
-            }
-            else
-            {
-                error = ((ReplyFailed)reply).Reason;
-                results.Add("no orders: " + error + retryNote);
-            }
-
-            var turnRiders = new Riders(string.Join(" / ", thoughts), "", "");
-            var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, thinking, modelSaid, string.Join("; ", actions), string.Join(" | ", results), turn.Result.LatencyMs, usage, error, turnRiders);
-            MindsLog.Write(MindLogLine.Build(decision));
-            for (int index = 0; index < results.Count; index++)
-                Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
+            IReadOnlyList<OrderRecord> records = OverseerReply.Handle(calls, offered, action => map == null || colonists.Count == 0
+                ? new Refused("there is no colony to order now")
+                : GiveOrder(map, colonists, action));
+            foreach (OrderRecord record in records)
+                orders.Add(new DecisionNote(record.ActionLine, record.Result));
+            return records;
         }
 
         private void DropReply(FinishedTurn turn, string reason)
