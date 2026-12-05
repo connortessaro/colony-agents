@@ -11,9 +11,7 @@ namespace ColonyAgents.Core
 
         public IReadOnlyList<Trouble> Active => active;
 
-        private readonly OwedTurn owedTurn = new OwedTurn();
-
-        public bool TurnOwed => owedTurn.IsOwed;
+        public OwedTurn OwedTurn { get; } = new OwedTurn();
 
         public IReadOnlyList<Trouble> See(IReadOnlyList<Trouble> troublesNow)
         {
@@ -22,20 +20,10 @@ namespace ColonyAgents.Core
             List<Trouble> begun = stillActive.Where(trouble => !activeKeys.Contains(trouble.Key)).ToList();
             active = stillActive;
             if (begun.Count > 0)
-                owedTurn.Owe();
+                OwedTurn.Owe();
             if (active.Count == 0)
-                owedTurn.Forget();
+                OwedTurn.Forget();
             return begun;
-        }
-
-        public void TurnTaken()
-        {
-            owedTurn.Taken();
-        }
-
-        public void TurnFailed()
-        {
-            owedTurn.Failed();
         }
     }
 }

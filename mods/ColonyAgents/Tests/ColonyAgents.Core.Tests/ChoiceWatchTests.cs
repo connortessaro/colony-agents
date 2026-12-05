@@ -11,42 +11,18 @@ namespace ColonyAgents.Core.Tests
         private const long Now = 50000;
         private const long RealMinimumPassed = 40000;
 
-        private static bool Due(ChoiceWatch watch) => OverseerTurn.IsDue(watch.TurnOwed, turnInFlight: false, Tick, TimedTurnTick, Now, RealMinimumPassed);
-
-        [Fact]
-        public void AFailedTurnOwesTheEarlyTurnAgain()
-        {
-            var watch = new ChoiceWatch();
-            watch.See(new[] { 1234 });
-
-            watch.TurnTaken();
-            Assert.False(watch.TurnOwed);
-            watch.TurnFailed();
-
-            Assert.True(watch.TurnOwed);
-        }
-
-        [Fact]
-        public void AFailedTurnThatOwedNothingStillOwesNothing()
-        {
-            var watch = new ChoiceWatch();
-
-            watch.TurnTaken();
-            watch.TurnFailed();
-
-            Assert.False(watch.TurnOwed);
-        }
+        private static bool Due(ChoiceWatch watch) => OverseerTurn.IsDue(watch.OwedTurn.IsOwed, turnInFlight: false, Tick, TimedTurnTick, Now, RealMinimumPassed);
 
         [Fact]
         public void AChoiceThatArrivesDuringATurnIsStillOwedAfterTheAnswer()
         {
             var watch = new ChoiceWatch();
             watch.See(new[] { 1234 });
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             watch.See(new[] { 1234, 5678 });
 
-            Assert.True(watch.TurnOwed);
+            Assert.True(watch.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -72,7 +48,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new ChoiceWatch();
             watch.See(new[] { 1234 });
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             Assert.False(watch.See(new[] { 1234 }));
             Assert.False(Due(watch));
@@ -83,7 +59,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new ChoiceWatch();
             watch.See(new[] { 1234 });
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             Assert.True(watch.See(new[] { 1234, 1240 }));
             Assert.True(Due(watch));

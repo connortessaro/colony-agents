@@ -6,9 +6,7 @@ namespace ColonyAgents.Core
     {
         private readonly HashSet<int> seen = new HashSet<int>();
 
-        private readonly OwedTurn owedTurn = new OwedTurn();
-
-        public bool TurnOwed => owedTurn.IsOwed;
+        public OwedTurn OwedTurn { get; } = new OwedTurn();
 
         public bool See(IReadOnlyCollection<int> openChoices)
         {
@@ -16,20 +14,10 @@ namespace ColonyAgents.Core
             foreach (int choice in openChoices)
                 anyNew |= seen.Add(choice);
             if (anyNew)
-                owedTurn.Owe();
+                OwedTurn.Owe();
             if (openChoices.Count == 0)
-                owedTurn.Forget();
+                OwedTurn.Forget();
             return anyNew;
-        }
-
-        public void TurnTaken()
-        {
-            owedTurn.Taken();
-        }
-
-        public void TurnFailed()
-        {
-            owedTurn.Failed();
         }
     }
 }

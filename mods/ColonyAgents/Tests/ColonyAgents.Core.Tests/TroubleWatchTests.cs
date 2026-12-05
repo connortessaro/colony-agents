@@ -21,20 +21,7 @@ namespace ColonyAgents.Core.Tests
 
         private static bool Due(TroubleWatch watch, bool turnInFlight = false, int tick = Tick, long nextTurnRealMilliseconds = RealMinimumPassed)
         {
-            return OverseerTurn.IsDue(watch.TurnOwed, turnInFlight, tick, TimedTurnTick, Now, nextTurnRealMilliseconds);
-        }
-
-        [Fact]
-        public void AFailedTurnOwesTheEarlyTurnAgain()
-        {
-            var watch = new TroubleWatch();
-            watch.See(new[] { new Trouble("fire", "a fire in the kitchen") });
-
-            watch.TurnTaken();
-            Assert.False(watch.TurnOwed);
-            watch.TurnFailed();
-
-            Assert.True(watch.TurnOwed);
+            return OverseerTurn.IsDue(watch.OwedTurn.IsOwed, turnInFlight, tick, TimedTurnTick, Now, nextTurnRealMilliseconds);
         }
 
         private static IReadOnlyList<string> See(TroubleWatch watch, TroubleFacts facts)
@@ -78,7 +65,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, Calm() with { Hostiles = 2 });
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             Assert.Empty(See(watch, Calm() with { Hostiles = 2 }));
             Assert.Empty(See(watch, Calm() with { Hostiles = 5 }));
@@ -100,7 +87,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, Calm() with { Hostiles = 2 });
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
             See(watch, Calm());
 
             Assert.Single(See(watch, Calm() with { Hostiles = 1 }));
@@ -117,7 +104,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Contains("Anna", cause);
             Assert.Contains("downed", cause);
             Assert.True(Due(watch));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
             Assert.Empty(See(watch, Calm(Anna with { Downed = true }, Bob)));
             Assert.False(Due(watch));
         }
@@ -127,7 +114,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, Calm(Anna with { Downed = true }, Bob));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             string cause = Assert.Single(See(watch, Calm(Anna with { Downed = true }, Bob with { Downed = true })));
             Assert.Contains("Bob", cause);
@@ -141,7 +128,7 @@ namespace ColonyAgents.Core.Tests
             string cause = Assert.Single(See(watch, Calm() with { HomeFires = new[] { new FireCell(31, 47), new FireCell(32, 47) } }));
             Assert.Contains("fire", cause);
             Assert.Contains("(31,47)", cause);
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
             Assert.Empty(See(watch, Calm() with { HomeFires = new[] { new FireCell(32, 47) } }));
         }
 
@@ -182,7 +169,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, Calm(Anna with { Mood = 0.38 }, Bob));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             Assert.Empty(See(watch, Calm(Anna with { Mood = 0.41 }, Bob)));
             Assert.Empty(See(watch, Calm(Anna with { Mood = 0.39 }, Bob)));
@@ -195,7 +182,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, Calm(Anna with { Mood = 0.38 }, Bob));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
             See(watch, Calm(Anna with { Mood = 0.60 }, Bob));
 
             Assert.Single(See(watch, Calm(Anna with { Mood = 0.38 }, Bob)));
@@ -225,7 +212,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, Calm(Anna with { Downed = true }, Bob));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
             See(watch, Calm(Anna with { Downed = true }, Bob with { Starving = true }));
 
             string message = OverseerText.UserMessage(

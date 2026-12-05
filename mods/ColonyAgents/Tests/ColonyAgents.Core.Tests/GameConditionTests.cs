@@ -21,7 +21,7 @@ namespace ColonyAgents.Core.Tests
 
         private static TroubleFacts With(params GameConditionReading[] conditions) => new TroubleFacts(0, new[] { Anna }) { Conditions = conditions };
 
-        private static bool Due(TroubleWatch watch) => OverseerTurn.IsDue(watch.TurnOwed, turnInFlight: false, Tick, TimedTurnTick, Now, RealMinimumPassed);
+        private static bool Due(TroubleWatch watch) => OverseerTurn.IsDue(watch.OwedTurn.IsOwed, turnInFlight: false, Tick, TimedTurnTick, Now, RealMinimumPassed);
 
         private static IReadOnlyList<string> See(TroubleWatch watch, TroubleFacts facts) => watch.See(TroubleRules.Find(facts)).Select(trouble => trouble.Cause).ToList();
 
@@ -40,7 +40,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, With(ColdSnap));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             Assert.Empty(See(watch, With(ColdSnap with { HoursLeft = 60 })));
             Assert.False(Due(watch));
@@ -52,7 +52,7 @@ namespace ColonyAgents.Core.Tests
         {
             var watch = new TroubleWatch();
             See(watch, With(ColdSnap));
-            watch.TurnTaken();
+            watch.OwedTurn.Taken();
 
             string cause = Assert.Single(See(watch, With(ColdSnap, SolarFlare)));
             Assert.Contains("Solar flare", cause);

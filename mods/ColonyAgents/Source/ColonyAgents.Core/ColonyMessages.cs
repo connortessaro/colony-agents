@@ -19,9 +19,7 @@ namespace ColonyAgents.Core
         private readonly List<MessageToOverseer> kept = new List<MessageToOverseer>();
         private int? lastUrgentTurnTick;
 
-        private readonly OwedTurn owedTurn = new OwedTurn();
-
-        public bool TurnOwed => owedTurn.IsOwed;
+        public OwedTurn OwedTurn { get; } = new OwedTurn();
 
         public ActionResult Add(string colonist, string text, bool urgent, int tick)
         {
@@ -38,18 +36,8 @@ namespace ColonyAgents.Core
             if (lastUrgentTurnTick != null && tick - lastUrgentTurnTick.Value < TicksBetweenUrgentTurns)
                 return new Done("the overseer was called for something urgent less than an hour ago, so it reads it at its next turn; your job goes on");
             lastUrgentTurnTick = tick;
-            owedTurn.Owe();
+            OwedTurn.Owe();
             return new Done("the overseer reads it now; your job goes on");
-        }
-
-        public void TurnTaken()
-        {
-            owedTurn.Taken();
-        }
-
-        public void TurnFailed()
-        {
-            owedTurn.Failed();
         }
 
         public IReadOnlyList<ToldOverseer> Recent(int now)

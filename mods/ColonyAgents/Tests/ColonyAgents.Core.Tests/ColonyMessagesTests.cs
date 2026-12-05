@@ -151,7 +151,7 @@ namespace ColonyAgents.Core.Tests
             var messages = new MessagesToOverseer();
             messages.Add("Anna", "I want to do research", false, 0);
 
-            Assert.False(messages.TurnOwed);
+            Assert.False(messages.OwedTurn.IsOwed);
         }
 
         [Fact]
@@ -160,28 +160,16 @@ namespace ColonyAgents.Core.Tests
             var messages = new MessagesToOverseer();
 
             Done first = Assert.IsType<Done>(messages.Add("Anna", "Shad is bleeding out", true, 0));
-            Assert.True(messages.TurnOwed);
-            messages.TurnTaken();
-            Assert.False(messages.TurnOwed);
+            Assert.True(messages.OwedTurn.IsOwed);
+            messages.OwedTurn.Taken();
+            Assert.False(messages.OwedTurn.IsOwed);
 
             Done tooSoon = Assert.IsType<Done>(messages.Add("Shad", "I am bleeding out", true, Hour - 1));
-            Assert.False(messages.TurnOwed);
+            Assert.False(messages.OwedTurn.IsOwed);
             Assert.NotEqual(first.Description, tooSoon.Description);
 
             messages.Add("Stanley", "fire in the kitchen", true, Hour);
-            Assert.True(messages.TurnOwed);
-        }
-
-        [Fact]
-        public void AnUrgentMessageIsOwedAgainWhenTheTurnFails()
-        {
-            var messages = new MessagesToOverseer();
-            messages.Add("Anna", "Shad is bleeding out", true, 0);
-
-            messages.TurnTaken();
-            messages.TurnFailed();
-
-            Assert.True(messages.TurnOwed);
+            Assert.True(messages.OwedTurn.IsOwed);
         }
 
         [Fact]

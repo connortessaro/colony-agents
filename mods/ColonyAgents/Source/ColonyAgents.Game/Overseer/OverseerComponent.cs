@@ -25,9 +25,7 @@ namespace ColonyAgents.Game
 
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private readonly RecentDecisions orders = new RecentDecisions(MostOrdersRemembered);
-        private readonly TroubleWatch troubleWatch = new TroubleWatch();
-        private readonly ChoiceWatch choiceWatch = new ChoiceWatch();
-        private readonly OwedTurn playPressed = new OwedTurn();
+        private readonly OverseerWakes wakes = new OverseerWakes();
         private readonly ResearchPace researchPace = new ResearchPace();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private bool turnInFlight;
@@ -55,7 +53,7 @@ namespace ColonyAgents.Game
             failuresInARow = 0;
             nextTurnRealMilliseconds = 0;
             Defenders.Clear();
-            playPressed.Owe();
+            wakes.PlayPressed.Owe();
             Log.Message("[ColonyAgents] the player pressed Play: the overseer plays the colony");
         }
 
@@ -99,7 +97,7 @@ namespace ColonyAgents.Game
             WatchDay(tick);
             if (!control.Plays)
                 return;
-            if (!OverseerTurn.IsDue(playPressed.IsOwed || troubleWatch.TurnOwed || choiceWatch.TurnOwed || messagesFromColonists.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
+            if (!OverseerTurn.IsDue(wakes.AnyOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -130,7 +128,7 @@ namespace ColonyAgents.Game
                 return;
             int hostiles = Defense.ActiveHostiles(map).Count;
             hostilesOnMap = hostiles > 0;
-            IReadOnlyList<Trouble> begun = troubleWatch.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
+            IReadOnlyList<Trouble> begun = wakes.Trouble.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
             if (begun.Count > 0)
                 Log.Message("[ColonyAgents] Overseer wakes early: " + string.Join("; ", begun.Select(trouble => trouble.Cause)));
             if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count, control.Plays))
@@ -142,7 +140,7 @@ namespace ColonyAgents.Game
 
         private void WatchForChoices()
         {
-            if (choiceWatch.See(ChoiceLetters.OpenNumbers()))
+            if (wakes.Choices.See(ChoiceLetters.OpenNumbers()))
                 Log.Message("[ColonyAgents] Overseer wakes early: a new event waits for an answer");
         }
 
@@ -183,7 +181,7 @@ namespace ColonyAgents.Game
                 RecentLetters = ChoiceLetters.RecentLetters(),
                 CanBuild = Buildables.CanBuildNow(map),
                 StuffOnMap = Buildables.StuffOnMap(map),
-                Troubles = troubleWatch.Active,
+                Troubles = wakes.Trouble.Active,
                 Medicine = MedicalCare.MedicineOnMap(map),
                 Beds = MedicalCare.Beds(map),
                 Research = Researching.Read(map, colonists, researchPace),
@@ -201,9 +199,9 @@ namespace ColonyAgents.Game
             string message = OverseerText.UserMessage(facts, Memory(orders.Notes, progress.Lines));
             bool pawnMindsPlay = ColonyAgentsMod.Settings.PawnMindsPlay;
             string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, ToolSets.ForOverseer(pawnMindsPlay).Schema());
-            Log.Message("[ColonyAgents] Overseer asks the model (" + WakeReason() + ")");
+            Log.Message("[ColonyAgents] Overseer asks the model (" + wakes.Reason + ")");
             turnInFlight = true;
-            MarkEarlyTurnsTaken();
+            wakes.Taken();
             int turnLoadId = loadId;
             int turnHandovers = control.Handovers;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, progress.Ended, settings, result)));
@@ -294,23 +292,10 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
         }
 
-        private string WakeReason()
-        {
-            if (playPressed.IsOwed)
-                return "the player pressed Play";
-            if (troubleWatch.TurnOwed)
-                return "trouble began";
-            if (choiceWatch.TurnOwed)
-                return "an event waits for an answer";
-            if (messagesFromColonists.TurnOwed)
-                return "a colonist sent something urgent";
-            return "timed turn";
-        }
-
         private void DropReply(FinishedTurn turn, string reason)
         {
             turnInFlight = false;
-            OweEarlyTurnsAgain();
+            wakes.Failed();
             orders.Add(OverseerControl.DroppedReplyNote(reason));
             var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, "", "", "", "dropped: " + reason, turn.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             MindsComponent.WriteLog(MindLogLine.Build(decision));
@@ -327,7 +312,7 @@ namespace ColonyAgents.Game
                 nextTurnRealMilliseconds = now + LeastRealMillisecondsBetweenTurns;
                 return "";
             }
-            OweEarlyTurnsAgain();
+            wakes.Failed();
             if (outcome == RequestOutcome.KeyRefused)
             {
                 Stop("the service refused the key (HTTP " + status + ")");
@@ -337,22 +322,6 @@ namespace ColonyAgents.Game
             int waitSeconds = RequestRules.RetryWaitSeconds(failuresInARow);
             nextTurnRealMilliseconds = now + waitSeconds * 1000L;
             return "; trying again in " + waitSeconds + " s (failure " + failuresInARow + " in a row)";
-        }
-
-        private void MarkEarlyTurnsTaken()
-        {
-            playPressed.Taken();
-            troubleWatch.TurnTaken();
-            choiceWatch.TurnTaken();
-            messagesFromColonists.TurnTaken();
-        }
-
-        private void OweEarlyTurnsAgain()
-        {
-            playPressed.Failed();
-            troubleWatch.TurnFailed();
-            choiceWatch.TurnFailed();
-            messagesFromColonists.TurnFailed();
         }
 
         private static OverseenColonist Overseen(Pawn pawn)
