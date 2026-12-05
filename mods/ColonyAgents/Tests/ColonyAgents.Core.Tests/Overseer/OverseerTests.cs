@@ -249,5 +249,22 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Contains("My last orders, oldest first:\n  start_farm: Done: started the colony farm", message);
         }
+
+        [Fact]
+        public void OrdersRestoredFromASaveReachThePromptOldestFirstWithTheirCounts()
+        {
+            var restored = new RecentDecisions(16);
+            restored.AddSaved(new[]
+            {
+                new DecisionNote("start_farm", "Done: started the colony farm"),
+                new DecisionNote("hunt Hare", "Refused: no hare is in reach", Times: 3),
+            });
+
+            string message = OverseerText.UserMessage(Facts(), new OverseerMemory(restored.Notes));
+
+            int farm = message.IndexOf("start_farm: Done", StringComparison.Ordinal);
+            int hunt = message.IndexOf("hunt Hare x3: Refused", StringComparison.Ordinal);
+            Assert.True(farm >= 0 && hunt > farm);
+        }
     }
 }

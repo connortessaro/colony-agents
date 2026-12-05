@@ -140,6 +140,8 @@ namespace ColonyAgents.Game
             List<SavedTrackedOrder>? savedOrders = outcomes.Tracked.Select(SavedTrackedOrder.From).ToList();
             List<SavedDay>? savedDays = dayLog.Days.Select(SavedDay.From).ToList();
             SavedDay? savedToday = today == null ? null : SavedDay.From(today);
+            List<SavedDecision>? savedLastOrders = orders.Notes.Select(SavedDecision.From).ToList();
+            Scribe_Collections.Look(ref savedLastOrders, "overseerLastOrders", LookMode.Deep);
             Scribe_Collections.Look(ref savedGoals, "overseerGoals", LookMode.Deep);
             Scribe_Values.Look(ref nextGoalNumber, "overseerNextGoalNumber", 1);
             Scribe_Collections.Look(ref savedOrders, "overseerTrackedOrders", LookMode.Deep);
@@ -152,6 +154,7 @@ namespace ColonyAgents.Game
             outcomes.Restore((savedOrders ?? new List<SavedTrackedOrder>()).Select(order => order?.ToOrder()).OfType<TrackedOrder>());
             dayLog.Restore((savedDays ?? new List<SavedDay>()).Where(day => day != null).Select(day => day.ToDay()));
             today = savedToday?.ToDay();
+            orders.AddSaved((savedLastOrders ?? new List<SavedDecision>()).Where(order => order != null).Select(order => order.ToNote()));
         }
     }
 }
