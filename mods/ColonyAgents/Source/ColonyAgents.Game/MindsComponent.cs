@@ -20,6 +20,8 @@ namespace ColonyAgents.Game
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, string Model, ModelCallResult Result);
 
+        private sealed record ChosenToolOutcome(string ActionText, string Result, Riders Riders, bool ChangedSomething);
+
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
         private static readonly ConcurrentDictionary<int, byte> callsInFlight = new ConcurrentDictionary<int, byte>();
@@ -278,65 +280,21 @@ namespace ColonyAgents.Game
             Mind? mind = minds.TryGetValue(call.PawnId, out Mind? known) ? known : null;
 
             ModelReply reply = ReadReply(call.Result);
-            string thinking = "";
-            string modelSaid = "";
-            string actionText = "";
-            Riders riders = new Riders("", "", "");
-            string result;
-            string error = "";
+            var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, "", "", "", "", call.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             bool changedSomething = false;
-            bool startedJob = false;
-            bool failed = false;
-            TokenUsage usage = new TokenUsage(0, 0);
-
             if (reply is ChoseTool chose)
             {
-                thinking = chose.Thinking;
-                usage = chose.Usage;
-                riders = ToolCallAction.ReadRiders(chose.Calls[0]);
-                if (mind != null)
-                    Remember(mind, riders);
-                ToolCallAction.TryMake(chose.Calls[0], ToolSets.Pawn, out ColonistAction? action, out string toolError);
-                if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
-                    MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
-                if (action == null)
-                {
-                    actionText = chose.Calls[0].Name + " " + chose.Calls[0].ArgumentsJson;
-                    result = "Refused: " + toolError;
-                }
-                else
-                {
-                    actionText = action.Line;
-                    if (pawn == null)
-                        result = "Refused: the colonist is gone";
-                    else if (!ColonyAgentsMod.Settings.PawnMindsPlay)
-                        result = "Refused: the AI minds were turned off before this answer came back";
-                    else
-                    {
-                        ActionResult outcome = Offer(pawn, action);
-                        if (outcome is Refused refused)
-                            mind?.Failures.Remember(actionText, refused.Reason, Find.TickManager.TicksGame);
-                        else
-                            mind?.Failures.Forget(actionText);
-                        changedSomething = outcome is Done && action is not KeepGoing;
-                        startedJob = changedSomething && action.StartsJob;
-                        result = ActionText.FormatResult(outcome);
-                    }
-                }
-                mind?.Recent.Add(new DecisionNote(actionText, result, startedJob ? JobEnding.StillRunning : ""));
+                ChosenToolOutcome outcome = OfferChosenTool(pawn, mind, chose.Calls[0]);
+                changedSomething = outcome.ChangedSomething;
+                decision = decision with { Thinking = chose.Thinking, Usage = chose.Usage, Action = outcome.ActionText, Result = outcome.Result, Riders = outcome.Riders };
             }
             else if (reply is SaidOnly said)
             {
-                modelSaid = said.Text;
-                thinking = said.Thinking;
-                usage = said.Usage;
-                result = "no action: the model answered with text and no tool call";
+                decision = decision with { Thinking = said.Thinking, Usage = said.Usage, ModelSaid = said.Text, Result = "no action: the model answered with text and no tool call" };
             }
-            else
+            else if (reply is ReplyFailed failed)
             {
-                error = ((ReplyFailed)reply).Reason;
-                result = "no action: " + error;
-                failed = true;
+                decision = decision with { Error = failed.Reason, Result = "no action: " + failed.Reason };
                 if (RequestRules.KeyRefused(call.Result.Status))
                     TurnOff("the service refused the key (HTTP " + call.Result.Status + ")");
             }
@@ -344,13 +302,52 @@ namespace ColonyAgents.Game
             if (mind != null)
             {
                 mind.UnchangedStreak = changedSomething ? 0 : mind.UnchangedStreak + 1;
-                ScheduleNextWake(mind, failed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
+                ScheduleNextWake(mind, reply is ReplyFailed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 
-            var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error, riders);
             WriteLog(MindLogLine.Build(decision));
-            string ridersText = ActionText.FormatRiders(riders);
-            Log.Message("[ColonyAgents] " + name + ": " + (actionText.Length > 0 ? actionText + " -> " : "") + result + " (" + call.Result.LatencyMs + " ms, " + usage.PromptTokens + "+" + usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
+            string ridersText = ActionText.FormatRiders(decision.Riders);
+            Log.Message("[ColonyAgents] " + name + ": " + (decision.Action.Length > 0 ? decision.Action + " -> " : "") + decision.Result + " (" + decision.LatencyMs + " ms, " + decision.Usage.PromptTokens + "+" + decision.Usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
+        }
+
+        private ChosenToolOutcome OfferChosenTool(Pawn? pawn, Mind? mind, ToolCall call)
+        {
+            Riders riders = ToolCallAction.ReadRiders(call);
+            if (mind != null)
+                Remember(mind, riders);
+            ToolCallAction.TryMake(call, ToolSets.Pawn, out ColonistAction? action, out string toolError);
+            if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
+                MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
+            string actionText;
+            string result;
+            bool changedSomething = false;
+            bool startedJob = false;
+            if (action == null)
+            {
+                actionText = call.Name + " " + call.ArgumentsJson;
+                result = "Refused: " + toolError;
+            }
+            else
+            {
+                actionText = action.Line;
+                if (pawn == null)
+                    result = "Refused: the colonist is gone";
+                else if (!ColonyAgentsMod.Settings.PawnMindsPlay)
+                    result = "Refused: the AI minds were turned off before this answer came back";
+                else
+                {
+                    ActionResult outcome = Offer(pawn, action);
+                    if (outcome is Refused refused)
+                        mind?.Failures.Remember(actionText, refused.Reason, Find.TickManager.TicksGame);
+                    else
+                        mind?.Failures.Forget(actionText);
+                    changedSomething = outcome is Done && action is not KeepGoing;
+                    startedJob = changedSomething && action.StartsJob;
+                    result = ActionText.FormatResult(outcome);
+                }
+            }
+            mind?.Recent.Add(new DecisionNote(actionText, result, startedJob ? JobEnding.StillRunning : ""));
+            return new ChosenToolOutcome(actionText, result, riders, changedSomething);
         }
 
         private static void Remember(Mind mind, Riders riders)
