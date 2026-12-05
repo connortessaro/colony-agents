@@ -1,3 +1,4 @@
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -13,7 +14,7 @@ namespace ColonyAgents.Core.Tests
             ModelReply reply = ModelReplyParser.Parse(ToolReply);
 
             ChoseTool chose = Assert.IsType<ChoseTool>(reply);
-            Assert.Equal(new ToolCall("eat", "{}"), chose.Call);
+            Assert.Equal(new[] { new ToolCall("eat", "{}") }, chose.Calls);
             Assert.Equal("I am hungry.", chose.Thinking);
             Assert.Equal(new TokenUsage(900, 40), chose.Usage);
         }
@@ -51,18 +52,18 @@ namespace ColonyAgents.Core.Tests
 
             ChoseTool chose = Assert.IsType<ChoseTool>(ModelReplyParser.Parse(body));
 
-            Assert.Equal("goto", chose.Call.Name);
-            Assert.Equal(@"{""x"":62,""z"":94}", chose.Call.ArgumentsJson);
+            Assert.Equal("goto", chose.Calls[0].Name);
+            Assert.Equal(@"{""x"":62,""z"":94}", chose.Calls[0].ArgumentsJson);
         }
 
         [Fact]
-        public void SeveralToolCallsUseTheFirst()
+        public void SeveralToolCallsAreAllKeptWithTheFirstAtIndexZero()
         {
             string body = @"{""choices"":[{""message"":{""tool_calls"":[{""function"":{""name"":""rest"",""arguments"":""{}""}},{""function"":{""name"":""eat"",""arguments"":""{}""}}]}}]}";
 
             ChoseTool chose = Assert.IsType<ChoseTool>(ModelReplyParser.Parse(body));
 
-            Assert.Equal("rest", chose.Call.Name);
+            Assert.Equal(new[] { "rest", "eat" }, chose.Calls.Select(call => call.Name));
         }
 
         [Fact]

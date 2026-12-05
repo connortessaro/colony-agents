@@ -36,7 +36,6 @@ namespace ColonyAgents.Core.Tests
             ChoseTool chose = Assert.IsType<ChoseTool>(ModelReplyParser.Parse(TwoCallsReply));
 
             Assert.Equal(new[] { "start_farm", "set_work" }, chose.Calls.Select(call => call.Name));
-            Assert.Equal("start_farm", chose.Call.Name);
         }
 
         [Fact]
