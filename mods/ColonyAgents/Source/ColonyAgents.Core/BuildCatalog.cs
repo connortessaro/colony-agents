@@ -45,18 +45,18 @@ namespace ColonyAgents.Core
         public const int MostMaterialsNamed = 6;
         public const int MostStuffShown = 8;
 
-        public static BuildingPick PickBuilding(string asked, IReadOnlyList<BuildableName> buildings)
+        public static BuildingPick PickBuilding(string asked, IReadOnlyList<BuildableName> buildings, string kind = "building")
         {
             List<string> labels = buildings.Select(building => building.Label).Distinct().ToList();
             IReadOnlyList<string> matching = NameMatching.Matching(asked, labels);
             if (matching.Count == 0)
-                return new BuildingRefused("there is no building called " + asked + "; the closest are " + string.Join(", ", NameMatching.Closest(asked, labels, MostCloseMatches)));
+                return new BuildingRefused("there is no " + kind + " called " + asked + "; the closest are " + string.Join(", ", NameMatching.Closest(asked, labels, MostCloseMatches)));
             if (matching.Count > 1)
             {
                 List<string> open = matching.Where(label => CanBuildNow(label, buildings)).ToList();
                 if (open.Count == 1)
                     return new BuildingFound(open[0]);
-                return new BuildingRefused(asked + " matches several buildings: " + string.Join(", ", matching.Take(MostMatchesNamed)) + "; use one whole label");
+                return new BuildingRefused(asked + " matches several " + kind + "s: " + string.Join(", ", matching.Take(MostMatchesNamed)) + "; use one whole label");
             }
             string found = matching[0];
             if (CanBuildNow(found, buildings))

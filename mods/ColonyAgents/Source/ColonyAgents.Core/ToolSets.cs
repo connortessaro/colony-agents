@@ -28,6 +28,7 @@ namespace ColonyAgents.Core
             BuildTool.Definition,
             BuildRoomTool.Definition,
             BuildRoomRowTool.Definition,
+            LayFloorTool.Definition,
             ConnectPowerTool.Definition,
             DesignateTool.Definition,
             BillTool.Definition,

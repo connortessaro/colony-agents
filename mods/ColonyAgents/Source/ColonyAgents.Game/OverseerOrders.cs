@@ -22,6 +22,7 @@ namespace ColonyAgents.Game
                 PlaceBuilding building => ByFirstAbleColonist(colonists, actor => Placing.Build(actor, building)),
                 PlaceRoom room => RoomPlacing.Build(map, room),
                 PlaceRoomRow row => RoomPlacing.BuildRow(map, row),
+                LayFloor floor => Flooring.Lay(map, floor),
                 ConnectPower connect => PowerLines.Connect(map, connect),
                 Designate designate => ByFirstAbleColonist(colonists, actor => Designations.Mark(actor, designate)),
                 QueueBill bill => ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill)),

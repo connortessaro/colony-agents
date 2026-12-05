@@ -63,6 +63,8 @@ namespace ColonyAgents.Core
             "\n" +
             "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
             "\n" +
+            "I plan the base before I build it: bedrooms side by side with build_room_row, a kitchen next to a freezer, and larger rooms with build_room placed against a room that stands so they share its wall. I lay a floor in every room with lay_floor, because floors make rooms cleaner and nicer to live in.\n" +
+            "\n" +
             "Heaters, coolers, lamps and many benches need power: a generator, a battery for the surplus, and conduit to the buildings that need it, which connect_power lays once I have placed them with build. Power shows each net and the buildings on no net.\n" +
             "\n" +
             "Winter and heat waves kill: I build heaters in rooms too cold for colonists, coolers in rooms too hot, and a cooler in a closed storeroom to make a freezer below 0 C where food keeps. With schedule I give colonists hours to sleep, work and rest, and with allowed_area and restrict I keep them indoors during a raid or a cold snap, then let them go with restrict anywhere.\n" +
