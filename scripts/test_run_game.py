@@ -200,7 +200,7 @@ def make_check(colonists_reply=RECORDED_LIST_COLONISTS_ONE_ALIVE, tick=None, **c
         "colonists_reply": reply,
         "pawn_status_reply": RECORDED_PAWN_STATUS,
         "settings_reply": mod_settings_reply(False, 250),
-        "state": {},
+        "colony_state": {},
         "records": [],
         "recent_ticks": [run_game.game_tick(reply) - 1000, run_game.game_tick(reply)],
     }
@@ -219,7 +219,7 @@ def kind_of_stop(plan, check, start=None):
 
 def test_scorecard_line_from_recorded_replies():
     records = [json.loads(mind_log_line(1000)), json.loads(mind_log_line(2000, error="the call failed: timeout"))]
-    check = make_check(records=records, state={"tick": 2500, "usableMeals": 12})
+    check = make_check(records=records, colony_state={"tick": 2500, "usableMeals": 12})
     line = run_game.scorecard_line(1, check, MAP_SUMMARY, [BUILDINGS_FIRST_PAGE, BUILDINGS_LAST_PAGE], None)
     assert line == {
         "day": 1,
@@ -252,7 +252,7 @@ def test_a_missing_state_file_reads_as_empty(tmp_path):
 def test_a_state_file_from_an_older_mod_build_gives_no_meal_count(tmp_path):
     state_path = tmp_path / "state.json"
     state_path.write_text(json.dumps({"tick": 2500, "meals": 90}))
-    check = make_check(state=run_game.read_state_file(str(state_path)))
+    check = make_check(colony_state=run_game.read_state_file(str(state_path)))
     assert run_game.scorecard_line(1, check, MAP_SUMMARY, [], None)["usableMeals"] is None
 
 
@@ -288,13 +288,13 @@ def test_the_gate_fails_when_the_run_stopped_before_the_last_day_and_names_why()
 
 
 def test_farm_progress_from_the_state_file_goes_into_the_day_line():
-    check = make_check(state={"tick": 2500, "usableMeals": 3, "growingCells": 140, "cropsSown": 62})
+    check = make_check(colony_state={"tick": 2500, "usableMeals": 3, "growingCells": 140, "cropsSown": 62})
     line = run_game.scorecard_line(1, check, MAP_SUMMARY, [], None)
     assert (line["growingCells"], line["cropsSown"]) == (140, 62)
 
 
 def test_an_older_state_file_without_farm_counts_adds_nothing():
-    line = run_game.scorecard_line(1, make_check(state={"tick": 2500, "usableMeals": 7}), MAP_SUMMARY, [], None)
+    line = run_game.scorecard_line(1, make_check(colony_state={"tick": 2500, "usableMeals": 7}), MAP_SUMMARY, [], None)
     assert "growingCells" not in line and "cropsSown" not in line
 
 
@@ -409,19 +409,19 @@ OVERSEER_STOPPED_STATE = {"overseerStatus": "stopped", "overseerStopReason": "th
 
 
 def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
-    check = make_check(tick=2000, settings_reply=mod_settings_reply(True, 250), state=OVERSEER_STOPPED_STATE)
+    check = make_check(tick=2000, settings_reply=mod_settings_reply(True, 250), colony_state=OVERSEER_STOPPED_STATE)
     stop = run_game.stop_reason(make_plan(overseer_on=True, pawn_minds_on=True), make_start(), check)
     assert stop is not None and stop.kind is run_game.StopKind.OVERSEER_STOPPED
     assert "the model file is missing" in stop.because
 
 
 def test_an_overseer_stop_in_a_run_that_wanted_it_off_does_not_stop_the_run():
-    check = make_check(tick=2000, state=OVERSEER_STOPPED_STATE)
+    check = make_check(tick=2000, colony_state=OVERSEER_STOPPED_STATE)
     assert kind_of_stop(make_plan(), check) is None
 
 
 def test_a_waiting_overseer_does_not_stop_the_run():
-    check = make_check(tick=2000, state={"overseerStatus": "waiting", "overseerStopReason": ""})
+    check = make_check(tick=2000, colony_state={"overseerStatus": "waiting", "overseerStopReason": ""})
     assert kind_of_stop(make_plan(overseer_on=True), check) is None
 
 

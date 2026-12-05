@@ -110,7 +110,7 @@ class Check:
     colonists_reply: dict
     pawn_status_reply: dict
     settings_reply: dict
-    state: dict
+    colony_state: dict
     records: list[dict]
     recent_ticks: list[int]
 
@@ -241,12 +241,12 @@ def read_state_file(state_path):
         return json.load(state_file)
 
 
-def farm_counts(state):
-    return {key: state[key] for key in ("growingCells", "cropsSown") if key in state}
+def farm_counts(colony_state):
+    return {key: colony_state[key] for key in ("growingCells", "cropsSown") if key in colony_state}
 
 
-def overseer_stop_reason(state):
-    return state.get("overseerStopReason") if state.get("overseerStatus") == "stopped" else None
+def overseer_stop_reason(colony_state):
+    return colony_state.get("overseerStopReason") if colony_state.get("overseerStatus") == "stopped" else None
 
 
 def scorecard_line(day, check, map_summary_reply, building_replies, stop):
@@ -256,13 +256,13 @@ def scorecard_line(day, check, map_summary_reply, building_replies, stop):
         "alive": not every_colonist_died(check.colonists_reply),
         "livingColonists": len(game.living_colonist_names(check.colonists_reply)),
         "colonists": [colonist_score(pawn) for pawn in check.pawn_status_reply.get("pawns", [])],
-        "usableMeals": check.state.get("usableMeals"),
+        "usableMeals": check.colony_state.get("usableMeals"),
         "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
         "buildings": building_counts(building_replies),
         **model_usage_for_day(check.records, day),
         "stopKind": stop.kind.value if stop else None,
         "stoppedBecause": stop.because if stop else None,
-        **farm_counts(check.state),
+        **farm_counts(check.colony_state),
     }
 
 
@@ -348,7 +348,7 @@ def stop_reason(plan, start, check):
             StopKind.CALL_CAP,
             f"the call cap of {total} model calls on day {day} was reached ({start.call_cap} for each of {colonist_count} colonists)",
         )
-    overseer_stopped_because = overseer_stop_reason(check.state)
+    overseer_stopped_because = overseer_stop_reason(check.colony_state)
     if plan.overseer_on and overseer_stopped_because is not None:
         return Stop(StopKind.OVERSEER_STOPPED, f"the overseer turned itself off: {overseer_stopped_because}")
     if turned_itself_off(check.settings_reply, PAWN_MINDS_SETTING, plan.pawn_minds_on):
@@ -555,9 +555,9 @@ def run_game(call_tool, plan, paths):
     os.makedirs(paths.run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
-    settings_reply = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
+    settings_after_setup = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
     hand_the_overseer(call_tool, plan.overseer_on)
-    what_ran = record_of_what_ran(plan, settings_reply, paths)
+    what_ran = record_of_what_ran(plan, settings_after_setup, paths)
     log_offset = log_size(paths.minds_log)
     records = []
     game_log_offset = log_size(paths.game_log)
@@ -567,7 +567,7 @@ def run_game(call_tool, plan, paths):
     start = RunStart(
         starting_names=game.living_colonist_names(colonists_reply),
         last_day=day + plan.days - 1,
-        call_cap=setting_value(settings_reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP,
+        call_cap=setting_value(settings_after_setup, CALL_CAP_SETTING) or DEFAULT_CALL_CAP,
     )
     recent_ticks = [game_tick(colonists_reply)]
     let_time_pass = start_time(call_tool, plan)
@@ -588,7 +588,7 @@ def run_game(call_tool, plan, paths):
             colonists_reply=colonists_reply,
             pawn_status_reply=pawn_status_reply,
             settings_reply=settings_reply,
-            state=read_state_file(paths.state_file),
+            colony_state=read_state_file(paths.state_file),
             records=records,
             recent_ticks=recent_ticks,
         )
