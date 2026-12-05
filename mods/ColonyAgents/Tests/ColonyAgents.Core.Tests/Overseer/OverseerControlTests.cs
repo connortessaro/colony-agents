@@ -1,0 +1,52 @@
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class OverseerControlTests
+    {
+        [Fact]
+        public void HandingToTheSameModeIsNotAHandover()
+        {
+            var playing = new OverseerControl(OverseerMode.Play, 3);
+
+            Assert.Equal(playing, playing.Hand(OverseerMode.Play));
+        }
+
+        [Fact]
+        public void EveryChangeOfModeCountsOneHandover()
+        {
+            OverseerControl control = new OverseerControl(OverseerMode.Play, 0)
+                .Hand(OverseerMode.Off)
+                .Hand(OverseerMode.Play);
+
+            Assert.Equal(new OverseerControl(OverseerMode.Play, 2), control);
+        }
+
+        [Fact]
+        public void AReplyAskedUnderTheSameHandoverIsKept()
+        {
+            var control = new OverseerControl(OverseerMode.Play, 4);
+
+            Assert.Null(control.WhyDrop(handoversWhenAsked: 4));
+        }
+
+        [Fact]
+        public void AReplyAskedBeforeOffAndOnAgainIsDropped()
+        {
+            var asked = new OverseerControl(OverseerMode.Play, 4);
+            OverseerControl now = asked.Hand(OverseerMode.Off).Hand(OverseerMode.Play);
+
+            Assert.NotNull(now.WhyDrop(asked.Handovers));
+        }
+
+        [Fact]
+        public void TheModelLearnsThatADroppedReplyGaveNoOrders()
+        {
+            DecisionNote note = OverseerControl.DroppedReplyNote("control changed hands while the model was thinking");
+
+            Assert.StartsWith("Refused", note.Result);
+            Assert.Contains("control changed hands", note.Result);
+        }
+    }
+}

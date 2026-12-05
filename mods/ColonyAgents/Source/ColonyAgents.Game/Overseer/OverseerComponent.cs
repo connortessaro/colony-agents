@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
         private const int SoilPatchesShown = 2;
         private const int TicksPerDay = 60000;
 
-        private sealed record FinishedTurn(int LoadId, int Tick, string Prompt, ModelSettings Settings, ModelCallResult Result);
+        private sealed record FinishedTurn(int LoadId, int Handovers, int Tick, string Prompt, ModelSettings Settings, ModelCallResult Result);
 
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedTurn> finished = new ConcurrentQueue<FinishedTurn>();
@@ -34,13 +34,20 @@ namespace ColonyAgents.Game
         private int lastTurnTick = -OverseerTurn.TicksBetweenTurns;
         private bool hostilesOnMap;
         private long nextTurnRealMilliseconds;
+        private OverseerControl control = new OverseerControl(ModeFromSwitch(), 0);
 
         public OverseerComponent(Verse.Game game)
         {
         }
 
+        private static OverseerMode ModeFromSwitch()
+        {
+            return ColonyAgentsMod.Settings.OverseerPlays ? OverseerMode.Play : OverseerMode.Off;
+        }
+
         public override void GameComponentUpdate()
         {
+            control = control.Hand(ModeFromSwitch());
             while (finished.TryDequeue(out FinishedTurn? turn))
                 Apply(turn);
             if (Find.TickManager.Paused)
@@ -164,12 +171,14 @@ namespace ColonyAgents.Game
             };
             string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
+            Log.Message("[ColonyAgents] Overseer asks the model (" + WakeReason() + ")");
             turnInFlight = true;
             troubleWatch.TurnTaken();
             choiceWatch.TurnTaken();
             messagesFromColonists.TurnTaken();
             int turnLoadId = loadId;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, tick, message, settings, result)));
+            int turnHandovers = control.Handovers;
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, turnHandovers, tick, message, settings, result)));
         }
 
         internal static void TurnOff(string reason)
@@ -185,6 +194,12 @@ namespace ColonyAgents.Game
             if (turn.LoadId != loadId)
             {
                 Log.Message("[ColonyAgents] dropped an overseer answer that belongs to an earlier game");
+                return;
+            }
+            string? dropReason = control.WhyDrop(turn.Handovers);
+            if (dropReason != null)
+            {
+                DropReply(turn, dropReason);
                 return;
             }
             turnInFlight = false;
@@ -247,6 +262,29 @@ namespace ColonyAgents.Game
             MindsComponent.WriteLog(MindLogLine.Build(decision));
             for (int index = 0; index < results.Count; index++)
                 Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
+        }
+
+        private string WakeReason()
+        {
+            if (troubleWatch.TurnOwed)
+                return "trouble began";
+            if (choiceWatch.TurnOwed)
+                return "an event waits for an answer";
+            if (messagesFromColonists.TurnOwed)
+                return "a colonist sent something urgent";
+            return "timed turn";
+        }
+
+        private void DropReply(FinishedTurn turn, string reason)
+        {
+            turnInFlight = false;
+            troubleWatch.TurnFailed();
+            choiceWatch.TurnFailed();
+            messagesFromColonists.TurnFailed();
+            orders.Add(OverseerControl.DroppedReplyNote(reason));
+            var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, "", "", "", "dropped: " + reason, turn.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
+            MindsComponent.WriteLog(MindLogLine.Build(decision));
+            Log.Message("[ColonyAgents] Overseer: dropped a reply because " + reason);
         }
 
         private string PlanNextTry(RequestOutcome outcome, int status)
