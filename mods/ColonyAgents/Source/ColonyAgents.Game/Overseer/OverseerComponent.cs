@@ -94,7 +94,10 @@ namespace ColonyAgents.Game
             IReadOnlyList<Trouble> begun = troubleWatch.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
             if (begun.Count > 0)
                 Log.Message("[ColonyAgents] Overseer wakes early: " + string.Join("; ", begun.Select(trouble => trouble.Cause)));
-            if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count))
+            bool overseerPlays = ColonyAgentsMod.Settings.OverseerPlays;
+            if (!overseerPlays)
+                Defenders.Clear();
+            if (!DefendRules.ShouldStandDown(hostiles, Defense.DraftedDefenders(map, Defenders).Count, overseerPlays))
                 return;
             string result = ActionText.FormatResult(Defense.StandDown(map, Defenders));
             orders.Add(new DecisionNote("stand_down (automatic: no hostile is left)", result));

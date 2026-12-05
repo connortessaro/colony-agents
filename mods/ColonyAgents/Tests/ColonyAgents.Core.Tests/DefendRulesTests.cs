@@ -87,12 +87,13 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Theory]
-        [InlineData(0, 2, true)]
-        [InlineData(1, 2, false)]
-        [InlineData(0, 0, false)]
-        public void DefendersStandDownOnlyWhenNoHostileIsLeft(int activeHostiles, int defendersDrafted, bool standDown)
+        [InlineData(0, 2, true, true)]
+        [InlineData(1, 2, true, false)]
+        [InlineData(0, 0, true, false)]
+        [InlineData(0, 2, false, false)]
+        public void DefendersStandDownOnlyWhenNoHostileIsLeftAndTheOverseerPlays(int activeHostiles, int defendersDrafted, bool overseerPlays, bool standDown)
         {
-            Assert.Equal(standDown, DefendRules.ShouldStandDown(activeHostiles, defendersDrafted));
+            Assert.Equal(standDown, DefendRules.ShouldStandDown(activeHostiles, defendersDrafted, overseerPlays));
         }
 
         [Fact]

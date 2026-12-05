@@ -47,9 +47,9 @@ namespace ColonyAgents.Core
             return new Done("undrafted " + Names(undrafted) + "; they go back to their work");
         }
 
-        public static bool ShouldStandDown(int activeHostiles, int defendersDrafted)
+        public static bool ShouldStandDown(int activeHostiles, int defendersDrafted, bool overseerPlays)
         {
-            return activeHostiles == 0 && defendersDrafted > 0;
+            return overseerPlays && activeHostiles == 0 && defendersDrafted > 0;
         }
 
         public static string OutsideMap(int x, int z, int width, int height)
