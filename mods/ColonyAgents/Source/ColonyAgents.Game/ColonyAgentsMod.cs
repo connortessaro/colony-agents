@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ColonyAgents.Core;
 using UnityEngine;
 using Verse;
 
@@ -21,6 +22,24 @@ namespace ColonyAgents.Game
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".colony-agents.conf");
         }
 
+        public static ModelSettings? ReadModelFile(out string problem)
+        {
+            string path = ConfFilePath();
+            if (!File.Exists(path))
+            {
+                problem = "no model file at " + path;
+                return null;
+            }
+            ModelSettings loaded = ModelSettings.Parse(File.ReadAllLines(path));
+            if (loaded.Problem != null)
+            {
+                problem = "the model file is not usable: " + loaded.Problem;
+                return null;
+            }
+            problem = "";
+            return loaded;
+        }
+
         public override string SettingsCategory()
         {
             return "Colony Agents";
@@ -30,7 +49,9 @@ namespace ColonyAgents.Game
         {
             var list = new Listing_Standard();
             list.Begin(inRect);
-            list.CheckboxLabeled("Let AI minds play the colonists", ref Settings.AgentsPlay);
+            list.CheckboxLabeled("Let the overseer play the colony", ref Settings.OverseerPlays);
+            list.Gap();
+            list.CheckboxLabeled("Let AI minds play the colonists", ref Settings.PawnMindsPlay);
             list.Gap();
             list.Label("Each colonist asks the model what to do at most once every 10 seconds of game time and every 10 seconds of real time. This uses your API quota.");
             list.Gap();

@@ -85,7 +85,7 @@ WOUNDED_PAWN_STATUS = {
 }
 
 
-def mod_settings_reply(agents_play, most_calls_per_day):
+def mod_settings_reply(overseer_plays, pawn_minds_play, most_calls_per_day):
     return {
         "success": True,
         "requestedModId": run_game.MOD_ID,
@@ -95,11 +95,12 @@ def mod_settings_reply(agents_play, most_calls_per_day):
             "path": "",
             "valueKind": "object",
             "children": [
-                {"name": "AgentsPlay", "path": "AgentsPlay", "valueKind": "boolean", "value": agents_play, "children": []},
+                {"name": "OverseerPlays", "path": "OverseerPlays", "valueKind": "boolean", "value": overseer_plays, "children": []},
+                {"name": "PawnMindsPlay", "path": "PawnMindsPlay", "valueKind": "boolean", "value": pawn_minds_play, "children": []},
                 {"name": "MostCallsPerDay", "path": "MostCallsPerDay", "valueKind": "number", "value": most_calls_per_day, "children": []},
             ],
         },
-        "topLevelSettingCount": 2,
+        "topLevelSettingCount": 3,
     }
 
 
@@ -304,8 +305,9 @@ def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
 
 
 def test_setting_values_are_read_from_the_settings_reply():
-    reply = mod_settings_reply(True, 250)
-    assert run_game.setting_value(reply, "AgentsPlay") is True
+    reply = mod_settings_reply(True, False, 250)
+    assert run_game.setting_value(reply, "OverseerPlays") is True
+    assert run_game.setting_value(reply, "PawnMindsPlay") is False
     assert run_game.setting_value(reply, "MostCallsPerDay") == 250
     assert run_game.setting_value(reply, "NoSuchSetting") is None
 
@@ -339,13 +341,13 @@ def test_scorecard_line_counts_living_colonists_and_stays_alive_while_one_lives(
 
 def test_no_game_loaded_is_its_own_stop_not_a_death():
     main_menu = {"colonists": [], "state": {"hasCurrentGame": False}, "success": True}
-    reason = run_game.stop_reason(main_menu, mod_settings_reply(False, 250), [], 1000, 5, 250, False, [0, 1000])
+    reason = run_game.stop_reason(main_menu, mod_settings_reply(False, False, 250), [], 1000, 5, 250, False, False, [0, 1000])
     assert reason == "no game is loaded"
 
 
 def test_stop_when_the_colonist_dies():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, 250), [], 90, 5, 250, False, [0, 90]
+        RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, False, 250), [], 90, 5, 250, False, False, [0, 90]
     )
     assert reason == "every colonist died"
 
@@ -357,7 +359,7 @@ def test_day_limit_passes_only_after_the_last_day_ends():
 
 def test_stop_when_the_day_limit_passes():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 300100, 5, 250, False, [298000, 300100]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, False, 250), [], 300100, 5, 250, False, False, [298000, 300100]
     )
     assert reason == "the day limit passed: day 5 was the last day"
 
@@ -380,32 +382,49 @@ def test_the_default_save_is_the_three_colonist_start():
     assert run_game.parse_command_line([]).save == "starting-save-3"
 
 
-def test_stop_when_the_call_cap_trips_with_agents_on():
+def test_stop_when_the_call_cap_trips_with_pawn_minds_on():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, 3), records, 2000, 5, 3, True, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, True, 3), records, 2000, 5, 3, False, True, [1000, 2000]
     )
     assert reason == "the call cap of 3 model calls on day 1 was reached (3 for each of 1 colonists)"
+
+
+def test_the_call_cap_does_not_stop_a_run_with_only_the_overseer_on():
+    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, False, 3), records, 2000, 5, 3, True, False, [1000, 2000]
+    )
+    assert reason is None
 
 
 def test_stop_message_for_three_colonists_names_the_total_and_the_share():
     records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
     reason = run_game.stop_reason(
-        three_colonists(), mod_settings_reply(True, 1), records, 2000, 5, 1, True, [1000, 2000]
+        three_colonists(), mod_settings_reply(False, True, 1), records, 2000, 5, 1, False, True, [1000, 2000]
     )
     assert reason == "the call cap of 3 model calls on day 1 was reached (1 for each of 3 colonists)"
 
 
-def test_stop_when_the_mod_turned_itself_off():
+def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, True, 250), [], 2000, 5, 250, True, True, [1000, 2000]
     )
-    assert reason == f"Colony Agents turned itself off: the reason is on a [ColonyAgents] turned off line in {run_game.PLAYER_LOG_PATH}"
+    assert "[ColonyAgents] overseer turned off" in reason
+    assert run_game.PLAYER_LOG_PATH in reason
 
 
-def test_switch_off_is_expected_in_a_vanilla_run():
+def test_stop_when_the_pawn_minds_turned_themselves_off_and_the_overseer_stays_on():
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, False, [1000, 2000]
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, False, 250), [], 2000, 5, 250, True, True, [1000, 2000]
+    )
+    assert "[ColonyAgents] AI minds turned off" in reason
+    assert run_game.PLAYER_LOG_PATH in reason
+
+
+def test_a_switch_that_was_never_wanted_on_does_not_stop_the_run():
+    reason = run_game.stop_reason(
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, False, 250), [], 2000, 5, 250, True, False, [1000, 2000]
     )
     assert reason is None
 
@@ -415,7 +434,7 @@ def test_stop_when_time_stops_passing():
     assert run_game.time_stopped(stalled) is True
     assert run_game.time_stopped([4000, 5000, 5000, 5000]) is False
     reason = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 5000, 5, 250, False, stalled
+        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, False, 250), [], 5000, 5, 250, False, False, stalled
     )
     assert reason is not None and reason.startswith("time stopped passing")
 
@@ -538,7 +557,8 @@ class FakeGame:
         self.ticks_per_chunk = ticks_per_chunk
         self.death_tick = death_tick
         self.calls_per_chunk = calls_per_chunk
-        self.agents_play = False
+        self.overseer_plays = False
+        self.pawn_minds_play = False
         self.most_calls_per_day = 250
         self.calls = []
         self.saves = []
@@ -557,11 +577,12 @@ class FakeGame:
         if tool == "rimworld_rimworld_pause_game":
             return {"success": True, "state": self.state()}
         if tool == "rimworld_rimworld_update_mod_settings":
-            self.agents_play = arguments["values"].get("AgentsPlay", self.agents_play)
+            self.overseer_plays = arguments["values"].get("OverseerPlays", self.overseer_plays)
+            self.pawn_minds_play = arguments["values"].get("PawnMindsPlay", self.pawn_minds_play)
             self.most_calls_per_day = arguments["values"].get("MostCallsPerDay", self.most_calls_per_day)
-            return {"success": True, **mod_settings_reply(self.agents_play, self.most_calls_per_day)}
+            return {"success": True, **mod_settings_reply(self.overseer_plays, self.pawn_minds_play, self.most_calls_per_day)}
         if tool == "rimworld_rimworld_get_mod_settings":
-            return mod_settings_reply(self.agents_play, self.most_calls_per_day)
+            return mod_settings_reply(self.overseer_plays, self.pawn_minds_play, self.most_calls_per_day)
         if tool == run_game.UI_STATE_TOOL:
             return {
                 "success": True,
@@ -631,7 +652,8 @@ def make_plan(**changes):
     values = {
         "run_id": "test",
         "save_name": "starting-save",
-        "agents_on": False,
+        "overseer_on": False,
+        "pawn_minds_on": False,
         "days": 2,
         "speed": "Normal",
         "call_cap": None,
@@ -680,7 +702,7 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
     assert lines[-1]["stoppedBecause"] == reason
     assert lines[0]["modelCalls"] == 0
-    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"AgentsPlay": False}
+    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"OverseerPlays": False, "PawnMindsPlay": False}
 
 
 GATE_RUN_NULL_REFERENCE_LINES = (
@@ -800,15 +822,16 @@ def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(run_folders,
     assert "FAIL" in capsys.readouterr().out
 
 
-def test_an_agent_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(run_folders):
+def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(run_folders):
     log_path, run_folder = run_folders
     fake = FakeGame(log_path, ticks_per_chunk=1500, calls_per_chunk=2)
-    reason = run_game.run_game(fake.call, make_plan(agents_on=True, call_cap=5, days=5), log_path, run_folder)
+    reason = run_game.run_game(fake.call, make_plan(pawn_minds_on=True, call_cap=5, days=5), log_path, run_folder)
     lines = read_day_lines(run_folder)
     assert reason == "the call cap of 5 model calls on day 1 was reached (5 for each of 1 colonists)"
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
-        "AgentsPlay": True,
+        "OverseerPlays": False,
+        "PawnMindsPlay": True,
         "MostCallsPerDay": 5,
     }
 
@@ -824,8 +847,11 @@ def update_values_sent_for_command_line(run_folders, monkeypatch, words):
     return fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"]
 
 
-def test_the_command_line_sends_only_the_agents_switch(run_folders, monkeypatch):
-    assert update_values_sent_for_command_line(run_folders, monkeypatch, ["--agents", "on"]) == {"AgentsPlay": True}
+def test_the_command_line_sends_both_switches(run_folders, monkeypatch):
+    assert update_values_sent_for_command_line(run_folders, monkeypatch, ["--overseer", "on"]) == {
+        "OverseerPlays": True,
+        "PawnMindsPlay": False,
+    }
 
 
 def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):

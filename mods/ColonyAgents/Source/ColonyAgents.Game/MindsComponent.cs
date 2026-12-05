@@ -48,7 +48,7 @@ namespace ColonyAgents.Game
         public override void GameComponentTick()
         {
             int tick = Find.TickManager.TicksGame;
-            if (tick % 60 != 0 || !ColonyAgentsMod.Settings.AgentsPlay)
+            if (tick % 60 != 0 || !ColonyAgentsMod.Settings.PawnMindsPlay)
                 return;
             Allowing.AllowEverything();
             List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
@@ -73,7 +73,7 @@ namespace ColonyAgents.Game
                 WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
                 if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
                     Wake(pawn);
-                if (!ColonyAgentsMod.Settings.AgentsPlay)
+                if (!ColonyAgentsMod.Settings.PawnMindsPlay)
                     return;
             }
         }
@@ -213,27 +213,10 @@ namespace ColonyAgents.Game
 
         internal static void TurnOff(string reason)
         {
-            ColonyAgentsMod.Settings.AgentsPlay = false;
+            ColonyAgentsMod.Settings.PawnMindsPlay = false;
             ColonyAgentsMod.Settings.Write();
-            Log.Message("[ColonyAgents] turned off: " + reason);
-            Messages.Message("Colony Agents turned off: " + reason, MessageTypeDefOf.RejectInput, false);
-        }
-
-        internal static ModelSettings? LoadSettings()
-        {
-            string path = ColonyAgentsMod.ConfFilePath();
-            if (!File.Exists(path))
-            {
-                TurnOff("no model file at " + path);
-                return null;
-            }
-            ModelSettings loaded = ModelSettings.Parse(File.ReadAllLines(path));
-            if (loaded.Problem != null)
-            {
-                TurnOff("the model file is not usable: " + loaded.Problem);
-                return null;
-            }
-            return loaded;
+            Log.Message("[ColonyAgents] AI minds turned off: " + reason);
+            Messages.Message("Colony Agents AI minds turned off: " + reason, MessageTypeDefOf.RejectInput, false);
         }
 
         private void Wake(Pawn pawn)
@@ -252,9 +235,12 @@ namespace ColonyAgents.Game
                 TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + CallsPerDay.DayNumber(Find.TickManager.TicksGame));
                 return;
             }
-            settings = LoadSettings();
+            settings = ColonyAgentsMod.ReadModelFile(out string problem);
             if (settings == null)
+            {
+                TurnOff(problem);
                 return;
+            }
             ColonistFacts facts = ColonistReader.Read(pawn);
             string perception = PerceptionText.Format(facts);
             if (mind.AboutMe.Length == 0)
@@ -318,8 +304,8 @@ namespace ColonyAgents.Game
                     actionText = action.Line;
                     if (pawn == null)
                         result = "Refused: the colonist is gone";
-                    else if (!ColonyAgentsMod.Settings.AgentsPlay)
-                        result = "Refused: Colony Agents was turned off before this answer came back";
+                    else if (!ColonyAgentsMod.Settings.PawnMindsPlay)
+                        result = "Refused: the AI minds were turned off before this answer came back";
                     else
                     {
                         ActionResult outcome = Offer(pawn, action);

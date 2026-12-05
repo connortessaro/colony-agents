@@ -48,7 +48,7 @@ namespace ColonyAgents.Game
 
         private void AnswerEventsWhilePaused()
         {
-            if (!ColonyAgentsMod.Settings.AgentsPlay)
+            if (!ColonyAgentsMod.Settings.OverseerPlays)
                 return;
             if (!OverseerTurn.IsDueWhilePaused(ChoiceLetters.WindowHoldsTheGame(), turnInFlight, Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
@@ -64,7 +64,7 @@ namespace ColonyAgents.Game
             WatchForTrouble();
             WatchForChoices();
             WatchDay(tick);
-            if (!ColonyAgentsMod.Settings.AgentsPlay)
+            if (!ColonyAgentsMod.Settings.OverseerPlays)
                 return;
             if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed || messagesFromColonists.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
@@ -115,9 +115,12 @@ namespace ColonyAgents.Game
             List<Pawn> colonists = map.mapPawns.FreeColonistsSpawned.ToList();
             if (colonists.Count == 0)
                 return;
-            ModelSettings? settings = MindsComponent.LoadSettings();
+            ModelSettings? settings = ColonyAgentsMod.ReadModelFile(out string problem);
             if (settings == null)
+            {
+                TurnOff(problem);
                 return;
+            }
             IntVec3 center = Center(colonists);
             List<Pawn> prisoners = map.mapPawns.PrisonersOfColonySpawned;
             List<Pawn> animalsEatingStoredFood = AnimalsEatingStoredFood(map);
@@ -165,6 +168,14 @@ namespace ColonyAgents.Game
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, tick, message, settings, result)));
         }
 
+        internal static void TurnOff(string reason)
+        {
+            ColonyAgentsMod.Settings.OverseerPlays = false;
+            ColonyAgentsMod.Settings.Write();
+            Log.Message("[ColonyAgents] overseer turned off: " + reason);
+            Messages.Message("Overseer turned off: " + reason, MessageTypeDefOf.RejectInput, false);
+        }
+
         private void Apply(FinishedTurn turn)
         {
             if (turn.LoadId != loadId)
@@ -206,7 +217,7 @@ namespace ColonyAgents.Game
                     else
                     {
                         actionText = action.Line;
-                        result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.AgentsPlay
+                        result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.OverseerPlays
                             ? "Refused: there is no colony to order now"
                             : ActionText.FormatResult(GiveOrder(map, colonists, action));
                     }

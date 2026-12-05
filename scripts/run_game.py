@@ -12,7 +12,8 @@ import game
 
 TICKS_PER_DAY = 60000
 MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
-SWITCH_SETTING = "AgentsPlay"
+OVERSEER_SETTING = "OverseerPlays"
+PAWN_MINDS_SETTING = "PawnMindsPlay"
 CALL_CAP_SETTING = "MostCallsPerDay"
 DEFAULT_CALL_CAP = 250
 SPEEDS = ("Normal", "Fast", "Superfast")
@@ -50,7 +51,8 @@ STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable",
 class RunPlan:
     run_id: str
     save_name: str
-    agents_on: bool
+    overseer_on: bool
+    pawn_minds_on: bool
     days: int
     speed: str
     call_cap: int | None
@@ -219,8 +221,8 @@ def call_cap_reached(records, day, call_cap, colonist_count):
     return model_usage_for_day(records, day)["modelCalls"] >= calls_allowed_for_colony(call_cap, colonist_count)
 
 
-def agents_turned_themselves_off(settings_reply, agents_wanted_on):
-    return agents_wanted_on and setting_value(settings_reply, SWITCH_SETTING) is not True
+def turned_itself_off(settings_reply, setting, wanted_on):
+    return wanted_on and setting_value(settings_reply, setting) is not True
 
 
 def time_stopped(recent_ticks):
@@ -251,7 +253,7 @@ def write_verdict(run_folder, failures):
     print("FAIL: " + "; ".join(failures) if failures else "PASS", flush=True)
 
 
-def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, agents_wanted_on, recent_ticks):
+def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, overseer_wanted_on, pawn_minds_wanted_on, recent_ticks):
     day = day_number(tick)
     if not game_is_loaded(colonists_reply):
         return "no game is loaded"
@@ -260,11 +262,13 @@ def stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_c
     if day_limit_passed(tick, last_day):
         return f"the day limit passed: day {last_day} was the last day"
     colonist_count = len(living_colonist_names(colonists_reply))
-    if agents_wanted_on and call_cap_reached(records, day, call_cap, colonist_count):
+    if pawn_minds_wanted_on and call_cap_reached(records, day, call_cap, colonist_count):
         total = calls_allowed_for_colony(call_cap, colonist_count)
         return f"the call cap of {total} model calls on day {day} was reached ({call_cap} for each of {colonist_count} colonists)"
-    if agents_turned_themselves_off(settings_reply, agents_wanted_on):
-        return f"Colony Agents turned itself off: the reason is on a [ColonyAgents] turned off line in {PLAYER_LOG_PATH}"
+    if turned_itself_off(settings_reply, OVERSEER_SETTING, overseer_wanted_on):
+        return f"the overseer turned itself off: the reason is on a [ColonyAgents] overseer turned off line in {PLAYER_LOG_PATH}"
+    if turned_itself_off(settings_reply, PAWN_MINDS_SETTING, pawn_minds_wanted_on):
+        return f"the AI minds turned themselves off: the reason is on a [ColonyAgents] AI minds turned off line in {PLAYER_LOG_PATH}"
     if time_stopped(recent_ticks):
         return f"time stopped passing: the tick stayed at {tick} for {CHUNKS_WITHOUT_TIME_BEFORE_STOP} runs, a window may be open"
     return None
@@ -312,13 +316,13 @@ def wait_for_colonist_then_pause(call_tool):
     raise SystemExit(f"STOPPED: no colonist appeared within {SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD} seconds of loading the save")
 
 
-def set_mod_switch(call_tool, agents_on, call_cap):
-    values = {SWITCH_SETTING: agents_on}
+def set_mod_switches(call_tool, overseer_on, pawn_minds_on, call_cap):
+    values = {OVERSEER_SETTING: overseer_on, PAWN_MINDS_SETTING: pawn_minds_on}
     if call_cap is not None:
         values[CALL_CAP_SETTING] = call_cap
     reply = require_success(
         call_tool(UPDATE_MOD_SETTINGS_TOOL, {"modId": MOD_ID, "values": values, "write": True}),
-        "setting the Colony Agents switch",
+        "setting the Colony Agents switches",
     )
     return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
 
@@ -408,7 +412,7 @@ def run_game(call_tool, plan, log_path, run_folder):
     os.makedirs(run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
-    call_cap = set_mod_switch(call_tool, plan.agents_on, plan.call_cap)
+    call_cap = set_mod_switches(call_tool, plan.overseer_on, plan.pawn_minds_on, plan.call_cap)
     log_offset = log_size(log_path)
     records = []
     game_log_offset = log_size(PLAYER_LOG_PATH)
@@ -434,7 +438,7 @@ def run_game(call_tool, plan, log_path, run_folder):
         game_errors.extend(new_game_errors)
         tick = game_tick(colonists_reply)
         recent_ticks.append(tick)
-        reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.agents_on, recent_ticks)
+        reason = stop_reason(colonists_reply, settings_reply, records, tick, last_day, call_cap, plan.overseer_on, plan.pawn_minds_on, recent_ticks)
         if reason and reason.startswith("time stopped passing"):
             reason = f"{reason}; game flags: {stall_report(call_tool)}"
         if day_number(tick) > day and not reason:
@@ -456,7 +460,8 @@ def parse_command_line(words):
     )
     parser.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"), help="run name, used in the folder and save names")
     parser.add_argument("--save", default="starting-save-3", help="save to load first")
-    parser.add_argument("--agents", choices=("on", "off"), default="off", help="the Colony Agents switch for this run")
+    parser.add_argument("--overseer", choices=("on", "off"), default="off", help="whether the overseer plays the colony in this run")
+    parser.add_argument("--pawn-minds", choices=("on", "off"), default="off", help="whether AI minds play the colonists in this run")
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
     parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per colonist per in-game day")
@@ -468,7 +473,8 @@ def main():
     plan = RunPlan(
         run_id=arguments.id,
         save_name=arguments.save,
-        agents_on=arguments.agents == "on",
+        overseer_on=arguments.overseer == "on",
+        pawn_minds_on=arguments.pawn_minds == "on",
         days=arguments.days,
         speed=arguments.speed,
         call_cap=arguments.call_cap,
