@@ -936,6 +936,17 @@ def test_a_refused_load_stops_before_anything_else_runs(run_folders, monkeypatch
     assert fake.tools_called(game.LOAD_TOOL) == []
 
 
+def test_the_load_permission_file_lets_the_runner_load_once_and_is_used_up(run_folders, monkeypatch, tmp_path):
+    log_path, run_folder = run_folders
+    monkeypatch.delenv("GAME_FORCE_LOAD")
+    permission_file = tmp_path / ".allow-load"
+    permission_file.write_text("")
+    fake = FakeGame(log_path)
+    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    assert len(fake.tools_called(game.LOAD_TOOL)) == 1
+    assert not permission_file.exists()
+
+
 def hands_off_game(log_path, monkeypatch, **fake_settings):
     fake = FakeGame(log_path, **fake_settings)
     monkeypatch.setattr(run_game.time, "sleep", fake.sleep)
