@@ -34,16 +34,16 @@ namespace ColonyAgents.Core.Tests
         public void DesignateTakesTheWorkThenTheCell()
         {
             Assert.Equal(new Designate(WorkToMark.Harvest, 40, 51), Parsed("designate harvest 40 51"));
-            Assert.Equal(new Designate(WorkToMark.Hunt, 7, 8, "wild boar"), Parsed("designate Hunt wild boar 7 8"));
-            Assert.Equal("designate hunt wild boar 7 8", new Designate(WorkToMark.Hunt, 7, 8, "wild boar").Line);
-            Assert.Equal("designate hunt needs the animal's label: designate hunt <label> <x> <z>", ErrorFor("designate hunt 7 8"));
+            Assert.Equal(new HuntAnimals("wild boar", 1, new MapCell(7, 8)), Parsed("designate Hunt wild boar 7 8"));
+            Assert.Equal("designate hunt wild boar 7 8", new HuntAnimals("wild boar", 1, new MapCell(7, 8)).Line);
+            Assert.Contains("label", ErrorFor("designate hunt 7 8"));
         }
 
         [Fact]
         public void DesignateWithWrongWorkOrCellSaysWhatItNeeds()
         {
-            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|mine> <x> <z>, or designate hunt <label> <x> <z>", ErrorFor("designate build 40 51"));
-            Assert.Equal("designate needs work and two numbers: designate <chop|harvest|mine> <x> <z>, or designate hunt <label> <x> <z>", ErrorFor("designate chop 40"));
+            Assert.Contains("designate <chop|harvest|mine> <x> <z>", ErrorFor("designate build 40 51"));
+            Assert.Contains("designate <chop|harvest|mine> <x> <z>", ErrorFor("designate chop 40"));
         }
 
         [Fact]

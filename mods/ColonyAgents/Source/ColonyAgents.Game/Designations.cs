@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using ColonyAgents.Core;
 using RimWorld;
 using Verse;
@@ -22,20 +20,7 @@ namespace ColonyAgents.Game
             if (cell.Fogged(map))
                 return new Refused(where + " is still unexplored");
 
-            Thing? thing;
-            if (designate.Work == WorkToMark.Hunt)
-            {
-                List<Pawn> animals = WildAnimalsNearestFirst(map, cell);
-                List<NearbyAnimal> nearby = animals.Select(animal => new NearbyAnimal(animal.LabelNoCount, animal.Position.x, animal.Position.z)).ToList();
-                NearbyAnimal? picked = MarkRules.PickAnimal(designate.Label, nearby);
-                if (picked == null)
-                    return new Refused(MarkRules.NoSuchAnimalNear(designate.Label, designate.CellX, designate.CellZ, nearby));
-                thing = animals[nearby.IndexOf(picked)];
-            }
-            else
-            {
-                thing = FindThing(map, designate.Work, cell);
-            }
+            Thing? thing = FindThing(map, designate.Work, cell);
             if (thing == null)
                 return new Refused(MarkRules.NothingThere(designate.Work, designate.CellX, designate.CellZ));
             MarkTarget target = Describe(map, designate.Work, thing);
@@ -63,23 +48,13 @@ namespace ColonyAgents.Game
             }
         }
 
-        private static List<Pawn> WildAnimalsNearestFirst(Map map, IntVec3 cell)
-        {
-            return map.mapPawns.AllPawnsSpawned
-                .Where(animal => animal.IsAnimal && animal.Faction == null && !animal.Dead
-                    && animal.Position.InHorDistOf(cell, MarkRules.HuntSearchCells) && !animal.Position.Fogged(map))
-                .OrderBy(animal => animal.Position.DistanceToSquared(cell))
-                .ToList();
-        }
-
         private static MarkTarget Describe(Map map, WorkToMark work, Thing thing)
         {
             bool isTree = thing.def.plant?.IsTree ?? false;
             bool readyNow = true;
             if (thing is Plant plant)
                 readyNow = plant.HarvestableNow && (work == WorkToMark.Chop || plant.def.plant.harvestTag == "Standard");
-            string label = thing is Pawn animal ? animal.LabelNoCount : thing.def.label;
-            return new MarkTarget(label, thing.Position.x, thing.Position.z, isTree, readyNow, AlreadyMarked(map, work, thing));
+            return new MarkTarget(thing.def.label, thing.Position.x, thing.Position.z, isTree, readyNow, AlreadyMarked(map, work, thing));
         }
 
         private static bool AlreadyMarked(Map map, WorkToMark work, Thing thing)
@@ -90,8 +65,6 @@ namespace ColonyAgents.Game
                 case WorkToMark.Chop:
                 case WorkToMark.Harvest:
                     return designations.DesignationOn(thing, DesignationDefOf.HarvestPlant) != null;
-                case WorkToMark.Hunt:
-                    return designations.DesignationOn(thing, DesignationDefOf.Hunt) != null;
                 default:
                     return designations.DesignationAt(thing.Position, DesignationDefOf.Mine) != null
                         || designations.DesignationAt(thing.Position, DesignationDefOf.MineVein) != null;
@@ -104,7 +77,6 @@ namespace ColonyAgents.Game
             {
                 case WorkToMark.Chop: return new Designator_PlantsHarvestWood();
                 case WorkToMark.Harvest: return new Designator_PlantsHarvest();
-                case WorkToMark.Hunt: return new Designator_Hunt();
                 default: return new Designator_Mine();
             }
         }
