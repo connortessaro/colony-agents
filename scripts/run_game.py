@@ -21,9 +21,8 @@ LONGEST_CHUNK_MS = game.LONGEST_RUN_MS
 LONGEST_SUPERFAST_CHUNK_MS = game.LONGEST_SUPERFAST_RUN_MS
 CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
 SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
-MIND_LOG_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "minds.jsonl")
-RUNS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "runs")
-STATE_FILE_PATH = os.path.join(os.path.expanduser("~"), "colony-agents", "state.json")
+COLONY_AGENTS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents")
+STATE_FILE_PATH = os.path.join(COLONY_AGENTS_FOLDER, "state.json")
 PLAYER_LOG_PATH = os.path.join(
     os.path.expanduser("~"), "Library", "Application Support", "Ludeon Studios", "RimWorld by Ludeon Studios", "Logs", "Player.log"
 )
@@ -88,6 +87,44 @@ class RunPlan:
     speed: str
     call_cap: int | None
     hands_off: bool
+
+
+@dataclass(frozen=True)
+class RunPaths:
+    run_folder: str
+    minds_log: str
+    state_file: str
+    game_log: str
+
+
+@dataclass(frozen=True)
+class RunStart:
+    starting_names: list[str]
+    last_day: int
+    call_cap: int
+
+
+@dataclass
+class Check:
+    colonists_reply: dict
+    pawn_status_reply: dict
+    settings_reply: dict
+    state: dict
+    records: list[dict]
+    recent_ticks: list[int]
+
+    @property
+    def tick(self):
+        return game_tick(self.colonists_reply)
+
+
+def run_paths(run_id):
+    return RunPaths(
+        run_folder=os.path.join(COLONY_AGENTS_FOLDER, "runs", run_id),
+        minds_log=os.path.join(COLONY_AGENTS_FOLDER, "minds.jsonl"),
+        state_file=STATE_FILE_PATH,
+        game_log=PLAYER_LOG_PATH,
+    )
 
 
 def day_number(tick):
@@ -195,42 +232,35 @@ def stocked_items_wealth(map_summary_reply):
     return round(items) if items is not None else None
 
 
-def usable_meals_in_state_file(state_path):
-    if not os.path.exists(state_path):
-        return None
-    with open(state_path) as state_file:
-        return json.load(state_file).get("usableMeals")
-
-
-def farm_in_state_file(state_path):
+def read_state_file(state_path):
     if not os.path.exists(state_path):
         return {}
     with open(state_path) as state_file:
-        state = json.load(state_file)
+        return json.load(state_file)
+
+
+def farm_counts(state):
     return {key: state[key] for key in ("growingCells", "cropsSown") if key in state}
 
 
-def overseer_stop_reason_in_state_file(state_path):
-    if not os.path.exists(state_path):
-        return None
-    with open(state_path) as state_file:
-        state = json.load(state_file)
+def overseer_stop_reason(state):
     return state.get("overseerStopReason") if state.get("overseerStatus") == "stopped" else None
 
 
-def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, building_replies, records, stop, usable_meals):
+def scorecard_line(day, check, map_summary_reply, building_replies, stop):
     return {
         "day": day,
-        "tick": game_tick(colonists_reply),
-        "alive": not every_colonist_died(colonists_reply),
-        "livingColonists": len(game.living_colonist_names(colonists_reply)),
-        "colonists": [colonist_score(pawn) for pawn in pawn_status_reply.get("pawns", [])],
-        "usableMeals": usable_meals,
+        "tick": check.tick,
+        "alive": not every_colonist_died(check.colonists_reply),
+        "livingColonists": len(game.living_colonist_names(check.colonists_reply)),
+        "colonists": [colonist_score(pawn) for pawn in check.pawn_status_reply.get("pawns", [])],
+        "usableMeals": check.state.get("usableMeals"),
         "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
         "buildings": building_counts(building_replies),
-        **model_usage_for_day(records, day),
+        **model_usage_for_day(check.records, day),
         "stopKind": stop.kind.value if stop else None,
         "stoppedBecause": stop.because if stop else None,
+        **farm_counts(check.state),
     }
 
 
@@ -303,40 +333,31 @@ class HandsOffGuard:
         return {"success": False, "message": f"REFUSED: a hands-off run sends no {tool} after setup"}
 
 
-def stop_reason(
-    colonists_reply,
-    settings_reply,
-    records,
-    tick,
-    last_day,
-    call_cap,
-    overseer_wanted_on,
-    pawn_minds_wanted_on,
-    recent_ticks,
-    overseer_stopped_because=None,
-):
+def stop_reason(plan, start, check):
+    tick = check.tick
     day = day_number(tick)
-    if not game.game_is_loaded(colonists_reply):
+    if not game.game_is_loaded(check.colonists_reply):
         return Stop(StopKind.NO_GAME, "no game is loaded")
-    if every_colonist_died(colonists_reply):
+    if every_colonist_died(check.colonists_reply):
         return Stop(StopKind.ALL_DEAD, "every colonist died")
-    if day_limit_passed(tick, last_day):
-        return Stop(StopKind.DAY_LIMIT, f"the day limit passed: day {last_day} was the last day")
-    colonist_count = len(game.living_colonist_names(colonists_reply))
-    if pawn_minds_wanted_on and call_cap_reached(records, day, call_cap, colonist_count):
-        total = calls_allowed_for_colony(call_cap, colonist_count)
+    if day_limit_passed(tick, start.last_day):
+        return Stop(StopKind.DAY_LIMIT, f"the day limit passed: day {start.last_day} was the last day")
+    colonist_count = len(game.living_colonist_names(check.colonists_reply))
+    if plan.pawn_minds_on and call_cap_reached(check.records, day, start.call_cap, colonist_count):
+        total = calls_allowed_for_colony(start.call_cap, colonist_count)
         return Stop(
             StopKind.CALL_CAP,
-            f"the call cap of {total} model calls on day {day} was reached ({call_cap} for each of {colonist_count} colonists)",
+            f"the call cap of {total} model calls on day {day} was reached ({start.call_cap} for each of {colonist_count} colonists)",
         )
-    if overseer_wanted_on and overseer_stopped_because is not None:
+    overseer_stopped_because = overseer_stop_reason(check.state)
+    if plan.overseer_on and overseer_stopped_because is not None:
         return Stop(StopKind.OVERSEER_STOPPED, f"the overseer turned itself off: {overseer_stopped_because}")
-    if turned_itself_off(settings_reply, PAWN_MINDS_SETTING, pawn_minds_wanted_on):
+    if turned_itself_off(check.settings_reply, PAWN_MINDS_SETTING, plan.pawn_minds_on):
         return Stop(
             StopKind.PAWN_MINDS_STOPPED,
             f"the AI minds turned themselves off: the reason is on a [ColonyAgents] AI minds turned off line in {PLAYER_LOG_PATH}",
         )
-    if time_stopped(recent_ticks):
+    if time_stopped(check.recent_ticks):
         return Stop(
             StopKind.TIME_STOPPED,
             f"time stopped passing: the tick stayed at {tick} for {CHUNKS_WITHOUT_TIME_BEFORE_STOP} runs, a window may be open",
@@ -472,18 +493,8 @@ def read_all_buildings(call_tool):
     return replies
 
 
-def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, stop, game_errors):
-    line = scorecard_line(
-        day,
-        colonists_reply,
-        pawn_status_reply,
-        call_tool(MAP_SUMMARY_TOOL, {}),
-        read_all_buildings(call_tool),
-        records,
-        stop,
-        usable_meals_in_state_file(STATE_FILE_PATH),
-    )
-    line.update(farm_in_state_file(STATE_FILE_PATH))
+def finish_day(call_tool, plan, run_folder, day, check, stop, game_errors):
+    line = scorecard_line(day, check, call_tool(MAP_SUMMARY_TOOL, {}), read_all_buildings(call_tool), stop)
     line.update(game_errors_line(game_errors))
     save_name = f"run-{plan.run_id}-day-{day}"
     if plan.hands_off:
@@ -500,7 +511,8 @@ def finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_re
     return line
 
 
-def run_game(call_tool, plan, log_path, run_folder):
+def run_game(call_tool, plan, paths):
+    run_folder = paths.run_folder
     if os.path.exists(os.path.join(run_folder, "days.jsonl")):
         raise SystemExit(f"STOPPED: {run_folder} already holds a run. Pick another --id.")
     os.makedirs(run_folder, exist_ok=True)
@@ -508,15 +520,17 @@ def run_game(call_tool, plan, log_path, run_folder):
     wait_for_colonist_then_pause(call_tool)
     call_cap = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
     hand_the_overseer(call_tool, plan.overseer_on)
-    log_offset = log_size(log_path)
+    log_offset = log_size(paths.minds_log)
     records = []
-    game_log_offset = log_size(PLAYER_LOG_PATH)
+    game_log_offset = log_size(paths.game_log)
     game_errors = []
     colonists_reply = call_tool(game.LIST_COLONISTS_TOOL, {})
-    starting_names = game.living_colonist_names(colonists_reply)
-    pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
     day = day_number(game_tick(colonists_reply))
-    last_day = day + plan.days - 1
+    start = RunStart(
+        starting_names=game.living_colonist_names(colonists_reply),
+        last_day=day + plan.days - 1,
+        call_cap=call_cap,
+    )
     recent_ticks = [game_tick(colonists_reply)]
     guard = HandsOffGuard(call_tool)
     if plan.hands_off:
@@ -528,46 +542,42 @@ def run_game(call_tool, plan, log_path, run_folder):
         colonists_reply = call_tool(game.LIST_COLONISTS_TOOL, {})
         pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
         settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
-        new_records, log_offset = read_new_log_records(log_path, log_offset)
+        new_records, log_offset = read_new_log_records(paths.minds_log, log_offset)
         records.extend(new_records)
         keep_run_mind_lines(run_folder, new_records)
-        new_game_errors, game_log_offset = read_new_game_errors(PLAYER_LOG_PATH, game_log_offset)
+        new_game_errors, game_log_offset = read_new_game_errors(paths.game_log, game_log_offset)
         game_errors.extend(new_game_errors)
-        tick = game_tick(colonists_reply)
-        recent_ticks.append(tick)
-        stop = stop_reason(
-            colonists_reply,
-            settings_reply,
-            records,
-            tick,
-            last_day,
-            call_cap,
-            plan.overseer_on,
-            plan.pawn_minds_on,
-            recent_ticks,
-            overseer_stopped_because=overseer_stop_reason_in_state_file(STATE_FILE_PATH),
+        recent_ticks.append(game_tick(colonists_reply))
+        check = Check(
+            colonists_reply=colonists_reply,
+            pawn_status_reply=pawn_status_reply,
+            settings_reply=settings_reply,
+            state=read_state_file(paths.state_file),
+            records=records,
+            recent_ticks=recent_ticks,
         )
+        stop = stop_reason(plan, start, check)
         if stop and stop.kind is StopKind.TIME_STOPPED:
             because = stop.because
             if plan.hands_off:
                 because = f"{because}; pausing windows: {pausing_window_names(call_tool)}"
             stop = replace(stop, because=f"{because}; game flags: {stall_report(call_tool)}")
-        if day_number(tick) > day and not stop:
-            finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, None, game_errors)
+        if day_number(check.tick) > day and not stop:
+            finish_day(call_tool, plan, run_folder, day, check, None, game_errors)
             game_errors = []
         if stop:
-            line = finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, stop, game_errors)
+            line = finish_day(call_tool, plan, run_folder, day, check, stop, game_errors)
             print("STOPPED: " + stop.because, flush=True)
-            stopped_early_because = None if day_limit_passed(tick, last_day) else stop.because
-            living_names = game.living_colonist_names(colonists_reply)
-            failures = gate_failures(starting_names, living_names, line["usableMeals"], stopped_early_because)
+            stopped_early_because = None if day_limit_passed(check.tick, start.last_day) else stop.because
+            living_names = game.living_colonist_names(check.colonists_reply)
+            failures = gate_failures(start.starting_names, living_names, line["usableMeals"], stopped_early_because)
             failures += intervention_failures(guard.interventions)
             verdict = {"passed": not failures, "failures": failures, "stopKind": stop.kind.value}
             if plan.hands_off:
                 verdict["interventions"] = guard.interventions
             write_verdict(run_folder, verdict)
             return stop
-        day = day_number(tick)
+        day = day_number(check.tick)
 
 
 def parse_command_line(words):
@@ -601,7 +611,7 @@ def main():
         call_cap=arguments.call_cap,
         hands_off=arguments.hands_off,
     )
-    run_game(game.call_game_tool_json, plan, MIND_LOG_PATH, os.path.join(RUNS_FOLDER, plan.run_id))
+    run_game(game.call_game_tool_json, plan, run_paths(plan.run_id))
 
 
 if __name__ == "__main__":

@@ -191,18 +191,35 @@ def test_day_and_goal_lines_are_not_counted_as_model_calls():
     assert run_game.model_usage_for_day(records, 2)["modelCalls"] == 1
 
 
+def make_check(colonists_reply=RECORDED_LIST_COLONISTS_ONE_ALIVE, tick=None, **changes):
+    reply = json.loads(json.dumps(colonists_reply))
+    if tick is not None:
+        reply["state"]["tick"] = tick
+    values = {
+        "colonists_reply": reply,
+        "pawn_status_reply": RECORDED_PAWN_STATUS,
+        "settings_reply": mod_settings_reply(False, 250),
+        "state": {},
+        "records": [],
+        "recent_ticks": [run_game.game_tick(reply) - 1000, run_game.game_tick(reply)],
+    }
+    values.update(changes)
+    return run_game.Check(**values)
+
+
+def make_start(last_day=5, call_cap=250):
+    return run_game.RunStart(starting_names=["Snorton"], last_day=last_day, call_cap=call_cap)
+
+
+def kind_of_stop(plan, check, start=None):
+    stop = run_game.stop_reason(plan, start or make_start(), check)
+    return stop.kind if stop else None
+
+
 def test_scorecard_line_from_recorded_replies():
     records = [json.loads(mind_log_line(1000)), json.loads(mind_log_line(2000, error="the call failed: timeout"))]
-    line = run_game.scorecard_line(
-        1,
-        RECORDED_LIST_COLONISTS_ONE_ALIVE,
-        RECORDED_PAWN_STATUS,
-        MAP_SUMMARY,
-        [BUILDINGS_FIRST_PAGE, BUILDINGS_LAST_PAGE],
-        records,
-        None,
-        12,
-    )
+    check = make_check(records=records, state={"tick": 2500, "usableMeals": 12})
+    line = run_game.scorecard_line(1, check, MAP_SUMMARY, [BUILDINGS_FIRST_PAGE, BUILDINGS_LAST_PAGE], None)
     assert line == {
         "day": 1,
         "tick": 444,
@@ -227,20 +244,15 @@ def write_state_file(path, usable_meals):
     path.write_text(json.dumps({"tick": 2500, "usableMeals": usable_meals, "medicine": 1, "silver": 0, "wood": 30, "steel": 5}))
 
 
-def test_usable_meals_are_read_from_the_state_file(tmp_path):
-    state_path = tmp_path / "state.json"
-    write_state_file(state_path, 7)
-    assert run_game.usable_meals_in_state_file(str(state_path)) == 7
-
-
-def test_a_missing_state_file_gives_no_meal_count(tmp_path):
-    assert run_game.usable_meals_in_state_file(str(tmp_path / "state.json")) is None
+def test_a_missing_state_file_reads_as_empty(tmp_path):
+    assert run_game.read_state_file(str(tmp_path / "state.json")) == {}
 
 
 def test_a_state_file_from_an_older_mod_build_gives_no_meal_count(tmp_path):
     state_path = tmp_path / "state.json"
     state_path.write_text(json.dumps({"tick": 2500, "meals": 90}))
-    assert run_game.usable_meals_in_state_file(str(state_path)) is None
+    check = make_check(state=run_game.read_state_file(str(state_path)))
+    assert run_game.scorecard_line(1, check, MAP_SUMMARY, [], None)["usableMeals"] is None
 
 
 STARTING_COLONISTS = ["Anna", "Shad", "Stanley"]
@@ -274,21 +286,19 @@ def test_the_gate_fails_when_the_run_stopped_before_the_last_day_and_names_why()
     assert "time stopped passing" in failures[0]
 
 
-def test_farm_progress_is_read_from_the_state_file(tmp_path):
-    state_path = tmp_path / "state.json"
-    state_path.write_text(json.dumps({"tick": 2500, "usableMeals": 3, "growingCells": 140, "cropsSown": 62}))
-    assert run_game.farm_in_state_file(str(state_path)) == {"growingCells": 140, "cropsSown": 62}
+def test_farm_progress_from_the_state_file_goes_into_the_day_line():
+    check = make_check(state={"tick": 2500, "usableMeals": 3, "growingCells": 140, "cropsSown": 62})
+    line = run_game.scorecard_line(1, check, MAP_SUMMARY, [], None)
+    assert (line["growingCells"], line["cropsSown"]) == (140, 62)
 
 
-def test_an_older_state_file_without_farm_counts_adds_nothing(tmp_path):
-    state_path = tmp_path / "state.json"
-    write_state_file(state_path, 7)
-    assert run_game.farm_in_state_file(str(state_path)) == {}
-    assert run_game.farm_in_state_file(str(tmp_path / "missing.json")) == {}
+def test_an_older_state_file_without_farm_counts_adds_nothing():
+    line = run_game.scorecard_line(1, make_check(state={"tick": 2500, "usableMeals": 7}), MAP_SUMMARY, [], None)
+    assert "growingCells" not in line and "cropsSown" not in line
 
 
 def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
-    line = run_game.scorecard_line(3, RECORDED_LIST_COLONISTS_ONE_ALIVE, WOUNDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None)
+    line = run_game.scorecard_line(3, make_check(pawn_status_reply=WOUNDED_PAWN_STATUS), MAP_SUMMARY, [], None)
     colonist = line["colonists"][0]
     assert colonist["downed"] is True
     assert colonist["food"] == 5
@@ -296,12 +306,12 @@ def test_scorecard_line_lists_the_wounds_of_a_downed_colonist():
 
 
 ALL_DEAD = run_game.Stop(run_game.StopKind.ALL_DEAD, "every colonist died")
+NO_PAWNS = {"pawns": [], "success": True}
 
 
 def test_scorecard_line_after_death_says_not_alive_and_why_it_stopped():
-    line = run_game.scorecard_line(
-        2, RECORDED_LIST_COLONISTS_NONE, {"pawns": [], "success": True}, MAP_SUMMARY, [], [], ALL_DEAD, None
-    )
+    check = make_check(RECORDED_LIST_COLONISTS_NONE, pawn_status_reply=NO_PAWNS)
+    line = run_game.scorecard_line(2, check, MAP_SUMMARY, [], ALL_DEAD)
     assert line["alive"] is False
     assert line["colonists"] == []
     assert line["stopKind"] == "all_dead"
@@ -330,29 +340,23 @@ def test_the_colony_lives_while_one_of_three_colonists_lives():
 
 
 def test_scorecard_line_counts_living_colonists_and_stays_alive_while_one_lives():
-    line = run_game.scorecard_line(
-        4, three_colonists(dead_names=("Shad", "Stanley")), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None
-    )
+    line = run_game.scorecard_line(4, make_check(three_colonists(dead_names=("Shad", "Stanley"))), MAP_SUMMARY, [], None)
     assert line["alive"] is True
     assert line["livingColonists"] == 1
-    all_three = run_game.scorecard_line(4, three_colonists(), RECORDED_PAWN_STATUS, MAP_SUMMARY, [], [], None, None)
+    all_three = run_game.scorecard_line(4, make_check(three_colonists()), MAP_SUMMARY, [], None)
     assert all_three["livingColonists"] == 3
-    none = run_game.scorecard_line(5, RECORDED_LIST_COLONISTS_NONE, {"pawns": []}, MAP_SUMMARY, [], [], ALL_DEAD, None)
+    none = run_game.scorecard_line(5, make_check(RECORDED_LIST_COLONISTS_NONE, pawn_status_reply=NO_PAWNS), MAP_SUMMARY, [], ALL_DEAD)
     assert none["alive"] is False
     assert none["livingColonists"] == 0
 
 
 def test_no_game_loaded_is_its_own_stop_not_a_death():
     main_menu = {"colonists": [], "state": {"hasCurrentGame": False}, "success": True}
-    stop = run_game.stop_reason(main_menu, mod_settings_reply(False, 250), [], 1000, 5, 250, False, False, [0, 1000])
-    assert stop.kind is run_game.StopKind.NO_GAME
+    assert kind_of_stop(make_plan(), make_check(main_menu, tick=1000)) is run_game.StopKind.NO_GAME
 
 
 def test_stop_when_the_colonist_dies():
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_NONE, mod_settings_reply(False, 250), [], 90, 5, 250, False, False, [0, 90]
-    )
-    assert stop.kind is run_game.StopKind.ALL_DEAD
+    assert kind_of_stop(make_plan(), make_check(RECORDED_LIST_COLONISTS_NONE)) is run_game.StopKind.ALL_DEAD
 
 
 def test_day_limit_passes_only_after_the_last_day_ends():
@@ -361,10 +365,7 @@ def test_day_limit_passes_only_after_the_last_day_ends():
 
 
 def test_stop_when_the_day_limit_passes():
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 300100, 5, 250, False, False, [298000, 300100]
-    )
-    assert stop.kind is run_game.StopKind.DAY_LIMIT
+    assert kind_of_stop(make_plan(), make_check(tick=300100), make_start(last_day=5)) is run_game.StopKind.DAY_LIMIT
 
 
 def test_call_cap_is_reached_at_the_cap_and_not_one_call_before():
@@ -385,94 +386,59 @@ def test_the_default_save_is_the_three_colonist_start():
     assert run_game.parse_command_line([]).save == "starting-save-3"
 
 
+THREE_MIND_CALLS = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
+
+
 def test_stop_when_the_call_cap_trips_with_pawn_minds_on():
-    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(True, 3), records, 2000, 5, 3, False, True, [1000, 2000]
-    )
-    assert stop.kind is run_game.StopKind.CALL_CAP
+    check = make_check(tick=2000, records=THREE_MIND_CALLS, settings_reply=mod_settings_reply(True, 3))
+    assert kind_of_stop(make_plan(pawn_minds_on=True), check, make_start(call_cap=3)) is run_game.StopKind.CALL_CAP
 
 
 def test_the_call_cap_does_not_stop_a_run_with_only_the_overseer_on():
-    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 3), records, 2000, 5, 3, True, False, [1000, 2000]
-    )
-    assert stop is None
+    check = make_check(tick=2000, records=THREE_MIND_CALLS, settings_reply=mod_settings_reply(False, 3))
+    assert kind_of_stop(make_plan(overseer_on=True), check, make_start(call_cap=3)) is None
 
 
 def test_three_colonists_stop_at_three_times_the_cap():
-    records = [json.loads(mind_log_line(1000 + index)) for index in range(3)]
-    stop = run_game.stop_reason(
-        three_colonists(), mod_settings_reply(True, 1), records, 2000, 5, 1, False, True, [1000, 2000]
-    )
-    assert stop.kind is run_game.StopKind.CALL_CAP
+    check = make_check(three_colonists(), tick=2000, records=THREE_MIND_CALLS, settings_reply=mod_settings_reply(True, 1))
+    assert kind_of_stop(make_plan(pawn_minds_on=True), check, make_start(call_cap=1)) is run_game.StopKind.CALL_CAP
+
+
+OVERSEER_STOPPED_STATE = {"overseerStatus": "stopped", "overseerStopReason": "the model file is missing"}
 
 
 def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE,
-        mod_settings_reply(True, 250),
-        [],
-        2000,
-        5,
-        250,
-        True,
-        True,
-        [1000, 2000],
-        overseer_stopped_because="the model file is missing",
-    )
-    assert stop.kind is run_game.StopKind.OVERSEER_STOPPED
+    check = make_check(tick=2000, settings_reply=mod_settings_reply(True, 250), state=OVERSEER_STOPPED_STATE)
+    stop = run_game.stop_reason(make_plan(overseer_on=True, pawn_minds_on=True), make_start(), check)
+    assert stop is not None and stop.kind is run_game.StopKind.OVERSEER_STOPPED
     assert "the model file is missing" in stop.because
 
 
 def test_an_overseer_stop_in_a_run_that_wanted_it_off_does_not_stop_the_run():
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE,
-        mod_settings_reply(False, 250),
-        [],
-        2000,
-        5,
-        250,
-        False,
-        False,
-        [1000, 2000],
-        overseer_stopped_because="the model file is missing",
-    )
-    assert stop is None
+    check = make_check(tick=2000, state=OVERSEER_STOPPED_STATE)
+    assert kind_of_stop(make_plan(), check) is None
 
 
-def test_the_state_file_says_why_the_overseer_stopped(tmp_path):
-    state_path = tmp_path / "state.json"
-    assert run_game.overseer_stop_reason_in_state_file(str(state_path)) is None
-    state_path.write_text(json.dumps({"overseerStatus": "waiting", "overseerStopReason": ""}))
-    assert run_game.overseer_stop_reason_in_state_file(str(state_path)) is None
-    state_path.write_text(json.dumps({"overseerStatus": "stopped", "overseerStopReason": "the service refused the key (HTTP 401)"}))
-    assert run_game.overseer_stop_reason_in_state_file(str(state_path)) == "the service refused the key (HTTP 401)"
+def test_a_waiting_overseer_does_not_stop_the_run():
+    check = make_check(tick=2000, state={"overseerStatus": "waiting", "overseerStopReason": ""})
+    assert kind_of_stop(make_plan(overseer_on=True), check) is None
 
 
 def test_stop_when_the_pawn_minds_turned_themselves_off_and_the_overseer_stays_on():
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, True, [1000, 2000]
-    )
-    assert stop.kind is run_game.StopKind.PAWN_MINDS_STOPPED
+    check = make_check(tick=2000, settings_reply=mod_settings_reply(False, 250))
+    assert kind_of_stop(make_plan(overseer_on=True, pawn_minds_on=True), check) is run_game.StopKind.PAWN_MINDS_STOPPED
 
 
 def test_a_switch_that_was_never_wanted_on_does_not_stop_the_run():
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 2000, 5, 250, True, False, [1000, 2000]
-    )
-    assert stop is None
+    check = make_check(tick=2000, settings_reply=mod_settings_reply(False, 250))
+    assert kind_of_stop(make_plan(overseer_on=True), check) is None
 
 
 def test_stop_when_time_stops_passing():
     stalled = [5000, 5000, 5000, 5000]
     assert run_game.time_stopped(stalled) is True
     assert run_game.time_stopped([4000, 5000, 5000, 5000]) is False
-    stop = run_game.stop_reason(
-        RECORDED_LIST_COLONISTS_ONE_ALIVE, mod_settings_reply(False, 250), [], 5000, 5, 250, False, False, stalled
-    )
-    assert stop.kind is run_game.StopKind.TIME_STOPPED
+    assert kind_of_stop(make_plan(), make_check(tick=5000, recent_ticks=stalled)) is run_game.StopKind.TIME_STOPPED
 
 
 def test_normal_and_fast_chunks_are_25_seconds():
@@ -494,36 +460,32 @@ def test_every_chunk_passes_the_wrapper_guards():
 NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
 
 
-def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(run_folders, capsys):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
-    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(paths, capsys):
+    fake = FakeGame(paths, pausing_windows=[NAMING_DIALOG])
+    stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "ok-of-" + NAMING_DIALOG}]
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
     assert NAMING_DIALOG in capsys.readouterr().out
 
 
-def test_a_naming_dialog_without_an_ok_button_is_closed(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, pausing_windows=[NAMING_DIALOG])
+def test_a_naming_dialog_without_an_ok_button_is_closed(paths):
+    fake = FakeGame(paths, pausing_windows=[NAMING_DIALOG])
     fake.window_buttons[NAMING_DIALOG] = []
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    run_game.run_game(fake.call, make_plan(), paths)
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
 
 
-def test_a_pausing_window_that_is_not_the_naming_dialog_is_closed_not_confirmed(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, pausing_windows=["RimWorld.Dialog_Trade"])
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+def test_a_pausing_window_that_is_not_the_naming_dialog_is_closed_not_confirmed(paths):
+    fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade"])
+    run_game.run_game(fake.call, make_plan(), paths)
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": "RimWorld.Dialog_Trade"}]
 
 
-def test_several_pausing_windows_are_all_closed(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, pausing_windows=["RimWorld.Dialog_Trade", NAMING_DIALOG])
-    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+def test_several_pausing_windows_are_all_closed(paths):
+    fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade", NAMING_DIALOG])
+    stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.windows == []
 
@@ -531,24 +493,22 @@ def test_several_pausing_windows_are_all_closed(run_folders):
 CHOICE_DIALOG = "RimWorld.Dialog_NodeTreeWithFactionInfo"
 
 
-def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, pausing_windows=[CHOICE_DIALOG])
+def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(paths):
+    fake = FakeGame(paths, pausing_windows=[CHOICE_DIALOG])
     fake.window_buttons[CHOICE_DIALOG] = [
         {"label": "Accept", "actionable": True, "targetId": "accept"},
         {"label": "Reject", "actionable": True, "targetId": "reject"},
         {"label": "Postpone", "actionable": True, "targetId": "postpone"},
     ]
     fake.windows_closed_only_by_a_button.add(CHOICE_DIALOG)
-    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "postpone"}]
 
 
-def test_no_window_means_no_close_calls(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+def test_no_window_means_no_close_calls(paths):
+    fake = FakeGame(paths)
+    run_game.run_game(fake.call, make_plan(), paths)
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
 
 
@@ -559,8 +519,8 @@ def test_ultrafast_is_not_a_choice():
 
 
 class FakeGame:
-    def __init__(self, log_path, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=(), game_log_lines_per_chunk=()):
-        self.log_path = log_path
+    def __init__(self, paths, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=(), game_log_lines_per_chunk=()):
+        self.paths = paths
         self.game_log_lines_per_chunk = game_log_lines_per_chunk
         self.windows = list(pausing_windows)
         self.window_buttons = {}
@@ -585,7 +545,7 @@ class FakeGame:
         return self.death_tick is None or self.tick < self.death_tick
 
     def state(self):
-        return {"hasCurrentGame": True, "paused": True, "tick": self.tick}
+        return {"hasCurrentGame": True, "paused": self.speed == "Paused", "tick": self.tick}
 
     def call(self, tool, arguments):
         self.calls.append((tool, arguments))
@@ -662,16 +622,16 @@ class FakeGame:
                     "visualReady": True,
                     "longEventPending": False,
                     "playable": True,
-                    "paused": True,
+                    "paused": self.speed == "Paused",
                 }
             }
         raise AssertionError("the driver called an unexpected tool: " + tool)
 
     def pass_one_chunk(self):
-        with open(self.log_path, "a") as log_file:
+        with open(self.paths.minds_log, "a") as log_file:
             for index in range(self.calls_per_chunk):
                 log_file.write(mind_log_line(self.tick + index) + "\n")
-        with open(run_game.PLAYER_LOG_PATH, "a") as game_log_file:
+        with open(self.paths.game_log, "a") as game_log_file:
             for line in self.game_log_lines_per_chunk:
                 game_log_file.write(line + "\n")
         if not self.windows:
@@ -701,40 +661,41 @@ def make_plan(**changes):
 
 
 @pytest.fixture
-def run_folders(tmp_path, monkeypatch):
+def paths(tmp_path, monkeypatch):
     monkeypatch.setenv("GAME_FORCE_LOAD", "1")
     monkeypatch.setattr(game, "LOAD_PERMISSION_FILE", str(tmp_path / ".allow-load"))
-    monkeypatch.setattr(run_game, "STATE_FILE_PATH", str(tmp_path / "state.json"))
-    monkeypatch.setattr(run_game, "PLAYER_LOG_PATH", str(tmp_path / "Player.log"))
-    log_path = tmp_path / "minds.jsonl"
-    log_path.write_text(mind_log_line(1000) + "\n")
-    return str(log_path), str(tmp_path / "runs" / "test")
+    minds_log = tmp_path / "minds.jsonl"
+    minds_log.write_text(mind_log_line(1000) + "\n")
+    return run_game.RunPaths(
+        run_folder=str(tmp_path / "runs" / "test"),
+        minds_log=str(minds_log),
+        state_file=str(tmp_path / "state.json"),
+        game_log=str(tmp_path / "Player.log"),
+    )
 
 
-def read_day_lines(run_folder):
-    with open(os.path.join(run_folder, "days.jsonl")) as days_file:
+def read_day_lines(paths):
+    with open(os.path.join(paths.run_folder, "days.jsonl")) as days_file:
         return [json.loads(line) for line in days_file]
 
 
-def read_run_mind_lines(run_folder):
-    with open(os.path.join(run_folder, "minds.jsonl")) as minds_file:
+def read_run_mind_lines(paths):
+    with open(os.path.join(paths.run_folder, "minds.jsonl")) as minds_file:
         return [json.loads(line) for line in minds_file]
 
 
-def test_the_run_folder_keeps_only_this_run_s_mind_lines_each_with_its_day(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, start_tick=59000, calls_per_chunk=1)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    lines = read_run_mind_lines(run_folder)
+def test_the_run_folder_keeps_only_this_run_s_mind_lines_each_with_its_day(paths):
+    fake = FakeGame(paths, start_tick=59000, calls_per_chunk=1)
+    run_game.run_game(fake.call, make_plan(), paths)
+    lines = read_run_mind_lines(paths)
     assert [(line["day"], line["tick"]) for line in lines] == [(1, 59000), (2, 84000), (2, 109000)]
     assert all(line["result"] == "Done" for line in lines)
 
 
-def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day_limit(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path)
-    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    lines = read_day_lines(run_folder)
+def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day_limit(paths):
+    fake = FakeGame(paths)
+    stop = run_game.run_game(fake.call, make_plan(), paths)
+    lines = read_day_lines(paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert [line["day"] for line in lines] == [1, 2]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
@@ -752,122 +713,109 @@ GATE_RUN_NULL_REFERENCE_LINES = (
 )
 
 
-def test_each_day_line_counts_the_game_s_error_lines_and_shows_the_first(run_folders, tmp_path):
-    log_path, run_folder = run_folders
+def test_each_day_line_counts_the_game_s_error_lines_and_shows_the_first(paths, tmp_path):
     (tmp_path / "Player.log").write_text("2026-12-04 08:57:00.000 ERROR [Verse] an error from before the run\n")
-    fake = FakeGame(log_path, game_log_lines_per_chunk=GATE_RUN_NULL_REFERENCE_LINES)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
-    lines = read_day_lines(run_folder)
+    fake = FakeGame(paths, game_log_lines_per_chunk=GATE_RUN_NULL_REFERENCE_LINES)
+    run_game.run_game(fake.call, make_plan(), paths)
+    lines = read_day_lines(paths)
     assert [line["gameErrors"] for line in lines] == [3, 2]
     assert lines[0]["firstGameError"].startswith("System.NullReferenceException")
 
 
-def test_a_day_with_no_game_errors_says_none(run_folders):
-    log_path, run_folder = run_folders
-    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    lines = read_day_lines(run_folder)
+def test_a_day_with_no_game_errors_says_none(paths):
+    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    lines = read_day_lines(paths)
     assert [(line["gameErrors"], line["firstGameError"]) for line in lines] == [(0, None), (0, None)]
 
 
-def test_each_day_line_takes_usable_meals_from_the_state_file(run_folders, tmp_path):
-    log_path, run_folder = run_folders
+def test_each_day_line_takes_usable_meals_from_the_state_file(paths, tmp_path):
     write_state_file(tmp_path / "state.json", 9)
-    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    assert [line["usableMeals"] for line in read_day_lines(run_folder)] == [9, 9]
+    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    assert [line["usableMeals"] for line in read_day_lines(paths)] == [9, 9]
 
 
-def test_each_day_line_has_no_meal_count_without_a_state_file(run_folders):
-    log_path, run_folder = run_folders
-    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    assert [line["usableMeals"] for line in read_day_lines(run_folder)] == [None, None]
+def test_each_day_line_has_no_meal_count_without_a_state_file(paths):
+    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    assert [line["usableMeals"] for line in read_day_lines(paths)] == [None, None]
 
 
-def test_the_driver_loads_the_save_once_and_never_again(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, death_tick=100000)
-    run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+def test_the_driver_loads_the_save_once_and_never_again(paths):
+    fake = FakeGame(paths, death_tick=100000)
+    run_game.run_game(fake.call, make_plan(days=5), paths)
     loads = fake.tools_called(game.LOAD_TOOL)
     assert len(loads) == 1
     assert loads[0]["saveName"] == "starting-save"
 
 
-def test_the_load_waits_until_the_game_is_drawing_frames_and_leaves_it_paused(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+def test_the_load_waits_until_the_game_is_drawing_frames_and_leaves_it_paused(paths):
+    fake = FakeGame(paths)
+    run_game.run_game(fake.call, make_plan(), paths)
     load = fake.tools_called(game.LOAD_TOOL)[0]
     assert load["readiness"] == "visual"
     assert load["pauseIfNeeded"] is True
 
 
-def test_the_driver_waits_for_the_colonist_to_appear_after_a_load(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
+def test_the_driver_waits_for_the_colonist_to_appear_after_a_load(paths, monkeypatch):
     monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
-    fake = FakeGame(log_path, empty_lists_after_load=4)
-    stop = run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    fake = FakeGame(paths, empty_lists_after_load=4)
+    stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
-    assert [line["alive"] for line in read_day_lines(run_folder)] == [True, True]
+    assert [line["alive"] for line in read_day_lines(paths)] == [True, True]
 
 
-def test_the_driver_does_not_pause_until_the_colonist_has_appeared_after_a_load(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
+def test_the_driver_does_not_pause_until_the_colonist_has_appeared_after_a_load(paths, monkeypatch):
     monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
-    fake = FakeGame(log_path, empty_lists_after_load=4)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    fake = FakeGame(paths, empty_lists_after_load=4)
+    run_game.run_game(fake.call, make_plan(), paths)
     tools_in_order = [tool for tool, arguments in fake.calls]
     after_load = tools_in_order[tools_in_order.index(game.LOAD_TOOL) + 1:]
     first_pause = after_load.index("rimworld_rimworld_pause_game")
     assert after_load[:first_pause] == ["rimworld_rimworld_list_colonists"] * 5
 
 
-def test_the_driver_gives_up_when_no_colonist_appears_after_a_load(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
+def test_the_driver_gives_up_when_no_colonist_appears_after_a_load(paths, monkeypatch):
     monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
-    fake = FakeGame(log_path, empty_lists_after_load=10**6)
+    fake = FakeGame(paths, empty_lists_after_load=10**6)
     with pytest.raises(SystemExit, match="no colonist appeared"):
-        run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+        run_game.run_game(fake.call, make_plan(), paths)
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
 
 
-def test_the_run_stops_and_saves_when_the_colonist_dies(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, death_tick=100000)
-    stop = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
-    lines = read_day_lines(run_folder)
+def test_the_run_stops_and_saves_when_the_colonist_dies(paths):
+    fake = FakeGame(paths, death_tick=100000)
+    stop = run_game.run_game(fake.call, make_plan(days=5), paths)
+    lines = read_day_lines(paths)
     assert stop.kind is run_game.StopKind.ALL_DEAD
     assert [(line["day"], line["alive"]) for line in lines] == [(1, True), (2, False)]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
 
 
-def read_verdict(run_folder):
-    with open(os.path.join(run_folder, "verdict.json")) as verdict_file:
+def read_verdict(paths):
+    with open(os.path.join(paths.run_folder, "verdict.json")) as verdict_file:
         return json.load(verdict_file)
 
 
-def test_a_full_run_with_enough_meals_ends_with_a_pass(run_folders, tmp_path, capsys):
-    log_path, run_folder = run_folders
+def test_a_full_run_with_enough_meals_ends_with_a_pass(paths, tmp_path, capsys):
     write_state_file(tmp_path / "state.json", 9)
-    run_game.run_game(FakeGame(log_path).call, make_plan(), log_path, run_folder)
-    verdict = read_verdict(run_folder)
+    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"], verdict["stopKind"]) == (True, [], "day_limit")
     assert "PASS" in capsys.readouterr().out
 
 
-def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(run_folders, tmp_path, capsys):
-    log_path, run_folder = run_folders
+def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(paths, tmp_path, capsys):
     write_state_file(tmp_path / "state.json", 9)
-    run_game.run_game(FakeGame(log_path, death_tick=100000).call, make_plan(days=5), log_path, run_folder)
-    verdict = read_verdict(run_folder)
+    run_game.run_game(FakeGame(paths, death_tick=100000).call, make_plan(days=5), paths)
+    verdict = read_verdict(paths)
     assert verdict["passed"] is False
     assert any("Snorton" in failure for failure in verdict["failures"])
     assert "FAIL" in capsys.readouterr().out
 
 
-def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, ticks_per_chunk=1500, calls_per_chunk=2)
-    stop = run_game.run_game(fake.call, make_plan(pawn_minds_on=True, call_cap=5, days=5), log_path, run_folder)
-    lines = read_day_lines(run_folder)
+def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_lines(paths):
+    fake = FakeGame(paths, ticks_per_chunk=1500, calls_per_chunk=2)
+    stop = run_game.run_game(fake.call, make_plan(pawn_minds_on=True, call_cap=5, days=5), paths)
+    lines = read_day_lines(paths)
     assert stop.kind is run_game.StopKind.CALL_CAP
     assert lines[-1]["modelCalls"] == 6
     assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
@@ -876,142 +824,129 @@ def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_
     }
 
 
-def game_after_command_line(run_folders, monkeypatch, words):
-    log_path, run_folder = run_folders
+def game_after_command_line(paths, monkeypatch, words):
     monkeypatch.setattr(sys, "argv", ["run_game.py", "--id", "test", *words])
-    monkeypatch.setattr(run_game, "MIND_LOG_PATH", log_path)
-    monkeypatch.setattr(run_game, "RUNS_FOLDER", os.path.dirname(run_folder))
-    fake = FakeGame(log_path)
+    monkeypatch.setattr(run_game, "run_paths", lambda run_id: paths)
+    fake = FakeGame(paths)
     monkeypatch.setattr(game, "call_game_tool_json", fake.call)
     run_game.main()
     return fake
 
 
-def test_the_command_line_presses_play_on_the_overseer_strip(run_folders, monkeypatch):
-    fake = game_after_command_line(run_folders, monkeypatch, ["--overseer", "on"])
+def test_the_command_line_presses_play_on_the_overseer_strip(paths, monkeypatch):
+    fake = game_after_command_line(paths, monkeypatch, ["--overseer", "on"])
     assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {"PawnMindsPlay": False}
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "strip-button"}]
     assert fake.overseer_plays is True
 
 
-def test_a_run_without_the_overseer_takes_control_of_a_save_it_was_playing(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path)
+def test_a_run_without_the_overseer_takes_control_of_a_save_it_was_playing(paths):
+    fake = FakeGame(paths)
     fake.overseer_plays = True
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    run_game.run_game(fake.call, make_plan(), paths)
     assert fake.overseer_plays is False
 
 
-def test_a_run_stops_before_it_starts_when_the_overseer_strip_is_missing(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path)
+def test_a_run_stops_before_it_starts_when_the_overseer_strip_is_missing(paths):
+    fake = FakeGame(paths)
     fake.no_strip = True
     with pytest.raises(SystemExit) as stopped:
-        run_game.run_game(fake.call, make_plan(overseer_on=True), log_path, run_folder)
+        run_game.run_game(fake.call, make_plan(overseer_on=True), paths)
     assert "OverseerStrip" in str(stopped.value)
 
 
-def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(run_folders):
-    log_path, run_folder = run_folders
-    fake = FakeGame(log_path, ticks_per_chunk=0)
-    stop = run_game.run_game(fake.call, make_plan(days=5), log_path, run_folder)
+def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(paths):
+    fake = FakeGame(paths, ticks_per_chunk=0)
+    stop = run_game.run_game(fake.call, make_plan(days=5), paths)
     assert stop.kind is run_game.StopKind.TIME_STOPPED
     assert "longEventPending=False" in stop.because
     assert "visualReady=True" in stop.because
-    assert read_day_lines(run_folder)[-1]["stopKind"] == "time_stopped"
+    assert read_day_lines(paths)[-1]["stopKind"] == "time_stopped"
 
 
-def test_the_driver_refuses_to_write_over_an_earlier_run(run_folders):
-    log_path, run_folder = run_folders
-    os.makedirs(run_folder)
-    with open(os.path.join(run_folder, "days.jsonl"), "w") as days_file:
+def test_the_driver_refuses_to_write_over_an_earlier_run(paths):
+    os.makedirs(paths.run_folder)
+    with open(os.path.join(paths.run_folder, "days.jsonl"), "w") as days_file:
         days_file.write("{}\n")
-    fake = FakeGame(log_path)
+    fake = FakeGame(paths)
     with pytest.raises(SystemExit):
-        run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+        run_game.run_game(fake.call, make_plan(), paths)
     assert fake.calls == []
 
 
-def test_a_refused_load_stops_before_anything_else_runs(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
+def test_a_refused_load_stops_before_anything_else_runs(paths, monkeypatch):
     monkeypatch.delenv("GAME_FORCE_LOAD")
-    fake = FakeGame(log_path)
+    fake = FakeGame(paths)
     with pytest.raises(SystemExit) as stopped:
-        run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+        run_game.run_game(fake.call, make_plan(), paths)
     assert "Snorton is alive" in str(stopped.value)
     assert fake.tools_called(game.LOAD_TOOL) == []
 
 
-def test_the_load_permission_file_lets_the_runner_load_once_and_is_used_up(run_folders, monkeypatch, tmp_path):
-    log_path, run_folder = run_folders
+def test_the_load_permission_file_lets_the_runner_load_once_and_is_used_up(paths, monkeypatch, tmp_path):
     monkeypatch.delenv("GAME_FORCE_LOAD")
     permission_file = tmp_path / ".allow-load"
     permission_file.write_text("")
-    fake = FakeGame(log_path)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    fake = FakeGame(paths)
+    run_game.run_game(fake.call, make_plan(), paths)
     assert len(fake.tools_called(game.LOAD_TOOL)) == 1
     assert not permission_file.exists()
 
 
-def hands_off_game(log_path, monkeypatch, **fake_settings):
-    fake = FakeGame(log_path, **fake_settings)
+def hands_off_game(paths, monkeypatch, **fake_settings):
+    fake = FakeGame(paths, **fake_settings)
     monkeypatch.setattr(run_game.time, "sleep", fake.sleep)
     return fake
 
 
-def test_a_hands_off_run_sets_the_speed_once_and_never_plays_closes_or_clicks(run_folders, monkeypatch, tmp_path):
-    log_path, run_folder = run_folders
+def test_a_hands_off_run_sets_the_speed_once_and_never_plays_closes_or_clicks(paths, monkeypatch, tmp_path):
     write_state_file(tmp_path / "state.json", 9)
-    fake = hands_off_game(log_path, monkeypatch)
-    stop = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), log_path, run_folder)
+    fake = hands_off_game(paths, monkeypatch)
+    stop = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == [{"speed": "Fast"}]
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
-    verdict = read_verdict(run_folder)
+    verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"], verdict["interventions"]) == (True, [], [])
 
 
-def test_after_setup_a_hands_off_run_sends_only_reads_and_daily_saves(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
-    fake = hands_off_game(log_path, monkeypatch)
-    run_game.run_game(fake.call, make_plan(hands_off=True), log_path, run_folder)
+def test_after_setup_a_hands_off_run_sends_only_reads_and_daily_saves(paths, monkeypatch):
+    fake = hands_off_game(paths, monkeypatch)
+    run_game.run_game(fake.call, make_plan(hands_off=True), paths)
     tools_in_order = [tool for tool, arguments in fake.calls]
     after_setup = tools_in_order[tools_in_order.index(run_game.SET_TIME_SPEED_TOOL) + 1:]
     assert set(after_setup) <= run_game.READ_TOOLS | {run_game.SAVE_TOOL}
 
 
-def test_each_hands_off_day_line_records_its_save_as_outside_input(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
-    fake = hands_off_game(log_path, monkeypatch)
-    run_game.run_game(fake.call, make_plan(hands_off=True), log_path, run_folder)
+def test_each_hands_off_day_line_records_its_save_as_outside_input(paths, monkeypatch):
+    fake = hands_off_game(paths, monkeypatch)
+    run_game.run_game(fake.call, make_plan(hands_off=True), paths)
     saves_in_day_lines = [
         [entry["arguments"]["saveName"] for entry in line["outsideInput"] if entry["tool"] == run_game.SAVE_TOOL]
-        for line in read_day_lines(run_folder)
+        for line in read_day_lines(paths)
     ]
     assert saves_in_day_lines == [["run-test-day-1"], ["run-test-day-2"]]
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
 
 
-def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
-    fake = hands_off_game(log_path, monkeypatch, pausing_windows=(run_game.NAMING_DIALOG_TYPE,))
-    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), log_path, run_folder)
+def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(paths, monkeypatch):
+    fake = hands_off_game(paths, monkeypatch, pausing_windows=(run_game.NAMING_DIALOG_TYPE,))
+    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), paths)
     assert stop.kind is run_game.StopKind.TIME_STOPPED
     assert run_game.NAMING_DIALOG_TYPE in stop.because
     assert fake.windows == [run_game.NAMING_DIALOG_TYPE]
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
-    verdict = read_verdict(run_folder)
+    verdict = read_verdict(paths)
     assert verdict["passed"] is False
     assert verdict["interventions"] == []
 
 
-def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verdict(run_folders, monkeypatch, tmp_path):
-    log_path, run_folder = run_folders
+def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verdict(paths, monkeypatch, tmp_path):
     write_state_file(tmp_path / "state.json", 9)
-    fake = hands_off_game(log_path, monkeypatch)
+    fake = hands_off_game(paths, monkeypatch)
     let_time_pass = run_game.let_time_pass
     press = {"key": "H", "ctrl": True, "shift": True}
 
@@ -1020,8 +955,8 @@ def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verd
         let_time_pass(call_tool, plan)
 
     monkeypatch.setattr(run_game, "let_time_pass", press_the_action_hotkey_then_let_time_pass)
-    run_game.run_game(fake.call, make_plan(hands_off=True), log_path, run_folder)
-    verdict = read_verdict(run_folder)
+    run_game.run_game(fake.call, make_plan(hands_off=True), paths)
+    verdict = read_verdict(paths)
     assert fake.tools_called("rimworld_rimworld_press_key") == []
     assert verdict["passed"] is False
     assert verdict["interventions"][0] == {"tool": "rimworld_rimworld_press_key", "arguments": press, "day": 1}
@@ -1029,23 +964,20 @@ def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verd
     assert len(verdict["failures"]) == len(verdict["interventions"])
 
 
-def test_a_run_without_hands_off_never_sets_the_speed_or_records_outside_input(run_folders, tmp_path):
-    log_path, run_folder = run_folders
+def test_a_run_without_hands_off_never_sets_the_speed_or_records_outside_input(paths, tmp_path):
     write_state_file(tmp_path / "state.json", 9)
-    fake = FakeGame(log_path)
-    run_game.run_game(fake.call, make_plan(), log_path, run_folder)
+    fake = FakeGame(paths)
+    run_game.run_game(fake.call, make_plan(), paths)
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
-    assert all("outsideInput" not in line for line in read_day_lines(run_folder))
-    verdict = read_verdict(run_folder)
+    assert all("outsideInput" not in line for line in read_day_lines(paths))
+    verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"]) == (True, [])
 
 
-def test_the_command_line_turns_on_hands_off(run_folders, monkeypatch):
-    log_path, run_folder = run_folders
+def test_the_command_line_turns_on_hands_off(paths, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["run_game.py", "--id", "test", "--hands-off"])
-    monkeypatch.setattr(run_game, "MIND_LOG_PATH", log_path)
-    monkeypatch.setattr(run_game, "RUNS_FOLDER", os.path.dirname(run_folder))
-    fake = hands_off_game(log_path, monkeypatch)
+    monkeypatch.setattr(run_game, "run_paths", lambda run_id: paths)
+    fake = hands_off_game(paths, monkeypatch)
     monkeypatch.setattr(game, "call_game_tool_json", fake.call)
     run_game.main()
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
