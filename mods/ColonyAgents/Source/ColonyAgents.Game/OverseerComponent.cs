@@ -12,7 +12,6 @@ namespace ColonyAgents.Game
     public class OverseerComponent : GameComponent
     {
         public const string Name = "Overseer";
-        private const int TicksBetweenTurns = 7500;
         private const long LeastRealMillisecondsBetweenTurns = 10000;
         private const int MostOrdersPerTurn = 8;
         private const int MostOrdersRemembered = 16;
@@ -32,7 +31,8 @@ namespace ColonyAgents.Game
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private string planNote = "";
         private bool turnInFlight;
-        private int nextTurnTick;
+        private int lastTurnTick = -OverseerTurn.TicksBetweenTurns;
+        private bool hostilesOnMap;
         private long nextTurnRealMilliseconds;
 
         public OverseerComponent(Verse.Game game)
@@ -66,7 +66,7 @@ namespace ColonyAgents.Game
             WatchForChoices();
             if (!ColonyAgentsMod.Settings.AgentsPlay)
                 return;
-            if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))
+            if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -91,6 +91,7 @@ namespace ColonyAgents.Game
             if (map == null)
                 return;
             int hostiles = Defense.ActiveHostiles(map).Count;
+            hostilesOnMap = hostiles > 0;
             IReadOnlyList<Trouble> begun = troubleWatch.See(TroubleRules.Find(TroubleReader.Read(map, hostiles)));
             if (begun.Count > 0)
                 Log.Message("[ColonyAgents] Overseer wakes early: " + string.Join("; ", begun.Select(trouble => trouble.Cause)));
@@ -130,6 +131,7 @@ namespace ColonyAgents.Game
                 Soil = Farming.BestSoil(map, center, SoilPatchesShown),
                 Hostiles = Defense.Overseen(map),
                 Defenders = Defense.DraftedDefenders(map, Defenders).Select(pawn => pawn.Name.ToStringShort).ToList(),
+                Defenses = DefensesReader.Read(map),
                 EnclosedRooms = Shelter.EnclosedRooms(map),
                 Weapons = Arming.LooseWeapons(map, center),
                 Events = ChoiceLetters.OpenEvents(),
@@ -163,7 +165,7 @@ namespace ColonyAgents.Game
                 return;
             }
             turnInFlight = false;
-            nextTurnTick = Find.TickManager.TicksGame + TicksBetweenTurns;
+            lastTurnTick = Find.TickManager.TicksGame;
             nextTurnRealMilliseconds = Environment.TickCount64 + LeastRealMillisecondsBetweenTurns;
 
             Map? map = Find.AnyPlayerHomeMap;
@@ -247,6 +249,10 @@ namespace ColonyAgents.Game
                 Bed = BodyReader.Bed(pawn),
                 Conditions = BodyReader.CareConditions(pawn),
                 HoursUntilBleedingOut = BodyReader.HoursUntilBleedingOut(pawn),
+                X = pawn.Position.x,
+                Z = pawn.Position.z,
+                Drafted = pawn.Drafted,
+                RoundsLeft = Ammo.RoundsLeft(pawn),
             };
         }
 

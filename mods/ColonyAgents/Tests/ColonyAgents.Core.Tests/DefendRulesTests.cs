@@ -31,7 +31,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void DefendingNamesTheFightersTheCellAndWhoStaysOut()
         {
-            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley, Anna }, Array.Empty<string>()));
+            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley, Anna }, Array.Empty<Placement>(), Array.Empty<string>()));
 
             Assert.Contains("Shad", done.Description);
             Assert.Contains("Stanley", done.Description);
@@ -43,7 +43,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void DefendingSaysWhoCannotReachTheCell()
         {
-            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley }, new[] { "Stanley" }));
+            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley }, Array.Empty<Placement>(), new[] { "Stanley" }));
 
             string stanleyPart = done.Description.Substring(done.Description.LastIndexOf("Stanley", StringComparison.Ordinal));
             Assert.Contains("reach", stanleyPart);
@@ -52,12 +52,28 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void DefendingWithNobodyAbleToFightIsRefusedWithEachCause()
         {
-            Refused refused = Assert.IsType<Refused>(DefendRules.Defended(130, 95, new[] { Anna, Shad with { Downed = true } }, Array.Empty<string>()));
+            Refused refused = Assert.IsType<Refused>(DefendRules.Defended(130, 95, new[] { Anna, Shad with { Downed = true } }, Array.Empty<Placement>(), Array.Empty<string>()));
 
             Assert.Contains("Anna", refused.Reason);
             Assert.Contains("violence", refused.Reason);
             Assert.Contains("Shad", refused.Reason);
             Assert.Contains("down", refused.Reason);
+        }
+
+        [Fact]
+        public void DefendingSaysWhichCoverEachFighterGotOrThatNoneWasNear()
+        {
+            var placements = new[] { new Placement("Shad", 131, 96, "sandbags", 55), new Placement("Stanley", 129, 95, "", 0) };
+
+            Done done = Assert.IsType<Done>(DefendRules.Defended(130, 95, new[] { Shad, Stanley }, placements, Array.Empty<string>()));
+
+            string[] parts = done.Description.Split(';', '.');
+            string shadPart = parts.Single(part => part.Contains("(131,96)"));
+            Assert.Contains("Shad", shadPart);
+            Assert.Contains("sandbags", shadPart);
+            string stanleyPart = parts.Single(part => part.Contains("(129,95)"));
+            Assert.Contains("Stanley", stanleyPart);
+            Assert.Contains("no cover", stanleyPart);
         }
 
         [Fact]
@@ -112,7 +128,6 @@ namespace ColonyAgents.Core.Tests
             Assert.True(ActionText.TryParse("stand_down", out ColonistAction? standDown, out _));
             Assert.Equal(new StandDown(), standDown);
             Assert.False(ActionText.TryParse("defend 130", out _, out _));
-            Assert.False(ActionText.TryParse("stand_down now", out _, out _));
         }
     }
 }

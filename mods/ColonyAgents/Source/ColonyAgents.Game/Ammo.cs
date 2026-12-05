@@ -46,6 +46,30 @@ namespace ColonyAgents.Game
             return new GunAmmo(kinds, magazineSize);
         }
 
+        public static int? RoundsLeft(Pawn pawn)
+        {
+            ThingWithComps? weapon = pawn.equipment?.Primary;
+            if (weapon == null)
+                return null;
+            GunAmmo? ammo = Needed(weapon);
+            if (ammo == null)
+                return null;
+            int carried = pawn.inventory?.innerContainer.Where(thing => ammo.Kinds.Contains(thing.def)).Sum(thing => thing.stackCount) ?? 0;
+            return RoundsInMagazine(weapon) + carried;
+        }
+
+        public static bool MagazineEmpty(ThingWithComps gun)
+        {
+            GunAmmo? ammo = Needed(gun);
+            return ammo != null && ammo.MagazineSize > 0 && RoundsInMagazine(gun) == 0;
+        }
+
+        private static int RoundsInMagazine(ThingWithComps weapon)
+        {
+            ThingComp? ammoUser = AmmoUser(weapon);
+            return ammoUser?.GetType().GetProperty("CurMagCount")?.GetValue(ammoUser) is int rounds ? rounds : 0;
+        }
+
         public static int RoundsOnMap(Map map, GunAmmo ammo)
         {
             return StacksOnMap(map, ammo).Sum(stack => stack.stackCount);

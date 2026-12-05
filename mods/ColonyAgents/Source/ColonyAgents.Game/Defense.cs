@@ -40,23 +40,46 @@ namespace ColonyAgents.Game
             var asked = new IntVec3(order.CellX, 0, order.CellZ);
             if (!asked.InBounds(map))
                 return new Refused(DefendRules.OutsideMap(order.CellX, order.CellZ, map.Size.x, map.Size.z));
-            IntVec3 gathering = CellFinder.StandableCellNear(asked, map, StandableCellSearchRadius);
+            IntVec3 gathering = StandableCellNear(map, asked);
             if (!gathering.IsValid)
                 return new Refused(DefendRules.NowhereToStand(order.CellX, order.CellZ));
 
             List<DefenderFacts> facts = colonists.Select(Read).ToList();
+            List<Pawn> fighters = colonists
+                .Where((pawn, index) => DefendRules.WhyNotFighting(facts[index]) == null)
+                .OrderByDescending(pawn => Hands.Weapon(pawn)?.IsRanged == true)
+                .ToList();
+            Thing? hostile = Cover.NearestHostile(map, gathering);
+            IReadOnlyList<CoverSpot> spots = hostile == null ? new List<CoverSpot>() : Cover.SpotsNear(map, gathering, hostile, fighters);
+            var taken = new HashSet<IntVec3>();
+            var placements = new List<Placement>();
             var cannotReach = new List<string>();
-            for (int index = 0; index < colonists.Count; index++)
+            foreach (Pawn pawn in fighters)
             {
-                if (DefendRules.WhyNotFighting(facts[index]) != null)
-                    continue;
-                Pawn pawn = colonists[index];
+                string name = pawn.Name.ToStringShort;
                 pawn.drafter!.Drafted = true;
                 defenders.Add(pawn.thingIDNumber);
-                if (!SendTo(pawn, gathering))
-                    cannotReach.Add(facts[index].Name);
+                if (!pawn.CanReach(gathering, PathEndMode.OnCell, Danger.Deadly))
+                {
+                    cannotReach.Add(name);
+                    continue;
+                }
+                CoverSpot? spot = Cover.FirstReachable(spots, pawn, taken);
+                IntVec3 destination = spot != null ? Cover.Cell(spot) : RCellFinder.BestOrderedGotoDestNear(gathering, pawn);
+                taken.Add(destination);
+                if (destination != pawn.Position && !pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, destination), JobTag.Misc))
+                {
+                    cannotReach.Add(name);
+                    continue;
+                }
+                placements.Add(new Placement(name, destination.x, destination.z, spot?.Cover ?? "", spot?.BlockPercent ?? 0));
             }
-            return DefendRules.Defended(order.CellX, order.CellZ, facts, cannotReach);
+            return DefendRules.Defended(order.CellX, order.CellZ, facts, placements, cannotReach);
+        }
+
+        public static IntVec3 StandableCellNear(Map map, IntVec3 asked)
+        {
+            return CellFinder.StandableCellNear(asked, map, StandableCellSearchRadius);
         }
 
         public static ActionResult StandDown(Map map, HashSet<int> defenders)
@@ -68,17 +91,7 @@ namespace ColonyAgents.Game
             return DefendRules.StoodDown(drafted.Select(pawn => pawn.Name.ToStringShort).ToList());
         }
 
-        private static bool SendTo(Pawn pawn, IntVec3 gathering)
-        {
-            if (!pawn.CanReach(gathering, PathEndMode.OnCell, Danger.Deadly))
-                return false;
-            IntVec3 destination = RCellFinder.BestOrderedGotoDestNear(gathering, pawn);
-            if (destination == pawn.Position)
-                return true;
-            return pawn.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, destination), JobTag.Misc);
-        }
-
-        private static DefenderFacts Read(Pawn pawn)
+        public static DefenderFacts Read(Pawn pawn)
         {
             return new DefenderFacts(
                 pawn.Name.ToStringShort,
@@ -91,8 +104,13 @@ namespace ColonyAgents.Game
         private static OverseenHostile Overseen(Thing thing)
         {
             if (thing is Pawn pawn)
-                return new OverseenHostile(pawn.KindLabel.CapitalizeFirst(), pawn.equipment?.Primary?.def.label ?? "", pawn.Position.x, pawn.Position.z);
-            return new OverseenHostile(thing.LabelNoCount.CapitalizeFirst(), "", thing.Position.x, thing.Position.z);
+                return new OverseenHostile(pawn.KindLabel.CapitalizeFirst(), pawn.equipment?.Primary?.def.label ?? "", pawn.Position.x, pawn.Position.z) { Group = GroupName(thing, pawn.KindLabel) };
+            return new OverseenHostile(thing.LabelNoCount.CapitalizeFirst(), "", thing.Position.x, thing.Position.z) { Group = GroupName(thing, thing.LabelNoCount) };
+        }
+
+        private static string GroupName(Thing thing, string label)
+        {
+            return thing.Faction != null ? thing.Faction.Name : label.CapitalizeFirst();
         }
     }
 }
