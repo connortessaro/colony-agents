@@ -182,7 +182,7 @@ namespace ColonyAgents.Game
                 DropReply(turn, dropReason);
                 return;
             }
-            ModelReply reply = MindsComponent.ReadReply(turn.Result);
+            ModelReply reply = RequestRules.ReadReply(turn.Result);
             RequestOutcome outcome = RequestRules.Outcome(turn.Result.Status, reply);
             if (outcome == RequestOutcome.Answered)
                 outcomes.Forget(turn.EndedOrders);
@@ -241,7 +241,7 @@ namespace ColonyAgents.Game
 
             var turnRiders = new Riders(string.Join(" / ", thoughts), "", "");
             var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, thinking, modelSaid, string.Join("; ", actions), string.Join(" | ", results), turn.Result.LatencyMs, usage, error, turnRiders);
-            MindsComponent.WriteLog(MindLogLine.Build(decision));
+            MindsLog.Write(MindLogLine.Build(decision));
             for (int index = 0; index < results.Count; index++)
                 Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
         }
@@ -251,7 +251,7 @@ namespace ColonyAgents.Game
             schedule.Dropped();
             orders.Add(OverseerControl.DroppedReplyNote(reason));
             var decision = new MindDecision(turn.Tick, Name, turn.Prompt, turn.Settings.Model, "", "", "", "dropped: " + reason, turn.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
-            MindsComponent.WriteLog(MindLogLine.Build(decision));
+            MindsLog.Write(MindLogLine.Build(decision));
             Log.Message("[ColonyAgents] Overseer: dropped a reply because " + reason);
         }
 

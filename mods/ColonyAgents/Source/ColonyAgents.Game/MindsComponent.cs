@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using ColonyAgents.Core;
@@ -33,11 +32,6 @@ namespace ColonyAgents.Game
 
         public MindsComponent(Verse.Game game)
         {
-        }
-
-        public static string LogFilePath()
-        {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "minds.jsonl");
         }
 
         public override void GameComponentUpdate()
@@ -279,7 +273,7 @@ namespace ColonyAgents.Game
             string name = pawn != null ? pawn.Name.ToStringShort : "colonist " + call.PawnId;
             Mind? mind = minds.TryGetValue(call.PawnId, out Mind? known) ? known : null;
 
-            ModelReply reply = ReadReply(call.Result);
+            ModelReply reply = RequestRules.ReadReply(call.Result);
             var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, "", "", "", "", call.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             bool changedSomething = false;
             if (reply is ChoseTool chose)
@@ -305,7 +299,7 @@ namespace ColonyAgents.Game
                 ScheduleNextWake(mind, reply is ReplyFailed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 
-            WriteLog(MindLogLine.Build(decision));
+            MindsLog.Write(MindLogLine.Build(decision));
             string ridersText = ActionText.FormatRiders(decision.Riders);
             Log.Message("[ColonyAgents] " + name + ": " + (decision.Action.Length > 0 ? decision.Action + " -> " : "") + decision.Result + " (" + decision.LatencyMs + " ms, " + decision.Usage.PromptTokens + "+" + decision.Usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
         }
@@ -357,30 +351,6 @@ namespace ColonyAgents.Game
                 mind.PlanNote = riders.Plan;
             if (riders.AboutMe.Length > 0)
                 mind.AboutMe = riders.AboutMe;
-        }
-
-        internal static ModelReply ReadReply(ModelCallResult result)
-        {
-            if (result.TransportError.Length > 0)
-                return new ReplyFailed("the call failed: " + result.TransportError);
-            ModelReply reply = ModelReplyParser.Parse(result.Body);
-            if (reply is ReplyFailed failed && result.Status != 200)
-                return new ReplyFailed("HTTP " + result.Status + ": " + failed.Reason);
-            return reply;
-        }
-
-        internal static void WriteLog(string line)
-        {
-            try
-            {
-                string path = LogFilePath();
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.AppendAllText(path, line + "\n");
-            }
-            catch (Exception error)
-            {
-                Log.Message("[ColonyAgents] cannot write the minds log: " + error.Message);
-            }
         }
     }
 }

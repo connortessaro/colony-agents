@@ -7,8 +7,6 @@ using ColonyAgents.Core;
 
 namespace ColonyAgents.Game
 {
-    public sealed record ModelCallResult(int Status, string Body, int LatencyMs, string TransportError);
-
     public static class ModelCall
     {
         private const int TimeoutMs = 60000;

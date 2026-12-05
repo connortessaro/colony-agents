@@ -59,7 +59,7 @@ namespace ColonyAgents.Game
                 return result;
             if (today != null)
                 today = today.WithGoalChange(change);
-            MindsComponent.WriteLog(MindLogLine.Goal(Find.TickManager.TicksGame, change));
+            MindsLog.Write(MindLogLine.Goal(Find.TickManager.TicksGame, change));
             return result;
         }
 
@@ -102,7 +102,7 @@ namespace ColonyAgents.Game
             };
             hostilesSeen.RemoveWhere(pawn => pawn.Dead || pawn.Downed || pawn.MapHeld != map);
             dayLog.Add(finished);
-            MindsComponent.WriteLog(MindLogLine.Day(tick, finished));
+            MindsLog.Write(MindLogLine.Day(tick, finished));
         }
 
         private void SeeColonists()

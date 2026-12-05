@@ -17,7 +17,7 @@ namespace ColonyAgents.Game
             foreach (Pawn hearer in colonists.Where(pawn => hearers.Contains(pawn.Name.ToStringShort)))
                 minds.HearFromOverseer(hearer, text);
             string to = hearers.Count == names.Count && hearers.Count > 1 ? "everyone" : string.Join(", ", hearers);
-            MindsComponent.WriteLog(MindLogLine.Message(Find.TickManager.TicksGame, OverseerComponent.Name, to, text));
+            MindsLog.Write(MindLogLine.Message(Find.TickManager.TicksGame, OverseerComponent.Name, to, text));
             return new Done(TellRules.Told(hearers));
         }
     }

@@ -11,7 +11,7 @@ namespace ColonyAgents.Game
             bool turnOwedBefore = wakes.Messages.OwedTurn.IsOwed;
             ActionResult result = wakes.Messages.Add(colonist, message.Text, message.Urgent, tick);
             if (result is Done)
-                MindsComponent.WriteLog(MindLogLine.Message(tick, colonist, Name, SpeechRules.Cut(message.Text)));
+                MindsLog.Write(MindLogLine.Message(tick, colonist, Name, SpeechRules.Cut(message.Text)));
             if (!turnOwedBefore && wakes.Messages.OwedTurn.IsOwed)
                 Log.Message("[ColonyAgents] Overseer wakes early: " + colonist + " sent something urgent");
             return result;
