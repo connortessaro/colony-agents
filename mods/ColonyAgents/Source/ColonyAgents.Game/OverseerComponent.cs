@@ -63,6 +63,7 @@ namespace ColonyAgents.Game
                 return;
             WatchForTrouble();
             WatchForChoices();
+            WatchDay(tick);
             if (!ColonyAgentsMod.Settings.AgentsPlay)
                 return;
             if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, nextTurnTick, Environment.TickCount64, nextTurnRealMilliseconds))

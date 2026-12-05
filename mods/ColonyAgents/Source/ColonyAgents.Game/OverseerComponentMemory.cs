@@ -1,14 +1,23 @@
 using System.Collections.Generic;
 using System.Linq;
 using ColonyAgents.Core;
+using RimWorld;
 using Verse;
 
 namespace ColonyAgents.Game
 {
     public partial class OverseerComponent
     {
+        private const int MostAnswerCharacters = 80;
+
         private readonly GoalList goals = new GoalList();
         private readonly OrderOutcomes outcomes = new OrderOutcomes();
+        private readonly DayLog dayLog = new DayLog();
+        private readonly Dictionary<int, Pawn> colonistsSeen = new Dictionary<int, Pawn>();
+        private readonly HashSet<Pawn> hostilesSeen = new HashSet<Pawn>();
+        private bool colonistsSeenOnce;
+        private DayRecord? today;
+        private int todayFirstThingId;
 
         private static int Today()
         {
@@ -22,6 +31,7 @@ namespace ColonyAgents.Game
                 Goals = goals.Open,
                 Today = Today(),
                 OrderProgress = outcomes.Update(order => OrderProgressReader.Read(map, order.Target), Find.TickManager.TicksGame),
+                Days = dayLog.Days,
             };
         }
 
@@ -34,125 +44,113 @@ namespace ColonyAgents.Game
             OrderTarget? target = done.Target ?? OrderProgressReader.NewBlueprints(map, blueprintsBefore);
             if (target != null)
                 outcomes.Track(action.Line, target, Find.TickManager.TicksGame, OrderProgressReader.Read(map, target).Progress);
+            if (action is AnswerEvent && today != null)
+                today = today with { EventsAnswered = DayRecord.With(today.EventsAnswered, SafeText.Cap(done.Description, MostAnswerCharacters)) };
             return result;
         }
 
         internal ActionResult ChangeGoals(ColonistAction order)
         {
-            return order is SetGoal set
-                ? goals.Set(set, Today(), out _)
-                : goals.Close((CloseGoal)order, Today(), out _);
+            ActionResult result = order is SetGoal set
+                ? goals.Set(set, Today(), out GoalChange? change)
+                : goals.Close((CloseGoal)order, Today(), out change);
+            if (change == null)
+                return result;
+            if (today != null)
+                today = today.WithGoalChange(change);
+            MindsComponent.WriteLog(MindLogLine.Goal(Find.TickManager.TicksGame, change));
+            return result;
+        }
+
+        private void WatchDay(int tick)
+        {
+            Map? map = Find.AnyPlayerHomeMap;
+            if (map == null)
+                return;
+            int day = CallsPerDay.DayNumber(tick);
+            if (today == null)
+            {
+                StartDay(map, day);
+            }
+            else if (day > today.Day)
+            {
+                FinishDay(map, tick, today);
+                StartDay(map, day);
+            }
+            SeeColonists();
+            foreach (Pawn hostile in Defense.ActiveHostiles(map).OfType<Pawn>())
+                hostilesSeen.Add(hostile);
+        }
+
+        private void StartDay(Map map, int day)
+        {
+            today = new DayRecord(day);
+            todayFirstThingId = DayReader.LastThingId(map);
+        }
+
+        private void FinishDay(Map map, int tick, DayRecord ending)
+        {
+            DayRecord finished = ending with
+            {
+                Raids = DayReader.ThreatLetters(ending.Day),
+                Built = DayReader.BuiltSince(map, todayFirstThingId),
+                HostilesKilled = hostilesSeen.Count(pawn => pawn.Dead),
+                HostilesDowned = hostilesSeen.Count(pawn => !pawn.Dead && pawn.Downed),
+                HostilesFled = hostilesSeen.Count(pawn => !pawn.Dead && !pawn.Downed && pawn.MapHeld != map),
+                HostilesStillHere = hostilesSeen.Count(pawn => !pawn.Dead && !pawn.Downed && pawn.MapHeld == map),
+            };
+            hostilesSeen.RemoveWhere(pawn => pawn.Dead || pawn.Downed || pawn.MapHeld != map);
+            dayLog.Add(finished);
+            MindsComponent.WriteLog(MindLogLine.Day(tick, finished));
+        }
+
+        private void SeeColonists()
+        {
+            if (today == null)
+                return;
+            List<Pawn> now = PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive_FreeColonists_NoCryptosleep;
+            if (colonistsSeenOnce)
+            {
+                foreach (Pawn joined in now.Where(pawn => !colonistsSeen.ContainsKey(pawn.thingIDNumber)))
+                    today = today with { Joined = DayRecord.With(today.Joined, joined.LabelShort) };
+                HashSet<int> stillHere = now.Select(pawn => pawn.thingIDNumber).ToHashSet();
+                foreach (Pawn gone in colonistsSeen.Values.Where(pawn => !stillHere.Contains(pawn.thingIDNumber)))
+                    today = gone.Dead
+                        ? today with { Died = DayRecord.With(today.Died, gone.LabelShort) }
+                        : today with { Left = DayRecord.With(today.Left, gone.LabelShort) };
+            }
+            colonistsSeen.Clear();
+            foreach (Pawn pawn in now)
+                colonistsSeen[pawn.thingIDNumber] = pawn;
+            colonistsSeenOnce = true;
+            foreach (Pawn pawn in now.Where(pawn => pawn.Spawned))
+            {
+                if (pawn.Downed)
+                    today = today with { Downed = DayRecord.With(today.Downed, pawn.LabelShort) };
+                if (BodyReader.HealthPercent(pawn) < DayLog.BadlyHurtBelowHealthPercent)
+                    today = today with { BadlyHurt = DayRecord.With(today.BadlyHurt, pawn.LabelShort) };
+            }
         }
 
         private void ExposeMemory()
         {
             List<SavedGoal>? savedGoals = goals.Open.Select(SavedGoal.From).ToList();
             int nextGoalNumber = goals.NextNumber;
+            List<SavedTrackedOrder>? savedOrders = outcomes.Tracked.Select(SavedTrackedOrder.From).ToList();
+            List<SavedDay>? savedDays = dayLog.Days.Select(SavedDay.From).ToList();
+            SavedDay? savedToday = today == null ? null : SavedDay.From(today);
             Scribe_Collections.Look(ref savedGoals, "overseerGoals", LookMode.Deep);
             Scribe_Values.Look(ref nextGoalNumber, "overseerNextGoalNumber", 1);
-            List<SavedTrackedOrder>? savedOrders = outcomes.Tracked.Select(SavedTrackedOrder.From).ToList();
             Scribe_Collections.Look(ref savedOrders, "overseerTrackedOrders", LookMode.Deep);
-            if (Scribe.mode == LoadSaveMode.LoadingVars)
-            {
-                goals.Restore((savedGoals ?? new List<SavedGoal>()).Where(goal => goal != null).Select(goal => goal.ToGoal()), nextGoalNumber);
-                outcomes.Restore((savedOrders ?? new List<SavedTrackedOrder>()).Select(order => order?.ToOrder()).OfType<TrackedOrder>());
-            }
-        }
-    }
-
-    public sealed class SavedGoal : IExposable
-    {
-        public int Number;
-        public bool LongTerm;
-        public string Text = "";
-        public string DoneWhen = "";
-        public int SetOnDay;
-
-        public static SavedGoal From(Goal goal)
-        {
-            return new SavedGoal { Number = goal.Number, LongTerm = goal.Term == GoalTerm.Long, Text = goal.Text, DoneWhen = goal.DoneWhen, SetOnDay = goal.SetOnDay };
-        }
-
-        public Goal ToGoal()
-        {
-            return new Goal(Number, LongTerm ? GoalTerm.Long : GoalTerm.Short, Text ?? "", DoneWhen ?? "", SetOnDay);
-        }
-
-        public void ExposeData()
-        {
-            Scribe_Values.Look(ref Number, "number");
-            Scribe_Values.Look(ref LongTerm, "longTerm");
-            Scribe_Values.Look(ref Text, "text", "");
-            Scribe_Values.Look(ref DoneWhen, "doneWhen", "");
-            Scribe_Values.Look(ref SetOnDay, "setOnDay");
-        }
-    }
-
-    public sealed class SavedTrackedOrder : IExposable
-    {
-        public string Order = "";
-        public string Kind = "";
-        public int GivenTick;
-        public int LastSteps;
-        public int LastAdvanceTick;
-        public string Id = "";
-        public List<string>? Blueprints;
-
-        public static SavedTrackedOrder From(TrackedOrder order)
-        {
-            var saved = new SavedTrackedOrder { Order = order.Order, GivenTick = order.GivenTick, LastSteps = order.LastSteps, LastAdvanceTick = order.LastAdvanceTick };
-            switch (order.Target)
-            {
-                case BlueprintsTarget blueprints:
-                    saved.Kind = "blueprints";
-                    saved.Blueprints = blueprints.Placed.Select(placed => placed.DefName + "|" + (placed.IsFloor ? "floor" : "thing") + "|" + placed.X + "|" + placed.Z).ToList();
-                    break;
-                case BillTarget bill:
-                    saved.Kind = "bill";
-                    saved.Id = bill.BillId;
-                    break;
-                case StockpileTarget stockpile:
-                    saved.Kind = "stockpile";
-                    saved.Id = stockpile.ZoneId.ToString();
-                    break;
-                case ResearchTarget research:
-                    saved.Kind = "research";
-                    saved.Id = research.ProjectDefName;
-                    break;
-            }
-            return saved;
-        }
-
-        public TrackedOrder? ToOrder()
-        {
-            OrderTarget? target = Kind switch
-            {
-                "blueprints" => new BlueprintsTarget((Blueprints ?? new List<string>()).Select(ReadBlueprint).OfType<PlacedBlueprint>().ToList()),
-                "bill" => new BillTarget(Id ?? ""),
-                "stockpile" => int.TryParse(Id, out int zoneId) ? new StockpileTarget(zoneId) : null,
-                "research" => new ResearchTarget(Id ?? ""),
-                _ => null,
-            };
-            return target == null ? null : new TrackedOrder(Order ?? "", target, GivenTick, LastSteps, LastAdvanceTick);
-        }
-
-        private static PlacedBlueprint? ReadBlueprint(string saved)
-        {
-            string[] parts = (saved ?? "").Split('|');
-            if (parts.Length != 4 || !int.TryParse(parts[2], out int x) || !int.TryParse(parts[3], out int z))
-                return null;
-            return new PlacedBlueprint(parts[0], parts[1] == "floor", x, z);
-        }
-
-        public void ExposeData()
-        {
-            Scribe_Values.Look(ref Order, "order", "");
-            Scribe_Values.Look(ref Kind, "kind", "");
-            Scribe_Values.Look(ref GivenTick, "givenTick");
-            Scribe_Values.Look(ref LastSteps, "lastSteps");
-            Scribe_Values.Look(ref LastAdvanceTick, "lastAdvanceTick");
-            Scribe_Values.Look(ref Id, "id", "");
-            Scribe_Collections.Look(ref Blueprints, "blueprints", LookMode.Value);
+            Scribe_Collections.Look(ref savedDays, "overseerDayLog", LookMode.Deep);
+            Scribe_Deep.Look(ref savedToday, "overseerToday");
+            Scribe_Values.Look(ref todayFirstThingId, "overseerTodayFirstThingId");
+            if (Scribe.mode != LoadSaveMode.LoadingVars)
+                return;
+            goals.Restore((savedGoals ?? new List<SavedGoal>()).Where(goal => goal != null).Select(goal => goal.ToGoal()), nextGoalNumber);
+            outcomes.Restore((savedOrders ?? new List<SavedTrackedOrder>()).Select(order => order?.ToOrder()).OfType<TrackedOrder>());
+            dayLog.Restore((savedDays ?? new List<SavedDay>()).Where(day => day != null).Select(day => day.ToDay()));
+            today = savedToday?.ToDay();
         }
     }
 }
