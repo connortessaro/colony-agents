@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -671,6 +672,7 @@ def paths(tmp_path, monkeypatch):
         minds_log=str(minds_log),
         state_file=str(tmp_path / "state.json"),
         game_log=str(tmp_path / "Player.log"),
+        model_settings=str(tmp_path / ".colony-agents.conf"),
     )
 
 
@@ -801,6 +803,26 @@ def test_a_full_run_with_enough_meals_ends_with_a_pass(paths, tmp_path, capsys):
     verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"], verdict["stopKind"]) == (True, [], "day_limit")
     assert "PASS" in capsys.readouterr().out
+
+
+def test_the_verdict_records_the_save_settings_model_and_revision_of_the_run(paths, tmp_path):
+    (tmp_path / ".colony-agents.conf").write_text("baseUrl=https://api.z.ai/api/paas/v4/\napiKey=secret-key-123\nmodel=glm-4.6\n")
+    run_game.run_game(FakeGame(paths).call, make_plan(save_name="starting-save-3", speed="Fast", call_cap=40), paths)
+    what_ran = read_verdict(paths)["run"]
+    assert what_ran["save"] == "starting-save-3"
+    assert (what_ran["speed"], what_ran["days"], what_ran["overseer"], what_ran["handsOff"]) == ("Fast", 2, False, False)
+    assert what_ran["modSettings"] == {"PawnMindsPlay": False, "MostCallsPerDay": 40}
+    assert what_ran["model"] == "glm-4.6"
+    assert what_ran["modelService"] == "https://api.z.ai/api/paas/v4/"
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=game.PROJECT_FOLDER, capture_output=True, text=True).stdout.strip()
+    assert what_ran["revision"] == head
+    assert what_ran["uncommittedChanges"] in (True, False)
+    assert "secret-key-123" not in (tmp_path / "runs" / "test" / "verdict.json").read_text()
+
+
+def test_a_run_without_a_model_file_records_no_model(paths):
+    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    assert read_verdict(paths)["run"]["model"] is None
 
 
 def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(paths, tmp_path, capsys):

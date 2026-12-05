@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, replace
@@ -22,6 +23,7 @@ LONGEST_SUPERFAST_CHUNK_MS = game.LONGEST_SUPERFAST_RUN_MS
 CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
 SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
 COLONY_AGENTS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents")
+MODEL_SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".colony-agents.conf")
 STATE_FILE_PATH = os.path.join(COLONY_AGENTS_FOLDER, "state.json")
 PLAYER_LOG_PATH = os.path.join(
     os.path.expanduser("~"), "Library", "Application Support", "Ludeon Studios", "RimWorld by Ludeon Studios", "Logs", "Player.log"
@@ -95,6 +97,7 @@ class RunPaths:
     minds_log: str
     state_file: str
     game_log: str
+    model_settings: str
 
 
 @dataclass(frozen=True)
@@ -124,6 +127,7 @@ def run_paths(run_id):
         minds_log=os.path.join(COLONY_AGENTS_FOLDER, "minds.jsonl"),
         state_file=STATE_FILE_PATH,
         game_log=PLAYER_LOG_PATH,
+        model_settings=MODEL_SETTINGS_PATH,
     )
 
 
@@ -401,11 +405,47 @@ def set_mod_switches(call_tool, pawn_minds_on, call_cap):
     values = {PAWN_MINDS_SETTING: pawn_minds_on}
     if call_cap is not None:
         values[CALL_CAP_SETTING] = call_cap
-    reply = require_success(
+    return require_success(
         call_tool(UPDATE_MOD_SETTINGS_TOOL, {"modId": MOD_ID, "values": values, "write": True}),
         "setting the Colony Agents switches",
     )
-    return setting_value(reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP
+
+
+def all_setting_values(settings_reply):
+    return {child.get("name"): child.get("value") for child in settings_reply.get("root", {}).get("children", [])}
+
+
+def read_model_settings(path):
+    settings = {}
+    if os.path.exists(path):
+        with open(path) as settings_file:
+            for line in settings_file:
+                key, separator, value = line.partition("=")
+                if separator and key.strip():
+                    settings[key.strip()] = value.strip()
+    return {"model": settings.get("model"), "modelService": settings.get("baseUrl")}
+
+
+def git_output(*words):
+    finished = subprocess.run(["git", *words], cwd=game.PROJECT_FOLDER, capture_output=True, text=True)
+    return finished.stdout.strip() if finished.returncode == 0 else None
+
+
+def record_of_what_ran(plan, settings_reply, paths):
+    changes = git_output("status", "--porcelain")
+    return {
+        "runId": plan.run_id,
+        "save": plan.save_name,
+        "overseer": plan.overseer_on,
+        "pawnMinds": plan.pawn_minds_on,
+        "days": plan.days,
+        "speed": plan.speed,
+        "handsOff": plan.hands_off,
+        "modSettings": all_setting_values(settings_reply),
+        **read_model_settings(paths.model_settings),
+        "revision": git_output("rev-parse", "HEAD"),
+        "uncommittedChanges": None if changes is None else changes != "",
+    }
 
 
 def hand_the_overseer(call_tool, overseer_on):
@@ -517,8 +557,9 @@ def run_game(call_tool, plan, paths):
     os.makedirs(paths.run_folder, exist_ok=True)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
-    call_cap = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
+    settings_reply = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
     hand_the_overseer(call_tool, plan.overseer_on)
+    what_ran = record_of_what_ran(plan, settings_reply, paths)
     log_offset = log_size(paths.minds_log)
     records = []
     game_log_offset = log_size(paths.game_log)
@@ -528,7 +569,7 @@ def run_game(call_tool, plan, paths):
     start = RunStart(
         starting_names=game.living_colonist_names(colonists_reply),
         last_day=day + plan.days - 1,
-        call_cap=call_cap,
+        call_cap=setting_value(settings_reply, CALL_CAP_SETTING) or DEFAULT_CALL_CAP,
     )
     recent_ticks = [game_tick(colonists_reply)]
     let_time_pass = start_time(call_tool, plan)
@@ -568,7 +609,13 @@ def run_game(call_tool, plan, paths):
             living_names = game.living_colonist_names(check.colonists_reply)
             failures = gate_failures(start.starting_names, living_names, line["usableMeals"], stopped_early_because)
             failures += intervention_failures(interventions)
-            verdict = {"passed": not failures, "failures": failures, "stopKind": stop.kind.value, "interventions": interventions}
+            verdict = {
+                "passed": not failures,
+                "failures": failures,
+                "stopKind": stop.kind.value,
+                "interventions": interventions,
+                "run": what_ran,
+            }
             write_verdict(paths.run_folder, verdict)
             return stop
         day = day_number(check.tick)
