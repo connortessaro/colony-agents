@@ -144,6 +144,7 @@ namespace ColonyAgents.Game
                 Unpowered = PowerLines.Unpowered(map),
                 Temperatures = RoomTemperatures.Read(map, colonists),
                 Routines = Routines.Read(map, colonists),
+                Clothing = Clothing.Read(colonists),
             };
             string message = OverseerText.UserMessage(facts, new OverseerMemory(planNote, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());

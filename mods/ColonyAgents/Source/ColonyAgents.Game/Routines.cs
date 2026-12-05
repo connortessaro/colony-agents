@@ -110,7 +110,7 @@ namespace ColonyAgents.Game
             };
         }
 
-        private static List<AreaReading> Areas(Map map)
+        internal static List<AreaReading> Areas(Map map)
         {
             return map.areaManager.AllAreas
                 .Where(area => area.AssignableAsAllowed())
@@ -118,7 +118,7 @@ namespace ColonyAgents.Game
                 .ToList();
         }
 
-        private static Area AreaLabeled(Map map, string label)
+        internal static Area AreaLabeled(Map map, string label)
         {
             return map.areaManager.AllAreas.First(area => area.AssignableAsAllowed() && area.Label == label);
         }
