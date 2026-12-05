@@ -52,22 +52,26 @@ namespace ColonyAgents.Game
             if (order.Rule == StorageRule.Only)
                 filter.SetDisallowAll(GearThatHoldsAmmo().Where(filter.Allows).ToList(), keepSpecialFilters);
             bool allow = order.Rule != StorageRule.Disallow;
+            List<string> changed = new List<string>();
             switch (target)
             {
                 case AllStorable:
                     filter.SetAllow(ThingCategoryDefOf.Apparel, allow, null, keepSpecialFilters);
                     break;
                 case StorageCategory category:
-                    filter.SetAllow(categories.First(each => each.label == category.Label), allow, null, keepSpecialFilters);
+                    ThingCategoryDef categoryDef = categories.First(each => each.label == category.Label);
+                    filter.SetAllow(categoryDef, allow, null, keepSpecialFilters);
+                    changed = categoryDef.DescendantThingDefs.Select(def => def.label).Distinct().ToList();
                     break;
                 case StorageThing thing:
                     foreach (ThingDef def in apparel.Where(each => each.label == thing.Label))
                         filter.SetAllow(def, allow);
+                    changed.Add(thing.Label);
                     break;
             }
             List<string> allowed = apparel.Where(filter.Allows).Select(def => def.label).Distinct().ToList();
             List<string> refused = apparel.Where(def => !filter.Allows(def)).Select(def => def.label).Distinct().Except(allowed).ToList();
-            return new Done(ApparelRules.PolicyNow(policy.label, pick is PolicyToMake, allowed, refused));
+            return new Done(ApparelRules.PolicyNow(policy.label, pick is PolicyToMake, changed, allowed, refused));
         }
 
         private static ApparelPolicy MakePolicy(string label)

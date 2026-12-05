@@ -31,12 +31,18 @@ namespace ColonyAgents.Core
 
         public static string Dressed(IReadOnlyList<string> colonists, string policy)
         {
-            return string.Join(", ", colonists) + " now follow the apparel policy " + policy + "; they change clothes when idle, using apparel that lies in the stockpiles";
+            string follow = colonists.Count == 1 ? " now follows" : " now follow";
+            return string.Join(", ", colonists) + follow + " the apparel policy " + policy + "; they change clothes when idle, using apparel that lies in the stockpiles";
         }
 
-        public static string PolicyNow(string policy, bool made, IReadOnlyList<string> allowed, IReadOnlyList<string> refused)
+        public static string PolicyNow(string policy, bool made, IReadOnlyList<string> changed, IReadOnlyList<string> allowed, IReadOnlyList<string> refused)
         {
-            return (made ? "made the apparel policy " + policy + "; it" : policy) + " now allows " + Allows(allowed, refused);
+            return (made ? "made the apparel policy " + policy + "; it" : policy) + " now allows " + Allows(ChangedFirst(allowed, changed), ChangedFirst(refused, changed));
+        }
+
+        private static IReadOnlyList<string> ChangedFirst(IReadOnlyList<string> labels, IReadOnlyList<string> changed)
+        {
+            return labels.Where(changed.Contains).Concat(labels.Where(label => !changed.Contains(label))).ToList();
         }
 
         private static string Allows(IReadOnlyList<string> allowed, IReadOnlyList<string> refused)

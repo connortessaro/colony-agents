@@ -59,15 +59,27 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void APolicyLeftWithFewItemsListsWhatItAllowsAndOneLeftWithManyListsWhatItRefuses()
         {
-            string few = ApparelRules.PolicyNow("Winter", made: true, allowed: new[] { "parka", "tuque" }, refused: new[] { "duster", "flak vest", "cowboy hat" });
+            string few = ApparelRules.PolicyNow("Winter", made: true, changed: new string[0], allowed: new[] { "parka", "tuque" }, refused: new[] { "duster", "flak vest", "cowboy hat" });
             Assert.Contains("Winter", few);
             Assert.Contains("parka", few);
             Assert.Contains("tuque", few);
             Assert.DoesNotContain("duster", few);
 
-            string many = ApparelRules.PolicyNow("Worker", made: false, allowed: new[] { "parka", "tuque", "duster" }, refused: new[] { "flak vest" });
+            string many = ApparelRules.PolicyNow("Worker", made: false, changed: new string[0], allowed: new[] { "parka", "tuque", "duster" }, refused: new[] { "flak vest" });
             Assert.Contains("flak vest", many);
             Assert.DoesNotContain("tuque", many);
+        }
+
+        [Fact]
+        public void APolicyNamesTheItemsTheOrderChangedEvenWhenItAllowsManyOthers()
+        {
+            var keptGear = Enumerable.Range(1, ApparelRules.MostItemsNamed + 5).Select(number => "utility pack " + number).ToList();
+            var allowed = keptGear.Append("parka").ToList();
+            var refused = Enumerable.Range(1, allowed.Count + 10).Select(number => "shirt " + number).ToList();
+
+            string result = ApparelRules.PolicyNow("Winter", made: true, changed: new[] { "parka" }, allowed: allowed, refused: refused);
+
+            Assert.Contains("parka", result);
         }
 
         [Fact]
