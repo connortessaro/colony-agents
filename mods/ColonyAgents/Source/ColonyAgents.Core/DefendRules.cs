@@ -22,7 +22,7 @@ namespace ColonyAgents.Core
             return null;
         }
 
-        public static ActionResult Defended(int x, int z, IReadOnlyList<DefenderFacts> colonists, IReadOnlyList<string> cannotReach)
+        public static ActionResult Defended(int x, int z, IReadOnlyList<DefenderFacts> colonists, IReadOnlyList<Placement> placements, IReadOnlyList<string> cannotReach)
         {
             string cell = "(" + x + "," + z + ")";
             List<string> fighters = colonists.Where(colonist => WhyNotFighting(colonist) == null).Select(colonist => colonist.Name).ToList();
@@ -30,18 +30,20 @@ namespace ColonyAgents.Core
             if (fighters.Count == 0)
                 return new Refused("no colonist can fight: " + string.Join("; ", leftOut));
             string description = "drafted " + Names(fighters) + " to fight together at " + cell;
+            if (placements.Count > 0)
+                description += ". Where they stand: " + string.Join("; ", placements.Select(placement => MoveRules.WherePlaced(placement, x, z)));
             if (cannotReach.Count > 0)
                 description += ". " + Names(cannotReach) + " cannot reach " + cell + " and fights where they stand";
             if (leftOut.Count > 0)
                 description += ". Not fighting: " + string.Join("; ", leftOut);
-            description += ". They stay drafted until stand_down or until no hostile is left on the map";
+            description += ". " + MoveRules.StaysDrafted;
             return new Done(description);
         }
 
         public static ActionResult StoodDown(IReadOnlyList<string> undrafted)
         {
             if (undrafted.Count == 0)
-                return new Refused("no colonist drafted by defend is still drafted");
+                return new Refused("no colonist drafted by defend or move is still drafted");
             return new Done("undrafted " + Names(undrafted) + "; they go back to their work");
         }
 

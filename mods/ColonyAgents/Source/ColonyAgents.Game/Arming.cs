@@ -56,7 +56,7 @@ namespace ColonyAgents.Game
             return new Done(ArmRules.FetchingAmmo(name, held.LabelNoCount, fetch));
         }
 
-        private static ActionResult GameDidNotStartIt(Pawn colonist)
+        public static Refused GameDidNotStartIt(Pawn colonist)
         {
             string busy = colonist.jobs.curDriver != null ? colonist.jobs.curDriver.GetReport() : "doing nothing";
             return new Refused("the game did not start it: " + colonist.Name.ToStringShort + " is " + busy);

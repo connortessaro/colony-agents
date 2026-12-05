@@ -17,6 +17,10 @@ namespace ColonyAgents.Core
         public BedKind Bed { get; init; }
         public IReadOnlyList<CareCondition> Conditions { get; init; } = Array.Empty<CareCondition>();
         public int? HoursUntilBleedingOut { get; init; }
+        public int X { get; init; }
+        public int Z { get; init; }
+        public bool Drafted { get; init; }
+        public int? RoundsLeft { get; init; }
     }
 
     public sealed record LooseWeapon(string Label, int CellX, int CellZ, bool IsRanged)
@@ -32,6 +36,7 @@ namespace ColonyAgents.Core
         public IReadOnlyList<SoilPatch> Soil { get; init; } = Array.Empty<SoilPatch>();
         public IReadOnlyList<OverseenHostile> Hostiles { get; init; } = Array.Empty<OverseenHostile>();
         public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
+        public IReadOnlyList<DefenseReading> Defenses { get; init; } = Array.Empty<DefenseReading>();
         public IReadOnlyList<RoomReading> EnclosedRooms { get; init; } = Array.Empty<RoomReading>();
         public IReadOnlyList<LooseWeapon> Weapons { get; init; } = Array.Empty<LooseWeapon>();
         public IReadOnlyList<OpenEvent> Events { get; init; } = Array.Empty<OpenEvent>();
@@ -62,7 +67,7 @@ namespace ColonyAgents.Core
             "\n" +
             "Keeping every colonist alive and fed comes first: food for the coming days, then shelter and beds, then comfort. Food runs out; a farm takes about a week to give its first harvest. I give work to the colonists who are good at it and like it. Cells are written (x,z). I use labels and cells exactly as they appear in the text. With build I can place any building listed under " + BuildCatalog.Header + ", from beds, stoves and coolers to research benches and turrets; I name a material only when I want a particular one. Research unlocks better buildings: I pick a project with research, make sure the colony has a research bench, and give a colonist Research work. Under my last orders, a refusal shows its reason, and I do not repeat a refused order unchanged.\n" +
             "\n" +
-            "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one. Defenders do no other work while drafted; they stand down when I call stand_down or when no hostile is left.\n" +
+            "When hostiles are on the map, I call defend with a cell between them and the colonists, so every colonist who can fight meets them together instead of one by one; defend and move put each fighter behind cover facing the hostiles when there is some near. Ranged fighters stand behind cover and melee fighters guard them; with move I pull a badly hurt fighter back, and with rescue and tend I carry the downed to bed and stop bleeding once it is safe or the hostiles are far. Between raids I build sandbags or turrets on the way raiders come. Drafted colonists do no other work; they stand down when I call stand_down or when no hostile is left.\n" +
             "\n" +
             "I plan the base before I build it: bedrooms side by side with build_room_row, a kitchen next to a freezer, and larger rooms with build_room placed against a room that stands so they share its wall. I lay a floor in every room with lay_floor, because floors make rooms cleaner and nicer to live in.\n" +
             "\n" +
@@ -82,7 +87,8 @@ namespace ColonyAgents.Core
         {
             var text = new StringBuilder();
             text.Append(TroubleRules.Section(facts.Troubles)).Append('\n');
-            text.Append(HostileText.Section(facts.Hostiles, facts.Defenders, facts.CenterX, facts.CenterZ)).Append('\n');
+            text.Append(HostileText.Section(facts.Hostiles, facts.Colonists, facts.Defenders, facts.CenterX, facts.CenterZ));
+            text.Append(DefensesText.Line(facts.Defenses)).Append("\n\n");
             text.Append(EventsText.Section(facts.Events, facts.RecentLetters)).Append('\n');
             text.Append("Colonists:\n");
             foreach (OverseenColonist colonist in facts.Colonists)
