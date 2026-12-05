@@ -34,6 +34,7 @@ TIME_TOOLS = ("rimworld_rimworld_play_for", "rimworld_rimworld_play_until_letter
 LOAD_TOOL = "rimworld_rimworld_load_game_ready"
 LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
 PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
+UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
 
 
 class WrongUsage(Exception):
@@ -583,7 +584,7 @@ def fetch_ui_surfaces(call_tool=None):
     surfaces = []
     offset = 0
     for _ in range(20):
-        layout = call_tool("rimworld_rimworld_get_ui_layout", {"offset": offset})
+        layout = call_tool(UI_LAYOUT_TOOL, {"offset": offset})
         surfaces.extend(layout.get("surfaces", []))
         next_offset = layout.get("page", {}).get("nextOffset")
         if next_offset is None:

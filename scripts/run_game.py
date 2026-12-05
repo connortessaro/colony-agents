@@ -30,7 +30,6 @@ PLAYER_LOG_PATH = os.path.join(
 )
 GAME_ERROR_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+ERROR \[[^\]]*\] (.*)$")
 
-PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
 GET_MOD_SETTINGS_TOOL = "rimworld_rimworld_get_mod_settings"
 UPDATE_MOD_SETTINGS_TOOL = "rimworld_rimworld_update_mod_settings"
 MAP_SUMMARY_TOOL = "rimworld_rimworld_get_map_summary"
@@ -40,13 +39,12 @@ PAUSE_TOOL = "rimworld_rimworld_pause_game"
 CELLS_INFO_TOOL = "rimworld_rimworld_get_cells_info"
 UI_STATE_TOOL = "rimworld_rimworld_get_ui_state"
 CLOSE_WINDOW_TOOL = "rimworld_rimworld_close_window"
-UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
 CLICK_UI_TARGET_TOOL = "rimworld_rimworld_click_ui_target"
 SET_TIME_SPEED_TOOL = "rimworld_rimworld_set_time_speed"
 READ_TOOLS = frozenset(
     {
         game.LIST_COLONISTS_TOOL,
-        PAWN_STATUS_TOOL,
+        game.PAWN_STATUS_TOOL,
         GET_MOD_SETTINGS_TOOL,
         UI_STATE_TOOL,
         MAP_SUMMARY_TOOL,
@@ -578,7 +576,7 @@ def run_game(call_tool, plan, paths):
         call_tool_after_setup = guard_after_setup(call_tool, plan, day, interventions)
         let_time_pass(call_tool_after_setup, plan)
         colonists_reply = call_tool_after_setup(game.LIST_COLONISTS_TOOL, {})
-        pawn_status_reply = call_tool_after_setup(PAWN_STATUS_TOOL, {})
+        pawn_status_reply = call_tool_after_setup(game.PAWN_STATUS_TOOL, {})
         settings_reply = call_tool_after_setup(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
         new_records, log_offset = read_new_log_records(paths.minds_log, log_offset)
         records.extend(new_records)

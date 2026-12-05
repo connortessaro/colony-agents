@@ -553,13 +553,13 @@ class FakeGame:
         if tool == game.LOAD_TOOL:
             self.empty_lists_left = self.empty_lists_after_load
             return {"success": True, "state": self.state()}
-        if tool == "rimworld_rimworld_pause_game":
+        if tool == run_game.PAUSE_TOOL:
             return {"success": True, "state": self.state()}
-        if tool == "rimworld_rimworld_update_mod_settings":
+        if tool == run_game.UPDATE_MOD_SETTINGS_TOOL:
             self.pawn_minds_play = arguments["values"].get("PawnMindsPlay", self.pawn_minds_play)
             self.most_calls_per_day = arguments["values"].get("MostCallsPerDay", self.most_calls_per_day)
             return {"success": True, **mod_settings_reply(self.pawn_minds_play, self.most_calls_per_day)}
-        if tool == "rimworld_rimworld_get_mod_settings":
+        if tool == run_game.GET_MOD_SETTINGS_TOOL:
             return mod_settings_reply(self.pawn_minds_play, self.most_calls_per_day)
         if tool == run_game.UI_STATE_TOOL:
             return {
@@ -570,7 +570,7 @@ class FakeGame:
                     for window_type in self.windows
                 ],
             }
-        if tool == run_game.UI_LAYOUT_TOOL:
+        if tool == game.UI_LAYOUT_TOOL:
             strip_button = "Take control" if self.overseer_plays else "Play"
             strip = [] if self.no_strip else [
                 {
@@ -600,23 +600,23 @@ class FakeGame:
         if tool == run_game.SET_TIME_SPEED_TOOL:
             self.speed = arguments["speed"]
             return {"success": True, "state": self.state()}
-        if tool == "rimworld_rimworld_list_colonists" and getattr(self, "empty_lists_left", 0) > 0:
+        if tool == game.LIST_COLONISTS_TOOL and getattr(self, "empty_lists_left", 0) > 0:
             self.empty_lists_left -= 1
             return json.loads(json.dumps(RECORDED_LIST_COLONISTS_NONE))
-        if tool == "rimworld_rimworld_list_colonists":
+        if tool == game.LIST_COLONISTS_TOOL:
             reply = json.loads(json.dumps(RECORDED_LIST_COLONISTS_ONE_ALIVE if self.alive() else RECORDED_LIST_COLONISTS_NONE))
             reply["state"] = self.state()
             return reply
-        if tool == "rimworld_colony_pawn_status":
+        if tool == game.PAWN_STATUS_TOOL:
             return RECORDED_PAWN_STATUS if self.alive() else {"pawns": [], "success": True}
-        if tool == "rimworld_rimworld_get_map_summary":
+        if tool == run_game.MAP_SUMMARY_TOOL:
             return MAP_SUMMARY
-        if tool == "rimworld_rimworld_list_buildings":
+        if tool == run_game.LIST_BUILDINGS_TOOL:
             return BUILDINGS_FIRST_PAGE if arguments.get("offset", 0) == 0 else BUILDINGS_LAST_PAGE
-        if tool == "rimworld_rimworld_save_game":
+        if tool == run_game.SAVE_TOOL:
             self.saves.append(arguments["saveName"])
             return {"success": True}
-        if tool == "rimworld_rimworld_get_cells_info":
+        if tool == run_game.CELLS_INFO_TOOL:
             return {
                 "state": {
                     "automationReady": True,
@@ -704,7 +704,7 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert lines[-1]["stopKind"] == "day_limit"
     assert lines[-1]["stoppedBecause"] == stop.because
     assert lines[0]["modelCalls"] == 0
-    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {"PawnMindsPlay": False}
+    assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {"PawnMindsPlay": False}
     assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
 
 
@@ -771,8 +771,8 @@ def test_the_driver_does_not_pause_until_the_colonist_has_appeared_after_a_load(
     run_game.run_game(fake.call, make_plan(), paths)
     tools_in_order = [tool for tool, arguments in fake.calls]
     after_load = tools_in_order[tools_in_order.index(game.LOAD_TOOL) + 1:]
-    first_pause = after_load.index("rimworld_rimworld_pause_game")
-    assert after_load[:first_pause] == ["rimworld_rimworld_list_colonists"] * 5
+    first_pause = after_load.index(run_game.PAUSE_TOOL)
+    assert after_load[:first_pause] == [game.LIST_COLONISTS_TOOL] * 5
 
 
 def test_the_driver_gives_up_when_no_colonist_appears_after_a_load(paths, monkeypatch):
@@ -840,7 +840,7 @@ def test_a_pawn_minds_run_stops_when_the_call_cap_trips_and_counts_only_new_log_
     lines = read_day_lines(paths)
     assert stop.kind is run_game.StopKind.CALL_CAP
     assert lines[-1]["modelCalls"] == 6
-    assert fake.tools_called("rimworld_rimworld_update_mod_settings")[0]["values"] == {
+    assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {
         "PawnMindsPlay": True,
         "MostCallsPerDay": 5,
     }
