@@ -20,13 +20,13 @@ namespace ColonyAgents.Game
 
         private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
 
-        private static readonly CallsPerDay callsPerDay = new CallsPerDay();
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
         private static readonly ConcurrentDictionary<int, byte> callsInFlight = new ConcurrentDictionary<int, byte>();
 
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
+        private CallsPerDay callsPerDay = new CallsPerDay();
         private ModelSettings? settings;
         private bool colonySettingsTurnedOn;
 
@@ -101,6 +101,12 @@ namespace ColonyAgents.Game
                 saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
             Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
             Scribe_Values.Look(ref colonySettingsTurnedOn, "colonySettingsTurnedOn", false);
+            int callsCountedDay = callsPerDay.CountedDay;
+            int callsOnCountedDay = callsPerDay.CallsOnCountedDay;
+            Scribe_Values.Look(ref callsCountedDay, "callsCountedDay", -1);
+            Scribe_Values.Look(ref callsOnCountedDay, "callsOnCountedDay", 0);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+                callsPerDay = new CallsPerDay(callsCountedDay, callsOnCountedDay);
             if (Scribe.mode == LoadSaveMode.LoadingVars && saved != null)
             {
                 foreach (SavedMind one in saved.Where(one => one != null))
