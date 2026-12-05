@@ -105,6 +105,59 @@ namespace ColonyAgents.Core.Tests
             Assert.All(Colonists, name => Assert.Contains(name, reason));
         }
 
+        private static ColonistRoutine Routine(string name, IReadOnlyList<ScheduleKind> day) => new ColonistRoutine(name, day, null);
+
+        [Fact]
+        public void WorkAllDayIsRefusedNamingTheColonistAndTheSleepHoursLeft()
+        {
+            var colonists = new[] { Routine("Ana", ScheduleRules.Default), Routine("Stanley", ScheduleRules.Default) };
+
+            string? refusal = ScheduleRules.TooLittleSleep(new SetSchedule("all", 0, 23, ScheduleKind.Work), colonists);
+
+            Assert.NotNull(refusal);
+            Assert.Contains("Ana", refusal);
+            Assert.Contains("Stanley", refusal);
+            Assert.Contains("0", refusal);
+            Assert.Contains(ScheduleRules.FewestSleepHours.ToString(), refusal);
+        }
+
+        [Fact]
+        public void TheRefusalCountsTheSleepHoursOutsideTheChange()
+        {
+            string? refusal = ScheduleRules.TooLittleSleep(new SetSchedule("Ana", 0, 4, ScheduleKind.Work), new[] { Routine("Ana", ScheduleRules.Default) });
+
+            Assert.NotNull(refusal);
+            Assert.Contains("Ana", refusal);
+            Assert.Contains("3", refusal);
+        }
+
+        [Fact]
+        public void AChangeThatLeavesEnoughSleepIsAllowed()
+        {
+            Assert.Null(ScheduleRules.TooLittleSleep(new SetSchedule("Ana", 0, 1, ScheduleKind.Work), new[] { Routine("Ana", ScheduleRules.Default) }));
+            Assert.Null(ScheduleRules.TooLittleSleep(new SetSchedule("Ana", 6, 21, ScheduleKind.Work), new[] { Routine("Ana", ScheduleRules.Default) }));
+        }
+
+        [Fact]
+        public void OnlyTheColonistLeftShortOfSleepIsNamed()
+        {
+            var colonists = new[] { Routine("Ana", ScheduleRules.Default), Routine("Bo", Day(8, 17)) };
+
+            string? refusal = ScheduleRules.TooLittleSleep(new SetSchedule("all", 22, 5, ScheduleKind.Work), colonists);
+
+            Assert.NotNull(refusal);
+            Assert.Contains("Ana", refusal);
+            Assert.DoesNotContain("Bo", refusal);
+        }
+
+        [Fact]
+        public void SettingSleepHoursIsNeverRefused()
+        {
+            IReadOnlyList<ScheduleKind> noSleep = ScheduleRules.Set(ScheduleRules.Default, 0, 23, ScheduleKind.Work);
+
+            Assert.Null(ScheduleRules.TooLittleSleep(new SetSchedule("Stanley", 1, 2, ScheduleKind.Sleep), new[] { Routine("Stanley", noSleep) }));
+        }
+
         [Fact]
         public void TheDoneTextNamesTheColonistsHoursAndKind()
         {

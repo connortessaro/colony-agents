@@ -10,7 +10,7 @@ namespace ColonyAgents.Core
     {
         public static readonly ToolDefinition Definition = new ToolDefinition(
             "schedule",
-            "Set what a colonist, or all colonists, may do in a range of hours of the day: sleep, work (no recreation), joy (recreation only) or anything. Hours run 0 to 23 and wrap past midnight, so from 22 to 5 covers the night.",
+            "Set what a colonist, or all colonists, may do in a range of hours of the day: sleep, work (no recreation), joy (recreation only) or anything. Hours run 0 to 23 and wrap past midnight, so from 22 to 5 covers the night. Every colonist keeps at least " + ScheduleRules.FewestSleepHours + " sleep hours a day.",
             new[]
             {
                 new ToolParameter("colonist", "string", "The colonist's name, or all"),
