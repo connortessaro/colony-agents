@@ -111,11 +111,6 @@ def living_colonists():
     ], reply
 
 
-def colonist_distance(colonist, x, z):
-    position = colonist["position"]
-    return round(math.hypot(position["x"] - x, position["z"] - z))
-
-
 def read_food_percent(colonist_name):
     reply = call_game_tool_json("rimworld_colony_pawn_status", {"pawn": colonist_name})
     return reply["pawns"][0]["needs"]["Food"], reply["pawns"][0]
@@ -266,11 +261,6 @@ def melee_label_refusal(label):
     if label and "melee" in label.lower():
         return "REFUSED: never order a melee attack. Fire from range or walk away."
     return None
-
-
-def first_colonist_name():
-    colonists, _ = living_colonists()
-    return colonists[0]["name"] if colonists else None
 
 
 def reset_ui():
