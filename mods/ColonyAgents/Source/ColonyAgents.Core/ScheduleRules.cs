@@ -16,6 +16,7 @@ namespace ColonyAgents.Core
     {
         public const int HoursPerDay = 24;
         public const int LastHour = HoursPerDay - 1;
+        public const int FewestSleepHours = 6;
         public const string KindsToSet = "sleep, work, joy or anything";
 
         public static readonly IReadOnlyList<ScheduleKind> Default = Enumerable.Range(0, HoursPerDay)
@@ -91,6 +92,23 @@ namespace ColonyAgents.Core
                 runStart = hour;
             }
             return string.Join(", ", runs);
+        }
+
+        public static string? TooLittleSleep(SetSchedule order, IReadOnlyList<ColonistRoutine> colonists)
+        {
+            if (order.Kind == ScheduleKind.Sleep)
+                return null;
+            var shortOfSleep = new List<string>();
+            foreach (ColonistRoutine colonist in colonists)
+            {
+                int sleepLeft = Set(colonist.Hours, order.FromHour, order.ToHour, order.Kind).Count(kind => kind == ScheduleKind.Sleep);
+                if (sleepLeft < FewestSleepHours)
+                    shortOfSleep.Add(colonist.Name + " with " + sleepLeft);
+            }
+            if (shortOfSleep.Count == 0)
+                return null;
+            return "this leaves " + string.Join(", ", shortOfSleep) + " sleep hours a day, and a colonist needs at least " + FewestSleepHours
+                + ". Keep the night as sleep, or set sleep hours first, such as schedule <colonist> 22 5 sleep";
         }
 
         public static string Done(IReadOnlyList<string> colonists, int fromHour, int toHour, ScheduleKind kind)

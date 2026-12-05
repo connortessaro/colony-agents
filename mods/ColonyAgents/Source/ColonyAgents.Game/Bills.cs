@@ -62,6 +62,7 @@ namespace ColonyAgents.Game
             {
                 Keep = order.Keep,
                 CountsProduct = countsProduct,
+                Product = production != null ? ProductName(production) : "",
                 Changed = existing != null,
             };
             string? refusal = BillRules.Refusal(facts);
@@ -131,6 +132,11 @@ namespace ColonyAgents.Game
         public static List<string> OfferedRecipes(Building_WorkTable bench)
         {
             return bench.def.AllRecipes.Where(recipe => IsOffered(bench, recipe)).Select(RecipeLabel).ToList();
+        }
+
+        internal static string ProductName(Bill_Production bill)
+        {
+            return BillRules.ProductName(bill.recipe.WorkerCounter.ProductsDescription(bill), bill.recipe.ProducedThingDef?.label, RecipeLabel(bill.recipe));
         }
 
         private static string RecipeLabel(RecipeDef recipe)

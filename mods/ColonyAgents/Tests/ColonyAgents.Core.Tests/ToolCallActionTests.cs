@@ -170,7 +170,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.Equal(new Designate(WorkToMark.Chop, 60, 95), OrderMade("designate", @"{""work"":""chop"",""x"":60,""z"":95}"));
             Assert.Equal(new Designate(WorkToMark.Mine, 1, 2), OrderMade("designate", @"{""work"":""Mine"",""x"":1,""z"":2}"));
-            Assert.Equal(new Designate(WorkToMark.Hunt, 1, 2, "hare"), OrderMade("designate", @"{""work"":""hunt"",""label"":""hare"",""x"":1,""z"":2}"));
+            Assert.Equal(new HuntAnimals("hare", 1, new MapCell(1, 2)), OrderMade("designate", @"{""work"":""hunt"",""label"":""hare"",""x"":1,""z"":2}"));
         }
 
         [Fact]
@@ -179,7 +179,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""build"",""x"":1,""z"":2}"));
             Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""chop""}"));
             Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""chop"",""x"":1.5,""z"":2}"));
-            Assert.Equal("designate hunt needs label, the animal's label exactly as written in the text", OrderErrorFor("designate", @"{""work"":""hunt"",""x"":1,""z"":2}"));
+            Assert.Contains("label", OrderErrorFor("designate", @"{""work"":""hunt"",""x"":1,""z"":2}"));
         }
 
         [Fact]

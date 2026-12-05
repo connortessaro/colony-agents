@@ -23,6 +23,7 @@ namespace ColonyAgents.Core
     {
         public int Keep { get; init; }
         public bool CountsProduct { get; init; }
+        public string Product { get; init; } = "";
         public bool Changed { get; init; }
     }
 
@@ -31,6 +32,15 @@ namespace ColonyAgents.Core
         public const int MostBillsPerBench = 15;
 
         public const string NoBench = "there is no bench on the map to queue a bill at; build a campfire, crafting_spot or butcher_spot first";
+
+        public static string ProductName(string? countedProducts, string? producedThing, string recipe)
+        {
+            if (!string.IsNullOrEmpty(countedProducts))
+                return countedProducts!;
+            if (!string.IsNullOrEmpty(producedThing))
+                return producedThing!;
+            return recipe;
+        }
 
         public static string NoSuchBench(string asked, IReadOnlyList<string> benches)
         {
@@ -98,7 +108,7 @@ namespace ColonyAgents.Core
             string queued = (facts.Changed ? "changed " : "queued ") + facts.Recipe + (facts.Keep == 0 ? " once" : "")
                 + " at the " + facts.Bench + " at (" + facts.BenchX + "," + facts.BenchZ + ")";
             if (facts.Keep > 0)
-                queued += facts.CountsProduct ? " to keep " + facts.Keep + " in stock" : " forever, because the game cannot count what it makes";
+                queued += facts.CountsProduct ? " to keep " + facts.Keep + (facts.Product.Length > 0 ? " " + facts.Product : "") + " in stock" :" forever, because the game cannot count what it makes";
             if (facts.Keep > 0 && facts.MissingIngredients.Count > 0)
                 queued += "; it waits for " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary));
             if (facts.WorkType.Length == 0)

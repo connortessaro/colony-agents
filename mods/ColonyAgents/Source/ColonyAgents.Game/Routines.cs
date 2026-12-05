@@ -19,6 +19,9 @@ namespace ColonyAgents.Game
             if (pick is ColonistsRefused refused)
                 return new Refused(refused.Reason);
             IReadOnlyList<string> names = ((ColonistsFound)pick).Names;
+            string? tooLittleSleep = ScheduleRules.TooLittleSleep(order, Named(colonists, names).Select(Routine).ToList());
+            if (tooLittleSleep != null)
+                return new Refused(tooLittleSleep);
             TimeAssignmentDef assignment = Assignment(order.Kind);
             foreach (Pawn pawn in Named(colonists, names))
                 foreach (int hour in ScheduleRules.Hours(order.FromHour, order.ToHour))
