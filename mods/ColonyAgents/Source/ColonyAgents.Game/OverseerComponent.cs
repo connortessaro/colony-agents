@@ -146,6 +146,7 @@ namespace ColonyAgents.Game
                 Temperatures = RoomTemperatures.Read(map, colonists),
                 Routines = Routines.Read(map, colonists),
                 Clothing = Clothing.Read(colonists),
+                Prison = Prisons.Read(map, center),
             };
             string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());

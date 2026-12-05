@@ -23,29 +23,39 @@ namespace ColonyAgents.Core
 
         public static string? HealthLine(OverseenColonist colonist)
         {
-            if (!colonist.Downed && colonist.Conditions.Count == 0)
+            return HealthLine(colonist.Downed, colonist.Bed, colonist.Conditions, colonist.HoursUntilBleedingOut);
+        }
+
+        public static string? HealthLine(bool downed, BedKind bed, IReadOnlyList<CareCondition> conditions, int? hoursUntilBleedingOut)
+        {
+            if (!downed && conditions.Count == 0)
                 return null;
             var parts = new List<string>();
-            string state = StateText(colonist);
+            string state = StateText(downed, bed);
             if (state.Length > 0)
                 parts.Add(state);
-            if (colonist.HoursUntilBleedingOut is int hours)
-                parts.Add("bleeds to death in about " + hours + (hours == 1 ? " hour" : " hours") + " unless tended");
-            parts.AddRange(colonist.Conditions.Take(MostConditionsShown).Select(ConditionText));
-            if (colonist.Conditions.Count > MostConditionsShown)
-                parts.Add("and " + (colonist.Conditions.Count - MostConditionsShown) + " more");
+            if (hoursUntilBleedingOut is int hours)
+                parts.Add(BleedsOutText(hours));
+            parts.AddRange(conditions.Take(MostConditionsShown).Select(ConditionText));
+            if (conditions.Count > MostConditionsShown)
+                parts.Add("and " + (conditions.Count - MostConditionsShown) + " more");
             return "Health: " + string.Join("; ", parts);
         }
 
-        private static string StateText(OverseenColonist colonist)
+        public static string BleedsOutText(int hours)
         {
-            string bed = colonist.Bed switch
+            return "bleeds to death in about " + hours + (hours == 1 ? " hour" : " hours") + " unless tended";
+        }
+
+        private static string StateText(bool downed, BedKind bed)
+        {
+            string where = bed switch
             {
                 BedKind.Medical => "in a medical bed",
                 BedKind.Plain => "in a bed that is not medical",
-                _ => colonist.Downed ? "not in a bed" : "",
+                _ => downed ? "not in a bed" : "",
             };
-            return colonist.Downed ? "downed, " + bed : bed;
+            return downed ? "downed, " + where : where;
         }
 
         private static string ConditionText(CareCondition condition)
