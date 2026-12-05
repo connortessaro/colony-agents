@@ -44,9 +44,30 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void DoneTextWarnsWhenManualPrioritiesAreOff()
         {
-            Assert.Equal("set Anna's Cooking work to priority 1; manual priorities are off in this game, so all work that is on runs at priority 3",
-                WorkRules.Done(Cooking(1, 3) with { ManualPriorities = false }));
+            Assert.Equal("turned on Anna's Cooking work at priority 3; manual priorities are off in this game, so all work that is on runs at priority 3",
+                WorkRules.Done(Cooking(3, 0) with { ManualPriorities = false }));
             Assert.Equal("turned Anna's Cooking work off", WorkRules.Done(Cooking(0, 3) with { ManualPriorities = false }));
+        }
+
+        [Theory]
+        [InlineData(1, false, true)]
+        [InlineData(2, false, true)]
+        [InlineData(4, false, true)]
+        [InlineData(3, false, false)]
+        [InlineData(0, false, false)]
+        [InlineData(1, true, false)]
+        public void APriorityThatNeedsNumbersTurnsOnManualPriorities(int priority, bool manualPriorities, bool turnsOn)
+        {
+            Assert.Equal(turnsOn, WorkRules.TurnsOnManualPriorities(Cooking(priority, 3) with { ManualPriorities = manualPriorities }));
+        }
+
+        [Fact]
+        public void TheModelLearnsThatManualPrioritiesWereTurnedOn()
+        {
+            string done = WorkRules.Done(Cooking(1, 3) with { ManualPriorities = false });
+
+            Assert.Contains("turned on manual priorities", done);
+            Assert.DoesNotContain("manual priorities are off", done);
         }
     }
 }

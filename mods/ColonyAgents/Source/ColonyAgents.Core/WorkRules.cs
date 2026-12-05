@@ -35,7 +35,14 @@ namespace ColonyAgents.Core
                 done = "turned on " + work + " at priority " + facts.Priority;
             else
                 done = "set " + work + " to priority " + facts.Priority;
+            if (TurnsOnManualPriorities(facts))
+                return done + "; turned on manual priorities, so every colonist now does work in the order of its numbers";
             return facts.ManualPriorities ? done : done + "; manual priorities are off in this game, so all work that is on runs at priority 3";
+        }
+
+        public static bool TurnsOnManualPriorities(WorkFacts facts)
+        {
+            return !facts.ManualPriorities && facts.Priority != 0 && facts.Priority != 3;
         }
     }
 }

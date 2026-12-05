@@ -27,6 +27,8 @@ namespace ColonyAgents.Game
             string? refusal = WorkRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
+            if (WorkRules.TurnsOnManualPriorities(facts))
+                TurnOnManualPriorities();
             pawn.workSettings.SetPriority(workType, priority);
             return new Done(WorkRules.Done(facts));
         }
@@ -42,17 +44,21 @@ namespace ColonyAgents.Game
                 .ToList();
         }
 
+        private static void TurnOnManualPriorities()
+        {
+            if (Current.Game.playSettings.useWorkPriorities)
+                return;
+            Current.Game.playSettings.useWorkPriorities = true;
+            foreach (Pawn pawn in PawnsFinder.AllMapsWorldAndTemporary_Alive)
+            {
+                if (pawn.Faction == Faction.OfPlayer && pawn.workSettings != null)
+                    pawn.workSettings.Notify_UseWorkPrioritiesChanged();
+            }
+        }
+
         public static void TurnOnManualPrioritiesAndSelfTend(IReadOnlyList<Pawn> colonists)
         {
-            if (!Current.Game.playSettings.useWorkPriorities)
-            {
-                Current.Game.playSettings.useWorkPriorities = true;
-                foreach (Pawn pawn in PawnsFinder.AllMapsWorldAndTemporary_Alive)
-                {
-                    if (pawn.Faction == Faction.OfPlayer && pawn.workSettings != null)
-                        pawn.workSettings.Notify_UseWorkPrioritiesChanged();
-                }
-            }
+            TurnOnManualPriorities();
             foreach (Pawn colonist in colonists)
             {
                 if (colonist.playerSettings != null && !colonist.WorkTypeIsDisabled(WorkTypeDefOf.Doctor))
