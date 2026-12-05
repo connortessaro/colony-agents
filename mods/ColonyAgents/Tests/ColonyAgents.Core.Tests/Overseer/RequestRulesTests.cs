@@ -30,7 +30,7 @@ namespace ColonyAgents.Core.Tests
         public void AReplyWithTextOrToolCallsIsAnAnswer()
         {
             Assert.Equal(RequestOutcome.Answered, RequestRules.Outcome(200, Answer));
-            Assert.Equal(RequestOutcome.Answered, RequestRules.Outcome(200, new ChoseTool(new ToolCall("wait", "{}"), "", new TokenUsage(10, 5))));
+            Assert.Equal(RequestOutcome.Answered, RequestRules.Outcome(200, new ChoseTool(new[] { new ToolCall("wait", "{}") }, "", new TokenUsage(10, 5))));
         }
 
         [Theory]

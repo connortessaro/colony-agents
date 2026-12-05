@@ -288,15 +288,15 @@ namespace ColonyAgents.Game
             {
                 thinking = chose.Thinking;
                 usage = chose.Usage;
-                riders = ToolCallAction.ReadRiders(chose.Call);
+                riders = ToolCallAction.ReadRiders(chose.Calls[0]);
                 if (mind != null)
                     Remember(mind, riders);
-                ToolCallAction.TryMake(chose.Call, ToolSets.Pawn, out ColonistAction? action, out string toolError);
+                ToolCallAction.TryMake(chose.Calls[0], ToolSets.Pawn, out ColonistAction? action, out string toolError);
                 if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
                     MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
                 if (action == null)
                 {
-                    actionText = chose.Call.Name + " " + chose.Call.ArgumentsJson;
+                    actionText = chose.Calls[0].Name + " " + chose.Calls[0].ArgumentsJson;
                     result = "Refused: " + toolError;
                 }
                 else

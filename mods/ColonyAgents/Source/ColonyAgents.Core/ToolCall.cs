@@ -10,10 +10,7 @@ namespace ColonyAgents.Core
 
     public abstract record ModelReply;
 
-    public sealed record ChoseTool(ToolCall Call, string Thinking, TokenUsage Usage) : ModelReply
-    {
-        public IReadOnlyList<ToolCall> Calls { get; init; } = new[] { Call };
-    }
+    public sealed record ChoseTool(IReadOnlyList<ToolCall> Calls, string Thinking, TokenUsage Usage) : ModelReply;
 
     public sealed record SaidOnly(string Text, string Thinking, TokenUsage Usage) : ModelReply;
 

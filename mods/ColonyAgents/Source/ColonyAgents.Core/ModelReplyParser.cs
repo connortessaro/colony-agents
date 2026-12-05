@@ -47,7 +47,7 @@ namespace ColonyAgents.Core
             string thinking = Text(message, "reasoning_content");
             List<ToolCall> calls = ToolCalls(message);
             if (calls.Count > 0)
-                return new ChoseTool(calls[0], thinking, usage) { Calls = calls };
+                return new ChoseTool(calls, thinking, usage);
             string content = Text(message, "content");
             if (content.Length > 0)
                 return new SaidOnly(content, thinking, usage);
