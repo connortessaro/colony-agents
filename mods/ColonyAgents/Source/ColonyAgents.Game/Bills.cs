@@ -58,7 +58,7 @@ namespace ColonyAgents.Game
                 Skill: skillShort?.skill.LabelCap.ToString() ?? "",
                 SkillNeeded: skillShort?.minLevel ?? 0,
                 BestSkillLevel: skillShort == null ? 0 : able.Max(each => each.skills?.GetSkill(skillShort.skill)?.Level ?? 0),
-                MissingIngredients: MissingIngredients(pawn, chosen))
+                MissingIngredients: MissingIngredients(pawn.Map, chosen))
             {
                 Keep = order.Keep,
                 CountsProduct = countsProduct,
@@ -71,7 +71,8 @@ namespace ColonyAgents.Game
                 KeepInStock(production, order.Keep, countsProduct);
             if (existing == null)
                 bench.BillStack.AddBill(bill);
-            return new Done(BillRules.Queued(facts));
+            bool trackStock = production != null && countsProduct && order.Keep > 0;
+            return new Done(BillRules.Queued(facts)) { Target = trackStock ? new BillTarget(bill.GetUniqueLoadID()) : null };
         }
 
         public static ActionResult Stop(Map map, IntVec3 center, StopBill order)
@@ -152,7 +153,7 @@ namespace ColonyAgents.Game
             return string.Join(", ", research.Where(project => !project.IsFinished).Select(project => project.LabelCap.ToString()).Distinct());
         }
 
-        private static WorkTypeDef? WorkTypeFor(Building_WorkTable bench, RecipeDef recipe)
+        internal static WorkTypeDef? WorkTypeFor(Building_WorkTable bench, RecipeDef recipe)
         {
             if (recipe.requiredGiverWorkType != null)
                 return recipe.requiredGiverWorkType;
@@ -162,9 +163,8 @@ namespace ColonyAgents.Game
                 ?.workType;
         }
 
-        private static List<MissingIngredient> MissingIngredients(Pawn pawn, RecipeDef recipe)
+        internal static List<MissingIngredient> MissingIngredients(Map map, RecipeDef recipe)
         {
-            Map map = pawn.Map;
             List<Thing> items = map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver);
             var missing = new List<MissingIngredient>();
             foreach (IngredientCount ingredient in recipe.ingredients)

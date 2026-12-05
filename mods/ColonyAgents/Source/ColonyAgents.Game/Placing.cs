@@ -124,7 +124,7 @@ namespace ColonyAgents.Game
             if (zone is Zone_Stockpile stockpile)
                 stockpile.slotGroup.RemoveHaulDesignationOnStoredThings();
             string plantLabel = zone is Zone_Growing growing ? growing.PlantDefToGrow.label : "";
-            return new Done(ZoneRules.Made(facts with { PlantLabel = plantLabel }));
+            return new Done(ZoneRules.Made(facts with { PlantLabel = plantLabel })) { Target = zone is Zone_Stockpile ? new StockpileTarget(zone.ID) : null };
         }
 
         private static Rot4 GameRotation(Facing facing)

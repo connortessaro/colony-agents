@@ -40,7 +40,7 @@ namespace ColonyAgents.Game
                     filter.SetAllow(things.First(each => each.label == thing.Label), allow);
                     break;
             }
-            return new Done(StorageRules.NowAccepts(stockpile.label, Reading(stockpile).Categories));
+            return new Done(StorageRules.NowAccepts(stockpile.label, Reading(stockpile).Categories)) { Target = new StockpileTarget(stockpile.ID) };
         }
 
         public static ActionResult SetPriority(Map map, SetStockpilePriority order)

@@ -144,7 +144,7 @@ namespace ColonyAgents.Game
                 Routines = Routines.Read(map, colonists),
                 Clothing = Clothing.Read(colonists),
             };
-            string message = OverseerText.UserMessage(facts, Memory(orders.Notes));
+            string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
             string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
             turnInFlight = true;
             troubleWatch.TurnTaken();
@@ -196,7 +196,7 @@ namespace ColonyAgents.Game
                         actionText = action.Line;
                         result = map == null || colonists.Count == 0 || !ColonyAgentsMod.Settings.AgentsPlay
                             ? "Refused: there is no colony to order now"
-                            : ActionText.FormatResult(OverseerOrders.Order(map, colonists, action));
+                            : ActionText.FormatResult(GiveOrder(map, colonists, action));
                     }
                     orders.Add(new DecisionNote(actionText, result));
                     actions.Add(actionText);
