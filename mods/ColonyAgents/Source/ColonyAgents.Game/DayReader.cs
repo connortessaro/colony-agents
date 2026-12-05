@@ -17,7 +17,7 @@ namespace ColonyAgents.Game
         public static List<BuiltCount> BuiltSince(Map map, int lastThingIdBefore)
         {
             return map.listerBuildings.allBuildingsColonist
-                .Where(building => building.thingIDNumber > lastThingIdBefore && !building.def.label.NullOrEmpty())
+                .Where(building => building.thingIDNumber > lastThingIdBefore && !(building is Frame) && !building.def.label.NullOrEmpty())
                 .GroupBy(building => building.def.label)
                 .Select(group => new BuiltCount(group.Key, group.Count()))
                 .ToList();
