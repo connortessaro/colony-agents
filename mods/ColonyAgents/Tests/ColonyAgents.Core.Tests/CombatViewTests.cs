@@ -48,7 +48,7 @@ namespace ColonyAgents.Core.Tests
                 Hostiles = hostiles,
                 Defenses = defenses ?? Array.Empty<DefenseReading>(),
             };
-            return OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            return OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
         }
 
         private static string LineWith(string message, string part)
