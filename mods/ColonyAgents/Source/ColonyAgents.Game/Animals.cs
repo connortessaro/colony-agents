@@ -26,7 +26,7 @@ namespace ColonyAgents.Game
         {
             if (map != Find.CurrentMap)
                 return new Refused(NotInView);
-            List<Pawn> animals = OthersNearestFirst(map, OverseerComponent.Center(colonists));
+            List<Pawn> animals = OthersNearestFirst(map, OverseerFactsReader.Center(colonists));
             List<OtherAnimal> others = animals.Select(animal => Other(map, animal)).ToList();
             if (!AnimalRules.TryPickToTame(order.Target, others, out int index, out string noAnimal))
                 return new Refused(noAnimal);
@@ -87,7 +87,7 @@ namespace ColonyAgents.Game
 
         private static List<OtherAnimal> OtherFacts(Map map, List<Pawn> colonists)
         {
-            return OthersNearestFirst(map, OverseerComponent.Center(colonists)).Select(animal => Other(map, animal)).ToList();
+            return OthersNearestFirst(map, OverseerFactsReader.Center(colonists)).Select(animal => Other(map, animal)).ToList();
         }
 
         private static List<Pawn> OthersNearestFirst(Map map, IntVec3 center)

@@ -12,7 +12,7 @@ namespace ColonyAgents.Game
         {
             if (map != Find.CurrentMap)
                 return new Refused("the colony is not on the map in view, and only that map can be marked");
-            List<Pawn> animals = WildAnimalsNearestFirst(map, OverseerComponent.Center(colonists));
+            List<Pawn> animals = WildAnimalsNearestFirst(map, OverseerFactsReader.Center(colonists));
             List<WildAnimal> facts = animals
                 .Select(animal => new WildAnimal(animal.KindLabel, animal.Position.x, animal.Position.z, map.designationManager.DesignationOn(animal, DesignationDefOf.Hunt) != null))
                 .ToList();

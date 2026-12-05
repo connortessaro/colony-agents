@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
 
         public static ActionResult Capture(Map map, List<Pawn> colonists, CapturePawn order)
         {
-            List<Pawn> pawns = Candidates(map, OverseerComponent.Center(colonists));
+            List<Pawn> pawns = Candidates(map, OverseerFactsReader.Center(colonists));
             List<CaptureCandidate> candidates = pawns.Select(Candidate).ToList();
             if (!PrisonRules.TryPickTarget(order.Target, candidates, out int targetIndex, out string noTarget))
                 return new Refused(noTarget);
