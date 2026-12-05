@@ -173,6 +173,18 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AnUrgentMessageIsOwedAgainWhenTheTurnFails()
+        {
+            var messages = new MessagesToOverseer();
+            messages.Add("Anna", "Shad is bleeding out", true, 0);
+
+            messages.TurnTaken();
+            messages.TurnFailed();
+
+            Assert.True(messages.TurnOwed);
+        }
+
+        [Fact]
         public void EachMessageIsALogLineWithWhoSpokeWhoHeardAndTheText()
         {
             string line = MindLogLine.Message(4200, "Overseer", "everyone", "we build a freezer today");

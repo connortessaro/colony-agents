@@ -14,6 +14,42 @@ namespace ColonyAgents.Core.Tests
         private static bool Due(ChoiceWatch watch) => OverseerTurn.IsDue(watch.TurnOwed, turnInFlight: false, Tick, TimedTurnTick, Now, RealMinimumPassed);
 
         [Fact]
+        public void AFailedTurnOwesTheEarlyTurnAgain()
+        {
+            var watch = new ChoiceWatch();
+            watch.See(new[] { 1234 });
+
+            watch.TurnTaken();
+            Assert.False(watch.TurnOwed);
+            watch.TurnFailed();
+
+            Assert.True(watch.TurnOwed);
+        }
+
+        [Fact]
+        public void AFailedTurnThatOwedNothingStillOwesNothing()
+        {
+            var watch = new ChoiceWatch();
+
+            watch.TurnTaken();
+            watch.TurnFailed();
+
+            Assert.False(watch.TurnOwed);
+        }
+
+        [Fact]
+        public void AChoiceThatArrivesDuringATurnIsStillOwedAfterTheAnswer()
+        {
+            var watch = new ChoiceWatch();
+            watch.See(new[] { 1234 });
+            watch.TurnTaken();
+
+            watch.See(new[] { 1234, 5678 });
+
+            Assert.True(watch.TurnOwed);
+        }
+
+        [Fact]
         public void ANewChoiceMakesATurnDueBeforeTheTimedTurn()
         {
             var watch = new ChoiceWatch();

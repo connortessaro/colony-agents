@@ -24,6 +24,19 @@ namespace ColonyAgents.Core.Tests
             return OverseerTurn.IsDue(watch.TurnOwed, turnInFlight, tick, TimedTurnTick, Now, nextTurnRealMilliseconds);
         }
 
+        [Fact]
+        public void AFailedTurnOwesTheEarlyTurnAgain()
+        {
+            var watch = new TroubleWatch();
+            watch.See(new[] { new Trouble("fire", "a fire in the kitchen") });
+
+            watch.TurnTaken();
+            Assert.False(watch.TurnOwed);
+            watch.TurnFailed();
+
+            Assert.True(watch.TurnOwed);
+        }
+
         private static IReadOnlyList<string> See(TroubleWatch watch, TroubleFacts facts)
         {
             return watch.See(TroubleRules.Find(facts)).Select(trouble => trouble.Cause).ToList();

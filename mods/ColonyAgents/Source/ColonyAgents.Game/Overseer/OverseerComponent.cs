@@ -30,6 +30,7 @@ namespace ColonyAgents.Game
         private readonly ResearchPace researchPace = new ResearchPace();
         internal readonly HashSet<int> Defenders = new HashSet<int>();
         private bool turnInFlight;
+        private int failuresInARow;
         private int lastTurnTick = -OverseerTurn.TicksBetweenTurns;
         private bool hostilesOnMap;
         private long nextTurnRealMilliseconds;
@@ -187,12 +188,11 @@ namespace ColonyAgents.Game
                 return;
             }
             turnInFlight = false;
-            lastTurnTick = Find.TickManager.TicksGame;
-            nextTurnRealMilliseconds = Environment.TickCount64 + LeastRealMillisecondsBetweenTurns;
+            ModelReply reply = MindsComponent.ReadReply(turn.Result);
+            string retryNote = PlanNextTry(RequestRules.Outcome(turn.Result.Status, reply), turn.Result.Status);
 
             Map? map = Find.AnyPlayerHomeMap;
             List<Pawn> colonists = map?.mapPawns.FreeColonistsSpawned.ToList() ?? new List<Pawn>();
-            ModelReply reply = MindsComponent.ReadReply(turn.Result);
             var actions = new List<string>();
             var results = new List<string>();
             var thoughts = new List<string>();
@@ -239,7 +239,7 @@ namespace ColonyAgents.Game
             else
             {
                 error = ((ReplyFailed)reply).Reason;
-                results.Add("no orders: " + error);
+                results.Add("no orders: " + error + retryNote);
             }
 
             var turnRiders = new Riders(string.Join(" / ", thoughts), "", "");
@@ -247,6 +247,30 @@ namespace ColonyAgents.Game
             MindsComponent.WriteLog(MindLogLine.Build(decision));
             for (int index = 0; index < results.Count; index++)
                 Log.Message("[ColonyAgents] Overseer: " + (index < actions.Count ? actions[index] + " -> " : "") + results[index]);
+        }
+
+        private string PlanNextTry(RequestOutcome outcome, int status)
+        {
+            long now = Environment.TickCount64;
+            if (outcome == RequestOutcome.Answered)
+            {
+                failuresInARow = 0;
+                lastTurnTick = Find.TickManager.TicksGame;
+                nextTurnRealMilliseconds = now + LeastRealMillisecondsBetweenTurns;
+                return "";
+            }
+            troubleWatch.TurnFailed();
+            choiceWatch.TurnFailed();
+            messagesFromColonists.TurnFailed();
+            if (outcome == RequestOutcome.KeyRefused)
+            {
+                TurnOff("the service refused the key (HTTP " + status + ")");
+                return "";
+            }
+            failuresInARow++;
+            int waitSeconds = RequestRules.RetryWaitSeconds(failuresInARow);
+            nextTurnRealMilliseconds = now + waitSeconds * 1000L;
+            return "; trying again in " + waitSeconds + " s (failure " + failuresInARow + " in a row)";
         }
 
         private static OverseenColonist Overseen(Pawn pawn)

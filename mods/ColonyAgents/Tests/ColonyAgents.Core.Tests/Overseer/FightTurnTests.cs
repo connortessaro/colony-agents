@@ -17,7 +17,7 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void InPeaceTheNextTurnComesAQuarterDayLater()
+        public void InPeaceTheNextTurnComesAnEighthOfADayLater()
         {
             Assert.False(TimedTurnDue(LastTurnTick + 7499, hostilesOnMap: false));
             Assert.True(TimedTurnDue(LastTurnTick + 7500, hostilesOnMap: false));

@@ -332,7 +332,7 @@ namespace ColonyAgents.Game
                 error = ((ReplyFailed)reply).Reason;
                 result = "no action: " + error;
                 failed = true;
-                if (call.Result.Status == 401 || call.Result.Status == 403)
+                if (RequestRules.KeyRefused(call.Result.Status))
                     TurnOff("the service refused the key (HTTP " + call.Result.Status + ")");
             }
 
