@@ -251,6 +251,23 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void WithoutAIMindsTheOverseerIsNotOfferedTell()
+        {
+            ToolSet tools = ToolSets.ForOverseer(pawnMindsPlay: false);
+
+            Assert.DoesNotContain("tell", tools.Names);
+            Assert.False(ToolCallAction.TryMake(new ToolCall("tell", @"{""thought"":""plan"",""to"":""all"",""text"":""we build a freezer""}"), tools, out _, out _));
+            Assert.DoesNotContain(MessagesToOverseer.Header.TrimEnd(':'), OverseerText.SystemFor(pawnMindsPlay: false));
+        }
+
+        [Fact]
+        public void WithAIMindsTheOverseerKeepsEveryToolAndTheWholePrompt()
+        {
+            Assert.Equal(ToolSets.Overseer.Names, ToolSets.ForOverseer(pawnMindsPlay: true).Names);
+            Assert.Equal(OverseerText.System, OverseerText.SystemFor(pawnMindsPlay: true));
+        }
+
+        [Fact]
         public void OrdersRestoredFromASaveReachThePromptOldestFirstWithTheirCounts()
         {
             var restored = new RecentDecisions(16);

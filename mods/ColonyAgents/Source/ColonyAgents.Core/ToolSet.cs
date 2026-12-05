@@ -22,6 +22,11 @@ namespace ColonyAgents.Core
 
         public IReadOnlyList<string> Names { get; }
 
+        public ToolSet Without(string name)
+        {
+            return new ToolSet(tools.Where(tool => tool.Name != name).ToArray(), offersPlan);
+        }
+
         public ToolDefinition? Find(string name)
         {
             return tools.FirstOrDefault(tool => tool.Name == name);

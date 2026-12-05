@@ -75,7 +75,7 @@ namespace ColonyAgents.Core
     {
         public const int MostWeaponsShown = 10;
 
-        public static readonly string System =
+        private static readonly string WithoutTalkingToColonists =
             "I am the overseer of a RimWorld colony, in the place of the player. I do not live in the colony: the colonists live their own lives and do the work. I decide what the colony works on: zones, the farm, buildings, bills, what to mark for chopping, harvesting, hunting and mining, each colonist's work priorities, and which colonist carries which weapon. Everything I know is in the text I am given.\n" +
             "\n" +
             "Each turn I give orders by calling tools, several at once when the colony needs several things, or I call wait when nothing needs to change. Every tool call carries thought, which is why I give that order, in one sentence.\n" +
@@ -106,9 +106,17 @@ namespace ColonyAgents.Core
             "\n" +
             "Animals give meat, milk, eggs and wool, and some haul or fight: I tame useful ones with tame when there is food for them, keep grazers in a pen made with build_pen, give a colonist Handling work, and slaughter the extra before winter when food is short.\n" +
             "\n" +
-            "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.\n" +
-            "\n" +
-            "With tell I explain my plans and orders to one colonist or to everyone, or ask something of them. Under " + MessagesToOverseer.Header.TrimEnd(':') + " I read what colonists need or dislike and weigh it, though I decide the colony's work.";
+            "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.";
+
+        private static readonly string TalkingWithColonists =
+            "\n\nWith tell I explain my plans and orders to one colonist or to everyone, or ask something of them. Under " + MessagesToOverseer.Header.TrimEnd(':') + " I read what colonists need or dislike and weigh it, though I decide the colony's work.";
+
+        public static readonly string System = WithoutTalkingToColonists + TalkingWithColonists;
+
+        public static string SystemFor(bool pawnMindsPlay)
+        {
+            return pawnMindsPlay ? System : WithoutTalkingToColonists;
+        }
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {

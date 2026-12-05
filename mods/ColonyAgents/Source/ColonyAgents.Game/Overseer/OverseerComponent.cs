@@ -170,7 +170,8 @@ namespace ColonyAgents.Game
                 Traders = Trading.Read(map, colonists),
             };
             string message = OverseerText.UserMessage(facts, Memory(map, orders.Notes));
-            string body = ChatRequest.BuildWithTools(settings, OverseerText.System, message, ToolSets.Overseer.Schema());
+            bool pawnMindsPlay = ColonyAgentsMod.Settings.PawnMindsPlay;
+            string body = ChatRequest.BuildWithTools(settings, OverseerText.SystemFor(pawnMindsPlay), message, ToolSets.ForOverseer(pawnMindsPlay).Schema());
             Log.Message("[ColonyAgents] Overseer asks the model (" + WakeReason() + ")");
             turnInFlight = true;
             troubleWatch.TurnTaken();
@@ -227,7 +228,7 @@ namespace ColonyAgents.Game
                         thoughts.Add(riders.Thought);
                     string actionText;
                     string result;
-                    if (!ToolCallAction.TryMake(call, ToolSets.Overseer, out ColonistAction? action, out string toolError))
+                    if (!ToolCallAction.TryMake(call, ToolSets.ForOverseer(ColonyAgentsMod.Settings.PawnMindsPlay), out ColonistAction? action, out string toolError))
                     {
                         actionText = call.Name + " " + call.ArgumentsJson;
                         result = "Refused: " + toolError;

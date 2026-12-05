@@ -66,5 +66,12 @@ namespace ColonyAgents.Core
             CloseGoalTool.Definition,
             WaitTool.Definition,
         }, offersPlan: false);
+
+        private static readonly ToolSet OverseerWithoutPawnMinds = Overseer.Without(TellTool.Definition.Name);
+
+        public static ToolSet ForOverseer(bool pawnMindsPlay)
+        {
+            return pawnMindsPlay ? Overseer : OverseerWithoutPawnMinds;
+        }
     }
 }
