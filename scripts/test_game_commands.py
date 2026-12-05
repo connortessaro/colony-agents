@@ -196,3 +196,42 @@ def test_status_reads_the_needs_the_pawn_status_reply_carries(run_command):
     exit_code, out, _, _ = run_command(["status"], status_replies(ONE_LIVING_COLONIST, [pawn_status("Snorton")]))
     assert exit_code == 0
     assert "Snorton" in out
+
+
+def colonist_at(name, x, z):
+    return {"name": name, "dead": False, "factionIsPlayer": True, "position": {"x": x, "z": z}}
+
+
+THREE_COLONISTS = {
+    "colonists": [colonist_at("Anna", 100, 100), colonist_at("Shad", 140, 100), colonist_at("Stanley", 100, 140)],
+    "state": {"hasCurrentGame": True, "paused": True, "tick": 444},
+    "success": True,
+}
+RAIDER_NEAR_SHAD = {"kind": "hostile", "name": "Raider", "x": 145, "z": 100, "job": "attacking."}
+STATUS_OF_THREE = [pawn_status("Anna", food=11), pawn_status("Shad", food=22, bleeding=True), pawn_status("Stanley", food=33)]
+
+
+def test_status_shows_every_living_colonist_and_reads_each_list_once(run_command):
+    exit_code, out, _, bridge = run_command(["status"], status_replies(THREE_COLONISTS, STATUS_OF_THREE, [RAIDER_NEAR_SHAD]))
+    assert exit_code == 0
+    for name, food in (("Anna", "11"), ("Shad", "22"), ("Stanley", "33")):
+        line_of_colonist = next(part for part in out.replace("\n", " | ").split(" | ") if part.startswith(name))
+        assert food in line_of_colonist
+    shad_lines = [line for line in out.splitlines() if line.startswith("Shad") and "bleeding" in line]
+    assert len(shad_lines) == 1 and "Scratch" in shad_lines[0]
+    assert len(bridge.tools_called("rimworld_rimworld_list_colonists")) == 1
+    assert len(bridge.tools_called("rimworld_colony_pawn_status")) == 1
+
+
+def test_a_hostile_is_measured_from_the_nearest_colonist(run_command):
+    _, out, _, _ = run_command(["status"], status_replies(THREE_COLONISTS, STATUS_OF_THREE, [RAIDER_NEAR_SHAD]))
+    hostile_part = next(part for part in out.splitlines()[0].split(" | ") if part.startswith("HOSTILE"))
+    assert " 5 tiles" in hostile_part
+
+
+def test_animals_lists_every_colonist_and_measures_from_the_nearest(run_command):
+    _, out, _, _ = run_command(["animals"], status_replies(THREE_COLONISTS, STATUS_OF_THREE, [RAIDER_NEAR_SHAD]))
+    for name in ("Anna", "Shad", "Stanley"):
+        assert any(line.startswith(name) for line in out.splitlines())
+    raider_line = next(line for line in out.splitlines() if "Raider" in line)
+    assert " 5 tiles" in raider_line and "Shad" in raider_line

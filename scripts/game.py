@@ -33,6 +33,7 @@ PLAY_UNTIL_LETTER_TOOL = "rimworld_rimworld_play_until_letter"
 TIME_TOOLS = ("rimworld_rimworld_play_for", "rimworld_rimworld_play_until_letter")
 LOAD_TOOL = "rimworld_rimworld_load_game_ready"
 LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
+PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
 
 
 class WrongUsage(Exception):
@@ -125,9 +126,12 @@ def game_is_loaded(colonists_reply):
     return bool(colonists_reply.get("state", {}).get("hasCurrentGame"))
 
 
-def read_food_percent(colonist_name):
-    reply = call_game_tool_json("rimworld_colony_pawn_status", {"pawn": colonist_name})
-    return reply["pawns"][0]["needs"]["Food"], reply["pawns"][0]
+def read_pawn_status(pawn_name):
+    return call_game_tool_json(PAWN_STATUS_TOOL, {"pawn": pawn_name})["pawns"][0]
+
+
+def read_every_pawn_status():
+    return {status["name"]: status for status in call_game_tool_json(PAWN_STATUS_TOOL, {}).get("pawns", [])}
 
 
 def fast_run_refusal(speed, duration_ms):
@@ -199,55 +203,63 @@ def refusal_for(tool, arguments):
 
 def list_non_colonist_pawns():
     grid = call_game_tool_json("rimworld_colony_map_grid", {})
-    return [pawn for pawn in grid.get("pawns", []) if pawn.get("kind") != "colonist"], grid
+    return [pawn for pawn in grid.get("pawns", []) if pawn.get("kind") != "colonist"]
+
+
+def tiles_between(pawn, colonist):
+    return round(math.hypot(pawn["x"] - colonist["position"]["x"], pawn["z"] - colonist["position"]["z"]))
+
+
+def nearest_colonist(pawn, colonists):
+    return min(colonists, key=lambda colonist: tiles_between(pawn, colonist))
 
 
 def describe_animals_and_hostiles():
     colonists = living_colonists(call_game_tool_json(LIST_COLONISTS_TOOL, {}))
     if not colonists:
         return "no living colonist"
-    home = colonists[0]["position"]
-    others, _ = list_non_colonist_pawns()
-    others.sort(key=lambda pawn: math.hypot(pawn["x"] - home["x"], pawn["z"] - home["z"]))
-    lines = [f"{colonists[0]['name']} is at ({home['x']},{home['z']})"]
+    lines = [f"{colonist['name']} is at ({colonist['position']['x']},{colonist['position']['z']})" for colonist in colonists]
+    others = list_non_colonist_pawns()
+    others.sort(key=lambda pawn: tiles_between(pawn, nearest_colonist(pawn, colonists)))
     for pawn in others:
-        distance = round(math.hypot(pawn["x"] - home["x"], pawn["z"] - home["z"]))
+        nearest = nearest_colonist(pawn, colonists)
         lines.append(
             f"{pawn['kind']}: {pawn['name']} at ({pawn['x']},{pawn['z']}), "
-            f"{distance} tiles away, {pawn.get('job')}"
+            f"{tiles_between(pawn, nearest)} tiles from {nearest['name']}, {pawn.get('job')}"
         )
-    if len(lines) == 1:
+    if not others:
         lines.append("no animals or hostiles on the map")
     return "\n".join(lines)
 
 
-def describe_state():
-    listing = call_game_tool_json(LIST_COLONISTS_TOOL, {})
-    colonists = living_colonists(listing)
+def describe_colonist(status):
+    needs = status["needs"]
+    return f"{status['name']} food {needs.get('Food')} mood {needs.get('Mood')} sleep {needs.get('Rest')} job: {status.get('job')}"
+
+
+def describe_wounds(status):
+    hediffs = status.get("hediffs", [])
+    bleeding = [hediff.get("label") for hediff in hediffs if hediff.get("bleeding")]
+    return (
+        f"{status['name']} wounds: {len(hediffs)} total, bleeding: {', '.join(bleeding) or 'none'} | "
+        f"bleed per day {status.get('bleedRatePerDay')} | pain {status.get('pain')} | downed {status.get('downed')}"
+    )
+
+
+def statuses_of_living_colonists(colonists):
+    status_by_name = read_every_pawn_status()
+    return [status_by_name[colonist["name"]] for colonist in colonists if colonist["name"] in status_by_name]
+
+
+def state_line(listing, colonists, statuses):
     state = listing.get("state", {})
-    parts = [
-        f"tick {state.get('tick')} {'paused' if state.get('paused') else 'RUNNING'}"
-    ]
-    home = None
-    if colonists:
-        colonist = colonists[0]
-        home = colonist["position"]
-        _, status = read_food_percent(colonist["name"])
-        needs = status["needs"]
-        parts.append(
-            f"{colonist['name']} food {needs['Food']} mood {needs['Mood']} "
-            f"sleep {needs.get('Rest')} job: {status['job']}"
-        )
-    else:
-        parts.append("NO LIVING COLONIST")
-    hostile_pawns = [pawn for pawn in list_non_colonist_pawns()[0] if pawn["kind"] == "hostile"]
-    if hostile_pawns and home:
+    parts = [f"tick {state.get('tick')} {'paused' if state.get('paused') else 'RUNNING'}"]
+    parts += [describe_colonist(status) for status in statuses] or ["NO LIVING COLONIST"]
+    hostile_pawns = [pawn for pawn in list_non_colonist_pawns() if pawn["kind"] == "hostile"]
+    if hostile_pawns and colonists:
         parts.append(
             "HOSTILE: "
-            + ", ".join(
-                f"{pawn['name']} {round(math.hypot(pawn['x'] - home['x'], pawn['z'] - home['z']))} tiles"
-                for pawn in hostile_pawns
-            )
+            + ", ".join(f"{pawn['name']} {tiles_between(pawn, nearest_colonist(pawn, colonists))} tiles" for pawn in hostile_pawns)
         )
     else:
         parts.append("no hostiles")
@@ -259,6 +271,12 @@ def describe_state():
     if active:
         parts.append("alerts: " + ", ".join(active))
     return "STATE " + " | ".join(parts)
+
+
+def describe_state():
+    listing = call_game_tool_json(LIST_COLONISTS_TOOL, {})
+    colonists = living_colonists(listing)
+    return state_line(listing, colonists, statuses_of_living_colonists(colonists))
 
 
 def tool_names_from_text(text, query):
@@ -325,7 +343,7 @@ def click_cell_menu(pawn_name, x, z, label, draft):
     menu = call_game_tool_json("rimworld_rimworld_get_context_menu_options", {})
     options = menu.get("options") or []
     if not options:
-        job = read_food_percent(pawn_name)[1].get("job")
+        job = read_pawn_status(pawn_name).get("job")
         return (
             f"NO MENU at ({x},{z}) for {pawn_name}. His job now: {job}. "
             "A right-click with no menu can start a melee order: check the job. "
@@ -346,7 +364,7 @@ def click_cell_menu(pawn_name, x, z, label, draft):
         "rimworld_rimworld_execute_context_menu_option", {"label": label, "optionIndex": -1}
     )
     call_game_tool_json("rimworld_rimworld_close_context_menu", {})
-    job_after = read_food_percent(pawn_name)[1].get("job")
+    job_after = read_pawn_status(pawn_name).get("job")
     lines.append(
         f"chose '{matching[0]}': success {result.get('success')}"
         + (f", message: {result.get('message')}" if not result.get("success") else "")
@@ -371,16 +389,10 @@ def press_gizmo(pawn_name, label):
 
 
 def describe_status():
-    colonists = living_colonists(call_game_tool_json(LIST_COLONISTS_TOOL, {}))
-    lines = [describe_state()]
-    if colonists:
-        _, status = read_food_percent(colonists[0]["name"])
-        bleeding = [h.get("label") for h in status.get("hediffs", []) if h.get("bleeding")]
-        lines.append(
-            f"wounds: {len(status.get('hediffs', []))} total, bleeding: {', '.join(bleeding) or 'none'} | "
-            f"bleed per day {status.get('bleedRatePerDay')} | pain {status.get('pain')} | downed {status.get('downed')}"
-        )
-    return "\n".join(lines)
+    listing = call_game_tool_json(LIST_COLONISTS_TOOL, {})
+    colonists = living_colonists(listing)
+    statuses = statuses_of_living_colonists(colonists)
+    return "\n".join([state_line(listing, colonists, statuses), *(describe_wounds(status) for status in statuses)])
 
 
 def parse_arguments(raw_text):
@@ -769,7 +781,7 @@ class Command:
 
 
 COMMANDS = {
-    "status": Command(lambda words: describe_status(), "", "one read: tick, food, mood, job, wounds, hostiles, letters, alerts"),
+    "status": Command(lambda words: describe_status(), "", "one read: tick, then food, mood, job and wounds of every colonist, hostiles, letters, alerts"),
     "animals": Command(lambda words: describe_animals_and_hostiles(), "", "every animal and hostile, nearest first"),
     "map": Command(read_map, "<x> <z> <w> <h>", "a map rectangle as text; x,z is the south-west corner, each side 1 to 32"),
     "look": Command(take_look, "[<x> <z> <w> <h>]", "a screenshot of the whole screen, or of a map rectangle about 40 wide at most"),
