@@ -18,6 +18,7 @@ namespace ColonyAgents.Core
     public sealed record TroubleFacts(int Hostiles, IReadOnlyList<ColonistTroubleFacts> Colonists)
     {
         public IReadOnlyList<FireCell> HomeFires { get; init; } = Array.Empty<FireCell>();
+        public IReadOnlyList<GameConditionReading> Conditions { get; init; } = Array.Empty<GameConditionReading>();
     }
 
     public static class TroubleRules
@@ -32,6 +33,11 @@ namespace ColonyAgents.Core
                 troubles.Add(new Trouble("raid", facts.Hostiles + " hostile(s) on the home map"));
             if (facts.HomeFires.Count > 0)
                 troubles.Add(new Trouble("fire", FireCause(facts.HomeFires)));
+            foreach (GameConditionReading condition in facts.Conditions)
+            {
+                if (!condition.Good)
+                    troubles.Add(new Trouble("condition:" + condition.DefName, GameConditionText.Cause(condition)));
+            }
             foreach (ColonistTroubleFacts colonist in facts.Colonists)
                 AddColonistTroubles(troubles, colonist);
             return troubles;
