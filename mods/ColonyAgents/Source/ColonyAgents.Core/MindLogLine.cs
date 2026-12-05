@@ -53,6 +53,19 @@ namespace ColonyAgents.Core
             return line.ToJsonString();
         }
 
+        public static string Message(int tick, string from, string to, string text)
+        {
+            var line = new JsonObject
+            {
+                ["tick"] = tick,
+                ["kind"] = "message",
+                ["from"] = from,
+                ["to"] = to,
+                ["text"] = text,
+            };
+            return line.ToJsonString();
+        }
+
         public static string Goal(int tick, GoalChange change)
         {
             string what = change.Ending == null ? "set" : change.Ending == GoalEnding.Done ? "done" : "dropped";

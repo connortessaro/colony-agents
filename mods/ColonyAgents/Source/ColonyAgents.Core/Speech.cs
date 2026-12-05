@@ -57,7 +57,7 @@ namespace ColonyAgents.Core
         public void Add(string speaker, string text)
         {
             string kept = SpeechRules.Cut(text);
-            if (kept.Length == 0)
+            if (kept.Length == 0 || words.Contains(new HeardWord(speaker, kept)))
                 return;
             words.Add(new HeardWord(speaker, kept));
             while (words.Count > MostRemembered)

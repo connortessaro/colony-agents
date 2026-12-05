@@ -50,6 +50,7 @@ namespace ColonyAgents.Game
                 DressColonist dress => Clothing.Dress(colonists, dress),
                 ChangeApparelPolicy policy => Clothing.ChangePolicy(policy),
                 AnswerEvent answer => ChoiceLetters.Answer(answer),
+                TellColonists tell => Telling.Tell(colonists, tell),
                 SetGoal goal => Overseer().ChangeGoals(goal),
                 CloseGoal goal => Overseer().ChangeGoals(goal),
                 Wait => new Done("no new orders"),

@@ -12,6 +12,8 @@ namespace ColonyAgents.Core
 
         public abstract bool TryInt(string name, out int number);
 
+        public abstract bool IsTrue(string name);
+
         protected static bool TryReadInt(string? word, out int number)
         {
             return int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
@@ -50,6 +52,13 @@ namespace ColonyAgents.Core
                 return value.TryGetInt32(out number);
             return value.ValueKind == JsonValueKind.String && TryReadInt(value.GetString(), out number);
         }
+
+        public override bool IsTrue(string name)
+        {
+            if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty(name, out JsonElement value))
+                return false;
+            return value.ValueKind == JsonValueKind.True || (value.ValueKind == JsonValueKind.String && value.GetString()?.Trim().ToLowerInvariant() == "true");
+        }
     }
 
     public sealed class TextToolArguments : ToolArguments
@@ -76,6 +85,11 @@ namespace ColonyAgents.Core
         {
             number = 0;
             return words.TryGetValue(name, out string? word) && TryReadInt(word, out number);
+        }
+
+        public override bool IsTrue(string name)
+        {
+            return words.TryGetValue(name, out string? word) && word.Trim().ToLowerInvariant() == "true";
         }
     }
 }
