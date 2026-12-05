@@ -39,7 +39,7 @@ namespace ColonyAgents.Core.Tests
         private static string Message(PrisonFacts prison, params OverseenColonist[] colonists)
         {
             var facts = new OverseerFacts(colonists, new ColonyFacts(), 0, 0) { Prison = prison };
-            return OverseerText.UserMessage(facts, new OverseerMemory("", Array.Empty<DecisionNote>()));
+            return OverseerText.UserMessage(facts, new OverseerMemory(Array.Empty<DecisionNote>()));
         }
 
         private static string LineWith(string text, string part)
