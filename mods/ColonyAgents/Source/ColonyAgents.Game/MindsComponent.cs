@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
         public const float TextShownSeconds = 6f;
         public const int MostTextCharactersShown = 90;
 
-        private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, ModelCallResult Result);
+        private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, string Model, ModelCallResult Result);
 
         private static int loadCounter;
         private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
@@ -27,7 +27,6 @@ namespace ColonyAgents.Game
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private CallsPerDay callsPerDay = new CallsPerDay();
-        private ModelSettings? settings;
         private bool colonySettingsTurnedOn;
 
         public MindsComponent(Verse.Game game)
@@ -241,7 +240,7 @@ namespace ColonyAgents.Game
                 TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + CallsPerDay.DayNumber(Find.TickManager.TicksGame));
                 return;
             }
-            settings = ColonyAgentsMod.ReadModelFile(out string problem);
+            ModelSettings? settings = ColonyAgentsMod.ReadModelFile(out string problem);
             if (settings == null)
             {
                 TurnOff(problem);
@@ -263,7 +262,7 @@ namespace ColonyAgents.Game
             callsInFlight[pawnId] = 0;
             callsPerDay.Count(tick);
             int callLoadId = loadId;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, result)));
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, settings.Model, result)));
         }
 
         private void Apply(FinishedCall call)
@@ -348,7 +347,7 @@ namespace ColonyAgents.Game
                 ScheduleNextWake(mind, failed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 
-            var decision = new MindDecision(call.WakeTick, name, call.Prompt, settings != null ? settings.Model : "", thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error, riders);
+            var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, thinking, modelSaid, actionText, result, call.Result.LatencyMs, usage, error, riders);
             WriteLog(MindLogLine.Build(decision));
             string ridersText = ActionText.FormatRiders(riders);
             Log.Message("[ColonyAgents] " + name + ": " + (actionText.Length > 0 ? actionText + " -> " : "") + result + " (" + call.Result.LatencyMs + " ms, " + usage.PromptTokens + "+" + usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
