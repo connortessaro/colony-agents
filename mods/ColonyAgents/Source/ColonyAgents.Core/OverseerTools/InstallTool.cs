@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record InstallItem(int CellX, int CellZ, string Item) : ColonistAction
     {
         public override string Line => "install " + CellX + " " + CellZ + " " + Item;
-        public override bool StartsJob => false;
     }
 
     public static class InstallTool

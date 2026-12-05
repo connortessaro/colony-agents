@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record StartResearch(string Project) : ColonistAction
     {
         public override string Line => "research " + Project;
-        public override bool StartsJob => false;
     }
 
     public static class ResearchTool

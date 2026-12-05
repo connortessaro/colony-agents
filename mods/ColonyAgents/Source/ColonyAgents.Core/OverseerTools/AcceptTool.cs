@@ -6,7 +6,6 @@ namespace ColonyAgents.Core
     public sealed record SetAccepts(string Stockpile, StorageRule Rule, string What) : ColonistAction
     {
         public override string Line => "accept " + StorageRules.Word(Rule) + " " + What + " in " + Stockpile;
-        public override bool StartsJob => false;
     }
 
     public static class AcceptTool

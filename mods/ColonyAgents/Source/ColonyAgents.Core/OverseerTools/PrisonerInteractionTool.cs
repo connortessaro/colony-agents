@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record SetPrisonerInteraction(string Prisoner, PrisonerInteraction Interaction) : ColonistAction
     {
         public override string Line => "prisoner_interaction " + PrisonRules.Word(Interaction) + " " + Prisoner;
-        public override bool StartsJob => false;
     }
 
     public static class PrisonerInteractionTool

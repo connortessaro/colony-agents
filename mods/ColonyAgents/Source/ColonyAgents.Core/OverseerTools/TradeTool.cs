@@ -12,7 +12,6 @@ namespace ColonyAgents.Core
     public sealed record TradeGoods(TradeDirection Direction, int Count, string Item, string Negotiator = "") : ColonistAction
     {
         public override string Line => "trade " + TradeTool.DealWord(Direction) + " " + Count + " " + Item + (Negotiator.Length > 0 ? " by " + Negotiator : "");
-        public override bool StartsJob => false;
     }
 
     public static class TradeTool

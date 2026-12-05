@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record DeleteZone(string Zone) : ColonistAction
     {
         public override string Line => "delete_zone " + Zone;
-        public override bool StartsJob => false;
     }
 
     public static class DeleteZoneTool

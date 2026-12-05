@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record SetStockpilePriority(string Stockpile, StockpilePriority Priority) : ColonistAction
     {
         public override string Line => "stockpile_priority " + StorageRules.Word(Priority) + " " + Stockpile;
-        public override bool StartsJob => false;
     }
 
     public static class StockpilePriorityTool

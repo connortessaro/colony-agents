@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record Unforbid(string What) : ColonistAction
     {
         public override string Line => "unforbid " + What;
-        public override bool StartsJob => false;
     }
 
     public static class UnforbidTool

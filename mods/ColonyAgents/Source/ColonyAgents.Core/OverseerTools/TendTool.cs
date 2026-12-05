@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record TendColonist(string Patient, string Doctor) : ColonistAction
     {
         public override string Line => "tend " + Patient + (Doctor.Length > 0 ? " " + Doctor : "");
-        public override bool StartsJob => false;
     }
 
     public static class TendTool

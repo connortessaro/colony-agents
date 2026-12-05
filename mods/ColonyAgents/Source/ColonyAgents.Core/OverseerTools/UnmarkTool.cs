@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record Unmark(CellRectangle Cells) : ColonistAction
     {
         public override string Line => "unmark " + Cells.Words;
-        public override bool StartsJob => false;
     }
 
     public static class UnmarkTool

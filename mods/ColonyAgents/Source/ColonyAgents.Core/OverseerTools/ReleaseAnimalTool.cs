@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record ReleaseAnimal(string Label) : ColonistAction
     {
         public override string Line => "release_animal " + Label;
-        public override bool StartsJob => false;
     }
 
     public static class ReleaseAnimalTool

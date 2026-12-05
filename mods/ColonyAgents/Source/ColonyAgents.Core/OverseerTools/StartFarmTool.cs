@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record StartFarm : ColonistAction
     {
         public override string Line => "start_farm";
-        public override bool StartsJob => false;
     }
 
     public static class StartFarmTool

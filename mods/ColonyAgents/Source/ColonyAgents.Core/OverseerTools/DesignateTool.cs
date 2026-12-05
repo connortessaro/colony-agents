@@ -9,7 +9,6 @@ namespace ColonyAgents.Core
     public sealed record Designate(WorkToMark Work, int CellX, int CellZ) : ColonistAction
     {
         public override string Line => "designate " + MarkRules.Word(Work) + " " + CellX + " " + CellZ;
-        public override bool StartsJob => false;
     }
 
     public sealed record MapCell(int X, int Z);
@@ -17,7 +16,6 @@ namespace ColonyAgents.Core
     public sealed record HuntAnimals(string Label, int Count = 1, MapCell? Near = null) : ColonistAction
     {
         public override string Line => "designate hunt " + Label + (Count > 1 ? " " + Count : "") + (Near == null ? "" : " " + Near.X + " " + Near.Z);
-        public override bool StartsJob => false;
     }
 
     public static class DesignateTool

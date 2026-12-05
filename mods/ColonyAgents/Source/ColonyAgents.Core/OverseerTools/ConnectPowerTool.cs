@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record ConnectPower(int CellX, int CellZ) : ColonistAction
     {
         public override string Line => "connect_power " + CellX + " " + CellZ;
-        public override bool StartsJob => false;
     }
 
     public static class ConnectPowerTool

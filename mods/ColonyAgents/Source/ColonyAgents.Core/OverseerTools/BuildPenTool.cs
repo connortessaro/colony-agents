@@ -10,7 +10,6 @@ namespace ColonyAgents.Core
 
         public override string Line => "build_pen " + CornerX + " " + CornerZ + " " + InnerWidth + " " + InnerDepth + " " + RoomRules.DoorsText(new[] { Gate })
             + (Material.Length > 0 ? " " + Material : "");
-        public override bool StartsJob => false;
     }
 
     public static class BuildPenTool

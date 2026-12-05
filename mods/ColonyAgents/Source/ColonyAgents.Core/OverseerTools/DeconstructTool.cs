@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record DeconstructBuildings(CellRectangle Cells) : ColonistAction
     {
         public override string Line => "deconstruct " + Cells.Words;
-        public override bool StartsJob => false;
     }
 
     public static class DeconstructTool

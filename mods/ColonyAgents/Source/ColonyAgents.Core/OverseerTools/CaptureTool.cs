@@ -22,7 +22,6 @@ namespace ColonyAgents.Core
     public sealed record CapturePawn(PawnTarget Target, string Colonist = "", string AngerFaction = "") : ColonistAction
     {
         public override string Line => "capture " + Target.Words + (Colonist.Length > 0 ? " by " + Colonist : "") + (AngerFaction.Length > 0 ? " angering " + AngerFaction : "");
-        public override bool StartsJob => false;
     }
 
     public static class CaptureTool

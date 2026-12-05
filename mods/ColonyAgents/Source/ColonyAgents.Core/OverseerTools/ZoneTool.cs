@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record PlaceZone(ZoneKind Kind, int FromX, int FromZ, int ToX, int ToZ) : ColonistAction
     {
         public override string Line => "zone " + ZoneRules.Word(Kind) + " " + FromX + " " + FromZ + " " + ToX + " " + ToZ;
-        public override bool StartsJob => false;
     }
 
     public static class ZoneTool

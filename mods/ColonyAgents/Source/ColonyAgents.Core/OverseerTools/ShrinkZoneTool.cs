@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record ShrinkZone(string Zone, int FromX, int FromZ, int ToX, int ToZ) : ColonistAction
     {
         public override string Line => "shrink_zone " + FromX + " " + FromZ + " " + ToX + " " + ToZ + " " + Zone;
-        public override bool StartsJob => false;
     }
 
     public static class ShrinkZoneTool

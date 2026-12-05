@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record SetColonistWork(string Colonist, string WorkType, int Priority) : ColonistAction
     {
         public override string Line => "set_work " + Colonist + " " + WorkType + " " + Priority;
-        public override bool StartsJob => false;
     }
 
     public static class SetWorkTool

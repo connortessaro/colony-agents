@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record DefendCell(int CellX, int CellZ) : ColonistAction
     {
         public override string Line => "defend " + CellX + " " + CellZ;
-        public override bool StartsJob => false;
     }
 
     public static class DefendTool

@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record MarkPrisonBed(int CellX, int CellZ, bool ForPrisoners) : ColonistAction
     {
         public override string Line => "prison_bed " + CellX + " " + CellZ + " " + (ForPrisoners ? "prisoners" : "colonists");
-        public override bool StartsJob => false;
     }
 
     public static class PrisonBedTool

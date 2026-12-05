@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record SetSchedule(string Colonist, int FromHour, int ToHour, ScheduleKind Kind) : ColonistAction
     {
         public override string Line => "schedule " + Colonist + " " + FromHour + " " + ToHour + " " + ScheduleRules.Word(Kind);
-        public override bool StartsJob => false;
     }
 
     public static class ScheduleTool

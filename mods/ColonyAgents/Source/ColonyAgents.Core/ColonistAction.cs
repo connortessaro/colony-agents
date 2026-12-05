@@ -4,7 +4,7 @@ namespace ColonyAgents.Core
     {
         public abstract string Line { get; }
 
-        public abstract bool StartsJob { get; }
+        public virtual bool StartsJob => false;
     }
 
     public abstract record ActionResult;

@@ -6,13 +6,11 @@ namespace ColonyAgents.Core
     public sealed record QueueBill(string Recipe, string Bench, int Keep = 0) : ColonistAction
     {
         public override string Line => "bill " + Recipe + " at " + Bench + (Keep > 0 ? " keep " + Keep : "");
-        public override bool StartsJob => false;
     }
 
     public sealed record StopBill(string Recipe, string Bench) : ColonistAction
     {
         public override string Line => "bill " + Recipe + " at " + Bench + " keep 0";
-        public override bool StartsJob => false;
     }
 
     public static class BillTool

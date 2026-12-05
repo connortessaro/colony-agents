@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record TameAnimal(PawnTarget Target) : ColonistAction
     {
         public override string Line => "tame " + Target.Words;
-        public override bool StartsJob => false;
     }
 
     public static class TameTool

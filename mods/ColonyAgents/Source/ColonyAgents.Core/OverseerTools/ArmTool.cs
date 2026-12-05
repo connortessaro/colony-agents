@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record ArmColonist(string Colonist, string Weapon) : ColonistAction
     {
         public override string Line => "arm " + Colonist + " " + Weapon;
-        public override bool StartsJob => false;
     }
 
     public static class ArmTool

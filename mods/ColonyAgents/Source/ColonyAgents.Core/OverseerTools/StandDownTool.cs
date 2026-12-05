@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record StandDown(string Colonist = "") : ColonistAction
     {
         public override string Line => "stand_down" + (Colonist.Length > 0 ? " " + Colonist : "");
-        public override bool StartsJob => false;
     }
 
     public static class StandDownTool

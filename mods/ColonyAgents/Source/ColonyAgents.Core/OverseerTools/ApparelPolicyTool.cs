@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record ChangeApparelPolicy(string Policy, StorageRule Rule, string What) : ColonistAction
     {
         public override string Line => "apparel_policy " + StorageRules.Word(Rule) + " " + What + " in " + Policy;
-        public override bool StartsJob => false;
     }
 
     public static class ApparelPolicyTool

@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record Undraft : ColonistAction
     {
         public override string Line => "undraft";
-        public override bool StartsJob => false;
     }
 
     public static class UndraftTool

@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record MoveColonist(string Colonist, int CellX, int CellZ) : ColonistAction
     {
         public override string Line => "move " + Colonist + " " + CellX + " " + CellZ;
-        public override bool StartsJob => false;
     }
 
     public static class MoveTool

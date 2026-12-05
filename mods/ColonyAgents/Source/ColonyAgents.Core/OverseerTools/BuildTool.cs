@@ -11,7 +11,6 @@ namespace ColonyAgents.Core
         public override string Line => "build " + What + " " + CellX + " " + CellZ
             + (Rotation is Facing facing ? " " + BuildTool.Word(facing) : "")
             + (Material.Length > 0 ? " " + Material : "");
-        public override bool StartsJob => false;
     }
 
     public static class BuildTool

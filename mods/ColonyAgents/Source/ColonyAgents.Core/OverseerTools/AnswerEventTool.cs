@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record AnswerEvent(int Event, string Option) : ColonistAction
     {
         public override string Line => "answer_event " + Event + " " + Option;
-        public override bool StartsJob => false;
     }
 
     public static class AnswerEventTool

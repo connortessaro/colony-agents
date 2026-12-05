@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record CloseGoal(int Number, GoalEnding Ending, string Note) : ColonistAction
     {
         public override string Line => "close_goal " + Number + (Ending == GoalEnding.Done ? " done " : " dropped ") + Note;
-        public override bool StartsJob => false;
     }
 
     public static class CloseGoalTool

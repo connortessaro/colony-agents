@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record RestrictColonist(string Colonist, string Area) : ColonistAction
     {
         public override string Line => "restrict " + Colonist + " " + Area;
-        public override bool StartsJob => false;
     }
 
     public static class RestrictTool

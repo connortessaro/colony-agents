@@ -7,7 +7,6 @@ namespace ColonyAgents.Core
     {
         public override string Line => "build_room_row " + CornerX + " " + CornerZ + " " + Count + " " + InnerWidth + " " + InnerDepth + " " + BuildTool.Word(DoorSide)
             + (Material.Length > 0 ? " " + Material : "");
-        public override bool StartsJob => false;
     }
 
     public static class BuildRoomRowTool

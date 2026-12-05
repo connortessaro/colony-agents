@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record DressColonist(string Colonist, string Policy) : ColonistAction
     {
         public override string Line => "dress " + Colonist + " " + Policy;
-        public override bool StartsJob => false;
     }
 
     public static class DressTool

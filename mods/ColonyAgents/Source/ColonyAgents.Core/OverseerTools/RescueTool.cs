@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record RescueColonist(string Patient, string Rescuer) : ColonistAction
     {
         public override string Line => "rescue " + Patient + (Rescuer.Length > 0 ? " " + Rescuer : "");
-        public override bool StartsJob => false;
     }
 
     public static class RescueTool

@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record SlaughterAnimals(string Label, int Count) : ColonistAction
     {
         public override string Line => "slaughter " + Label + " " + Count;
-        public override bool StartsJob => false;
     }
 
     public static class SlaughterTool

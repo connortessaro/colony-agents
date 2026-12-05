@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record TellColonists(string To, string Text) : ColonistAction
     {
         public override string Line => "tell " + To + " " + Text;
-        public override bool StartsJob => false;
     }
 
     public static class TellTool

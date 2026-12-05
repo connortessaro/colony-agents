@@ -6,7 +6,6 @@ namespace ColonyAgents.Core
     public sealed record SetGoal(GoalTerm Term, string Text, string DoneWhen) : ColonistAction
     {
         public override string Line => "set_goal " + (Term == GoalTerm.Long ? "long " : "short ") + Text + " done when " + DoneWhen;
-        public override bool StartsJob => false;
     }
 
     public static class SetGoalTool

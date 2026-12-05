@@ -5,7 +5,6 @@ namespace ColonyAgents.Core
     public sealed record TellOverseer(string Text, bool Urgent) : ColonistAction
     {
         public override string Line => "tell_overseer " + (Urgent ? "urgent " : "") + Text;
-        public override bool StartsJob => false;
     }
 
     public static class TellOverseerTool

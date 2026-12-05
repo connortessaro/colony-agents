@@ -6,7 +6,6 @@ namespace ColonyAgents.Core
     {
         public override string Line => "lay_floor " + What + " " + CellX + " " + CellZ
             + (ToX is int x2 && ToZ is int z2 ? " " + x2 + " " + z2 : "");
-        public override bool StartsJob => false;
     }
 
     public static class LayFloorTool

@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record MarkMedicalBed(int CellX, int CellZ, bool Medical) : ColonistAction
     {
         public override string Line => "medical_bed " + CellX + " " + CellZ + " " + (Medical ? "yes" : "no");
-        public override bool StartsJob => false;
     }
 
     public static class MedicalBedTool

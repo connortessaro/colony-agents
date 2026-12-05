@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record KeepGoing : ColonistAction
     {
         public override string Line => "keep going";
-        public override bool StartsJob => false;
     }
 
     public static class KeepGoingTool

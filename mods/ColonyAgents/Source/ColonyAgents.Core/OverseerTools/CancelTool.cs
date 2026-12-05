@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record CancelPlans(CellRectangle Cells) : ColonistAction
     {
         public override string Line => "cancel " + Cells.Words;
-        public override bool StartsJob => false;
     }
 
     public static class CancelTool

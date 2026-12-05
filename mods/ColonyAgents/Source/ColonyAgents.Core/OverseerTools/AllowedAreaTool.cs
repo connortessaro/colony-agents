@@ -3,7 +3,6 @@ namespace ColonyAgents.Core
     public sealed record AddToAllowedArea(string Area, int FromX, int FromZ, int ToX, int ToZ) : ColonistAction
     {
         public override string Line => "allowed_area " + FromX + " " + FromZ + " " + ToX + " " + ToZ + " " + Area;
-        public override bool StartsJob => false;
     }
 
     public static class AllowedAreaTool
