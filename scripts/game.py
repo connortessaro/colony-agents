@@ -30,6 +30,7 @@ PLAY_FOR_TOOL = "rimworld_rimworld_play_for"
 PLAY_UNTIL_LETTER_TOOL = "rimworld_rimworld_play_until_letter"
 TIME_TOOLS = ("rimworld_rimworld_play_for", "rimworld_rimworld_play_until_letter")
 LOAD_TOOL = "rimworld_rimworld_load_game_ready"
+LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
 
 
 def post_to_gabs(tool_name, arguments):
@@ -102,13 +103,20 @@ def call_game_tool_json(tool, arguments):
         )
 
 
-def living_colonists():
-    reply = call_game_tool_json("rimworld_rimworld_list_colonists", {})
+def living_colonists(colonists_reply):
     return [
         colonist
-        for colonist in reply.get("colonists", [])
+        for colonist in colonists_reply.get("colonists", [])
         if not colonist.get("dead") and colonist.get("factionIsPlayer")
-    ], reply
+    ]
+
+
+def living_colonist_names(colonists_reply):
+    return [colonist["name"] for colonist in living_colonists(colonists_reply)]
+
+
+def game_is_loaded(colonists_reply):
+    return bool(colonists_reply.get("state", {}).get("hasCurrentGame"))
 
 
 def read_food_percent(colonist_name):
@@ -124,21 +132,37 @@ def fast_run_refusal(speed, duration_ms):
     return None
 
 
-def load_refusal(permission_file_exists, living_colonist_names, game_is_loaded):
+def load_refusal(permission_file_exists, living_names, loaded):
     if permission_file_exists:
         return None
-    if not game_is_loaded:
+    if not loaded:
         return (
             "REFUSED: no game is loaded, and restarting the game is not a way to get a reload. "
             "Connor restarts the game."
         )
-    if not living_colonist_names:
+    if not living_names:
         return None
     return (
         "REFUSED: loading a save is only for a new session or when every colonist is dead. "
-        + ", ".join(living_colonist_names)
+        + ", ".join(living_names)
         + " is alive. Read the tick and list_colonists instead of reloading."
     )
+
+
+def load_refusal_now(call_tool):
+    if os.environ.get("GAME_FORCE_LOAD") == "1":
+        return None
+    colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
+    return load_refusal(
+        os.path.exists(LOAD_PERMISSION_FILE),
+        living_colonist_names(colonists_reply),
+        game_is_loaded(colonists_reply),
+    )
+
+
+def use_up_load_permission():
+    if os.path.exists(LOAD_PERMISSION_FILE):
+        os.remove(LOAD_PERMISSION_FILE)
 
 
 def long_run_refusal(tool, arguments):
@@ -163,14 +187,7 @@ def refusal_for(tool, arguments):
     if tool in TIME_TOOLS:
         return fast_run_refusal(arguments.get("speed"), arguments.get("durationMs"))
     if tool == LOAD_TOOL:
-        if os.environ.get("GAME_FORCE_LOAD") == "1":
-            return None
-        colonists, listing = living_colonists()
-        return load_refusal(
-            os.path.exists(LOAD_PERMISSION_FILE),
-            [c["name"] for c in colonists],
-            bool(listing.get("state", {}).get("hasCurrentGame")),
-        )
+        return load_refusal_now(call_game_tool_json)
     return None
 
 
@@ -180,7 +197,7 @@ def list_non_colonist_pawns():
 
 
 def describe_animals_and_hostiles():
-    colonists, _ = living_colonists()
+    colonists = living_colonists(call_game_tool_json(LIST_COLONISTS_TOOL, {}))
     if not colonists:
         return "no living colonist"
     home = colonists[0]["position"]
@@ -199,7 +216,8 @@ def describe_animals_and_hostiles():
 
 
 def describe_state():
-    colonists, listing = living_colonists()
+    listing = call_game_tool_json(LIST_COLONISTS_TOOL, {})
+    colonists = living_colonists(listing)
     state = listing.get("state", {})
     parts = [
         f"tick {state.get('tick')} {'paused' if state.get('paused') else 'RUNNING'}"
@@ -348,7 +366,7 @@ def press_gizmo(pawn_name, label):
 
 
 def describe_status():
-    colonists, _ = living_colonists()
+    colonists = living_colonists(call_game_tool_json(LIST_COLONISTS_TOOL, {}))
     lines = [describe_state()]
     if colonists:
         _, status = read_food_percent(colonists[0]["name"])
@@ -794,13 +812,13 @@ def main():
     print(text)
     if command in TIME_TOOLS:
         print(describe_state(), file=sys.stderr)
-    if command == LOAD_TOOL and os.path.exists(LOAD_PERMISSION_FILE):
+    if command == LOAD_TOOL:
         try:
             loaded = json.loads(text).get("success")
         except json.JSONDecodeError:
             loaded = False
         if loaded:
-            os.remove(LOAD_PERMISSION_FILE)
+            use_up_load_permission()
 
 
 if __name__ == "__main__":

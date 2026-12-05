@@ -28,7 +28,6 @@ PLAYER_LOG_PATH = os.path.join(
 )
 GAME_ERROR_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+ERROR \[[^\]]*\] (.*)$")
 
-LIST_COLONISTS_TOOL = "rimworld_rimworld_list_colonists"
 PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
 GET_MOD_SETTINGS_TOOL = "rimworld_rimworld_get_mod_settings"
 UPDATE_MOD_SETTINGS_TOOL = "rimworld_rimworld_update_mod_settings"
@@ -44,7 +43,7 @@ CLICK_UI_TARGET_TOOL = "rimworld_rimworld_click_ui_target"
 SET_TIME_SPEED_TOOL = "rimworld_rimworld_set_time_speed"
 READ_TOOLS = frozenset(
     {
-        LIST_COLONISTS_TOOL,
+        game.LIST_COLONISTS_TOOL,
         PAWN_STATUS_TOOL,
         GET_MOD_SETTINGS_TOOL,
         UI_STATE_TOOL,
@@ -137,14 +136,6 @@ def model_usage_for_day(records, day):
     }
 
 
-def living_colonist_names(colonists_reply):
-    return [
-        colonist["name"]
-        for colonist in colonists_reply.get("colonists", [])
-        if not colonist.get("dead") and colonist.get("factionIsPlayer")
-    ]
-
-
 def game_tick(colonists_reply):
     return colonists_reply.get("state", {}).get("tick", 0)
 
@@ -215,7 +206,7 @@ def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, b
         "day": day,
         "tick": game_tick(colonists_reply),
         "alive": not every_colonist_died(colonists_reply),
-        "livingColonists": len(living_colonist_names(colonists_reply)),
+        "livingColonists": len(game.living_colonist_names(colonists_reply)),
         "colonists": [colonist_score(pawn) for pawn in pawn_status_reply.get("pawns", [])],
         "usableMeals": usable_meals,
         "stockedItemsWealth": stocked_items_wealth(map_summary_reply),
@@ -225,12 +216,8 @@ def scorecard_line(day, colonists_reply, pawn_status_reply, map_summary_reply, b
     }
 
 
-def game_is_loaded(colonists_reply):
-    return bool(colonists_reply.get("state", {}).get("hasCurrentGame"))
-
-
 def every_colonist_died(colonists_reply):
-    return not living_colonist_names(colonists_reply)
+    return not game.living_colonist_names(colonists_reply)
 
 
 def day_limit_passed(tick, last_day):
@@ -311,13 +298,13 @@ def stop_reason(
     overseer_stopped_because=None,
 ):
     day = day_number(tick)
-    if not game_is_loaded(colonists_reply):
+    if not game.game_is_loaded(colonists_reply):
         return "no game is loaded"
     if every_colonist_died(colonists_reply):
         return "every colonist died"
     if day_limit_passed(tick, last_day):
         return f"the day limit passed: day {last_day} was the last day"
-    colonist_count = len(living_colonist_names(colonists_reply))
+    colonist_count = len(game.living_colonist_names(colonists_reply))
     if pawn_minds_wanted_on and call_cap_reached(records, day, call_cap, colonist_count):
         total = calls_allowed_for_colony(call_cap, colonist_count)
         return f"the call cap of {total} model calls on day {day} was reached ({call_cap} for each of {colonist_count} colonists)"
@@ -348,24 +335,17 @@ def require_success(reply, what):
 
 
 def load_save(call_tool, save_name):
-    if os.environ.get("GAME_FORCE_LOAD") != "1":
-        colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
-        refusal = game.load_refusal(
-            os.path.exists(game.LOAD_PERMISSION_FILE),
-            living_colonist_names(colonists_reply),
-            game_is_loaded(colonists_reply),
-        )
-        if refusal:
-            raise SystemExit(refusal)
+    refusal = game.load_refusal_now(call_tool)
+    if refusal:
+        raise SystemExit(refusal)
     load_arguments = {"saveName": save_name, "readiness": "visual", "pauseIfNeeded": True}
     require_success(call_tool(game.LOAD_TOOL, load_arguments), f"loading {save_name}")
-    if os.path.exists(game.LOAD_PERMISSION_FILE):
-        os.remove(game.LOAD_PERMISSION_FILE)
+    game.use_up_load_permission()
 
 
 def wait_for_colonist_then_pause(call_tool):
     for _ in range(SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD):
-        if living_colonist_names(call_tool(LIST_COLONISTS_TOOL, {})):
+        if game.living_colonist_names(call_tool(game.LIST_COLONISTS_TOOL, {})):
             call_tool(PAUSE_TOOL, {})
             return
         time.sleep(1)
@@ -505,8 +485,8 @@ def run_game(call_tool, plan, log_path, run_folder):
     records = []
     game_log_offset = log_size(PLAYER_LOG_PATH)
     game_errors = []
-    colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
-    starting_names = living_colonist_names(colonists_reply)
+    colonists_reply = call_tool(game.LIST_COLONISTS_TOOL, {})
+    starting_names = game.living_colonist_names(colonists_reply)
     pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
     day = day_number(game_tick(colonists_reply))
     last_day = day + plan.days - 1
@@ -518,7 +498,7 @@ def run_game(call_tool, plan, log_path, run_folder):
     while True:
         guard.day = day
         let_time_pass(call_tool, plan)
-        colonists_reply = call_tool(LIST_COLONISTS_TOOL, {})
+        colonists_reply = call_tool(game.LIST_COLONISTS_TOOL, {})
         pawn_status_reply = call_tool(PAWN_STATUS_TOOL, {})
         settings_reply = call_tool(GET_MOD_SETTINGS_TOOL, {"modId": MOD_ID})
         new_records, log_offset = read_new_log_records(log_path, log_offset)
@@ -551,7 +531,7 @@ def run_game(call_tool, plan, log_path, run_folder):
             line = finish_day(call_tool, plan, run_folder, day, colonists_reply, pawn_status_reply, records, reason, game_errors)
             print("STOPPED: " + reason, flush=True)
             stopped_early_because = None if day_limit_passed(tick, last_day) else reason
-            living_names = living_colonist_names(colonists_reply)
+            living_names = game.living_colonist_names(colonists_reply)
             failures = gate_failures(starting_names, living_names, line["usableMeals"], stopped_early_because)
             failures += intervention_failures(guard.interventions)
             verdict = {"passed": not failures, "failures": failures}
