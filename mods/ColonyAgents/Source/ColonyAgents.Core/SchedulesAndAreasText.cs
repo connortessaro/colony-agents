@@ -10,8 +10,10 @@ namespace ColonyAgents.Core
 
     public static class SchedulesAndAreasText
     {
-        public static string Section(RoutineFacts facts)
+        public static string Section(RoutineFacts? facts)
         {
+            if (facts == null)
+                return "";
             var text = new StringBuilder();
             text.Append("Schedules and allowed areas:\n");
             List<ColonistRoutine> different = facts.Colonists.Where(colonist => !ScheduleRules.IsDefault(colonist.Hours)).ToList();

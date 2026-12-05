@@ -160,7 +160,7 @@ namespace ColonyAgents.Core.Tests
                 "Alerts:",
                 "  Low food",
                 "  Need colonist beds",
-            }) + "\n";
+            });
 
             string text = Format(SampleColony());
             output.WriteLine(text);
@@ -198,7 +198,7 @@ namespace ColonyAgents.Core.Tests
                 "  none",
                 "Alerts:",
                 "  none",
-            }) + "\n";
+            });
 
             Assert.Equal(expected, Format(new ColonyFacts()));
         }

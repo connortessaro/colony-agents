@@ -10,8 +10,10 @@ namespace ColonyAgents.Core
 
     public static class ClothingText
     {
-        public static string Section(ClothingFacts facts)
+        public static string Section(ClothingFacts? facts)
         {
+            if (facts == null)
+                return "";
             var text = new StringBuilder();
             text.Append("Clothing (apparel policies: ").Append(string.Join(", ", facts.Policies)).Append("):");
             foreach (ColonistClothes colonist in facts.Colonists)

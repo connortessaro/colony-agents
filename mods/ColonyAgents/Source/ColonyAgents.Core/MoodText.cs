@@ -26,8 +26,10 @@ namespace ColonyAgents.Core
         public const int BestThoughtsShortLine = 1;
         public const double LowRecreation = 0.30;
 
-        public static string Section(MoodFacts facts)
+        public static string Section(MoodFacts? facts)
         {
+            if (facts == null)
+                return "";
             var text = new StringBuilder(Header + " (a colonist whose mood stays below their minor break threshold can have a mental break; below the major and extreme ones the breaks get worse):");
             foreach (ColonistMood colonist in facts.Colonists)
                 text.Append("\n  ").Append(ColonistLine(colonist));

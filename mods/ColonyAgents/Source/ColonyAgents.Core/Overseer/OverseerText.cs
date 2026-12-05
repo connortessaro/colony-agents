@@ -138,69 +138,64 @@ namespace ColonyAgents.Core
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {
-            var text = new StringBuilder();
-            text.Append(GoalList.Section(memory.Goals, memory.Today)).Append("\n\n");
-            text.Append(TroubleRules.Section(facts.Troubles)).Append('\n');
-            text.Append(HostileText.Section(facts.Hostiles, facts.Colonists, facts.Defenders, facts.CenterX, facts.CenterZ));
-            text.Append(DefensesText.Line(facts.Defenses)).Append("\n\n");
-            text.Append(EventsText.Section(facts.Events, facts.RecentLetters)).Append('\n');
-            string traders = TraderText.Section(facts.Traders);
-            if (traders.Length > 0)
-                text.Append(traders).Append("\n\n");
-            text.Append("Colonists:\n");
-            foreach (OverseenColonist colonist in facts.Colonists)
+            var sections = new[]
+            {
+                GoalList.Section(memory.Goals, memory.Today),
+                TroubleRules.Section(facts.Troubles),
+                HostileText.Section(facts.Hostiles, facts.Colonists, facts.Defenders, facts.CenterX, facts.CenterZ) + "\n" + DefensesText.Line(facts.Defenses),
+                EventsText.Section(facts.Events, facts.RecentLetters),
+                TraderText.Section(facts.Traders),
+                ColonistsSection(facts.Colonists),
+                MoodText.Section(facts.Moods),
+                LooseWeaponsSection(facts.Weapons),
+                FoodText.Line(facts.FoodNutrition, facts.ForbiddenFoodNutrition, facts.FoodNutritionPerDay, new FoodEaters(facts.Colonists.Count, facts.PrisonersEating, facts.AnimalsEatingStoredFood)),
+                MedicalText.MedicineLine(facts.Medicine) + "\n" + MedicalText.BedsLine(facts.Beds),
+                ShelterText.Line(facts.EnclosedRooms),
+                PowerText.Section(facts.PowerNets, facts.Unpowered),
+                TemperatureText.Section(facts.Temperatures),
+                SchedulesAndAreasText.Section(facts.Routines),
+                ClothingText.Section(facts.Clothing),
+                PrisonText.Section(facts.Prison, facts.Colonists),
+                AnimalText.Section(facts.Animals, facts.Colonists),
+                SoilSection(facts.Soil),
+                ColonyText.Format(facts.Colony, facts.CenterX, facts.CenterZ),
+                BuildCatalog.Section(facts.CanBuild, facts.StuffOnMap),
+                ResearchRules.Section(facts.Research),
+                DayLog.Section(memory.Days),
+                memory.OrderProgress.Count > 0 ? OrderOutcomes.Section(memory.OrderProgress) : "",
+                MessagesToOverseer.Section(memory.FromColonists).TrimEnd('\n'),
+                LastOrdersSection(memory.Orders),
+                "Give your orders now by calling tools. Call several tools at once to give several orders.",
+            };
+            return string.Join("\n\n", sections.Where(section => section.Length > 0));
+        }
+
+        private static string ColonistsSection(IReadOnlyList<OverseenColonist> colonists)
+        {
+            var text = new StringBuilder("Colonists:\n");
+            foreach (OverseenColonist colonist in colonists)
                 AppendColonist(text, colonist);
-            text.Append('\n');
-            if (facts.Moods != null)
-                text.Append(MoodText.Section(facts.Moods)).Append("\n\n");
-            AppendLooseWeapons(text, facts.Weapons);
-            text.Append('\n');
-            text.Append(FoodText.Line(facts.FoodNutrition, facts.ForbiddenFoodNutrition, facts.FoodNutritionPerDay, new FoodEaters(facts.Colonists.Count, facts.PrisonersEating, facts.AnimalsEatingStoredFood))).Append("\n\n");
-            text.Append(MedicalText.MedicineLine(facts.Medicine)).Append('\n');
-            text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
-            text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
-            text.Append(PowerText.Section(facts.PowerNets, facts.Unpowered)).Append("\n\n");
-            if (facts.Temperatures != null)
-                text.Append(TemperatureText.Section(facts.Temperatures)).Append("\n\n");
-            if (facts.Routines != null)
-                text.Append(SchedulesAndAreasText.Section(facts.Routines)).Append("\n\n");
-            if (facts.Clothing != null)
-                text.Append(ClothingText.Section(facts.Clothing)).Append("\n\n");
-            string prison = PrisonText.Section(facts.Prison, facts.Colonists);
-            if (prison.Length > 0)
-                text.Append(prison).Append('\n');
-            string animals = AnimalText.Section(facts.Animals, facts.Colonists);
-            if (animals.Length > 0)
-                text.Append(animals).Append('\n');
-            text.Append("Fertile soil with room for a farm:\n");
-            if (facts.Soil.Count == 0)
-                text.Append("  none seen\n");
-            foreach (SoilPatch patch in facts.Soil)
-                text.Append("  (").Append(patch.FromX).Append(',').Append(patch.FromZ).Append(") to (").Append(patch.ToX).Append(',').Append(patch.ToZ).Append("), ")
-                    .Append(patch.UsableCells).Append(" cells, ").Append(patch.CellsAway).Append(" cells from the colony center\n");
-            text.Append('\n');
-            text.Append(ColonyText.Format(facts.Colony, facts.CenterX, facts.CenterZ).TrimEnd('\n', '\r')).Append("\n\n");
-            text.Append(BuildCatalog.Section(facts.CanBuild, facts.StuffOnMap)).Append("\n\n");
-            if (facts.Research != null)
-                text.Append(ResearchRules.Section(facts.Research)).Append("\n\n");
-            if (memory.Days.Count > 0)
-                text.Append(DayLog.Section(memory.Days)).Append("\n\n");
-            if (memory.OrderProgress.Count > 0)
-                text.Append(OrderOutcomes.Section(memory.OrderProgress)).Append("\n\n");
-            string fromColonists = MessagesToOverseer.Section(memory.FromColonists);
-            if (fromColonists.Length > 0)
-                text.Append(fromColonists).Append('\n');
-            if (memory.Orders.Count == 0)
-            {
-                text.Append("I have not given any orders yet.\n");
-            }
-            else
-            {
-                text.Append("My last orders, oldest first:\n");
-                foreach (DecisionNote order in memory.Orders)
-                    text.Append("  ").Append(order.Times > 1 ? order.Action + " x" + order.Times : order.Action).Append(": ").Append(ActionText.FormatResult(order.Result)).Append('\n');
-            }
-            text.Append("\nGive your orders now by calling tools. Call several tools at once to give several orders.");
+            return text.ToString().TrimEnd('\n');
+        }
+
+        private static string SoilSection(IReadOnlyList<SoilPatch> soil)
+        {
+            var text = new StringBuilder("Fertile soil with room for a farm:");
+            if (soil.Count == 0)
+                text.Append("\n  none seen");
+            foreach (SoilPatch patch in soil)
+                text.Append("\n  (").Append(patch.FromX).Append(',').Append(patch.FromZ).Append(") to (").Append(patch.ToX).Append(',').Append(patch.ToZ).Append("), ")
+                    .Append(patch.UsableCells).Append(" cells, ").Append(patch.CellsAway).Append(" cells from the colony center");
+            return text.ToString();
+        }
+
+        private static string LastOrdersSection(IReadOnlyList<DecisionNote> orders)
+        {
+            if (orders.Count == 0)
+                return "I have not given any orders yet.";
+            var text = new StringBuilder("My last orders, oldest first:");
+            foreach (DecisionNote order in orders)
+                text.Append("\n  ").Append(order.Times > 1 ? order.Action + " x" + order.Times : order.Action).Append(": ").Append(ActionText.FormatResult(order.Result));
             return text.ToString();
         }
 
@@ -245,15 +240,16 @@ namespace ColonyAgents.Core
             return "Can shoot and fight in melee";
         }
 
-        private static void AppendLooseWeapons(StringBuilder text, IReadOnlyList<LooseWeapon> weapons)
+        private static string LooseWeaponsSection(IReadOnlyList<LooseWeapon> weapons)
         {
-            text.Append("Weapons lying on the home map:\n");
+            var text = new StringBuilder("Weapons lying on the home map:");
             if (weapons.Count == 0)
-                text.Append("  none seen\n");
+                text.Append("\n  none seen");
             foreach (LooseWeapon weapon in weapons.Take(MostWeaponsShown))
-                text.Append("  ").Append(weapon.Label).Append(" at (").Append(weapon.CellX).Append(',').Append(weapon.CellZ).Append("), ").Append(LooseWeaponKind(weapon)).Append('\n');
+                text.Append("\n  ").Append(weapon.Label).Append(" at (").Append(weapon.CellX).Append(',').Append(weapon.CellZ).Append("), ").Append(LooseWeaponKind(weapon));
             if (weapons.Count > MostWeaponsShown)
-                text.Append("  and ").Append(weapons.Count - MostWeaponsShown).Append(" more\n");
+                text.Append("\n  and ").Append(weapons.Count - MostWeaponsShown).Append(" more");
+            return text.ToString();
         }
 
         private static string LooseWeaponKind(LooseWeapon weapon)

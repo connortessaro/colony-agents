@@ -66,8 +66,10 @@ namespace ColonyAgents.Core
             return stopped == null ? done : done + "; but nobody can research yet: " + stopped;
         }
 
-        public static string Section(ResearchFacts facts)
+        public static string Section(ResearchFacts? facts)
         {
+            if (facts == null)
+                return "";
             var text = new StringBuilder();
             text.Append("Research:\n");
             text.Append("  ").Append(CurrentLine(facts)).Append('\n');

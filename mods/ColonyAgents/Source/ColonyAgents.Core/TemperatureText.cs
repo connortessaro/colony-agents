@@ -24,8 +24,10 @@ namespace ColonyAgents.Core
         public const double FreezingCelsius = 0;
         public const double SlowRotCelsius = 10;
 
-        public static string Section(TemperatureFacts facts)
+        public static string Section(TemperatureFacts? facts)
         {
+            if (facts == null)
+                return "";
             var text = new StringBuilder();
             text.Append("Rooms (colonists are comfortable from ").Append(Whole(facts.ComfortMinCelsius)).Append(" to ").Append(Whole(facts.ComfortMaxCelsius))
                 .Append(" C; food stays frozen below 0 C and rots slowly below 10 C):");

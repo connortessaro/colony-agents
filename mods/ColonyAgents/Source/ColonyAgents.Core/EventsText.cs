@@ -33,7 +33,6 @@ namespace ColonyAgents.Core
             text.Append(recentLetters.Count == 0
                 ? "none"
                 : string.Join("; ", recentLetters.TakeLast(MostRecentLetters).Select(letter => letter.Title + " (" + Ago(letter.HoursAgo) + ")")));
-            text.Append('\n');
             return text.ToString();
         }
 

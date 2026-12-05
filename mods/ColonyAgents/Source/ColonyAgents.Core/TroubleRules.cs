@@ -80,10 +80,10 @@ namespace ColonyAgents.Core
         public static string Section(IReadOnlyList<Trouble> troubles)
         {
             if (troubles.Count == 0)
-                return "Urgent now: nothing\n";
-            var text = new StringBuilder("Urgent now:\n");
+                return "Urgent now: nothing";
+            var text = new StringBuilder("Urgent now:");
             foreach (Trouble trouble in troubles)
-                text.Append("  ").Append(trouble.Cause).Append('\n');
+                text.Append("\n  ").Append(trouble.Cause);
             return text.ToString();
         }
     }

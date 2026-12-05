@@ -20,7 +20,7 @@ namespace ColonyAgents.Core
                 AppendPrisoner(text, prisoner);
             text.Append(BedsLine(prison.Beds)).Append('\n');
             AppendDownedHostiles(text, prison.DownedHostiles);
-            text.Append(WardensLine(colonists)).Append('\n');
+            text.Append(WardensLine(colonists));
             return text.ToString();
         }
 

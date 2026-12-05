@@ -19,7 +19,7 @@ namespace ColonyAgents.Core
         {
             var text = new StringBuilder();
             if (hostiles.Count == 0)
-                return "Hostiles on the map: none\n";
+                return "Hostiles on the map: none";
             List<IGrouping<string, OverseenHostile>> groups = hostiles
                 .GroupBy(hostile => hostile.Group.Length > 0 ? hostile.Group : hostile.Label)
                 .OrderBy(group => group.Min(hostile => CellsAway(hostile.X, hostile.Z, centerX, centerZ)))
@@ -34,7 +34,7 @@ namespace ColonyAgents.Core
                 AppendFighter(text, colonist, hostiles);
             if (defenders.Count > 0)
                 text.Append("Drafted by my orders: ").Append(string.Join(", ", defenders)).Append('\n');
-            return text.ToString();
+            return text.ToString().TrimEnd('\n');
         }
 
         private static void AppendGroup(StringBuilder text, IGrouping<string, OverseenHostile> group, int centerX, int centerZ)

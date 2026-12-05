@@ -61,7 +61,7 @@ namespace ColonyAgents.Core
             if (problems.Count > 0)
                 AppendBlock(text, "Problems:", problems);
             AppendBlock(text, "Alerts:", Capped(colony.Alerts.Select(Shorten), MostAlerts));
-            return text.ToString();
+            return text.ToString().TrimEnd('\n', '\r');
         }
 
         private static List<string> Problems(ColonyFacts colony)

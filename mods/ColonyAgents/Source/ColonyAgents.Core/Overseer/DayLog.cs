@@ -68,6 +68,8 @@ namespace ColonyAgents.Core
 
         public static string Section(IReadOnlyList<DayRecord> days)
         {
+            if (days.Count == 0)
+                return "";
             var text = new StringBuilder(Header);
             int firstFull = Math.Max(0, days.Count - FullDays);
             foreach (IGrouping<int, DayRecord> week in days.Take(firstFull).GroupBy(day => (day.Day - 1) / DaysPerWeek))

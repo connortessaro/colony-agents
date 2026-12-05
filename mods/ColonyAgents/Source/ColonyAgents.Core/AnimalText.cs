@@ -22,7 +22,7 @@ namespace ColonyAgents.Core
                 text.Append("Animal feed on the map: ").Append(animals.Hay).Append(" hay, ").Append(animals.Kibble)
                     .Append(" kibble; grazers also eat the grass where they live, and animals eat raw food from the stockpiles\n");
             AppendTameable(text, tameable);
-            text.Append(HandlersLine(AnimalRules.Handlers(colonists))).Append('\n');
+            text.Append(HandlersLine(AnimalRules.Handlers(colonists)));
             return text.ToString();
         }
 
