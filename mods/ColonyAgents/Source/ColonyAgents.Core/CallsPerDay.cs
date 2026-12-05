@@ -7,8 +7,19 @@ namespace ColonyAgents.Core
         public const int TicksPerDay = 60_000;
         public const int DefaultMostCallsPerDay = 250;
 
-        private int countedDay = -1;
-        private int callsOnCountedDay;
+        public CallsPerDay()
+            : this(-1, 0)
+        {
+        }
+
+        public CallsPerDay(int countedDay, int callsOnCountedDay)
+        {
+            CountedDay = countedDay;
+            CallsOnCountedDay = callsOnCountedDay;
+        }
+
+        public int CountedDay { get; private set; }
+        public int CallsOnCountedDay { get; private set; }
 
         public static int MostForColony(int mostPerColonist, int colonistCount)
         {
@@ -22,19 +33,19 @@ namespace ColonyAgents.Core
 
         public bool LimitReached(int tick, int mostCallsPerDay)
         {
-            int callsToday = DayNumber(tick) == countedDay ? callsOnCountedDay : 0;
+            int callsToday = DayNumber(tick) == CountedDay ? CallsOnCountedDay : 0;
             return callsToday >= mostCallsPerDay;
         }
 
         public void Count(int tick)
         {
             int day = DayNumber(tick);
-            if (day != countedDay)
+            if (day != CountedDay)
             {
-                countedDay = day;
-                callsOnCountedDay = 0;
+                CountedDay = day;
+                CallsOnCountedDay = 0;
             }
-            callsOnCountedDay++;
+            CallsOnCountedDay++;
         }
     }
 }
