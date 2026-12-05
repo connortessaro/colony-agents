@@ -30,6 +30,7 @@ namespace ColonyAgents.Core
             BuildRoomTool.Definition,
             BuildRoomRowTool.Definition,
             LayFloorTool.Definition,
+            InstallTool.Definition,
             ConnectPowerTool.Definition,
             DesignateTool.Definition,
             DeconstructTool.Definition,
