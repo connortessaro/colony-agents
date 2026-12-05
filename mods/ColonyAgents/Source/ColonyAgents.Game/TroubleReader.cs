@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ColonyAgents.Core;
 using RimWorld;
@@ -16,6 +17,27 @@ namespace ColonyAgents.Game
                     .Where(fire => map.areaManager.Home[fire.Position])
                     .Select(fire => new FireCell(fire.Position.x, fire.Position.z))
                     .ToList(),
+                Conditions = GameConditions(map),
+            };
+        }
+
+        private static List<GameConditionReading> GameConditions(Map map)
+        {
+            var conditions = new List<GameCondition>();
+            map.gameConditionManager.GetAllGameConditionsAffectingMap(map, conditions);
+            return conditions
+                .Where(condition => condition.def.displayOnUI && !condition.HiddenByOtherCondition(map))
+                .GroupBy(condition => condition.def)
+                .Select(sameKind => Reading(sameKind.First()))
+                .ToList();
+        }
+
+        private static GameConditionReading Reading(GameCondition condition)
+        {
+            int? hoursLeft = condition.Permanent ? null : condition.TicksLeft / GenDate.TicksPerHour;
+            return new GameConditionReading(condition.def.defName, condition.LabelCap, hoursLeft)
+            {
+                Good = condition.def.letterDef == LetterDefOf.PositiveEvent,
             };
         }
 

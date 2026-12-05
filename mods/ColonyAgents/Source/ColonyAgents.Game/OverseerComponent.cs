@@ -119,6 +119,8 @@ namespace ColonyAgents.Game
             if (settings == null)
                 return;
             IntVec3 center = Center(colonists);
+            List<Pawn> prisoners = map.mapPawns.PrisonersOfColonySpawned;
+            List<Pawn> animalsEatingStoredFood = AnimalsEatingStoredFood(map);
             var facts = new OverseerFacts(
                 colonists.Select(Overseen).ToList(),
                 ColonyReader.Read(colonists[0]),
@@ -126,7 +128,9 @@ namespace ColonyAgents.Game
                 center.z)
             {
                 FoodNutrition = FoodOnMap(map),
-                FoodNutritionPerDay = colonists.Sum(DailyFood),
+                FoodNutritionPerDay = colonists.Concat(prisoners).Concat(animalsEatingStoredFood).Sum(DailyFood),
+                PrisonersEating = prisoners.Count,
+                AnimalsEatingStoredFood = animalsEatingStoredFood.Count,
                 Soil = Farming.BestSoil(map, center, SoilPatchesShown),
                 Hostiles = Defense.Overseen(map),
                 Defenders = Defense.DraftedDefenders(map, Defenders).Select(pawn => pawn.Name.ToStringShort).ToList(),
@@ -261,6 +265,11 @@ namespace ColonyAgents.Game
             return map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver)
                 .Where(thing => thing.def.CountAsResource && thing.def.IsNutritionGivingIngestible && thing.def.ingestible.HumanEdible && !thing.Position.Fogged(map))
                 .Sum(thing => thing.GetStatValue(StatDefOf.Nutrition) * thing.stackCount);
+        }
+
+        private static List<Pawn> AnimalsEatingStoredFood(Map map)
+        {
+            return map.mapPawns.SpawnedColonyAnimals.Where(animal => animal.needs?.food != null && !animal.RaceProps.Eats(FoodTypeFlags.Plant)).ToList();
         }
 
         private static double DailyFood(Pawn pawn)

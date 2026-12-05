@@ -29,10 +29,14 @@ namespace ColonyAgents.Core
         public int AmmoOnMap { get; init; }
     }
 
+    public sealed record FoodEaters(int Colonists, int Prisoners, int Animals);
+
     public sealed record OverseerFacts(IReadOnlyList<OverseenColonist> Colonists, ColonyFacts Colony, int CenterX, int CenterZ)
     {
         public double FoodNutrition { get; init; }
         public double FoodNutritionPerDay { get; init; }
+        public int PrisonersEating { get; init; }
+        public int AnimalsEatingStoredFood { get; init; }
         public IReadOnlyList<SoilPatch> Soil { get; init; } = Array.Empty<SoilPatch>();
         public IReadOnlyList<OverseenHostile> Hostiles { get; init; } = Array.Empty<OverseenHostile>();
         public IReadOnlyList<string> Defenders { get; init; } = Array.Empty<string>();
@@ -116,7 +120,7 @@ namespace ColonyAgents.Core
                 text.Append(MoodText.Section(facts.Moods)).Append("\n\n");
             AppendLooseWeapons(text, facts.Weapons);
             text.Append('\n');
-            text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, facts.Colonists.Count)).Append("\n\n");
+            text.Append(FoodLine(facts.FoodNutrition, facts.FoodNutritionPerDay, new FoodEaters(facts.Colonists.Count, facts.PrisonersEating, facts.AnimalsEatingStoredFood))).Append("\n\n");
             text.Append(MedicalText.MedicineLine(facts.Medicine)).Append('\n');
             text.Append(MedicalText.BedsLine(facts.Beds)).Append("\n\n");
             text.Append(ShelterText.Line(facts.EnclosedRooms)).Append("\n\n");
@@ -162,9 +166,9 @@ namespace ColonyAgents.Core
             return text.ToString();
         }
 
-        public static string FoodLine(double nutrition, double nutritionPerDay, int colonists)
+        public static string FoodLine(double nutrition, double nutritionPerDay, FoodEaters eaters)
         {
-            string forWhom = " for " + colonists + (colonists == 1 ? " colonist" : " colonists");
+            string forWhom = " for " + EatersText(eaters);
             if (nutrition <= 0)
                 return "Food: none left" + forWhom;
             if (nutritionPerDay <= 0)
@@ -173,6 +177,24 @@ namespace ColonyAgents.Core
             if (days < 1)
                 return "Food: less than 1 day left" + forWhom;
             return "Food: about " + (int)Math.Floor(days) + (days < 2 ? " day" : " days") + " left" + forWhom;
+        }
+
+        private static string EatersText(FoodEaters eaters)
+        {
+            var groups = new List<string> { Counted(eaters.Colonists, "colonist", "colonists") };
+            if (eaters.Prisoners > 0)
+                groups.Add(Counted(eaters.Prisoners, "prisoner", "prisoners"));
+            if (eaters.Animals > 0)
+                groups.Add(Counted(eaters.Animals, "animal", "animals"));
+            string text = groups.Count == 1 ? groups[0] : string.Join(", ", groups.Take(groups.Count - 1)) + " and " + groups[groups.Count - 1];
+            if (eaters.Animals > 0)
+                text += " (animals that graze are not counted)";
+            return text;
+        }
+
+        private static string Counted(int count, string one, string many)
+        {
+            return count + " " + (count == 1 ? one : many);
         }
 
         private static void AppendColonist(StringBuilder text, OverseenColonist colonist)
