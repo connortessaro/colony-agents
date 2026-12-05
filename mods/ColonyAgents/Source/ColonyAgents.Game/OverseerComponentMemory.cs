@@ -32,6 +32,7 @@ namespace ColonyAgents.Game
                 Today = Today(),
                 OrderProgress = outcomes.Update(order => OrderProgressReader.Read(map, order.Target), Find.TickManager.TicksGame),
                 Days = dayLog.Days,
+                FromColonists = messagesFromColonists.Recent(Find.TickManager.TicksGame),
             };
         }
 

@@ -61,6 +61,7 @@ namespace ColonyAgents.Core
         public int Today { get; init; } = 1;
         public IReadOnlyList<string> OrderProgress { get; init; } = Array.Empty<string>();
         public IReadOnlyList<DayRecord> Days { get; init; } = Array.Empty<DayRecord>();
+        public IReadOnlyList<ToldOverseer> FromColonists { get; init; } = Array.Empty<ToldOverseer>();
     }
 
     public static class OverseerText
@@ -92,7 +93,9 @@ namespace ColonyAgents.Core
             "\n" +
             "Prisoners are how a small colony grows: after a raid I capture downed raiders worth having with capture, into a prisoner bed that prison_bed makes of a built bed in a closed room with a door. I set prisoner_interaction to recruit, keep a colonist on Warden work to feed them and talk them down, and remember that each prisoner eats.\n" +
             "\n" +
-            "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.";
+            "Cooked meals need a stockpile that accepts meals and has free cells; I keep one near the stove, set with accept and stockpile_priority. Colonists never touch forbidden items, so I unforbid the meals and other things the colony needs.\n" +
+            "\n" +
+            "With tell I explain my plans and orders to one colonist or to everyone, or ask something of them. Under " + MessagesToOverseer.Header.TrimEnd(':') + " I read what colonists need or dislike and weigh it, though I decide the colony's work.";
 
         public static string UserMessage(OverseerFacts facts, OverseerMemory memory)
         {
@@ -137,6 +140,9 @@ namespace ColonyAgents.Core
                 text.Append(DayLog.Section(memory.Days)).Append("\n\n");
             if (memory.OrderProgress.Count > 0)
                 text.Append(OrderOutcomes.Section(memory.OrderProgress)).Append("\n\n");
+            string fromColonists = MessagesToOverseer.Section(memory.FromColonists);
+            if (fromColonists.Length > 0)
+                text.Append(fromColonists).Append('\n');
             if (memory.Orders.Count == 0)
             {
                 text.Append("I have not given any orders yet.\n");

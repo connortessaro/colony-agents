@@ -66,7 +66,7 @@ namespace ColonyAgents.Game
             WatchDay(tick);
             if (!ColonyAgentsMod.Settings.AgentsPlay)
                 return;
-            if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
+            if (!OverseerTurn.IsDue(troubleWatch.TurnOwed || choiceWatch.TurnOwed || messagesFromColonists.TurnOwed, turnInFlight, tick, OverseerTurn.NextTimedTurnTick(lastTurnTick, hostilesOnMap), Environment.TickCount64, nextTurnRealMilliseconds))
                 return;
             TakeTurn(tick);
         }
@@ -153,6 +153,7 @@ namespace ColonyAgents.Game
             turnInFlight = true;
             troubleWatch.TurnTaken();
             choiceWatch.TurnTaken();
+            messagesFromColonists.TurnTaken();
             int turnLoadId = loadId;
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedTurn(turnLoadId, tick, message, settings, result)));
         }
