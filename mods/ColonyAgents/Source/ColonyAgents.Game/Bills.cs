@@ -8,11 +8,9 @@ namespace ColonyAgents.Game
 {
     public static class Bills
     {
-        public static ActionResult Queue(Pawn pawn, QueueBill order)
+        public static ActionResult Queue(Map map, IntVec3 center, QueueBill order)
         {
-            if (Hands.CannotActNow(pawn) is JobRefused cannotAct)
-                return new Refused(cannotAct.Reason);
-            List<Building_WorkTable> benches = BenchesNearestFirst(pawn.Map, pawn.Position);
+            List<Building_WorkTable> benches = BenchesNearestFirst(map, center);
             if (benches.Count == 0)
                 return new Refused(BillRules.NoBench);
 
@@ -41,7 +39,7 @@ namespace ColonyAgents.Game
             bool countsProduct = production != null && chosen.WorkerCounter.CanCountProducts(production);
 
             WorkTypeDef? workType = WorkTypeFor(bench, chosen);
-            List<Pawn> able = pawn.Map.mapPawns.FreeColonistsSpawned.Where(each => workType == null || !each.WorkTypeIsDisabled(workType)).ToList();
+            List<Pawn> able = map.mapPawns.FreeColonistsSpawned.Where(each => workType == null || !each.WorkTypeIsDisabled(workType)).ToList();
             bool someoneHasTheSkill = able.Any(each => chosen.FirstSkillRequirementPawnDoesntSatisfy(each) == null);
             SkillRequirement? skillShort = someoneHasTheSkill || able.Count == 0 ? null : chosen.FirstSkillRequirementPawnDoesntSatisfy(able[0]);
             var facts = new BillFacts(
@@ -58,7 +56,7 @@ namespace ColonyAgents.Game
                 Skill: skillShort?.skill.LabelCap.ToString() ?? "",
                 SkillNeeded: skillShort?.minLevel ?? 0,
                 BestSkillLevel: skillShort == null ? 0 : able.Max(each => each.skills?.GetSkill(skillShort.skill)?.Level ?? 0),
-                MissingIngredients: MissingIngredients(pawn.Map, chosen))
+                MissingIngredients: MissingIngredients(map, chosen))
             {
                 Keep = order.Keep,
                 CountsProduct = countsProduct,

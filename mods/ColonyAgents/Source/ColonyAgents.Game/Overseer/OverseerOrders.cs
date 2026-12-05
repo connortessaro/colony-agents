@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using ColonyAgents.Core;
 using Verse;
 
@@ -30,7 +28,7 @@ namespace ColonyAgents.Game
                 DeconstructBuildings deconstruct => Undoing.MarkToDeconstruct(map, deconstruct),
                 CancelPlans cancel => Undoing.Cancel(map, cancel),
                 Unmark unmark => Undoing.RemoveMarks(map, unmark),
-                QueueBill bill => ByFirstAbleColonist(colonists, actor => Bills.Queue(actor, bill)),
+                QueueBill bill => Bills.Queue(map, OverseerComponent.Center(colonists), bill),
                 StopBill stop => Bills.Stop(map, OverseerComponent.Center(colonists), stop),
                 SetColonistWork setWork => SetWork(colonists, setWork),
                 MarkMedicalBed bed => MedicalCare.MarkMedicalBed(map, bed),
@@ -87,19 +85,6 @@ namespace ColonyAgents.Game
             if (colonist == null)
                 return Colonists.NoneNamed(colonists, setWork.Colonist);
             return WorkSettings.SetPriority(colonist, setWork.WorkType, setWork.Priority);
-        }
-
-        private static ActionResult ByFirstAbleColonist(List<Pawn> colonists, Func<Pawn, ActionResult> order)
-        {
-            ActionResult? firstRefusal = null;
-            foreach (Pawn actor in colonists.Where(each => Hands.CannotActNow(each) == null))
-            {
-                ActionResult result = order(actor);
-                if (result is Done)
-                    return result;
-                firstRefusal ??= result;
-            }
-            return firstRefusal ?? new Refused("no colonist can act now");
         }
     }
 }
