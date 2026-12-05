@@ -195,7 +195,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TheColonistSystemNamesTellOverseer()
         {
-            Assert.Contains("tell_overseer", Prompts.ColonistSystem);
+            Assert.Contains("tell_overseer", PawnPrompt.ColonistSystem);
         }
 
         [Fact]

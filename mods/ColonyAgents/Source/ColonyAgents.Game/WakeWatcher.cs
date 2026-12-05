@@ -16,8 +16,8 @@ namespace ColonyAgents.Game
                 mind.FactsAtLastWake = now;
                 return;
             }
-            string? reason = WakeReasons.Between(mind.FactsAtLastWake, now);
-            if (reason == null || !WakeReasons.MayWakeEarly(callInFlight, nowMilliseconds, mind.LastEarlyWakeRealMilliseconds))
+            string? reason = PawnWakeReasons.Between(mind.FactsAtLastWake, now);
+            if (reason == null || !PawnWakeReasons.MayWakeEarly(callInFlight, nowMilliseconds, mind.LastEarlyWakeRealMilliseconds))
                 return;
             mind.LastEarlyWakeRealMilliseconds = nowMilliseconds;
             mind.NextWakeTick = tick;
@@ -35,7 +35,7 @@ namespace ColonyAgents.Game
                 ColonistDeaths: Find.StoryWatcher.statsRecord.colonistsKilled,
                 ColonistsInMentalState: colonists.Count(colonist => colonist.InMentalState),
                 WordsHeard: mind.Heard.Count,
-                StrongThoughts: WakeReasons.StrongThoughts(MindReader.Thoughts(pawn)));
+                StrongThoughts: PawnWakeReasons.StrongThoughts(MindReader.Thoughts(pawn)));
         }
 
         private static int HostilesInSight(Pawn pawn)

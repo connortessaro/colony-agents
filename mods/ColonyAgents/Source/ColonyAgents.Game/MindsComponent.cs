@@ -86,7 +86,7 @@ namespace ColonyAgents.Game
 
         private static int FirstWakeTick(int pawnId)
         {
-            return Find.TickManager.TicksGame + pawnId % (WakePacing.BaseWaitSeconds * TicksPerSecond);
+            return Find.TickManager.TicksGame + pawnId % (PawnWakePacing.BaseWaitSeconds * TicksPerSecond);
         }
 
         public override void ExposeData()
@@ -251,8 +251,8 @@ namespace ColonyAgents.Game
                 Heard = mind.Heard.TakeAll(),
             };
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
-            string userMessage = Prompts.UserMessage(perception, memory);
-            string body = ChatRequest.Build(settings, Prompts.ColonistSystem, userMessage);
+            string userMessage = PawnPrompt.UserMessage(perception, memory);
+            string body = ChatRequest.Build(settings, PawnPrompt.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
             int pawnId = pawn.thingIDNumber;
             callsInFlight[pawnId] = 0;
@@ -296,7 +296,7 @@ namespace ColonyAgents.Game
             if (mind != null)
             {
                 mind.UnchangedStreak = changedSomething ? 0 : mind.UnchangedStreak + 1;
-                ScheduleNextWake(mind, reply is ReplyFailed ? WakePacing.AfterFailureWaitSeconds : WakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
+                ScheduleNextWake(mind, reply is ReplyFailed ? PawnWakePacing.AfterFailureWaitSeconds : PawnWakePacing.WaitSecondsAfterAnswer(mind.UnchangedStreak));
             }
 
             MindsLog.Write(MindLogLine.Build(decision));

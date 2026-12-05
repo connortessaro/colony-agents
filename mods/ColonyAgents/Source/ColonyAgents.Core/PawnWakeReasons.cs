@@ -13,7 +13,7 @@ namespace ColonyAgents.Core
         int WordsHeard,
         IReadOnlyList<string> StrongThoughts);
 
-    public static class WakeReasons
+    public static class PawnWakeReasons
     {
         public const int StrongThoughtMoodOffset = 10;
         public const long MostEarlyWakesMillisecondsApart = 2000;

@@ -2,7 +2,7 @@ using System;
 
 namespace ColonyAgents.Core
 {
-    public static class WakePacing
+    public static class PawnWakePacing
     {
         public const int BaseWaitSeconds = 10;
         public const int MostBackoffMultiplier = 3;

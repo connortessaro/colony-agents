@@ -3,8 +3,6 @@ using System.Text;
 
 namespace ColonyAgents.Core
 {
-    public sealed record DecisionNote(string Action, ActionResult Result, string Ending = "", int Times = 1);
-
     public sealed record MindMemory(
         string AboutMe,
         string PlanNote,
@@ -15,7 +13,7 @@ namespace ColonyAgents.Core
         public IReadOnlyList<HeardWord> Heard { get; init; } = new HeardWord[0];
     }
 
-    public static class Prompts
+    public static class PawnPrompt
     {
         public static readonly string ColonistSystem =
             "I am one colonist in a RimWorld colony. Everything I know is in the text I am given: how I feel, my body, and what I can see. I know nothing else.\n" +

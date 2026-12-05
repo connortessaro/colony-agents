@@ -3,7 +3,7 @@ using Xunit;
 
 namespace ColonyAgents.Core.Tests
 {
-    public class WakePacingTests
+    public class PawnWakePacingTests
     {
         [Theory]
         [InlineData(0, 10)]
@@ -14,13 +14,13 @@ namespace ColonyAgents.Core.Tests
         [InlineData(50, 30)]
         public void WaitGrowsWithEachAnswerThatChangedNothingUntilTheLimit(int unchangedStreak, int expectedSeconds)
         {
-            Assert.Equal(expectedSeconds, WakePacing.WaitSecondsAfterAnswer(unchangedStreak));
+            Assert.Equal(expectedSeconds, PawnWakePacing.WaitSecondsAfterAnswer(unchangedStreak));
         }
 
         [Fact]
         public void WaitAfterAFailureIsLongerThanTheBaseWait()
         {
-            Assert.True(WakePacing.AfterFailureWaitSeconds > WakePacing.BaseWaitSeconds);
+            Assert.True(PawnWakePacing.AfterFailureWaitSeconds > PawnWakePacing.BaseWaitSeconds);
         }
     }
 }
