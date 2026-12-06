@@ -174,7 +174,7 @@ def pawn_status(name, food=79, bleeding=False):
     return {
         "name": name,
         "job": "wandering.",
-        "needs": {"Beauty": 49, "Food": food, "Mood": 52, "Rest": 98},
+        "needs": {"Beauty": 49, "Food": food, "Mood": 52, "Sleep": 98},
         "hediffs": hediffs,
         "bleedRatePerDay": 35 if bleeding else 0,
         "pain": 0,
@@ -196,6 +196,7 @@ def test_status_reads_the_needs_the_pawn_status_reply_carries(run_command):
     exit_code, out, _, _ = run_command(["status"], status_replies(ONE_LIVING_COLONIST, [pawn_status("Snorton")]))
     assert exit_code == 0
     assert "Snorton" in out
+    assert "sleep 98" in out
 
 
 def colonist_at(name, x, z):

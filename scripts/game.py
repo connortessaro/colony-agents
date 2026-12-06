@@ -235,7 +235,7 @@ def describe_animals_and_hostiles():
 
 def describe_colonist(status):
     needs = status["needs"]
-    return f"{status['name']} food {needs.get('Food')} mood {needs.get('Mood')} sleep {needs.get('Rest')} job: {status.get('job')}"
+    return f"{status['name']} food {needs.get('Food')} mood {needs.get('Mood')} sleep {needs.get('Sleep')} job: {status.get('job')}"
 
 
 def describe_wounds(status):

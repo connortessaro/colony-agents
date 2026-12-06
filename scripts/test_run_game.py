@@ -59,7 +59,7 @@ RECORDED_PAWN_STATUS = {
             "job": "wandering.",
             "moodPercent": 52,
             "name": "Snorton",
-            "needs": {"Beauty": 49, "Food": 79, "Mood": 52, "Rest": 98},
+            "needs": {"Beauty": 49, "Food": 79, "Mood": 52, "Sleep": 98},
             "pain": 0,
         }
     ],
