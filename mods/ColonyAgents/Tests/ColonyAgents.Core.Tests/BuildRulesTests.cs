@@ -25,6 +25,18 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AWallThatWouldBlockADoorIsRefusedWithTheDoorAndTheWall()
+        {
+            var blockedDoor = new BlockedDoor(new MapCell(3, 5), new[] { new MapCell(3, 4) });
+
+            string? refusal = BuildRules.Refusal(Wall(woodOnMap: 50) with { BlocksDoor = blockedDoor });
+
+            Assert.NotNull(refusal);
+            Assert.Contains("(3,5)", refusal);
+            Assert.Contains("(3,4)", refusal);
+        }
+
+        [Fact]
         public void AColonyWhereNobodyCanConstructIsRefused()
         {
             Assert.Equal("nobody in the colony can do Construction work, so nobody can build a wall",

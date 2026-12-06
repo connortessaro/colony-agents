@@ -60,7 +60,10 @@ namespace ColonyAgents.Game
                 NobodyHasConstructionOn: !builders.Any(each => each.workSettings?.WorkIsActive(WorkTypeDefOf.Construction) ?? false),
                 SkillNeeded: Math.Max(wallDef.constructionSkillPrerequisite, doorDef.constructionSkillPrerequisite),
                 BestSkillLevel: builders.Count == 0 ? 0 : builders.Max(each => each.skills?.GetSkill(SkillDefOf.Construction)?.Level ?? 0),
-                Materials: material.Materials);
+                Materials: material.Materials)
+            {
+                BlocksDoor = DoorsOnMap.FirstBlocked(map, CellsOf(notStanding, RoomPiece.Wall), CellsOf(notStanding, RoomPiece.Door)),
+            };
             string? refusal = RoomRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
@@ -71,6 +74,11 @@ namespace ColonyAgents.Game
                 designator.DesignateSingleCell(new IntVec3(cell.X, 0, cell.Z));
             }
             return new Done(RoomRules.Placed(facts));
+        }
+
+        private static List<MapCell> CellsOf(List<RoomCell> cells, RoomPiece piece)
+        {
+            return cells.Where(cell => cell.What == piece).Select(cell => new MapCell(cell.X, cell.Z)).ToList();
         }
 
         private static Buildable RoomBuildable(Map map, ThingDef wallDef, ThingDef doorDef, int wallCount, int doorCount)

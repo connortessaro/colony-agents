@@ -82,6 +82,18 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void ARoomWhoseWallWouldBlockADoorIsRefusedWithTheDoorAndTheWall()
+        {
+            var blockedDoor = new BlockedDoor(new MapCell(12, 25), new[] { new MapCell(12, 24) });
+
+            string? refusal = RoomRules.Refusal(Facts(AllOpen(ThreeByThree)) with { BlocksDoor = blockedDoor });
+
+            Assert.NotNull(refusal);
+            Assert.Contains("(12,25)", refusal);
+            Assert.Contains("(12,24)", refusal);
+        }
+
+        [Fact]
         public void ManyBlockedCellsNameThreeAndCountTheRest()
         {
             string[] blockedCells = { "(10,20)", "(11,20)", "(13,20)", "(14,20)", "(10,21)" };

@@ -44,6 +44,8 @@ namespace ColonyAgents.Game
 
             AcceptanceReport cellCheck = designator.CanDesignateCell(cell);
             CellRect covers = GenAdj.OccupiedRect(cell, rotation, def.Size);
+            List<MapCell> covered = covers.Cells.Select(each => new MapCell(each.x, each.z)).ToList();
+            var noCells = new List<MapCell>();
             List<Pawn> builders = map.mapPawns.FreeColonistsSpawned.Where(each => !each.WorkTypeIsDisabled(WorkTypeDefOf.Construction)).ToList();
             var facts = new BuildFacts(
                 Label: def.label,
@@ -59,6 +61,7 @@ namespace ColonyAgents.Game
             {
                 Facing = def.rotatable ? FacingOf(rotation) : null,
                 Covers = covers.Area > 1 ? new CellSpan(covers.minX, covers.minZ, covers.maxX, covers.maxZ) : null,
+                BlocksDoor = DoorsOnMap.FirstBlocked(map, def.passability == Traversability.Impassable ? covered : noCells, def.IsDoor ? covered : noCells),
             };
             string? refusal = BuildRules.Refusal(facts);
             if (refusal != null)

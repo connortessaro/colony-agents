@@ -20,7 +20,10 @@ namespace ColonyAgents.Core
         bool NobodyHasConstructionOn,
         int SkillNeeded,
         int BestSkillLevel,
-        IReadOnlyList<MaterialCount> Materials);
+        IReadOnlyList<MaterialCount> Materials)
+    {
+        public BlockedDoor? BlocksDoor { get; init; }
+    }
 
     public static class RoomRules
     {
@@ -121,6 +124,8 @@ namespace ColonyAgents.Core
                 int notNamed = blocked.Count - MostBlockedCellsNamed;
                 return notNamed > 0 ? named + "; and " + notNamed + " more cells of the room cannot take a blueprint" : named;
             }
+            if (facts.BlocksDoor != null)
+                return DoorRules.Refusal(facts.BlocksDoor);
             if (ToPlace(facts.Cells).Count == 0)
                 return null;
             if (facts.NobodyCanConstruct)

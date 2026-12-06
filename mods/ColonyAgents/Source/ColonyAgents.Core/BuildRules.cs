@@ -19,6 +19,7 @@ namespace ColonyAgents.Core
     {
         public Facing? Facing { get; init; }
         public CellSpan? Covers { get; init; }
+        public BlockedDoor? BlocksDoor { get; init; }
     }
 
     public sealed record CellSpan(int FromX, int FromZ, int ToX, int ToZ);
@@ -33,6 +34,8 @@ namespace ColonyAgents.Core
                 string place = "cannot place " + WithArticle(facts.Label) + " at " + Cell(facts.CellX, facts.CellZ);
                 return reason.Length == 0 ? place : place + ": " + char.ToLowerInvariant(reason[0]) + reason.Substring(1);
             }
+            if (facts.BlocksDoor != null)
+                return DoorRules.Refusal(facts.BlocksDoor);
             if (!facts.NeedsBuilding)
                 return null;
             if (facts.NobodyCanConstruct)
