@@ -618,6 +618,7 @@ def remembered_screen_size(surfaces):
         if old_width >= width and old_height >= height:
             return old_width, old_height
     if width and height:
+        os.makedirs(os.path.dirname(SCREEN_SIZE_FILE), exist_ok=True)
         with open(SCREEN_SIZE_FILE, "w") as output:
             output.write(f"{width} {height}")
     return width, height

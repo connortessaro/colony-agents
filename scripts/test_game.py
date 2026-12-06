@@ -348,3 +348,11 @@ def test_map_text_stops_listing_cells_after_eight_per_thing():
     cells = [make_cell(x, 5, things=[WOODEN_WALL], walkable=False) for x in range(10, 22)]
     text = game.format_map(10, 5, 12, 1, cells, [])
     assert "and 4 more" in text
+
+
+def test_screen_size_is_remembered_when_the_logs_folder_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(game, "SCREEN_SIZE_FILE", str(tmp_path / "logs" / "screen-size"))
+    surfaces = [{"screenRect": {"x": 0, "y": 0, "width": 1728, "height": 1054}}]
+
+    assert game.remembered_screen_size(surfaces) == (1728, 1054)
+    assert (tmp_path / "logs" / "screen-size").read_text() == "1728 1054"
