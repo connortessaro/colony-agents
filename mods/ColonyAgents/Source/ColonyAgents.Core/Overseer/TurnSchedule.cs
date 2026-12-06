@@ -28,6 +28,11 @@ namespace ColonyAgents.Core
         {
             if (turnInFlight || nowMilliseconds < nextTurnRealMilliseconds)
                 return false;
+            return TurnOwed(tick);
+        }
+
+        private bool TurnOwed(int tick)
+        {
             return wakes.AnyOwed || tick >= NextTimedTurnTick;
         }
 
@@ -83,6 +88,8 @@ namespace ColonyAgents.Core
                 return new StatusView(StatusKind.Thinking, 0, "");
             if (FailuresInARow > 0)
                 return new StatusView(StatusKind.Retrying, RoundUp(nextTurnRealMilliseconds - nowMilliseconds, 1000), "");
+            if (TurnOwed(tick))
+                return new StatusView(StatusKind.Due, 0, "");
             return new StatusView(StatusKind.Waiting, RoundUp(NextTimedTurnTick - tick, GameTime.TicksPerHour), "");
         }
 

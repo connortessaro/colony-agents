@@ -71,11 +71,22 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void ATurnThatIsAlreadyDueCountsZeroHours()
+        public void ATimedTurnThatIsAlreadyDueIsDueInsteadOfZeroHoursAway()
         {
             StatusView status = AnsweredSchedule().Status(Playing, AnsweredTick + 7_800, AnsweredAt);
 
-            Assert.Equal(0, status.Number);
+            Assert.Equal(StatusKind.Due, status.Kind);
+        }
+
+        [Fact]
+        public void PressingPlayMakesATurnDueBeforeTheTimedTurnComes()
+        {
+            TurnSchedule schedule = AnsweredSchedule();
+            schedule.PlayPressed();
+
+            StatusView status = schedule.Status(Playing, AnsweredTick + 100, AnsweredAt + 60_000);
+
+            Assert.Equal(StatusKind.Due, status.Kind);
         }
     }
 }

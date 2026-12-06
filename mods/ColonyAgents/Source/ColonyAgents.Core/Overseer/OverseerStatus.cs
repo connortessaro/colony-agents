@@ -5,6 +5,7 @@ namespace ColonyAgents.Core
         Off,
         Stopped,
         Thinking,
+        Due,
         Waiting,
         Retrying,
     }

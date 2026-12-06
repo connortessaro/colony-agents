@@ -1,4 +1,6 @@
+using System.Linq;
 using ColonyAgents.Core;
+using RimWorld;
 using UnityEngine;
 using Verse;
 
@@ -11,6 +13,8 @@ namespace ColonyAgents.Game
         private const float Width = 460f;
         private const float Height = 36f;
         private const float ButtonWidth = 110f;
+        private const float NameHeightUnderPortrait = 20f;
+        private const float PortraitsTallWithWeaponsUnder = 2f;
 
         public OverseerStrip()
         {
@@ -29,7 +33,28 @@ namespace ColonyAgents.Game
 
         protected override void SetInitialSizeAndPosition()
         {
-            windowRect = new Rect((UI.screenWidth - Width) / 2f, 0f, Width, Height);
+            windowRect = UnderTheColonistBar();
+        }
+
+        public override void WindowUpdate()
+        {
+            base.WindowUpdate();
+            windowRect = UnderTheColonistBar();
+        }
+
+        private static Rect UnderTheColonistBar()
+        {
+            return new Rect((UI.screenWidth - Width) / 2f, ColonistBarBottom(), Width, Height);
+        }
+
+        private static float ColonistBarBottom()
+        {
+            ColonistBar? bar = Find.ColonistBar;
+            if (bar == null || bar.DrawLocs.Count == 0)
+                return 0f;
+            float lowestRowTop = bar.DrawLocs.Max(location => location.y);
+            bool weaponsShownUnderPortraits = Prefs.ShowWeaponsUnderPortraitMode != ShowWeaponsUnderPortraitMode.Never;
+            return lowestRowTop + (weaponsShownUnderPortraits ? bar.Size.y * PortraitsTallWithWeaponsUnder : bar.Size.y + NameHeightUnderPortrait);
         }
 
         public override void DoWindowContents(Rect inRect)
@@ -62,6 +87,7 @@ namespace ColonyAgents.Game
                 StatusKind.Stopped => "Overseer stopped: " + status.Reason,
                 StatusKind.Thinking => "Overseer plays: thinking",
                 StatusKind.Retrying => "Overseer plays: cannot reach the model, trying again in " + status.Number + " s",
+                StatusKind.Due => Find.TickManager.Paused ? "Overseer plays: looks as soon as the game runs" : "Overseer plays: about to look",
                 StatusKind.Waiting => "Overseer plays: next look in " + status.Number + " h",
                 _ => "Overseer is off: you play",
             };
