@@ -17,9 +17,9 @@ def files_git_sees():
 
 ALLOWED_MARKDOWN_FILES = {
     "AGENTS.md",
-    "docs/overseer/ARCHITECTURE.md",
-    "docs/overseer/CAPABILITIES.md",
-    "docs/overseer/VISION.md",
+    "docs/ARCHITECTURE.md",
+    "docs/CAPABILITIES.md",
+    "docs/VISION.md",
 }
 
 
