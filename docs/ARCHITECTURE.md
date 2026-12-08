@@ -1,0 +1,58 @@
+# Colony Agents architecture
+
+A raid shows how the pieces work together. A raider walks into Shad's sight. Shad's mind sees a new hostile within 12 cells and wakes early. It writes Shad's prompt from what Shad perceives and remembers, and it sends the prompt to the model on a background thread. The model calls `take_shelter`. Back on the game thread, the mind turns the call into a RimWorld job and gives it to Shad's think tree ahead of normal work. RimWorld walks Shad to a roofed cell. Shad's next prompt shows how that job ended.
+
+Anna's mind wakes on its own when Stanley goes down. No part of the mod tells Anna what Shad is doing. Anna sees it in her own prompt, and Shad can tell her with `say`.
+
+## Who does what
+
+| Part | Responsibility |
+| --- | --- |
+| **Mind** | One per colonist. A mind holds its wake times, its request in flight, its memory, and the job waiting to start. |
+| **Wake rules** | Decide when a mind asks the model. Something changed for the colonist, or the routine wait ran out. A pacing limit in game time and in real time keeps a fast or paused game from flooding the model. |
+| **Perception** | Write the prompt from what this colonist could know: body, needs, mood, skills, gear, what is in sight, other colonists, what they heard, and their memory. |
+| **Actions** | Turn the model's tool call into a RimWorld job. The job enters the colonist's think tree at `Humanlike_PreMain`, ahead of normal work. `keep_going` leaves the colonist with RimWorld's own choice. |
+| **Speech** | `say` puts words into another colonist's heard list. Heard words wake the listener and appear in their next prompt. |
+| **Memory** | Keep each mind's recent decisions, thoughts, failures, plan note, and self-description, and save them with the game. |
+| **Model calls and budget** | Send one request per mind at a time, apply replies on the game thread, and cap calls per colonist per in-game day. |
+| **RimWorld** | Run pathfinding, combat, construction, work, and the rest of the simulation. |
+
+## Many minds share one game
+
+Cost grows with the colony. Each mind can ask the model every 10 to 30 seconds, measured in both game time and real time, and earlier when something happens to its colonist. The call budget is a number of calls per colonist per in-game day. First wakes are spread across 600 ticks so that the minds do not all call at once.
+
+The minds share no planner. They coordinate the way people do. Each prompt lists the other colonists with their jobs and plan notes, and colonists can talk to each other. A colony decision that needs agreement, such as who builds the freezer, should come from that talk.
+
+Two minds can want the same thing. RimWorld reservations stop two colonists from taking the same target. The mind that loses sees a refusal or a failed job in its next prompt.
+
+The game thread is the only writer. Model requests run on background threads, and replies wait in a queue until the next frame applies them. A reply can be stale by the time it arrives. A reply from an earlier loaded game is dropped. A reply that arrives after the minds were turned off gives no order. Later releases should also drop a reply when its colonist died, went down, or was given a direct order by the player while the request was in flight.
+
+## The player and the minds
+
+The player keeps every normal RimWorld control. A direct player order should win over a mind's choice, and the mind should see the order in its next prompt. Turning the minds off stops new choices. A job that a mind started runs to its end. Work priorities and other settings that the mod changed stay as they are.
+
+The switch and the call budget should belong to each save. Today they are mod settings, so a refused API key in one colony turns the minds off in every save.
+
+## A decision has two results
+
+When a mind chooses `eat`, RimWorld first accepts or refuses the job. Later the job ends: finished, interrupted, or failed. The first result tells the mind whether its choice was possible. The second tells it what happened. The colonist's next prompt lists both under their last decisions.
+
+- Refusals name a cause the model can act on, such as "no food the colonist can reach".
+- A job that is still running when the game saves is reported as "not known" after the load.
+- A mind that repeats the same refused action sees the count in "What did not work lately".
+
+## Growing what a mind decides
+
+The vision adds decisions in stages: moments first, then work priorities and schedules, then colony projects. Each stage adds tools to the colonist tool set. No stage adds a second controller.
+
+Colony projects reuse the game handlers written for the overseer's orders: zones, rooms, buildings, bills, and research. These handlers already take a map and no colonist, and their rules live in Core. The door rule, which refuses a wall that would close off a door, is one example. A colonist who places a project tells the others with `say`, so two colonists do not start the same room.
+
+Deterministic code computes the facts: food runway, reachability, doors, and job outcomes. The model chooses what the colonist does with those facts.
+
+## How we verify the minds
+
+Use Core tests for rule boundaries and for the facts in model-facing text. Use saved scenarios in the live game for action outcomes. Use the game runner for runs that last several days.
+
+Pin the scenario, seed, game version, model, and mod settings when you compare changes. Record calls per colonist per day, tokens, latency, refusals, and every input from outside the minds, including the runner moving time forward or closing a window.
+
+[Product vision and release plan](VISION.md) · [Current capabilities and source references](CAPABILITIES.md)

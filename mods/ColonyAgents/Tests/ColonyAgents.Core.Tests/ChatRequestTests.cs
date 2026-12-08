@@ -1,0 +1,135 @@
+using System.Linq;
+using System.Text.Json;
+using ColonyAgents.Core;
+using Xunit;
+
+namespace ColonyAgents.Core.Tests
+{
+    public class ChatRequestTests
+    {
+        private static JsonElement Request(string baseUrl)
+        {
+            var settings = new ModelSettings(baseUrl, "k", "glm-5.3-flash");
+            return JsonDocument.Parse(ChatRequest.Build(settings, "SYSTEM TEXT", "USER TEXT")).RootElement;
+        }
+
+        [Fact]
+        public void SendsOneSystemMessageThenOneUserMessage()
+        {
+            JsonElement messages = Request("https://api.z.ai/api/paas/v4").GetProperty("messages");
+
+            Assert.Equal(2, messages.GetArrayLength());
+            Assert.Equal("system", messages[0].GetProperty("role").GetString());
+            Assert.Equal("SYSTEM TEXT", messages[0].GetProperty("content").GetString());
+            Assert.Equal("user", messages[1].GetProperty("role").GetString());
+            Assert.Equal("USER TEXT", messages[1].GetProperty("content").GetString());
+        }
+
+        [Fact]
+        public void OffersTheTenPersonalActionsAsFunctionToolsAndLetsTheModelChoose()
+        {
+            JsonElement request = Request("https://api.openai.com/v1");
+
+            string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
+            Assert.Equal(new[] { "eat", "rest", "flee", "take_shelter", "attack", "undraft", "say", "tell_overseer", "equip", "wear", "keep_going" }, names);
+            Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
+            Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
+        }
+
+        [Fact]
+        public void ToolParametersListWhatEachActionNeeds()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+            JsonElement say = tools.EnumerateArray().Single(tool => tool.GetProperty("function").GetProperty("name").GetString() == "say").GetProperty("function").GetProperty("parameters");
+
+            Assert.Equal("object", say.GetProperty("type").GetString());
+            Assert.Equal(new[] { "thought", "to", "text" }, say.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray());
+            Assert.Equal("string", say.GetProperty("properties").GetProperty("to").GetProperty("type").GetString());
+            Assert.Equal("string", say.GetProperty("properties").GetProperty("text").GetProperty("type").GetString());
+        }
+
+        [Fact]
+        public void EveryToolRequiresAThoughtAndOffersAPlan()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+
+            Assert.All(tools.EnumerateArray(), tool =>
+            {
+                JsonElement parameters = tool.GetProperty("function").GetProperty("parameters");
+                string[] required = parameters.GetProperty("required").EnumerateArray().Select(name => name.GetString()!).ToArray();
+                Assert.Contains("thought", required);
+                Assert.DoesNotContain("plan", required);
+                Assert.Equal("string", parameters.GetProperty("properties").GetProperty("thought").GetProperty("type").GetString());
+                Assert.Equal("string", parameters.GetProperty("properties").GetProperty("plan").GetProperty("type").GetString());
+            });
+        }
+
+        [Fact]
+        public void OnlyKeepGoingOffersAboutMe()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                JsonElement function = tool.GetProperty("function");
+                string name = function.GetProperty("name").GetString()!;
+                bool offered = function.GetProperty("parameters").GetProperty("properties").TryGetProperty("about_me", out JsonElement aboutMe);
+                Assert.True((name == "keep_going") == offered, name + (offered ? " offers about_me" : " does not offer about_me"));
+                if (!offered)
+                    continue;
+                Assert.Equal("string", aboutMe.GetProperty("type").GetString());
+                Assert.DoesNotContain("about_me", function.GetProperty("parameters").GetProperty("required").EnumerateArray().Select(required => required.GetString()!));
+            }
+        }
+
+        [Fact]
+        public void ThoughtPlanAndAboutMeHaveNoDescriptionAndOtherParametersKeepTheirs()
+        {
+            JsonElement tools = Request("https://api.openai.com/v1").GetProperty("tools");
+
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                string name = tool.GetProperty("function").GetProperty("name").GetString()!;
+                JsonElement properties = tool.GetProperty("function").GetProperty("parameters").GetProperty("properties");
+                foreach (JsonProperty property in properties.EnumerateObject())
+                {
+                    bool hasDescription = property.Value.TryGetProperty("description", out _);
+                    if (property.Name is "thought" or "plan" or "about_me")
+                        Assert.False(hasDescription, name + " " + property.Name + " has a description");
+                    else
+                        Assert.True(hasDescription, name + " " + property.Name + " has no description");
+                }
+            }
+        }
+
+        [Fact]
+        public void ZaiRequestsAskForLowReasoningAndOthersDoNot()
+        {
+            JsonElement zai = Request("https://api.z.ai/api/coding/paas/v4");
+            JsonElement other = Request("https://api.openai.com/v1");
+
+            Assert.Equal("low", zai.GetProperty("reasoning_effort").GetString());
+            Assert.Equal("enabled", zai.GetProperty("thinking").GetProperty("type").GetString());
+            Assert.False(other.TryGetProperty("reasoning_effort", out _));
+            Assert.False(other.TryGetProperty("thinking", out _));
+        }
+
+        [Fact]
+        public void IsNotStreamedAndCapsTheReply()
+        {
+            JsonElement request = Request("https://api.openai.com/v1");
+
+            Assert.False(request.GetProperty("stream").GetBoolean());
+            Assert.Equal(ChatRequest.MostReplyTokens, request.GetProperty("max_tokens").GetInt32());
+            Assert.Equal("glm-5.3-flash", request.GetProperty("model").GetString());
+        }
+
+        [Fact]
+        public void TheApiKeyIsNeverInTheBody()
+        {
+            string body = ChatRequest.Build(new ModelSettings("https://api.z.ai/api/paas/v4", "very-secret", "m"), "s", "u");
+
+            Assert.DoesNotContain("very-secret", body);
+        }
+    }
+}

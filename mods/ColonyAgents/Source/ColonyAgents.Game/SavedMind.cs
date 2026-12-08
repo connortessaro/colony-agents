@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using System.Linq;
+using ColonyAgents.Core;
+using Verse;
+
+namespace ColonyAgents.Game
+{
+    public sealed class SavedMind : IExposable
+    {
+        public int PawnId;
+        public string Note = "";
+        public string AboutMe = "";
+        public bool FirstSettingsApplied;
+        public List<string>? Thoughts;
+        public List<SavedFailure>? Failures;
+        public List<SavedDecision>? Decisions;
+
+        public static SavedMind From(int pawnId, Mind mind)
+        {
+            return new SavedMind
+            {
+                PawnId = pawnId,
+                Note = mind.PlanNote,
+                AboutMe = mind.AboutMe,
+                FirstSettingsApplied = mind.FirstSettingsApplied,
+                Thoughts = mind.Thoughts.All.ToList(),
+                Failures = mind.Failures.All.Select(SavedFailure.From).ToList(),
+                Decisions = mind.Recent.Notes.Select(SavedDecision.From).ToList(),
+            };
+        }
+
+        public Mind ToMind()
+        {
+            var mind = new Mind();
+            mind.PlanNote = PlanNote.Cut(Note ?? "");
+            mind.AboutMe = IdentityText.Cut(AboutMe ?? "");
+            mind.FirstSettingsApplied = FirstSettingsApplied;
+            if (Thoughts != null)
+                mind.Thoughts.AddSaved(Thoughts.Where(thought => thought != null));
+            if (Failures != null)
+                mind.Failures.AddSaved(Failures.Where(failure => failure != null).Select(failure => failure.ToFailure()));
+            if (Decisions != null)
+                mind.Recent.AddSaved(Decisions.Where(decision => decision != null).Select(decision => decision.ToNote()));
+            return mind;
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref PawnId, "pawnId");
+            Scribe_Values.Look(ref Note, "planNote", "");
+            Scribe_Values.Look(ref AboutMe, "aboutMe", "");
+            Scribe_Values.Look(ref FirstSettingsApplied, "firstSettingsApplied", false);
+            Scribe_Collections.Look(ref Thoughts, "thoughts", LookMode.Value);
+            Scribe_Collections.Look(ref Failures, "failures", LookMode.Deep);
+            Scribe_Collections.Look(ref Decisions, "decisions", LookMode.Deep);
+        }
+    }
+
+    public sealed class SavedDecision : IExposable
+    {
+        public string Action = "";
+        public string Result = "";
+        public string Ending = "";
+        public int Times = 1;
+
+        public static SavedDecision From(DecisionNote note)
+        {
+            return new SavedDecision { Action = note.Action, Result = ActionText.FormatResult(note.Result), Ending = note.Ending, Times = note.Times };
+        }
+
+        public DecisionNote ToNote()
+        {
+            return new DecisionNote(Action ?? "", ActionText.ParseResult(Result ?? ""), Ending ?? "", Times);
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Action, "action", "");
+            Scribe_Values.Look(ref Result, "result", "");
+            Scribe_Values.Look(ref Ending, "ending", "");
+            Scribe_Values.Look(ref Times, "times", 1);
+        }
+    }
+
+    public sealed class SavedFailure : IExposable
+    {
+        public string Action = "";
+        public string Reason = "";
+        public int Count = 1;
+        public int LastTick;
+
+        public static SavedFailure From(RememberedFailure failure)
+        {
+            return new SavedFailure { Action = failure.Action, Reason = failure.Reason, Count = failure.Count, LastTick = failure.LastTick };
+        }
+
+        public RememberedFailure ToFailure()
+        {
+            return new RememberedFailure(Action ?? "", Reason ?? "", Count, LastTick);
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Action, "action", "");
+            Scribe_Values.Look(ref Reason, "reason", "");
+            Scribe_Values.Look(ref Count, "count", 1);
+            Scribe_Values.Look(ref LastTick, "lastTick");
+        }
+    }
+}

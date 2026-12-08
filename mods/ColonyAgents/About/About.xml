@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <packageId>connor.colonyagents</packageId>
+  <name>Colony Agents</name>
+  <author>Connor</author>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <loadAfter>
+    <li>ludeon.rimworld</li>
+  </loadAfter>
+  <description>An AI overseer plays your colony. Press Play on the strip at the top of the screen, and Take control to play yourself again. Each colonist can also get an AI mind: turn that on in Options, Mod Settings, Colony Agents. Both need a model file at ~/.colony-agents.conf.</description>
+</ModMetaData>

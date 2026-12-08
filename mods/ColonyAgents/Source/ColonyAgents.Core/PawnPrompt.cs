@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using System.Text;
+
+namespace ColonyAgents.Core
+{
+    public sealed record MindMemory(
+        string AboutMe,
+        string PlanNote,
+        IReadOnlyList<string> Thoughts,
+        IReadOnlyList<RememberedFailure> Failures,
+        IReadOnlyList<DecisionNote> Decisions)
+    {
+        public IReadOnlyList<HeardWord> Heard { get; init; } = new HeardWord[0];
+    }
+
+    public static class PawnPrompt
+    {
+        public static readonly string ColonistSystem =
+            "I am one colonist in a RimWorld colony. Everything I know is in the text I am given: how I feel, my body, and what I can see. I know nothing else.\n" +
+            "\n" +
+            "The overseer sets the colony's work: the farm, buildings, bills and work priorities. My routine is the work the overseer gives me. My part is to live: I eat when I am hungry, rest when I am tired, keep away from danger, talk with the others, and say what I want. Staying alive and fed comes first.\n" +
+            "\n" +
+            "With tell_overseer I tell the overseer what I need or dislike; the overseer decides the colony's work. Words heard from the overseer explain its plans or ask something of me, and I decide what to do with them.\n" +
+            "\n" +
+            "Each turn, I choose exactly one action by calling a tool. My choice replaces what I am doing now, so if my current routine is fine, I call keep_going.\n" +
+            "\n" +
+            "Every tool call carries thought, which is my thought now in one first-person sentence. It may also carry plan, which is my whole new plan note of at most " + PlanNote.MostCharacters + " characters and replaces the text under My plan note. Only keep_going may also carry about_me, which is my whole new text about me of at most " + IdentityText.MostCharacters + " characters and replaces the text under About me.\n" +
+            "\n" +
+            "Cells are written (x,z). I use labels and cells exactly as they appear in the text. Under my last decisions, a refusal shows its reason, and each started action shows its outcome: finished, failed, interrupted, or still running. I do not repeat a refused or failed action unchanged.";
+
+        public static string UserMessage(string perception, MindMemory memory)
+        {
+            var text = new StringBuilder();
+            text.Append(perception.TrimEnd('\n', '\r'));
+            text.Append("\n\n");
+            if (memory.AboutMe.Length > 0)
+                text.Append("About me:\n").Append(memory.AboutMe).Append("\n\n");
+            if (memory.PlanNote.Length > 0)
+                text.Append("My plan note:\n").Append(memory.PlanNote).Append("\n\n");
+            if (memory.Thoughts.Count > 0)
+            {
+                text.Append("My last thoughts, oldest first:\n");
+                foreach (string thought in memory.Thoughts)
+                    text.Append("  ").Append(thought).Append('\n');
+                text.Append('\n');
+            }
+            if (memory.Failures.Count > 0)
+            {
+                text.Append("What did not work lately:\n");
+                foreach (RememberedFailure failure in memory.Failures)
+                    text.Append("  ").Append(WithTimes(failure.Action, failure.Count)).Append(": ").Append(failure.Reason).Append('\n');
+                text.Append('\n');
+            }
+            if (memory.Decisions.Count == 0)
+            {
+                text.Append("I have not decided anything yet.\n");
+            }
+            else
+            {
+                text.Append("My last decisions, oldest first:\n");
+                foreach (DecisionNote note in memory.Decisions)
+                {
+                    text.Append("  ").Append(WithTimes(note.Action, note.Times)).Append(": ").Append(ActionText.FormatResult(note.Result));
+                    if (note.Ending.Length > 0)
+                        text.Append(". Outcome: ").Append(note.Ending);
+                    text.Append('\n');
+                }
+            }
+            if (memory.Heard.Count > 0)
+            {
+                text.Append('\n');
+                foreach (HeardWord word in memory.Heard)
+                    text.Append("Heard from ").Append(word.Speaker).Append(": ").Append(word.Text).Append('\n');
+            }
+            text.Append("\nChoose one action now by calling a tool.");
+            return text.ToString();
+        }
+
+        private static string WithTimes(string action, int times)
+        {
+            return times > 1 ? action + " x" + times : action;
+        }
+    }
+}
