@@ -39,7 +39,7 @@ The first version worth showing a player is Release 1. A player should be able t
 
 ## Decisions to confirm
 
-These choices shape the roadmap. Each one is a default until Connor confirms it.
+These choices shape the roadmap. Each one is a default until the maintainer confirms it.
 
 | Question | Default in these docs | Other options |
 | --- | --- | --- |

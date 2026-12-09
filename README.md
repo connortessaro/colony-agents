@@ -37,7 +37,7 @@ Work in progress. [docs/CAPABILITIES.md](docs/CAPABILITIES.md) lists each capabi
 
 You need:
 
-- RimWorld 1.7, installed through Steam on macOS. The project reads the game's `Assembly-CSharp.dll` from the install folder. If yours is elsewhere, pass `-p:Managed="/path/to/RimWorld.app/Contents/MacOS"` to `dotnet build`.
+- RimWorld 1.7, installed through Steam on macOS. The game project reads `Assembly-CSharp.dll`, `UnityStubs.dll`, and `Waylith.dll` from the game's install folder. If yours is not at the Steam default, set `Managed` to that folder, for example `Managed="/path/to/RimWorld.app/Contents/MacOS" mods/ColonyAgents/build.sh`.
 - The .NET 10 SDK.
 - [uv](https://docs.astral.sh/uv/) for the Python tests.
 
@@ -47,10 +47,12 @@ mods/ColonyAgents/build.sh
 
 This builds the mod into `mods/ColonyAgents/1.7/Assemblies/` and runs the C# and Python tests.
 
+Without the game you cannot build `ColonyAgents.Game`, but the rules in `ColonyAgents.Core` and their tests need no game files: `dotnet test mods/ColonyAgents/Tests/ColonyAgents.Core.Tests`.
+
 ## Install and run
 
 1. Put (or symlink) the `mods/ColonyAgents` folder in RimWorld's `Mods` folder.
-2. Create `~/.colony-agents.conf` with a model that speaks the OpenAI chat completions format:
+2. Create `~/.colony-agents.conf` with a model that speaks the OpenAI chat completions format and supports tool calls. The mod sends requests to `baseUrl` plus `/chat/completions`:
 
    ```text
    baseUrl=https://your-provider.example/v1
@@ -69,12 +71,15 @@ Between routine calls a mind waits 10 seconds, growing to 30 while nothing chang
 | `mods/ColonyAgents/Source/ColonyAgents.Core` | Rules and prompt text with no RimWorld dependency, so they can be tested alone |
 | `mods/ColonyAgents/Source/ColonyAgents.Game` | The part that talks to RimWorld: minds, wakes, model calls, turning actions into jobs |
 | `mods/ColonyAgents/Tests` | C# tests for Core |
+| `mods/ColonyAgents/Tools/OverseerRequest` | Prints the overseer's model request as JSON, for the evaluation scripts |
 | `scripts` | A runner that drives a live game for several in-game days, plus evaluation and viewer tools |
 | `docs` | Vision, architecture, capabilities |
 
+The runner and viewer in `scripts` are for development. They talk to a running game through a [GABS](https://github.com/pardeike/GABS) server at `http://localhost:8765/mcp`, with the [RimBridgeServer](https://github.com/pardeike/RimBridgeServer) mod loaded. They also call a `colony_pawn_status` tool and load a save named `starting-save-3`, and this repository has neither. You do not need them to build or play the mod.
+
 ## Not affiliated
 
-RimWorld is a trademark of Ludeon Studios. This project is not made or endorsed by Ludeon Studios. It contains no game files, and building it needs your own copy of the game.
+RimWorld is a trademark of Ludeon Studios. This project is not made or endorsed by Ludeon Studios. It contains no game files, and building the game project needs your own copy of the game.
 
 ## License
 
