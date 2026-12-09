@@ -16,6 +16,7 @@ def files_git_sees():
 
 
 ALLOWED_MARKDOWN_FILES = {
+    "AGENTS.md",
     "README.md",
     "docs/ARCHITECTURE.md",
     "docs/CAPABILITIES.md",
