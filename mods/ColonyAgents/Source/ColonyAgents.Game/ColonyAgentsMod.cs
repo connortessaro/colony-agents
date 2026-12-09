@@ -53,7 +53,7 @@ namespace ColonyAgents.Game
             list.Gap();
             list.CheckboxLabeled("Let AI minds play the colonists", ref Settings.PawnMindsPlay);
             list.Gap();
-            list.Label("Each colonist asks the model what to do at most once every 10 seconds of game time and every 10 seconds of real time. This uses your API quota.");
+            list.Label("After each answer, a colonist waits 10 to 30 seconds of game time and real time before it asks the model again. Something that happens to the colonist can wake it sooner. This uses your API quota.");
             list.Gap();
             list.TextFieldNumericLabeled("Most model calls per colonist per in-game day", ref Settings.MostCallsPerDay, ref mostCallsPerDayText, 1);
             list.Label("The colony turns the AI minds off when it makes this many calls times the number of colonists in one in-game day.");

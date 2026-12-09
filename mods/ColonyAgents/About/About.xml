@@ -9,5 +9,19 @@
   <loadAfter>
     <li>ludeon.rimworld</li>
   </loadAfter>
-  <description>An AI overseer plays your colony. Press Play on the strip at the top of the screen, and Take control to play yourself again. Each colonist can also get an AI mind: turn that on in Options, Mod Settings, Colony Agents. Both need a model file at ~/.colony-agents.conf.</description>
+  <url>https://github.com/connortessaro/colony-agents</url>
+  <description>Each colonist gets a mind of their own, run by a language model. A mind sees what its colonist sees, remembers what happened to them, and picks what they do next, such as eat, rest, take shelter, flee, fight, or talk to the other colonists. RimWorld still runs every job.
+
+To turn the minds on, open Options, Mod Settings, Colony Agents, and check "Let AI minds play the colonists". It is off by default.
+
+The minds need a model that uses the OpenAI chat completions format and supports tool calls. Put it in ~/.colony-agents.conf:
+baseUrl=https://your-provider.example/v1
+apiKey=your-key
+model=your-model-name
+
+Every model call uses your API quota. After each answer, a colonist waits 10 to 30 seconds before it asks again, and something that happens to the colonist can wake it sooner. The minds turn off when the colony reaches its daily call limit, which you set in the same settings window.
+
+The mod still has an older overseer mode, where one model plays the whole colony. Press Play on the strip under the colonist bar to start it, and Take control to play yourself again. It uses the same model file. This mode will be removed.
+
+Work in progress.</description>
 </ModMetaData>
