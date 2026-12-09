@@ -1,5 +1,7 @@
 # Colony Agents
 
+[![CI](https://github.com/connortessaro/colony-agents/actions/workflows/ci.yml/badge.svg)](https://github.com/connortessaro/colony-agents/actions/workflows/ci.yml)
+
 A RimWorld mod where every colonist has a mind of their own, run by a language model. A mind sees what its colonist sees, remembers what happened to them, and picks what they do next by calling a tool. RimWorld still runs the simulation: walking, fighting, building, and every job.
 
 This is the goal, not what works today. A raid could look like this:
@@ -37,7 +39,6 @@ Work in progress. [docs/CAPABILITIES.md](docs/CAPABILITIES.md) lists each capabi
 
 You need:
 
-- RimWorld 1.7, installed through Steam on macOS. The game project reads `Assembly-CSharp.dll`, `UnityStubs.dll`, and `Waylith.dll` from the game's install folder. If yours is not at the Steam default, set `Managed` to that folder, for example `Managed="/path/to/RimWorld.app/Contents/MacOS" mods/ColonyAgents/build.sh`.
 - The .NET 10 SDK.
 - [uv](https://docs.astral.sh/uv/) for the Python tests.
 
@@ -45,9 +46,9 @@ You need:
 mods/ColonyAgents/build.sh
 ```
 
-This builds the mod into `mods/ColonyAgents/1.7/Assemblies/` and runs the C# and Python tests.
+This builds the mod into `mods/ColonyAgents/1.7/Assemblies/` and runs the C# and Python tests. [CI](.github/workflows/ci.yml) runs the same build and tests on Linux for every pull request and every push to `main`.
 
-Without the game you cannot build `ColonyAgents.Game`, but the rules in `ColonyAgents.Core` and their tests need no game files: `dotnet test mods/ColonyAgents/Tests/ColonyAgents.Core.Tests`.
+The game project compiles against RimWorld's `Assembly-CSharp.dll`, `UnityStubs.dll`, and `Waylith.dll`. The build looks for them in the Steam install folder on macOS. If your game is in another folder, set `Managed` to it, for example `Managed="/path/to/RimWorld.app/Contents/MacOS" mods/ColonyAgents/build.sh`. If that folder has no `Assembly-CSharp.dll`, the build uses the [`Krafs.Rimworld.Ref`](https://www.nuget.org/packages/Krafs.Rimworld.Ref) package instead. The package holds reference assemblies for RimWorld 1.7.5028. A reference assembly keeps a DLL's types and method signatures and drops the code. The compiler needs nothing more, so you can build the mod without the game.
 
 ## Install and run
 
@@ -81,7 +82,7 @@ The runner and viewer in `scripts` are for development. They talk to a running g
 
 ## Not affiliated
 
-RimWorld is a trademark of Ludeon Studios. This project is not made or endorsed by Ludeon Studios. It contains no game files, and building the game project needs your own copy of the game.
+RimWorld is a trademark of Ludeon Studios. This project is not made or endorsed by Ludeon Studios. It contains no game files. A build without the game uses the reference assemblies in `Krafs.Rimworld.Ref`, which are published with permission from Ludeon Studios.
 
 ## License
 
