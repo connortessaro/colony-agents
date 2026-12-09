@@ -51,7 +51,7 @@ Without the game you cannot build `ColonyAgents.Game`, but the rules in `ColonyA
 
 ## Install and run
 
-1. Put (or symlink) the `mods/ColonyAgents` folder in RimWorld's `Mods` folder.
+1. Put the `mods/ColonyAgents` folder, or a symlink to it, in RimWorld's `Mods` folder.
 2. Create `~/.colony-agents.conf` with a model that speaks the OpenAI chat completions format and supports tool calls. The mod sends requests to `baseUrl` plus `/chat/completions`:
 
    ```text
@@ -61,6 +61,8 @@ Without the game you cannot build `ColonyAgents.Game`, but the rules in `ColonyA
    ```
 
 3. In RimWorld, open Options, Mod Settings, Colony Agents, and turn on **Let AI minds play the colonists**. It is off by default.
+
+The mod writes one line per decision to `~/colony-agents/minds.jsonl` and the colony state to `~/colony-agents/state.json`.
 
 Between routine calls a mind waits 10 seconds, growing to 30 while nothing changes, and it wakes early when something happens to its colonist. A limit on calls per colonist per in-game day turns the minds off when it is reached.
 
