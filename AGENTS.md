@@ -19,7 +19,7 @@ The overseer code under `Core/Overseer`, `Game/Overseer`, and `Core/OverseerTool
 
 Model-facing text is this mod's output: the colonist prompt and every action result the model reads. Test it the way you test an API's response body. Assert the facts the model needs, such as the cause a refusal names, a cell, or a count, and let the rest of the wording change freely.
 
-Connor's rule "Write no test that reads CSS, markup or copy as text" covers everything else.
+For everything else, do not write a test that reads CSS, markup, or copy as text.
 
 ## Adding a colonist action
 
