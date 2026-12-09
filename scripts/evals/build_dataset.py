@@ -8,7 +8,7 @@ from prompt_facts import read_prompt_facts
 from turns import pick_turns, read_turns
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_RUNS = Path.home() / "colony-agents" / "runs"
+DEFAULT_RUNS = Path.home() / "colony-agents" / "data" / "runs"
 DEFAULT_OUTPUT = HERE / "overseer_turns.jsonl"
 
 

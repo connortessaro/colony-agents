@@ -49,7 +49,7 @@ The model sees the tools in the order of [`ToolSets.Pawn`](../mods/ColonyAgents/
 
 | Capability | Status | Current behavior and next check |
 | --- | --- | --- |
-| Decision log | Implemented | `~/colony-agents/minds.jsonl` gets one line per decision with the tick, colonist, model, prompt without the system prompt, thinking, action, result, latency, tokens, error, and riders. `state.json` has no mind fields. [Log line](../mods/ColonyAgents/Source/ColonyAgents.Core/MindLogLine.cs#L21) |
+| Decision log | Implemented | `~/colony-agents/data/minds.jsonl` gets one line per decision with the tick, colonist, model, prompt without the system prompt, thinking, action, result, latency, tokens, error, and riders. `state.json` has no mind fields. [Log line](../mods/ColonyAgents/Source/ColonyAgents.Core/MindLogLine.cs#L21) |
 | Action hotkey | Implemented | Ctrl+Shift+H runs the first line of `~/colony-agents-action.txt` as an action for the selected colonist. [Hotkey](../mods/ColonyAgents/Source/ColonyAgents.Game/ActionFileHotkey.cs#L24) |
 | Game runner | Partial | `run_game.py` takes `--pawn-minds` and `--call-cap` and stops on `call_cap` and `pawn_minds_stopped`. It still presses the overseer's strip during setup and exits when the strip is missing, and its call count includes overseer lines. [Runner setup](../scripts/run_game.py#L449) |
 | Model evaluation | Missing | The one-turn evaluation reads only overseer turns. [Eval turns](../scripts/evals/turns.py#L35) |

@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
 
         public static string StateFilePath()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "state.json");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "data", "state.json");
         }
 
         public override void LoadedGame()
