@@ -22,7 +22,11 @@
     <ProjectReference Include="../ColonyAgents.Core/ColonyAgents.Core.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="!Exists('$(Managed)/Assembly-CSharp.dll')">
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5028" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('$(Managed)/Assembly-CSharp.dll')">
     <Reference Include="Assembly-CSharp"><HintPath>$(Managed)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityStubs"><HintPath>$(Managed)/UnityStubs.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Waylith"><HintPath>$(Managed)/Waylith.dll</HintPath><Private>false</Private></Reference>
