@@ -7,7 +7,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify
-from fake_model import FakeModel
+from fake_model import FakeModel, colonist_asking
 
 
 def post_chat(fake):
@@ -74,3 +74,16 @@ def test_a_check_with_a_failed_step_fails():
     record.expect("second", False, "the reason")
     assert not record.passed
     assert not verify.CheckRecord().passed
+
+
+def test_dev_mode_is_turned_on_in_the_prefs_and_left_on():
+    prefs = "<PrefsData>\n  <devMode>False</devMode>\n</PrefsData>"
+    turned_on = verify.prefs_with_dev_mode(prefs)
+    assert "<devMode>True</devMode>" in turned_on
+    assert verify.prefs_with_dev_mode(turned_on) == turned_on
+
+
+def test_the_fake_model_knows_which_colonist_asks():
+    request = json.dumps({"messages": [{"role": "system", "content": "I am one colonist"}, {"role": "user", "content": "You are Bojank, age 31, standing at cell (1,2)."}]})
+    assert colonist_asking(request) == "Bojank"
+    assert colonist_asking("not json") is None

@@ -25,7 +25,7 @@ The minds share no planner. They coordinate the way people do. Each prompt lists
 
 Two minds can want the same thing. RimWorld reservations stop two colonists from taking the same target. The mind that loses sees a refusal or a failed job in its next prompt.
 
-The game thread is the only writer. Model requests run on background threads, and replies wait in a queue until the next frame applies them. A reply can be stale by the time it arrives. A reply from an earlier loaded game is dropped. A reply that arrives after the minds were turned off gives no order. Later releases should also drop a reply when its colonist died, went down, or was given a direct order by the player while the request was in flight.
+The game thread is the only writer. Model requests run on background threads, and replies wait in a queue until the next frame applies them. A reply can be stale by the time it arrives. A reply that belongs to an earlier loaded game is never applied, because the in-flight table and the reply queue belong to that game. A reply that arrives after the minds were turned off gives no order. A reply is also dropped when its colonist died, left the colony, went down, broke mentally, was drafted or undrafted, or got a player order while the model was answering. The decision log records the reason.
 
 ## The player and the minds
 

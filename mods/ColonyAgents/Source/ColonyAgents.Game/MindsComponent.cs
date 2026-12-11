@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using ColonyAgents.Core;
 using RimWorld;
 using Verse;
@@ -17,16 +16,13 @@ namespace ColonyAgents.Game
         public const float TextShownSeconds = 6f;
         public const int MostTextCharactersShown = 90;
 
-        private sealed record FinishedCall(int LoadId, int PawnId, int WakeTick, string Prompt, string Model, ModelCallResult Result);
+        private sealed record FinishedCall(Pawn Pawn, ColonistNow AtCall, int WakeTick, string Prompt, string Model, ModelCallResult Result);
 
         private sealed record ChosenToolOutcome(string ActionText, ActionResult Result, Riders Riders, bool ChangedSomething);
 
-        private static int loadCounter;
-        private static readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
-        private static readonly ConcurrentDictionary<int, byte> callsInFlight = new ConcurrentDictionary<int, byte>();
-
+        private readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
+        private readonly HashSet<int> callsInFlight = new HashSet<int>();
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
-        private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private CallsPerDay callsPerDay = new CallsPerDay();
         private bool colonySettingsTurnedOn;
         private string stoppedBecause = "";
@@ -69,7 +65,7 @@ namespace ColonyAgents.Game
                 }
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
-                bool callInFlight = callsInFlight.ContainsKey(pawn.thingIDNumber);
+                bool callInFlight = callsInFlight.Contains(pawn.thingIDNumber);
                 WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
                 if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
                     Wake(pawn);
@@ -207,11 +203,6 @@ namespace ColonyAgents.Game
             mind.NextWakeRealMilliseconds = Environment.TickCount64 + waitSeconds * 1000L;
         }
 
-        private static Pawn? FindColonist(int pawnId)
-        {
-            return PawnsFinder.AllMaps_FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
-        }
-
         private void StopInThisGame(string reason)
         {
             stoppedBecause = reason;
@@ -230,7 +221,7 @@ namespace ColonyAgents.Game
         private void Wake(Pawn pawn)
         {
             Mind mind = MindOf(pawn);
-            if (callsInFlight.ContainsKey(pawn.thingIDNumber))
+            if (callsInFlight.Contains(pawn.thingIDNumber))
             {
                 Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + " is still waiting for the model");
                 return;
@@ -261,29 +252,29 @@ namespace ColonyAgents.Game
             string userMessage = PawnPrompt.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, PawnPrompt.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
-            int pawnId = pawn.thingIDNumber;
-            callsInFlight[pawnId] = 0;
+            ColonistNow atCall = ColonistNowReader.Read(pawn);
+            callsInFlight.Add(pawn.thingIDNumber);
             callsPerDay.Count(tick);
-            int callLoadId = loadId;
-            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(callLoadId, pawnId, tick, userMessage, settings.Model, result)));
+            ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(pawn, atCall, tick, userMessage, settings.Model, result)));
         }
 
         private void Apply(FinishedCall call)
         {
-            callsInFlight.TryRemove(call.PawnId, out _);
-            if (call.LoadId != loadId)
-            {
-                Log.Message("[ColonyAgents] dropped an answer that belongs to an earlier game");
-                return;
-            }
-            Pawn? pawn = FindColonist(call.PawnId);
-            string name = pawn != null ? pawn.Name.ToStringShort : "colonist " + call.PawnId;
-            Mind? mind = minds.TryGetValue(call.PawnId, out Mind? known) ? known : null;
+            Pawn pawn = call.Pawn;
+            callsInFlight.Remove(pawn.thingIDNumber);
+            string name = pawn.Name.ToStringShort;
+            Mind? mind = minds.TryGetValue(pawn.thingIDNumber, out Mind? known) ? known : null;
 
             ModelReply reply = RequestRules.ReadReply(call.Result);
             var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, "", "", "", "", call.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             bool changedSomething = false;
-            if (reply is ChoseTool chose)
+            string? whyDropped = reply is ReplyFailed ? null : StaleReplies.WhyDropped(call.AtCall, ColonistNowReader.Read(pawn));
+            if (whyDropped != null)
+            {
+                string chosen = reply is ChoseTool dropped ? dropped.Calls[0].Name + " " + dropped.Calls[0].ArgumentsJson : "";
+                decision = decision with { Action = chosen, Result = "dropped: " + whyDropped };
+            }
+            else if (reply is ChoseTool chose)
             {
                 ChosenToolOutcome outcome = OfferChosenTool(pawn, mind, chose.Calls[0]);
                 changedSomething = outcome.ChangedSomething;
@@ -311,13 +302,13 @@ namespace ColonyAgents.Game
             Log.Message("[ColonyAgents] " + name + ": " + (decision.Action.Length > 0 ? decision.Action + " -> " : "") + decision.Result + " (" + decision.LatencyMs + " ms, " + decision.Usage.PromptTokens + "+" + decision.Usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
         }
 
-        private ChosenToolOutcome OfferChosenTool(Pawn? pawn, Mind? mind, ToolCall call)
+        private ChosenToolOutcome OfferChosenTool(Pawn pawn, Mind? mind, ToolCall call)
         {
             Riders riders = ToolCallAction.ReadRiders(call);
             if (mind != null)
                 Remember(mind, riders);
             ToolCallAction.TryMake(call, ToolSets.Pawn, out ColonistAction? action, out string toolError);
-            if (pawn?.Map != null && riders.Thought.Length > 0 && action is not Say)
+            if (pawn.Map != null && riders.Thought.Length > 0 && action is not Say)
                 MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, SafeText.Cap(riders.Thought, MostTextCharactersShown), TextShownSeconds);
             string actionText;
             ActionResult result;
@@ -331,9 +322,7 @@ namespace ColonyAgents.Game
             else
             {
                 actionText = action.Line;
-                if (pawn == null)
-                    result = new Refused("the colonist is gone");
-                else if (!MindsPlay)
+                if (!MindsPlay)
                     result = new Refused("the AI minds were turned off before this answer came back");
                 else
                 {

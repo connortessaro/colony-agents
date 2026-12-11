@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +24,19 @@ KEEP_GOING_REPLY = {
     "usage": {"prompt_tokens": 100, "completion_tokens": 10},
 }
 REFUSED_KEY_REPLY = {"error": {"message": "the fake model refuses this key", "type": "invalid_api_key"}}
+COLONIST_NAME_IN_PROMPT = re.compile(r"You are (.+?), age ")
+
+
+def colonist_asking(request_text):
+    try:
+        messages = json.loads(request_text).get("messages", [])
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    for message in messages:
+        found = COLONIST_NAME_IN_PROMPT.search(str(message.get("content", ""))) if message.get("role") == "user" else None
+        if found:
+            return found.group(1)
+    return None
 
 
 class FakeModel:
@@ -32,27 +46,38 @@ class FakeModel:
         self.status_to_answer = 200
         self.seconds_before_answer = 0.0
         self.requests_received = 0
+        self.waiting_colonists = []
         self.lock = threading.Lock()
         self.server = None
 
-    def answer(self):
+    def answer(self, request_text=""):
+        colonist = colonist_asking(request_text)
         with self.lock:
             self.requests_received += 1
+            self.waiting_colonists.append(colonist)
             status, delay = self.status_to_answer, self.seconds_before_answer
         if delay > 0:
             time.sleep(delay)
+        with self.lock:
+            self.waiting_colonists.remove(colonist)
         return status, KEEP_GOING_REPLY if status == 200 else REFUSED_KEY_REPLY
+
+    def colonists_waiting(self):
+        with self.lock:
+            return {colonist for colonist in self.waiting_colonists if colonist}
 
     def start(self, port=0):
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
             def do_POST(self):
-                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                request_text = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8", errors="replace")
                 if not self.path.endswith("/chat/completions"):
                     self.send_error(404)
                     return
-                status, reply = fake.answer()
+                status, reply = fake.answer(request_text)
                 body = json.dumps(reply).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
