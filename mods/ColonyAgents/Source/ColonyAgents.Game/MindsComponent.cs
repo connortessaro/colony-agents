@@ -121,8 +121,6 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Say say)
                 return Speech.Say(pawn, say, MindOf);
-            if (action is TellOverseer tell)
-                return Current.Game.GetComponent<OverseerComponent>().HearFromColonist(pawn.Name.ToStringShort, tell);
             if (action is Undraft)
                 return Drafting.Undraft(pawn);
             JobPlan plan = Hands.Plan(pawn, action);
@@ -175,11 +173,6 @@ namespace ColonyAgents.Game
             Mind mind = MindOf(pawn);
             pawn.jobs.curDriver?.AddFinishAction(condition => mind.Recent.EndRunning(JobEnding.Describe(condition.ToString())));
             return new Done((draftedHere ? "drafted, " : "") + ready.Description);
-        }
-
-        public void HearFromOverseer(Pawn pawn, string text)
-        {
-            MindOf(pawn).Heard.Add(TellRules.OverseerSpeaker, text);
         }
 
         public string PlanNoteOf(Pawn pawn)

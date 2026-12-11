@@ -183,15 +183,6 @@ def test_model_usage_counts_only_the_lines_of_that_day():
     }
 
 
-def test_day_and_goal_lines_are_not_counted_as_model_calls():
-    records = [
-        json.loads(mind_log_line(61000, 1000, 50)),
-        {"tick": 120000, "kind": "day", "dayEnded": 2, "line": "Day 2: quiet."},
-        {"tick": 70000, "kind": "goal", "change": "set", "number": 1},
-    ]
-    assert run_game.model_usage_for_day(records, 2)["modelCalls"] == 1
-
-
 def make_check(colonists_reply=RECORDED_LIST_COLONISTS_ONE_ALIVE, tick=None, **changes):
     reply = json.loads(json.dumps(colonists_reply))
     if tick is not None:
@@ -395,44 +386,19 @@ def test_stop_when_the_call_cap_trips_with_pawn_minds_on():
     assert kind_of_stop(make_plan(pawn_minds_on=True), check, make_start(call_cap=3)) is run_game.StopKind.CALL_CAP
 
 
-def test_the_call_cap_does_not_stop_a_run_with_only_the_overseer_on():
-    check = make_check(tick=2000, records=THREE_MIND_CALLS, settings_reply=mod_settings_reply(False, 3))
-    assert kind_of_stop(make_plan(overseer_on=True), check, make_start(call_cap=3)) is None
-
-
 def test_three_colonists_stop_at_three_times_the_cap():
     check = make_check(three_colonists(), tick=2000, records=THREE_MIND_CALLS, settings_reply=mod_settings_reply(True, 1))
     assert kind_of_stop(make_plan(pawn_minds_on=True), check, make_start(call_cap=1)) is run_game.StopKind.CALL_CAP
 
 
-OVERSEER_STOPPED_STATE = {"overseerStatus": "stopped", "overseerStopReason": "the model file is missing"}
-
-
-def test_stop_when_the_overseer_turned_itself_off_and_the_pawn_minds_stay_on():
-    check = make_check(tick=2000, settings_reply=mod_settings_reply(True, 250), colony_state=OVERSEER_STOPPED_STATE)
-    stop = run_game.stop_reason(make_plan(overseer_on=True, pawn_minds_on=True), make_start(), check)
-    assert stop is not None and stop.kind is run_game.StopKind.OVERSEER_STOPPED
-    assert "the model file is missing" in stop.because
-
-
-def test_an_overseer_stop_in_a_run_that_wanted_it_off_does_not_stop_the_run():
-    check = make_check(tick=2000, colony_state=OVERSEER_STOPPED_STATE)
-    assert kind_of_stop(make_plan(), check) is None
-
-
-def test_a_waiting_overseer_does_not_stop_the_run():
-    check = make_check(tick=2000, colony_state={"overseerStatus": "waiting", "overseerStopReason": ""})
-    assert kind_of_stop(make_plan(overseer_on=True), check) is None
-
-
-def test_stop_when_the_pawn_minds_turned_themselves_off_and_the_overseer_stays_on():
+def test_stop_when_the_pawn_minds_turned_themselves_off():
     check = make_check(tick=2000, settings_reply=mod_settings_reply(False, 250))
-    assert kind_of_stop(make_plan(overseer_on=True, pawn_minds_on=True), check) is run_game.StopKind.PAWN_MINDS_STOPPED
+    assert kind_of_stop(make_plan(pawn_minds_on=True), check) is run_game.StopKind.PAWN_MINDS_STOPPED
 
 
 def test_a_switch_that_was_never_wanted_on_does_not_stop_the_run():
     check = make_check(tick=2000, settings_reply=mod_settings_reply(False, 250))
-    assert kind_of_stop(make_plan(overseer_on=True), check) is None
+    assert kind_of_stop(make_plan(), check) is None
 
 
 def test_stop_when_time_stops_passing():
@@ -531,8 +497,6 @@ class FakeGame:
         self.ticks_per_chunk = ticks_per_chunk
         self.death_tick = death_tick
         self.calls_per_chunk = calls_per_chunk
-        self.overseer_plays = False
-        self.no_strip = False
         self.pawn_minds_play = False
         self.most_calls_per_day = 250
         self.calls = []
@@ -571,20 +535,10 @@ class FakeGame:
                 ],
             }
         if tool == game.UI_LAYOUT_TOOL:
-            strip_button = "Take control" if self.overseer_plays else "Play"
-            strip = [] if self.no_strip else [
-                {
-                    "type": "ColonyAgents.Game.OverseerStrip",
-                    "elements": [{"label": strip_button, "actionable": True, "targetId": "strip-button"}],
-                }
-            ]
             return {
                 "success": True,
-                "surfaces": strip + [{"type": window_type, "elements": self.buttons_of(window_type)} for window_type in self.windows],
+                "surfaces": [{"type": window_type, "elements": self.buttons_of(window_type)} for window_type in self.windows],
             }
-        if tool == run_game.CLICK_UI_TARGET_TOOL and arguments["targetId"] == "strip-button":
-            self.overseer_plays = not self.overseer_plays
-            return {"success": True}
         if tool == run_game.CLICK_UI_TARGET_TOOL:
             pressed = [window_type for window_type in self.windows if any(button["targetId"] == arguments["targetId"] for button in self.buttons_of(window_type))]
             self.windows.remove(pressed[0])
@@ -650,7 +604,6 @@ def make_plan(**changes):
     values = {
         "run_id": "test",
         "save_name": "starting-save",
-        "overseer_on": False,
         "pawn_minds_on": False,
         "days": 2,
         "speed": "Normal",
@@ -810,7 +763,7 @@ def test_the_verdict_records_the_save_settings_model_and_revision_of_the_run(pat
     run_game.run_game(FakeGame(paths).call, make_plan(save_name="starting-save-3", speed="Fast", call_cap=40), paths)
     what_ran = read_verdict(paths)["run"]
     assert what_ran["save"] == "starting-save-3"
-    assert (what_ran["speed"], what_ran["days"], what_ran["overseer"], what_ran["handsOff"]) == ("Fast", 2, False, False)
+    assert (what_ran["speed"], what_ran["days"], what_ran["handsOff"]) == ("Fast", 2, False)
     assert what_ran["modSettings"] == {"PawnMindsPlay": False, "MostCallsPerDay": 40}
     assert what_ran["model"] == "glm-4.6"
     assert what_ran["modelService"] == "https://api.z.ai/api/paas/v4/"
@@ -853,28 +806,6 @@ def game_after_command_line(paths, monkeypatch, words):
     monkeypatch.setattr(game, "call_game_tool_json", fake.call)
     run_game.main()
     return fake
-
-
-def test_the_command_line_presses_play_on_the_overseer_strip(paths, monkeypatch):
-    fake = game_after_command_line(paths, monkeypatch, ["--overseer", "on"])
-    assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {"PawnMindsPlay": False}
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "strip-button"}]
-    assert fake.overseer_plays is True
-
-
-def test_a_run_without_the_overseer_takes_control_of_a_save_it_was_playing(paths):
-    fake = FakeGame(paths)
-    fake.overseer_plays = True
-    run_game.run_game(fake.call, make_plan(), paths)
-    assert fake.overseer_plays is False
-
-
-def test_a_run_stops_before_it_starts_when_the_overseer_strip_is_missing(paths):
-    fake = FakeGame(paths)
-    fake.no_strip = True
-    with pytest.raises(SystemExit) as stopped:
-        run_game.run_game(fake.call, make_plan(overseer_on=True), paths)
-    assert "OverseerStrip" in str(stopped.value)
 
 
 def test_a_stalled_run_stops_with_the_game_flags_in_the_reason(paths):

@@ -25,10 +25,4 @@ namespace ColonyAgents.Core
     public sealed record WordsByName(IReadOnlyDictionary<string, string> Values) : LineReading;
 
     public sealed record LineNotRead(string Error) : LineReading;
-
-    public static class CellParameters
-    {
-        public static readonly ToolParameter X = new ToolParameter("x", "integer", "Cell x");
-        public static readonly ToolParameter Z = new ToolParameter("z", "integer", "Cell z");
-    }
 }

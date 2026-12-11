@@ -53,6 +53,17 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AHearerDropsARepeatOfTheSameTextFromTheSameSpeaker()
+        {
+            var heard = new HeardWords();
+            heard.Add("Shad", "build beds");
+            heard.Add("Shad", "build beds");
+            heard.Add("Anna", "build beds");
+
+            Assert.Equal(2, heard.Count);
+        }
+
+        [Fact]
         public void TakingTheHeardWordsEmptiesTheQueue()
         {
             var heard = new HeardWords();

@@ -4,7 +4,7 @@
 
 Each colonist has their own AI mind. RimWorld runs the rest of the simulation.
 
-After reading the relevant code, read the [vision](docs/VISION.md), [architecture](docs/ARCHITECTURE.md), and [capabilities](docs/CAPABILITIES.md). Update the capabilities file when a change adds a capability or verifies it in a live game.
+After reading the relevant code, read the [vision](docs/VISION.md) and [architecture](docs/ARCHITECTURE.md).
 
 Start with these files under `mods/ColonyAgents/Source/`:
 
@@ -12,8 +12,6 @@ Start with these files under `mods/ColonyAgents/Source/`:
 - `ColonyAgents.Core/PawnPrompt.cs` and `ColonyAgents.Core/PerceptionText.cs` for the prompt.
 - `ColonyAgents.Core/ToolSets.cs` and `ColonyAgents.Core/PawnTools/` for the actions.
 - `ColonyAgents.Game/Hands.cs` for turning actions into RimWorld jobs.
-
-The overseer code under `Core/Overseer`, `Game/Overseer`, and `Core/OverseerTools` is scheduled for removal. Change it only to move a shared piece out or to delete it, following the order in [Overseer code to remove](docs/CAPABILITIES.md#overseer-code-to-remove).
 
 ## Tests on model-facing text
 

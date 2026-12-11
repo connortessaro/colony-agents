@@ -11,11 +11,6 @@ namespace ColonyAgents.Core.Tests
             return MadeFrom(name, arguments, ToolSets.Pawn);
         }
 
-        private static ColonistAction OrderMade(string name, string arguments)
-        {
-            return MadeFrom(name, arguments, ToolSets.Overseer);
-        }
-
         private static ColonistAction MadeFrom(string name, string arguments, ToolSet offered)
         {
             bool ok = ToolCallAction.TryMake(new ToolCall(name, arguments), offered, out ColonistAction? action, out string error);
@@ -26,11 +21,6 @@ namespace ColonyAgents.Core.Tests
         private static string ErrorFor(string name, string arguments)
         {
             return ErrorFrom(name, arguments, ToolSets.Pawn);
-        }
-
-        private static string OrderErrorFor(string name, string arguments)
-        {
-            return ErrorFrom(name, arguments, ToolSets.Overseer);
         }
 
         private static string ErrorFrom(string name, string arguments, ToolSet offered)
@@ -96,38 +86,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void EveryOverseerToolIsKnownToTheMapper()
-        {
-            foreach (string name in ToolSets.Overseer.Names)
-                Assert.DoesNotContain("unknown tool", ErrorOrNothing(name, ToolSets.Overseer));
-        }
-
-        [Fact]
-        public void AToolOutsideTheOfferedTableIsRefusedAsUnknownAndTheRefusalListsTheTable()
-        {
-            Assert.Equal(
-                "unknown tool \"eat\". Known: " + string.Join(", ", ToolSets.Overseer.Names),
-                OrderErrorFor("eat", "{}"));
-            Assert.Equal(
-                "unknown tool \"set_work\". Known: " + string.Join(", ", ToolSets.Pawn.Names),
-                ErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":1}"));
-        }
-
-        [Fact]
-        public void AColonistCannotCallAnOverseerTool()
-        {
-            foreach (string name in ToolSets.Overseer.Names)
-                Assert.StartsWith("unknown tool \"" + name + "\"", ErrorFor(name, "{}"));
-        }
-
-        [Fact]
-        public void NumbersGivenAsTextAreAccepted()
-        {
-            Assert.Equal(new PlaceZone(ZoneKind.Growing, 1, 2, 5, 6), OrderMade("zone", @"{""kind"":""growing"",""x"":""1"",""z"":""2"",""x2"":""5"",""z2"":""6""}"));
-            Assert.Equal(new SetColonistWork("Anna", "Mining", 0), OrderMade("set_work", @"{""colonist"":""Anna"",""type"":""Mining"",""priority"":""0""}"));
-        }
-
-        [Fact]
         public void EmptyArgumentsAreTreatedAsAnEmptyObject()
         {
             Assert.Equal(new Eat(), Made("eat", ""));
@@ -165,67 +123,5 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("unknown tool \"dance\". Known: " + string.Join(", ", ToolSets.Pawn.Names), ErrorFor("dance", "{}"));
         }
 
-        [Fact]
-        public void DesignateMapsToItsOrder()
-        {
-            Assert.Equal(new Designate(WorkToMark.Chop, 60, 95), OrderMade("designate", @"{""work"":""chop"",""x"":60,""z"":95}"));
-            Assert.Equal(new Designate(WorkToMark.Mine, 1, 2), OrderMade("designate", @"{""work"":""Mine"",""x"":1,""z"":2}"));
-            Assert.Equal(new HuntAnimals("hare", 1, new MapCell(1, 2)), OrderMade("designate", @"{""work"":""hunt"",""label"":""hare"",""x"":1,""z"":2}"));
-        }
-
-        [Fact]
-        public void DesignateWithMissingOrWrongArgumentsSaysWhatItNeeds()
-        {
-            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""build"",""x"":1,""z"":2}"));
-            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""chop""}"));
-            Assert.Equal("designate needs work (chop, harvest, hunt or mine) and integer x and z", OrderErrorFor("designate", @"{""work"":""chop"",""x"":1.5,""z"":2}"));
-            Assert.Contains("label", OrderErrorFor("designate", @"{""work"":""hunt"",""x"":1,""z"":2}"));
-        }
-
-        [Fact]
-        public void BuildZoneAndStartFarmMapToTheirOrders()
-        {
-            Assert.Equal(new PlaceBuilding("crafting spot", 1, 2), OrderMade("build", @"{""what"":""crafting spot"",""x"":1,""z"":2}"));
-            Assert.Equal(new PlaceZone(ZoneKind.Stockpile, 1, 2, 5, 6), OrderMade("zone", @"{""kind"":""stockpile"",""x"":1,""z"":2,""x2"":5,""z2"":6}"));
-            Assert.Equal(new StartFarm(), OrderMade("start_farm", "{}"));
-        }
-
-        [Fact]
-        public void BuildAndZoneWithMissingArgumentsSayWhatTheyNeed()
-        {
-            Assert.Contains("x and z", OrderErrorFor("build", @"{""what"":""turret"",""x"":1}"));
-            Assert.Equal("zone needs a kind (stockpile or growing) and integer x, z, x2 and z2", OrderErrorFor("zone", @"{""kind"":""growing"",""x"":1,""z"":2}"));
-        }
-
-        [Fact]
-        public void BuildRoomMapsToItsOrderAndNamesWhatIsMissing()
-        {
-            Assert.Equal(new PlaceRoom(10, 20, 3, 4), OrderMade("build_room", @"{""x"":10,""z"":20,""width"":3,""depth"":""4""}"));
-            Assert.Contains("depth", OrderErrorFor("build_room", @"{""x"":10,""z"":20,""width"":3}"));
-        }
-
-        [Fact]
-        public void BillMapsToItsOrder()
-        {
-            Assert.Equal(new QueueBill("cook simple meal", "Campfire"), OrderMade("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire""}"));
-            Assert.Equal(new QueueBill("cook simple meal", "Campfire", 10), OrderMade("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":10}"));
-        }
-
-        [Fact]
-        public void BillWithKeepZeroStopsTheBill()
-        {
-            Assert.Equal(new StopBill("make stone arrows x10", "Crafting spot"), OrderMade("bill", @"{""recipe"":""make stone arrows x10"",""bench"":""Crafting spot"",""keep"":0}"));
-        }
-
-        [Fact]
-        public void BillAndSetWorkWithMissingOrWrongArgumentsSayWhatTheyNeed()
-        {
-            Assert.Equal("bill needs a recipe and a bench", OrderErrorFor("bill", @"{""recipe"":""cook simple meal""}"));
-            Assert.Equal("bill needs a recipe and a bench", OrderErrorFor("bill", @"{""recipe"":"" "",""bench"":""Campfire""}"));
-            Assert.Contains("keep", OrderErrorFor("bill", @"{""recipe"":""cook simple meal"",""bench"":""Campfire"",""keep"":-1}"));
-            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":5}"));
-            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""type"":""Cooking"",""priority"":-1}"));
-            Assert.Equal("set_work needs a colonist, a type and an integer priority from 0 to 4", OrderErrorFor("set_work", @"{""colonist"":""Anna"",""priority"":1}"));
-        }
     }
 }

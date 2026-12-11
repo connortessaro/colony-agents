@@ -51,10 +51,7 @@ namespace ColonyAgents.Game
                 Wood: counter.GetCount(ThingDefOf.WoodLog),
                 Steel: counter.GetCount(ThingDefOf.Steel),
                 GrowingCells: farms.Sum(farm => farm.CellCount),
-                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)))
-            {
-                Overseer = Current.Game.GetComponent<OverseerComponent>()?.Status() ?? new StatusView(StatusKind.Off, 0, ""),
-            };
+                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)));
         }
 
         private static void Write(ColonyState state)

@@ -45,7 +45,7 @@ When a mind chooses `eat`, RimWorld first accepts or refuses the job. Later the 
 
 The vision adds decisions in stages: moments first, then work priorities and schedules, then colony projects. Each stage adds tools to the colonist tool set. No stage adds a second controller.
 
-Colony projects reuse the game handlers written for the overseer's orders: zones, rooms, buildings, bills, and research. These handlers already take a map and no colonist, and their rules live in Core. The door rule, which refuses a wall that would close off a door, is one example. A colonist who places a project tells the others with `say`, so two colonists do not start the same room.
+Colony projects add colonist actions for zones, rooms, buildings, bills, and research. Each action keeps its rules in Core, where they can be tested without the game, such as a rule that refuses a wall that would close off a door. A colonist who places a project tells the others with `say`, so two colonists do not start the same room. An earlier overseer design had handlers for these orders. They were removed in the commit that removed the overseer, and git history has them.
 
 Deterministic code computes the facts: food runway, reachability, doors, and job outcomes. The model chooses what the colonist does with those facts.
 
@@ -55,4 +55,4 @@ Use Core tests for rule boundaries and for the facts in model-facing text. Use s
 
 Pin the scenario, seed, game version, model, and mod settings when you compare changes. Record calls per colonist per day, tokens, latency, refusals, and every input from outside the minds, including the runner moving time forward or closing a window.
 
-[Product vision and release plan](VISION.md) · [Current capabilities and source references](CAPABILITIES.md)
+[Product vision and release plan](VISION.md)

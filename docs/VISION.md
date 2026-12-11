@@ -29,9 +29,9 @@ No colony-wide planner gives these orders. Each line comes from one colonist's o
 
 | Release | What we build | What proves it |
 | --- | --- | --- |
-| **1. Minds without the overseer** | Remove the overseer. Each mind handles the moments that matter to its colonist: eating, rest, danger, fights, gear, and talk. Add reliable wakes, a call budget that grows with the colony, failure handling, save and load, and a panel with each mind's latest decision. | A fresh save plays several in-game days with minds on. The log shows zero mod errors, every call stays inside the budget, and every action appears in the panel. |
+| **1. Minds without the overseer** | Each mind handles the moments that matter to its colonist: eating, rest, danger, fights, gear, and talk. Add reliable wakes, a call budget that grows with the colony, failure handling, save and load, and a panel with each mind's latest decision. | A fresh save plays several in-game days with minds on. The log shows zero mod errors, every call stays inside the budget, and every action appears in the panel. |
 | **2. Minds choose their work** | Each mind sets its colonist's work priorities and schedule from their skills, needs, and what the colony lacks. RimWorld picks the jobs inside those priorities. | The colonists keep the colony fed and housed through the opening days. The player changes no work priorities or schedules. |
-| **3. Colonists plan the colony** | A colonist can place blueprints, zones, bills, and research. Colonists talk to share plans and to avoid two colonists starting the same project. The order handlers written for the overseer become colonist actions. | From a fresh start, the colonists build shelter, a farm, and a kitchen with no player input. |
+| **3. Colonists plan the colony** | A colonist can place blueprints, zones, bills, and research. Colonists talk to share plans and to avoid two colonists starting the same project. | From a fresh start, the colonists build shelter, a farm, and a kitchen with no player input. |
 | **4. Protect each other** | Colonists take cover, fight, retreat, rescue, and tend each other through raids, fires, and injuries, and they coordinate by talking. | Saved raid and fire scenarios end with the threat handled, the injured tended, and every colonist back at work. |
 | **5. Finish the first winter** | The colonists plan and build shelter, heat, fuel, clothing, and food reserves for a full season. | A full seasonal cycle across fixed seeds, with no player input after setup. |
 
@@ -45,6 +45,5 @@ These choices shape the roadmap. Each one is a default until Connor confirms it.
 | --- | --- | --- |
 | Who plans the colony's builds, zones, bills, and research? | The player until Release 3, then the colonists. | The player always plans. Colonists propose and the player approves. |
 | How much of a colonist's day does their mind decide? | It grows in stages: moments first, then work priorities, then projects. | Moments only. The mind picks every next job. |
-| When does the overseer code go? | Release 1 removes it. Until then the code stays and gets no new work. | Remove it before anything else. |
 
-[Architecture](ARCHITECTURE.md) · [Current capabilities](CAPABILITIES.md)
+[Architecture](ARCHITECTURE.md)

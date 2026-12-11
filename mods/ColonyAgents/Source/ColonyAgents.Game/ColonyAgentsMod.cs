@@ -49,8 +49,6 @@ namespace ColonyAgents.Game
         {
             var list = new Listing_Standard();
             list.Begin(inRect);
-            list.Label("Each colony has its own overseer switch: the Play and Take control button at the top of the screen.");
-            list.Gap();
             list.CheckboxLabeled("Let AI minds play the colonists", ref Settings.PawnMindsPlay);
             list.Gap();
             list.Label("Each colonist asks the model what to do at most once every 10 seconds of game time and every 10 seconds of real time. This uses your API quota.");

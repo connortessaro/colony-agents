@@ -30,4 +30,6 @@ namespace ColonyAgents.Core
         public bool IsApparel { get; init; }
         public bool InStorage { get; init; }
     }
+
+    public sealed record WorkPriorityReading(string WorkType, int Priority, bool CannotDo);
 }

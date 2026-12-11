@@ -133,12 +133,10 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void SystemPromptSaysTheOverseerSetsTheColonysWorkAndTheColonistLives()
+        public void SystemPromptSaysTheColonistLivesWhileTheRoutineFollowsWorkPriorities()
         {
-            string overseer = Assert.Single(PawnPrompt.ColonistSystem.Split('.'), sentence => sentence.Contains("overseer sets"));
-
-            foreach (string work in new[] { "farm", "buildings", "bills", "work priorities" })
-                Assert.Contains(work, overseer);
+            Assert.Contains("work priorities", PawnPrompt.ColonistSystem);
+            Assert.DoesNotContain("overseer", PawnPrompt.ColonistSystem);
             foreach (string part in new[] { "eat", "rest", "talk with the others", "danger", "say what I want" })
                 Assert.Contains(part, PawnPrompt.ColonistSystem);
         }
