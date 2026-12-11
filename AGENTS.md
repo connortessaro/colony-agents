@@ -4,7 +4,7 @@
 
 Each colonist has their own AI mind. RimWorld runs the rest of the simulation.
 
-After reading the relevant code, read the [vision](docs/VISION.md) and [architecture](docs/ARCHITECTURE.md).
+After reading the relevant code, read the [vision](docs/VISION.md) and [architecture](docs/ARCHITECTURE.md). The vision's [plan](docs/VISION.md#plan) lists the milestones in order. Work on the next open milestone unless told otherwise, and tick it in the pull request that finishes it.
 
 Start with these files under `mods/ColonyAgents/Source/`:
 
