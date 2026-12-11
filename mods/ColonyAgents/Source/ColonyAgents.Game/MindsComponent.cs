@@ -29,6 +29,11 @@ namespace ColonyAgents.Game
         private readonly int loadId = Interlocked.Increment(ref loadCounter);
         private CallsPerDay callsPerDay = new CallsPerDay();
         private bool colonySettingsTurnedOn;
+        private string stoppedBecause = "";
+
+        public string StoppedBecause => stoppedBecause;
+
+        private bool MindsPlay => ColonyAgentsMod.Settings.PawnMindsPlay && stoppedBecause.Length == 0;
 
         public MindsComponent(Verse.Game game)
         {
@@ -43,7 +48,7 @@ namespace ColonyAgents.Game
         public override void GameComponentTick()
         {
             int tick = Find.TickManager.TicksGame;
-            if (tick % 60 != 0 || !ColonyAgentsMod.Settings.PawnMindsPlay)
+            if (tick % 60 != 0 || !MindsPlay)
                 return;
             Allowing.AllowEverything();
             List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
@@ -68,7 +73,7 @@ namespace ColonyAgents.Game
                 WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
                 if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
                     Wake(pawn);
-                if (!ColonyAgentsMod.Settings.PawnMindsPlay)
+                if (!MindsPlay)
                     return;
             }
         }
@@ -96,6 +101,8 @@ namespace ColonyAgents.Game
                 saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
             Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
             Scribe_Values.Look(ref colonySettingsTurnedOn, "colonySettingsTurnedOn", false);
+            Scribe_Values.Look(ref stoppedBecause, "stoppedBecause", "");
+            stoppedBecause ??= "";
             int callsCountedDay = callsPerDay.CountedDay;
             int callsOnCountedDay = callsPerDay.CallsOnCountedDay;
             Scribe_Values.Look(ref callsCountedDay, "callsCountedDay", -1);
@@ -205,12 +212,19 @@ namespace ColonyAgents.Game
             return PawnsFinder.AllMaps_FreeColonists.FirstOrDefault(pawn => pawn.thingIDNumber == pawnId);
         }
 
-        internal static void TurnOff(string reason)
+        private void StopInThisGame(string reason)
         {
-            ColonyAgentsMod.Settings.PawnMindsPlay = false;
-            ColonyAgentsMod.Settings.Write();
-            Log.Message("[ColonyAgents] AI minds turned off: " + reason);
-            Messages.Message("Colony Agents AI minds turned off: " + reason, MessageTypeDefOf.RejectInput, false);
+            stoppedBecause = reason;
+            Log.Message("[ColonyAgents] AI minds stopped in this game: " + reason);
+            Messages.Message("Colony Agents AI minds stopped in this game: " + reason, MessageTypeDefOf.RejectInput, false);
+            StateFileComponent.WriteNow();
+        }
+
+        public void ResumeInThisGame()
+        {
+            Log.Message("[ColonyAgents] AI minds resumed in this game after: " + stoppedBecause);
+            stoppedBecause = "";
+            StateFileComponent.WriteNow();
         }
 
         private void Wake(Pawn pawn)
@@ -226,13 +240,13 @@ namespace ColonyAgents.Game
             int mostCallsPerDay = CallsPerDay.MostForColony(mostCallsPerColonist, colonistCount);
             if (callsPerDay.LimitReached(Find.TickManager.TicksGame, mostCallsPerDay))
             {
-                TurnOff("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + GameTime.DayNumber(Find.TickManager.TicksGame));
+                StopInThisGame("the limit of " + mostCallsPerDay + " model calls per in-game day (" + mostCallsPerColonist + " for each of " + colonistCount + " colonists) was reached on day " + GameTime.DayNumber(Find.TickManager.TicksGame));
                 return;
             }
             ModelSettings? settings = ColonyAgentsMod.ReadModelFile(out string problem);
             if (settings == null)
             {
-                TurnOff(problem);
+                StopInThisGame(problem);
                 return;
             }
             ColonistFacts facts = ColonistReader.Read(pawn);
@@ -283,7 +297,7 @@ namespace ColonyAgents.Game
             {
                 decision = decision with { Error = failed.Reason, Result = "no action: " + failed.Reason };
                 if (RequestRules.KeyRefused(call.Result.Status))
-                    TurnOff("the service refused the key (HTTP " + call.Result.Status + ")");
+                    StopInThisGame("the service refused the key (HTTP " + call.Result.Status + ")");
             }
 
             if (mind != null)
@@ -319,7 +333,7 @@ namespace ColonyAgents.Game
                 actionText = action.Line;
                 if (pawn == null)
                     result = new Refused("the colonist is gone");
-                else if (!ColonyAgentsMod.Settings.PawnMindsPlay)
+                else if (!MindsPlay)
                     result = new Refused("the AI minds were turned off before this answer came back");
                 else
                 {

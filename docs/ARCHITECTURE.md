@@ -31,7 +31,7 @@ The game thread is the only writer. Model requests run on background threads, an
 
 The player keeps every normal RimWorld control. A direct player order should win over a mind's choice, and the mind should see the order in its next prompt. Turning the minds off stops new choices. A job that a mind started runs to its end. Work priorities and other settings that the mod changed stay as they are.
 
-The switch and the call budget should belong to each save. Today they are mod settings, so a refused API key in one colony turns the minds off in every save.
+The on switch and the call limit are mod settings, the player's choice for every game. When the mod has to stop the minds, it stops them only in the game that hit the problem: a full call budget, a refused API key, or a missing model file. The reason is saved with that game, shown in the settings window with a button to resume, and written to `state.json`.
 
 ## A decision has two results
 

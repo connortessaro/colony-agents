@@ -50,11 +50,18 @@ namespace ColonyAgents.Game
             var list = new Listing_Standard();
             list.Begin(inRect);
             list.CheckboxLabeled("Let AI minds play the colonists", ref Settings.PawnMindsPlay);
+            MindsComponent? minds = Current.Game?.GetComponent<MindsComponent>();
+            if (minds != null && minds.StoppedBecause.Length > 0)
+            {
+                list.Label("The AI minds stopped in this game: " + minds.StoppedBecause);
+                if (list.ButtonText("Resume the AI minds in this game"))
+                    minds.ResumeInThisGame();
+            }
             list.Gap();
-            list.Label("Each colonist asks the model what to do at most once every 10 seconds of game time and every 10 seconds of real time. This uses your API quota.");
+            list.Label("After each answer, a colonist waits " + PawnWakePacing.BaseWaitSeconds + " seconds before asking the model again, up to " + PawnWakePacing.BaseWaitSeconds * PawnWakePacing.MostBackoffMultiplier + " seconds while nothing changes. The wait counts both game time and real time. A colonist wakes sooner when something happens, such as a new hostile in sight, an injury, someone speaking to them, or another colonist going down. This uses your API quota.");
             list.Gap();
             list.TextFieldNumericLabeled("Most model calls per colonist per in-game day", ref Settings.MostCallsPerDay, ref mostCallsPerDayText, 1);
-            list.Label("The colony turns the AI minds off when it makes this many calls times the number of colonists in one in-game day.");
+            list.Label("When a game makes this many calls times the number of colonists in one in-game day, the AI minds stop in that game. A refused API key or a missing model file also stops them in the game that hit it. Other games are not affected.");
             list.Gap();
             list.Label(File.Exists(ConfFilePath()) ? "Model file: found" : "Model file missing: create ~/.colony-agents.conf");
             list.End();

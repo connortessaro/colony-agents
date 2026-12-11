@@ -391,9 +391,30 @@ def test_three_colonists_stop_at_three_times_the_cap():
     assert kind_of_stop(make_plan(pawn_minds_on=True), check, make_start(call_cap=1)) is run_game.StopKind.CALL_CAP
 
 
-def test_stop_when_the_pawn_minds_turned_themselves_off():
+def test_stop_when_the_pawn_minds_switch_was_turned_off():
     check = make_check(tick=2000, settings_reply=mod_settings_reply(False, 250))
     assert kind_of_stop(make_plan(pawn_minds_on=True), check) is run_game.StopKind.PAWN_MINDS_STOPPED
+
+
+def test_stop_with_the_reason_when_the_minds_stopped_in_this_game():
+    check = make_check(
+        tick=2000,
+        settings_reply=mod_settings_reply(True, 250),
+        colony_state={"mindsStoppedBecause": "the service refused the key (HTTP 401)"},
+    )
+    stop = run_game.stop_reason(make_plan(pawn_minds_on=True), make_start(), check)
+    assert stop is not None and stop.kind is run_game.StopKind.PAWN_MINDS_STOPPED
+    assert "HTTP 401" in stop.because
+
+
+def test_minds_that_were_never_wanted_on_do_not_stop_the_run_when_the_game_says_they_stopped():
+    check = make_check(tick=2000, colony_state={"mindsStoppedBecause": "the model file is missing"})
+    assert kind_of_stop(make_plan(), check) is None
+
+
+def test_an_empty_stop_reason_does_not_stop_the_run():
+    check = make_check(tick=2000, settings_reply=mod_settings_reply(True, 250), colony_state={"mindsStoppedBecause": ""})
+    assert kind_of_stop(make_plan(pawn_minds_on=True), check) is None
 
 
 def test_a_switch_that_was_never_wanted_on_does_not_stop_the_run():

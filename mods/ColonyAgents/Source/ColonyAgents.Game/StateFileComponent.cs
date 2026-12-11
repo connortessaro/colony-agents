@@ -32,7 +32,7 @@ namespace ColonyAgents.Game
                 WriteNow();
         }
 
-        private static void WriteNow()
+        internal static void WriteNow()
         {
             Map? home = Find.AnyPlayerHomeMap;
             if (home != null)
@@ -51,7 +51,10 @@ namespace ColonyAgents.Game
                 Wood: counter.GetCount(ThingDefOf.WoodLog),
                 Steel: counter.GetCount(ThingDefOf.Steel),
                 GrowingCells: farms.Sum(farm => farm.CellCount),
-                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)));
+                CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)))
+            {
+                MindsStoppedBecause = Current.Game.GetComponent<MindsComponent>()?.StoppedBecause ?? "",
+            };
         }
 
         private static void Write(ColonyState state)

@@ -65,7 +65,7 @@ The game project compiles against RimWorld's `Assembly-CSharp.dll`, `UnityStubs.
 
 The mod writes one line per decision to `~/colony-agents/data/minds.jsonl` and the colony state to `~/colony-agents/data/state.json`.
 
-Between routine calls a mind waits 10 seconds, growing to 30 while nothing changes, and it wakes early when something happens to its colonist. A limit on calls per colonist per in-game day turns the minds off when it is reached.
+Between routine calls a mind waits 10 seconds, growing to 30 while nothing changes, and it wakes early when something happens to its colonist. When a game reaches the limit on calls per colonist per in-game day, the minds stop in that game. The settings window shows why and can resume them.
 
 ## Layout
 

@@ -273,7 +273,7 @@ def call_cap_reached(records, day, call_cap, colonist_count):
     return model_usage_for_day(records, day)["modelCalls"] >= calls_allowed_for_colony(call_cap, colonist_count)
 
 
-def turned_itself_off(settings_reply, setting, wanted_on):
+def switch_turned_off(settings_reply, setting, wanted_on):
     return wanted_on and setting_value(settings_reply, setting) is not True
 
 
@@ -339,11 +339,11 @@ def stop_reason(plan, start, check):
             StopKind.CALL_CAP,
             f"the call cap of {total} model calls on day {day} was reached ({start.call_cap} for each of {colonist_count} colonists)",
         )
-    if turned_itself_off(check.settings_reply, PAWN_MINDS_SETTING, plan.pawn_minds_on):
-        return Stop(
-            StopKind.PAWN_MINDS_STOPPED,
-            f"the AI minds turned themselves off: the reason is on a [ColonyAgents] AI minds turned off line in {PLAYER_LOG_PATH}",
-        )
+    minds_stopped_because = check.colony_state.get("mindsStoppedBecause")
+    if plan.pawn_minds_on and minds_stopped_because:
+        return Stop(StopKind.PAWN_MINDS_STOPPED, f"the AI minds stopped in this game: {minds_stopped_because}")
+    if switch_turned_off(check.settings_reply, PAWN_MINDS_SETTING, plan.pawn_minds_on):
+        return Stop(StopKind.PAWN_MINDS_STOPPED, "the Let AI minds play the colonists setting was turned off during the run")
     if time_stopped(check.recent_ticks):
         return Stop(
             StopKind.TIME_STOPPED,
