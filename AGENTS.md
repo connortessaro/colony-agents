@@ -28,4 +28,17 @@ For everything else, do not write a test that reads CSS, markup, or copy as text
 
 ## Verifying a change
 
-Run `mods/ColonyAgents/build.sh` for the build and the full C# and Python suites. For game-facing changes, report what happened in a live scenario when possible. Describe what the game confirmed. For runs that last several days, record any input from outside the minds, including the runner moving time forward or closing a window.
+Run `mods/ColonyAgents/build.sh` for the build and the full C# and Python suites.
+
+Verify a game-facing change in the live game with `scripts/verify.py <check>`. Run it with no check to list the checks. A check does the following:
+
+1. Runs `build.sh`.
+2. Restarts RimWorld, hidden, when the mod DLL is newer than the running game.
+3. Plays a scripted scenario through GABS against a local fake model.
+4. Writes a verdict to `data/verify/`.
+
+The fake model answers `keep_going`, and a check can make it refuse the key or answer slowly. While a check runs, the mod reads `data/model-override.conf` and never reads `~/.colony-agents.conf`. The check removes the override file and restores the mod settings when it ends.
+
+Work in a loop. Write the change and its check, then run the check. When a step fails, read it, fix the cause, and run the check again until every step passes. Each milestone in the [plan](docs/VISION.md#plan) names its check. Add the check to `CHECKS` in `scripts/verify.py` in the same pull request. Run `smoke` after any change to the minds. Put the verdict's steps in the pull request.
+
+Release runs with the real model use `scripts/run_game.py`. For runs that last several days, record any input from outside the minds, including the runner moving time forward or closing a window.

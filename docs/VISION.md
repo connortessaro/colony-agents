@@ -45,11 +45,11 @@ Release 1 is the first version worth showing a player. A player can watch a colo
 
 ## Plan
 
-Each milestone is one branch and one pull request. A milestone is done when `mods/ColonyAgents/build.sh` passes and its check passes. The pull request records the check: the scenario or save, the revision, the model, and what the game confirmed. Tick the milestone here in the same pull request.
+Each milestone is one branch and one pull request. A milestone is done when `mods/ColonyAgents/build.sh` passes and its check passes. A check that the game can run is a `scripts/verify.py` check. See [verifying a change](../AGENTS.md#verifying-a-change). The pull request records the check: the scenario or save, the revision, the model, and what the game confirmed. Tick the milestone here in the same pull request.
 
 ### Release 1: Minds a player can watch
 
-- [ ] **1.1 A stop belongs to the save.** The on switch and the call limit stay mod settings. A full budget, a refused key, or a missing model file stops the minds only in the game that hit it. The reason is saved with that game, shown in the settings window with a resume button, and written to `state.json`, which the runner reads. The settings window describes the 10 to 30 second wait and the early wakes. *Check:* a game stopped by the budget stays stopped after save and load, and another save still plays.
+- [x] **1.1 A stop belongs to the save.** The on switch and the call limit stay mod settings. A full budget, a refused key, or a missing model file stops the minds only in the game that hit it. The reason is saved with that game, shown in the settings window with a resume button, and written to `state.json`, which the runner reads. The settings window describes the 10 to 30 second wait and the early wakes. *Check:* `scripts/verify.py stop-per-save`. A refused key stops one game, the stop survives save and load, and another save still plays.
 - [ ] **1.2 Stale replies are dropped.** When a reply arrives, drop it if its colonist died, went down, broke mentally, or got a player order while the call was in flight. Log why. Move the in-flight table from a static into the component. *Check:* Core tests for the drop rule. In a live game, drafting a colonist during a call drops that reply.
 - [ ] **1.3 Player orders win.** A mind does not replace a job the player ordered until that job ends. The colonist's next prompt says what the player ordered. *Check:* in a live game, a right-click order runs to its end, and the next prompt names it.
 - [ ] **1.4 Minds leave with their colonists.** Remove the mind of a colonist who died or left the colony, and do not save it. *Check:* after a colonist dies, the next save has no mind for them.
