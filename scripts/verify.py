@@ -1190,6 +1190,52 @@ def check_rescue_and_tend(live, record):
     )
 
 
+COVER_CELL = re.compile(r"going to \((\d+),(\d+)\), behind")
+RETREAT_CELL = re.compile(r"retreating to \((\d+),(\d+)\)")
+HOSTILE_DISTANCE_CELLS = 45
+
+
+def colonist_reaches(live, colonist, cell):
+    def there():
+        state = live.colonists().get(colonist, {})
+        return (state.get("position", {}).get("x"), state.get("position", {}).get("z")) == cell and state.get("drafted") is True
+
+    return live.play_until(there, most_chunks=8)
+
+
+def check_take_cover_and_retreat(live, record):
+    """Milestone 4.2: a colonist takes cover behind sandbags facing a hostile and retreats to a named cell, both drafted; cover with no hostile and a cell outside the map are refused with the cause."""
+    live.new_colony()
+    colonists = live.colonists()
+    colonist = sorted(colonists)[0]
+    position = colonists[colonist]["position"]
+    _, row = spot_near(live, WALL_DESIGNATOR, position, width=4, height=1, stuff="WoodLog")
+    (x, z), sandbags = row[0], row[3]
+    live.set_minds(True)
+
+    result = result_of_mind_action(live, colonist, "take_cover_at", {"x": x + 2, "z": z}, f"take_cover_at {x + 2} {z}")
+    record.expect("taking cover with no hostile on the map is refused, naming the cause", result.startswith("Refused") and "no hostile" in result, f"{colonist}: {result}")
+    result = result_of_mind_action(live, colonist, "retreat_to", {"x": -5, "z": -5}, "retreat_to -5 -5")
+    record.expect("retreating outside the map is refused, naming the cause", result.startswith("Refused") and "outside the map" in result, f"{colonist}: {result}")
+
+    placed = live.call_tool(SPAWN_THING_TOOL, {"defName": "Sandbags", "x": sandbags[0], "z": sandbags[1]})
+    hostile = live.call_tool(SPAWN_THING_TOOL, {"defName": "Mercenary_Gunner", "x": x + HOSTILE_DISTANCE_CELLS, "z": z})
+    record.expect("sandbags stand between the colonist and a hostile gunner", placed.get("success") and hostile.get("success"), f"sandbags at {sandbags}: {placed.get('message', '')}; gunner: {hostile.get('cell')} {hostile.get('message', '')}")
+
+    result = result_of_mind_action(live, colonist, "take_cover_at", {"x": x + 2, "z": z}, f"take_cover_at {x + 2} {z}")
+    cover = COVER_CELL.search(result)
+    record.expect("taking cover names the cover and the cell behind it", result.startswith("Done") and "sandbags" in result and cover is not None, f"{colonist}: {result}")
+    cover_cell = (int(cover.group(1)), int(cover.group(2))) if cover else None
+    record.expect("the cover cell lies just behind the sandbags, away from the gunner", cover_cell == (sandbags[0] - 1, sandbags[1]), f"cover at {cover_cell}, sandbags at {sandbags}")
+    record.expect("the colonist stands drafted at the cover cell", cover_cell is not None and colonist_reaches(live, colonist, cover_cell), f"{colonist}: {live.colonists().get(colonist, {}).get('position')}")
+
+    result = result_of_mind_action(live, colonist, "retreat_to", {"x": x - 6, "z": z}, f"retreat_to {x - 6} {z}")
+    retreat = RETREAT_CELL.search(result)
+    record.expect("retreating names the cell", result.startswith("Done") and retreat is not None, f"{colonist}: {result}")
+    retreat_cell = (int(retreat.group(1)), int(retreat.group(2))) if retreat else None
+    record.expect("the colonist stands drafted at the retreat cell", retreat_cell is not None and colonist_reaches(live, colonist, retreat_cell), f"{colonist}: {live.colonists().get(colonist, {}).get('position')}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
@@ -1207,6 +1253,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "start-research": check_start_research,
     "stale-replies": check_stale_replies,
     "stop-per-save": check_stop_per_save,
+    "take-cover-and-retreat": check_take_cover_and_retreat,
 }
 
 
