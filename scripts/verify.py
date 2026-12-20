@@ -1,0 +1,665 @@
+"""Verify a change in a live RimWorld: build, run the game on the current DLL, play a scripted check against a fake model, write a verdict."""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+import xml.etree.ElementTree as ElementTree
+from dataclasses import dataclass, field
+from typing import Callable
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import game
+import run_game
+from fake_model import FakeModel
+
+GAME_DLL_PATH = os.path.join(game.PROJECT_FOLDER, "mods", "ColonyAgents", "1.7", "Assemblies", "ColonyAgents.Game.dll")
+BUILD_SCRIPT_PATH = os.path.join(game.PROJECT_FOLDER, "mods", "ColonyAgents", "build.sh")
+VERDICTS_FOLDER = os.path.join(run_game.COLONY_AGENTS_FOLDER, "verify")
+MODEL_OVERRIDE_PATH = os.path.join(run_game.COLONY_AGENTS_FOLDER, "model-override.conf")
+GAME_PROCESS_NAME = "RimWorld"
+STEAM_PROCESS_NAME = "steam_osx"
+SECONDS_FOR_STEAM_TO_SIGN_IN = 40
+GAME_MODS_FOLDER = os.path.join(
+    os.path.expanduser("~"), "Library", "Application Support", "Steam", "steamapps", "common", "RimWorld", "RimWorld.app", "Mods"
+)
+MODS_A_CHECK_NEEDS = ("ColonyAgents", "RimBridgeServer")
+SAVES_FOLDER = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Saves")
+MINDS_COMPONENT_CLASS = "ColonyAgents.Game.MindsComponent"
+PREFS_PATH = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Config", "Prefs.xml")
+DEV_MODE_OFF, DEV_MODE_ON = "<devMode>False</devMode>", "<devMode>True</devMode>"
+MASTER_VOLUME = re.compile(r"<volumeMaster>[^<]*</volumeMaster>")
+MASTER_VOLUME_MUTED = "<volumeMaster>0</volumeMaster>"
+SEARCH_DEBUG_ACTIONS_TOOL = "rimworld_rimworld_search_debug_actions"
+EXECUTE_DEBUG_ACTION_TOOL = "rimworld_rimworld_execute_debug_action"
+SET_DRAFT_TOOL = "rimworld_rimworld_set_draft"
+SPAWN_THING_TOOL = "rimworld_rimworld_spawn_thing"
+START_DEBUG_GAME_TOOL = "rimworld_rimworld_start_debug_game_ready"
+SELECT_PAWN_TOOL = "rimworld_rimworld_select_pawn"
+RIGHT_CLICK_TOOL = "rimworld_rimworld_right_click_cell"
+EXECUTE_MENU_OPTION_TOOL = "rimworld_rimworld_execute_context_menu_option"
+FIND_CELL_NEAR_TOOL = "rimworld_rimworld_find_random_cell_near"
+CLOSE_MENU_TOOL = "rimworld_rimworld_close_context_menu"
+GO_TO_MAIN_MENU_TOOL = "rimworld_rimworld_go_to_main_menu"
+LIST_LOGS_TOOL = "rimworld_rimbridge_list_logs"
+OPEN_INSPECT_TAB_TOOL = "rimworld_rimworld_open_inspect_tab"
+UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
+MIND_TAB_ID = "ITab_Pawn_Mind"
+MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
+MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
+PLAY_CHUNK_MS = 15000
+SECONDS_TO_WAIT_FOR_THE_BRIDGE = 120
+MOD_NAME_IN_STACK_TRACES = "ColonyAgents"
+
+
+@dataclass
+class Step:
+    name: str
+    passed: bool
+    detail: str
+
+
+@dataclass
+class CheckRecord:
+    steps: list[Step] = field(default_factory=list)
+
+    def expect(self, name, passed, detail):
+        self.steps.append(Step(name, bool(passed), detail))
+        print(("PASS " if passed else "FAIL ") + name + ": " + detail, flush=True)
+        return passed
+
+    @property
+    def passed(self):
+        return bool(self.steps) and all(step.passed for step in self.steps)
+
+
+def game_is_stale(game_started_at, dll_modified_at):
+    return game_started_at is None or game_started_at < dll_modified_at
+
+
+def mod_errors(log_entries):
+    return [
+        entry["Message"]
+        for entry in log_entries
+        if entry.get("Level") in ("error", "fatal")
+        and MOD_NAME_IN_STACK_TRACES in (entry.get("Message", "") + entry.get("StackTrace", ""))
+    ]
+
+
+def mind_pawn_ids_in_save(save_root):
+    component = next((element for element in save_root.iter("li") if element.get("Class") == MINDS_COMPONENT_CLASS), None)
+    if component is None:
+        raise SystemExit(f"STOPPED: the save has no {MINDS_COMPONENT_CLASS}")
+    return {int(pawn_id.text) for pawn_id in component.iterfind("minds/li/pawnId")}
+
+
+def mind_tab_labels(ui_layout):
+    for surface in ui_layout.get("surfaces", []):
+        labels = [element["label"] for element in surface.get("elements", []) if element.get("kind") == "label" and element.get("label")]
+        if MIND_TAB_DECISIONS_HEADING in labels:
+            return labels
+    return []
+
+
+def mind_tab_rows(labels):
+    """Split the labels under the decisions heading into rows: a header, a result, and a quoted thought when there is one."""
+    rows = []
+    for label in labels[labels.index(MIND_TAB_DECISIONS_HEADING) + 1 :] if MIND_TAB_DECISIONS_HEADING in labels else []:
+        if MIND_TAB_ROW_HEADER.match(label):
+            rows.append([label])
+        elif rows:
+            rows[-1].append(label)
+    return rows
+
+
+def shown_in_mind_tab(decision, row):
+    header, result, thought_shown = (row + ["", ""])[:3]
+    thought = decision.get("thought") or decision.get("modelSaid") or ""
+    return (
+        MIND_TAB_ROW_HEADER.sub("", header) == (decision.get("action") or "no action")
+        and result.startswith(decision.get("result", ""))
+        and thought_shown == (f"\u201c{thought}\u201d" if thought else "")
+    )
+
+
+def decisions_missing_from_mind_tab(decisions, rows):
+    """The colonist's logged decisions, oldest first, that the tab's rows, newest first, do not show in the same order."""
+    oldest_rows_first = list(reversed(rows))
+    return [
+        decision
+        for index, decision in enumerate(decisions)
+        if index >= len(oldest_rows_first) or not shown_in_mind_tab(decision, oldest_rows_first[index])
+    ]
+
+
+def decisions_without_errors(records):
+    return [record for record in records if not record.get("error")]
+
+
+def prefs_for_checks(prefs_text):
+    """Dev mode on and the game muted, both left that way after the check."""
+    if DEV_MODE_ON not in prefs_text and DEV_MODE_OFF not in prefs_text:
+        raise SystemExit(f"STOPPED: {PREFS_PATH} has no devMode setting to turn on")
+    if not MASTER_VOLUME.search(prefs_text):
+        raise SystemExit(f"STOPPED: {PREFS_PATH} has no volumeMaster setting to mute")
+    return MASTER_VOLUME.sub(MASTER_VOLUME_MUTED, prefs_text.replace(DEV_MODE_OFF, DEV_MODE_ON))
+
+
+def set_prefs_for_checks():
+    with open(PREFS_PATH) as prefs_file:
+        text = prefs_file.read()
+    with open(PREFS_PATH, "w") as prefs_file:
+        prefs_file.write(prefs_for_checks(text))
+
+
+def running_game_has_dev_mode():
+    reply = game.call_game_tool_json(SEARCH_DEBUG_ACTIONS_TOOL, {"query": "dev mode probe", "limit": 1})
+    return reply.get("devModeEnabled") is True
+
+
+def process_runs(name):
+    return subprocess.run(["pgrep", "-x", name], capture_output=True).returncode == 0
+
+
+def mods_missing_from(mod_folder_names):
+    return [name for name in MODS_A_CHECK_NEEDS if name not in mod_folder_names]
+
+
+def require_the_mods_in_the_game_folder():
+    """A game update can leave the app's Mods folder empty; then the bridge never loads and every check times out."""
+    present = os.listdir(GAME_MODS_FOLDER) if os.path.isdir(GAME_MODS_FOLDER) else []
+    missing = mods_missing_from(present)
+    if missing:
+        raise SystemExit(f"STOPPED: {GAME_MODS_FOLDER} lacks {', '.join(missing)}; link them there so RimWorld loads them")
+
+
+def start_steam_hidden():
+    """RimWorld loads Workshop mods, Harmony among them, only while Steam runs. Without them the bridge never loads."""
+    if process_runs(STEAM_PROCESS_NAME):
+        return
+    print("starting Steam, hidden: RimWorld needs it for the Workshop mods", flush=True)
+    subprocess.run(["open", "-g", "-j", "-a", "Steam"], check=True)
+    for _ in range(SECONDS_FOR_STEAM_TO_SIGN_IN):
+        time.sleep(1)
+        if process_runs(STEAM_PROCESS_NAME):
+            break
+    else:
+        raise SystemExit("STOPPED: Steam did not start, and RimWorld needs it for the Workshop mods")
+    time.sleep(SECONDS_FOR_STEAM_TO_SIGN_IN)
+
+
+def game_process_started_at():
+    found = subprocess.run(["pgrep", "-x", GAME_PROCESS_NAME], capture_output=True, text=True)
+    process_ids = found.stdout.split()
+    if not process_ids:
+        return None
+    started = subprocess.run(["ps", "-o", "lstart=", "-p", process_ids[0]], capture_output=True, text=True).stdout.strip()
+    return time.mktime(time.strptime(started, "%a %b %d %H:%M:%S %Y"))
+
+
+def gabs_json(tool, arguments):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}).encode()
+    request = urllib.request.Request(game.GABS_URL, data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=240) as response:
+        result = json.load(response)["result"]
+    if "structuredContent" not in result:
+        raise SystemExit(f"STOPPED: GABS {tool} gave no structured reply: {json.dumps(result)[:400]}")
+    return result["structuredContent"]
+
+
+def bridge_answers():
+    try:
+        return "state" in json.loads(game.call_game_tool(game.LIST_COLONISTS_TOOL, {}))
+    except (json.JSONDecodeError, OSError, KeyError, TypeError):
+        return False
+
+
+def wait_for_bridge():
+    for _ in range(SECONDS_TO_WAIT_FOR_THE_BRIDGE):
+        if bridge_answers():
+            return
+        time.sleep(1)
+    raise SystemExit(f"STOPPED: the RimWorld bridge did not answer within {SECONDS_TO_WAIT_FOR_THE_BRIDGE} seconds")
+
+
+def run_game_on_current_build(profile):
+    started_at = game_process_started_at()
+    if not game_is_stale(started_at, os.path.getmtime(GAME_DLL_PATH)):
+        if not bridge_answers():
+            gabs_json("games_connect", {"gameId": game.GAME_ID, "timeout": 60})
+        wait_for_bridge()
+        if running_game_has_dev_mode():
+            return "the running game already has the current DLL and dev mode"
+        print("restarting RimWorld: the running game has dev mode off", flush=True)
+    elif started_at is not None:
+        print("restarting RimWorld: the mod DLL is newer than the running game", flush=True)
+    else:
+        print("starting RimWorld", flush=True)
+    if game_process_started_at() is not None:
+        game.post_to_gabs("games_stop", {"gameId": game.GAME_ID})
+        while game_process_started_at() is not None:
+            time.sleep(1)
+    set_prefs_for_checks()
+    require_the_mods_in_the_game_folder()
+    start_steam_hidden()
+    started = gabs_json("games_start", {"gameId": game.GAME_ID, "profile": profile, "timeout": 180})
+    if not started.get("gabpConnected") and not started.get("gameStillRunning"):
+        raise SystemExit(f"STOPPED: RimWorld did not start: {json.dumps(started)[:400]}")
+    wait_for_bridge()
+    if not running_game_has_dev_mode():
+        raise SystemExit(f"STOPPED: RimWorld started without dev mode although {PREFS_PATH} turns it on")
+    return f"started RimWorld ({profile}) on the current DLL, with dev mode"
+
+
+class LiveGame:
+    """One check's view of the running game: what it does to the game, and what the game wrote since the check began."""
+
+    def __init__(self, call_tool, fake):
+        self.call_tool = call_tool
+        self.fake = fake
+        self.minds_log_offset = run_game.log_size(os.path.join(run_game.COLONY_AGENTS_FOLDER, "minds.jsonl"))
+        self.log_sequence = self.latest_log_sequence()
+        self.decisions = []
+
+    def latest_log_sequence(self):
+        entries = self.call_tool(LIST_LOGS_TOOL, {"minimumLevel": "info", "limit": 1000}).get("logs", [])
+        return max((entry["Sequence"] for entry in entries), default=0)
+
+    def log_entries_since_start(self):
+        return self.call_tool(LIST_LOGS_TOOL, {"afterSequence": self.log_sequence, "minimumLevel": "info", "limit": 1000}).get("logs", [])
+
+    def new_colony(self):
+        if game.game_is_loaded(self.call_tool(game.LIST_COLONISTS_TOOL, {})):
+            run_game.require_success(self.call_tool(GO_TO_MAIN_MENU_TOOL, {}), "going to the main menu")
+        arguments = {"readiness": "visual", "pauseIfNeeded": True, "timeoutMs": 120000}
+        run_game.require_success(self.call_tool(START_DEBUG_GAME_TOOL, arguments), "starting a debug colony")
+        run_game.wait_for_colonist_then_pause(self.call_tool)
+
+    def load(self, save_name):
+        arguments = {"saveName": save_name, "readiness": "visual", "pauseIfNeeded": True, "timeoutMs": 120000}
+        run_game.require_success(self.call_tool(game.LOAD_TOOL, arguments), f"loading {save_name}")
+        run_game.wait_for_colonist_then_pause(self.call_tool)
+
+    def save(self, save_name):
+        run_game.require_success(self.call_tool(run_game.SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
+
+    def minds_saved_in(self, save_name):
+        return mind_pawn_ids_in_save(ElementTree.parse(os.path.join(SAVES_FOLDER, save_name + ".rws")).getroot())
+
+    def set_minds(self, on, call_cap=None):
+        run_game.set_mod_switches(self.call_tool, on, call_cap)
+
+    def minds_switch_is_on(self):
+        settings = self.call_tool(run_game.GET_MOD_SETTINGS_TOOL, {"modId": run_game.MOD_ID})
+        return run_game.setting_value(settings, run_game.PAWN_MINDS_SETTING) is True
+
+    def play(self, chunk_ms=PLAY_CHUNK_MS):
+        run_game.dismiss_pausing_windows(self.call_tool)
+        run_game.require_success(self.call_tool(game.PLAY_FOR_TOOL, {"durationMs": chunk_ms, "speed": "Normal"}), "playing")
+        return self.read_new_decisions()
+
+    def play_until(self, done, most_chunks, chunk_ms=PLAY_CHUNK_MS):
+        for _ in range(most_chunks):
+            self.play(chunk_ms)
+            if done():
+                return True
+        return done()
+
+    def read_new_decisions(self):
+        records, self.minds_log_offset = run_game.read_new_log_records(
+            os.path.join(run_game.COLONY_AGENTS_FOLDER, "minds.jsonl"), self.minds_log_offset
+        )
+        self.decisions.extend(records)
+        return records
+
+    def state(self):
+        return run_game.read_state_file(run_game.STATE_FILE_PATH)
+
+    def colonists(self):
+        return {colonist["name"]: colonist for colonist in game.living_colonists(self.call_tool(game.LIST_COLONISTS_TOOL, {}))}
+
+    def debug_action(self, path, pawn_name):
+        run_game.require_success(
+            self.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": path, "pawnName": pawn_name}), f"the debug action {path} on {pawn_name}"
+        )
+
+    def mod_log_lines(self):
+        return [entry.get("Message", "") for entry in self.log_entries_since_start() if "[ColonyAgents]" in entry.get("Message", "")]
+
+    def wait_for_decisions(self, colonists, most_seconds=90):
+        """Wait, with the game paused, until each named colonist has a new decision. Return the newest decision of each."""
+        newest = {}
+        for _ in range(most_seconds):
+            for decision in self.read_new_decisions():
+                if decision.get("colonist") in colonists:
+                    newest[decision["colonist"]] = decision
+            if set(newest) >= set(colonists):
+                break
+            time.sleep(1)
+        return newest
+
+
+def check_smoke(live, record):
+    """A fresh colony with minds on asks the fake model and acts on its keep_going answers, with no mod errors."""
+    live.new_colony()
+    live.set_minds(True)
+    live.play_until(lambda: len(decisions_without_errors(live.decisions)) > 0, most_chunks=3)
+    answered = decisions_without_errors(live.decisions)
+    record.expect("the minds decide", answered, f"{len(answered)} decisions without an error, {len(live.decisions)} in all")
+    failed = [decision.get("error") for decision in live.decisions if decision.get("error")]
+    record.expect("every call to the model succeeds", not failed, f"{len(failed)} failed" + (f", first: {failed[0]}" if failed else ""))
+    record.expect(
+        "the decisions were carried out",
+        answered and all(decision.get("result", "").startswith("Done") for decision in answered),
+        "results: " + ", ".join(sorted({decision.get("result", "") for decision in answered})),
+    )
+
+
+def check_stop_per_save(live, record):
+    """Milestone 1.1: a refused key stops the minds only in the game that hit it, and the stop survives save and load."""
+    other_save, stopped_save = "verify-stop-per-save-other", "verify-stop-per-save-stopped"
+    live.new_colony()
+    live.save(other_save)
+    live.fake.status_to_answer = 401
+    live.set_minds(True)
+    stopped = live.play_until(lambda: live.state().get("mindsStoppedBecause"), most_chunks=4)
+    reason = live.state().get("mindsStoppedBecause", "")
+    record.expect("a refused key stops the minds in this game", stopped and "401" in reason, f"state.json says: {reason!r}")
+    record.expect("the switch for every game stays on", live.minds_switch_is_on(), "Let AI minds play the colonists is on")
+    live.save(stopped_save)
+
+    live.fake.status_to_answer = 200
+    live.load(other_save)
+    record.expect("another save starts unstopped", live.state().get("mindsStoppedBecause") == "", f"state.json says: {live.state().get('mindsStoppedBecause')!r}")
+    decisions_before = len(decisions_without_errors(live.decisions))
+    live.play_until(lambda: len(decisions_without_errors(live.decisions)) > decisions_before, most_chunks=3)
+    played = len(decisions_without_errors(live.decisions)) - decisions_before
+    record.expect("the minds play in another save", played > 0, f"{played} decisions without an error")
+
+    live.load(stopped_save)
+    reason = live.state().get("mindsStoppedBecause", "")
+    record.expect("the stop survives save and load", "401" in reason, f"state.json says: {reason!r}")
+    requests_before = live.fake.requests_received
+    live.play()
+    asked = live.fake.requests_received - requests_before
+    record.expect("the stopped save asks the model nothing", asked == 0, f"{asked} model requests while stopped")
+
+
+SECONDS_THE_FAKE_MODEL_THINKS = 30
+DAMAGE_UNTIL_DOWN = "Actions\\T: Damage Until Down"
+DAMAGE_TO_DEATH = "Actions\\T: Damage To Death"
+SAD_WANDER = "Actions\\Mental state...\\Wander_Sad"
+
+
+def colonists_with_calls_in_flight(live):
+    """Play in short steps until every colonist waits for the slow fake model, then leave the game paused."""
+    live.fake.seconds_before_answer = SECONDS_THE_FAKE_MODEL_THINKS
+    names = sorted(live.colonists())
+    live.play_until(lambda: live.fake.colonists_waiting() >= set(names), most_chunks=10, chunk_ms=2000)
+    return names
+
+
+def give_an_equip_order_to_one_of(live, names):
+    """Right-click a knife next to the first colonist who can take it; a colonist incapable of violence cannot."""
+    for name in names:
+        cell = live.colonists()[name]["position"]
+        knife_x, knife_z = cell["x"] + 1, cell["z"]
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "MeleeWeapon_Knife", "x": knife_x, "z": knife_z}), "spawning a knife")
+        if right_click_equip(live, name, knife_x, knife_z):
+            return name
+    raise SystemExit("STOPPED: no colonist could take a right-click Equip order")
+
+
+def expect_dropped(record, decisions, colonist, cause, what_happened):
+    result = decisions.get(colonist, {}).get("result", "no decision arrived")
+    record.expect(f"a reply for a colonist who {what_happened} is dropped", result.startswith("dropped:") and cause in result, f"{colonist}: {result}")
+
+
+def check_stale_replies(live, record):
+    """Milestone 1.2: a reply is dropped when its colonist went down, broke, died, or got a player order while the model was answering."""
+    live.new_colony()
+    live.set_minds(True)
+    names = colonists_with_calls_in_flight(live)
+    record.expect("every colonist waits for the model", live.fake.colonists_waiting() >= set(names), f"waiting: {sorted(live.fake.colonists_waiting())}")
+    downed, broken, drafted = names[:3]
+    live.debug_action(DAMAGE_UNTIL_DOWN, downed)
+    live.debug_action(SAD_WANDER, broken)
+    run_game.require_success(live.call_tool(SET_DRAFT_TOOL, {"pawnName": drafted, "drafted": True}), f"drafting {drafted}")
+    decisions = live.wait_for_decisions(names[:3])
+    expect_dropped(record, decisions, downed, "went down", "went down")
+    expect_dropped(record, decisions, broken, "mental break", "had a mental break")
+    expect_dropped(record, decisions, drafted, "player drafted", "was drafted by the player")
+
+    live.new_colony()
+    names = colonists_with_calls_in_flight(live)
+    killed, *others = names[:3]
+    live.debug_action(DAMAGE_TO_DEATH, killed)
+    ordered = give_an_equip_order_to_one_of(live, others)
+    left_alone = next(name for name in others if name != ordered)
+    decisions = live.wait_for_decisions([killed, ordered, left_alone])
+    expect_dropped(record, decisions, killed, "died", "died")
+    expect_dropped(record, decisions, ordered, "player gave", "got a player order")
+    kept = decisions.get(left_alone, {}).get("result", "no decision arrived")
+    record.expect("a reply for a colonist nothing happened to is carried out", kept.startswith("Done"), f"{left_alone}: {kept}")
+
+
+CELLS_TO_THE_FAR_KNIFE = 50
+CHUNK_MS_WHILE_THE_ORDER_RUNS = 5000
+
+
+def far_cell_the_colonist_can_reach(live, name):
+    cell = live.colonists()[name]["position"]
+    arguments = {"x": cell["x"] + CELLS_TO_THE_FAR_KNIFE, "z": cell["z"], "maxSearchRadius": 30, "reachablePawnName": name, "requireStandable": True, "requireNotFogged": True}
+    found = live.call_tool(FIND_CELL_NEAR_TOOL, arguments).get("cell")
+    if not found:
+        raise SystemExit(f"STOPPED: no reachable cell about {CELLS_TO_THE_FAR_KNIFE} cells from {name}")
+    return found["x"], found["z"]
+
+
+def right_click_equip(live, name, x, z):
+    """Order the colonist the way a player does: select them, right-click the knife, choose Equip. Return the menu label, or None when the option is off."""
+    run_game.require_success(live.call_tool(SELECT_PAWN_TOOL, {"pawnName": name}), f"selecting {name}")
+    menu = live.call_tool(RIGHT_CLICK_TOOL, {"x": x, "z": z})
+    option = next((option for option in menu.get("options", []) if option["label"].startswith("Equip") and not option["disabled"]), None)
+    if option is None:
+        live.call_tool(CLOSE_MENU_TOOL, {})
+        return None
+    run_game.require_success(live.call_tool(EXECUTE_MENU_OPTION_TOOL, {"optionIndex": option["index"]}), f"choosing {option['label']} for {name}")
+    return option["label"]
+
+
+def order_line_in(prompt, cell_text):
+    return next((line.strip() for line in prompt.splitlines() if cell_text in line and "equipping" in line), None)
+
+
+def check_player_orders(live, record):
+    """Milestone 1.3: a right-click order runs to its end while the colonist's mind waits, and the colonist's next prompt names it."""
+    live.new_colony()
+    names = sorted(live.colonists())
+    for name in names:
+        listener = next(other for other in names if other != name)
+        live.fake.answer_colonist_with(name, "say", {"to": listener, "text": "I am here.", "thought": "I talk to keep the others close."})
+    live.set_minds(True)
+    live.play_until(lambda: {decision.get("colonist") for decision in decisions_without_errors(live.decisions)} >= set(names), most_chunks=4)
+
+    knife_x, knife_z = 0, 0
+    ordered, label = None, None
+    for name in names:
+        knife_x, knife_z = far_cell_the_colonist_can_reach(live, name)
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "MeleeWeapon_Knife", "x": knife_x, "z": knife_z}), "spawning a far knife")
+        requests_before = len(live.fake.prompts)
+        label = right_click_equip(live, name, knife_x, knife_z)
+        if label:
+            ordered = name
+            break
+    if ordered is None:
+        raise SystemExit("STOPPED: no colonist could take a right-click Equip order")
+    position = live.colonists()[ordered]["position"]
+    run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "MeleeWeapon_Club", "x": position["x"], "z": position["z"] + 1}), "spawning a club")
+    live.fake.answer_colonist_with(ordered, "equip", {"label": "club", "thought": "A club suits me better."})
+    record.expect("a player right-clicks an order", True, f"{ordered}: {label} at ({knife_x},{knife_z})")
+
+    ended_line = lambda: next((line for line in live.mod_log_lines() if line.startswith(f"[ColonyAgents] {ordered}'s order from the player ended")), None)
+    live.play_until(lambda: ended_line() is not None, most_chunks=16, chunk_ms=CHUNK_MS_WHILE_THE_ORDER_RUNS)
+    lines = live.mod_log_lines()
+    waited = next((line for line in lines if line.startswith(f"[ColonyAgents] {ordered}'s mind waits until the player's order ends")), None)
+    record.expect("the mind was due while the order ran, and waited", waited, waited or "no wait line in the mod log")
+    ended = ended_line() or "the order did not end"
+    record.expect("the order runs to its end", ended.endswith(": finished"), ended)
+
+    live.play_until(lambda: live.fake.prompts_from(ordered, requests_before), most_chunks=4)
+    prompts = live.fake.prompts_from(ordered, requests_before)
+    cell_text = f"at ({knife_x},{knife_z})"
+    first = order_line_in(prompts[0], cell_text) if prompts else None
+    record.expect("the next prompt names the order and how it ended", first and first.endswith(": finished"), first or f"{len(prompts)} prompts after the order, none names it")
+    asked_while_running = [prompt for prompt in prompts if not (order_line_in(prompt, cell_text) or "").endswith(": finished")]
+    record.expect("the model was not asked while the order ran", prompts and not asked_while_running, f"{len(asked_while_running)} of {len(prompts)} prompts came before the order ended")
+
+    live.play_until(lambda: any(decision.get("colonist") == ordered and decision.get("action", "").startswith("equip") for decision in live.decisions), most_chunks=3)
+    after = next((decision for decision in live.decisions if decision.get("colonist") == ordered and decision.get("action", "").startswith("equip")), {})
+    record.expect("the mind chooses again once the order ended", after.get("result", "").startswith("Done"), f"{after.get('action', 'no equip decision')} -> {after.get('result', '')}")
+
+
+def check_minds_leave(live, record):
+    """Milestone 1.4: when a colonist dies their mind is removed, the next save has no mind for them, and the others keep theirs."""
+    before_save, after_save = "verify-minds-leave-before", "verify-minds-leave-after"
+    live.new_colony()
+    live.set_minds(True)
+    pawn_ids = {name: colonist["thingIdNumber"] for name, colonist in live.colonists().items()}
+    names = sorted(pawn_ids)
+    live.play_until(lambda: {decision.get("colonist") for decision in decisions_without_errors(live.decisions)} >= set(names), most_chunks=4)
+    live.save(before_save)
+    saved = live.minds_saved_in(before_save)
+    record.expect("the save holds a mind for every colonist", saved >= set(pawn_ids.values()), f"minds saved for pawns {sorted(saved)}, colonists {pawn_ids}")
+
+    dead, *living = names
+    live.debug_action(DAMAGE_TO_DEATH, dead)
+    live.play(chunk_ms=3000)
+    gone = next((line for line in live.mod_log_lines() if f"(pawn {pawn_ids[dead]}) is gone" in line), None)
+    record.expect("the mind is removed when its colonist dies", gone and gone.endswith("they died"), gone or "no line in the mod log")
+    live.save(after_save)
+    saved = live.minds_saved_in(after_save)
+    record.expect("the next save has no mind for the dead colonist", pawn_ids[dead] not in saved, f"{dead} is pawn {pawn_ids[dead]}; minds saved for pawns {sorted(saved)}")
+    kept = {pawn_ids[name] for name in living}
+    record.expect("the living colonists keep their minds", saved >= kept, f"living pawns {sorted(kept)}; minds saved for pawns {sorted(saved)}")
+
+
+def check_mind_panel(live, record):
+    """Milestone 1.5: the Mind tab shows every logged decision of the colonist, their last thought, their plan note, and what they heard."""
+    live.new_colony()
+    watched, speaker, *_ = sorted(live.colonists())
+    heard = "The berries by the river look ripe."
+    plan = "gather berries, then build a bed"
+    live.fake.answer_colonist_with(speaker, "say", {"to": watched, "text": heard, "thought": "I tell the others where food is."})
+    live.fake.answer_colonist_with(watched, "say", {"to": speaker, "text": "I will look.", "thought": "Food first.", "plan": plan})
+    live.set_minds(True)
+    live.play_until(lambda: len([decision for decision in live.decisions if decision.get("colonist") == watched]) >= 3, most_chunks=6)
+
+    run_game.require_success(live.call_tool(SELECT_PAWN_TOOL, {"pawnName": watched}), f"selecting {watched}")
+    run_game.require_success(live.call_tool(OPEN_INSPECT_TAB_TOOL, {"inspectTabId": MIND_TAB_ID}), "opening the Mind tab")
+    labels = mind_tab_labels(live.call_tool(UI_LAYOUT_TOOL, {"includeOffscreen": True}))
+    live.read_new_decisions()
+    logged = [decision for decision in live.decisions if decision.get("colonist") == watched]
+    rows = mind_tab_rows(labels)
+    missing = decisions_missing_from_mind_tab(logged, rows)
+    record.expect("the colonist has decisions in minds.jsonl", len(logged) >= 3, f"{len(logged)} decisions logged for {watched}")
+    record.expect(
+        "every logged decision appears in the Mind tab",
+        logged and not missing,
+        f"{len(rows)} rows in the tab, {len(logged)} logged, {len(missing)} missing" + (f", first missing: {missing[0].get('action')} -> {missing[0].get('result')}" if missing else ""),
+    )
+    record.expect("the tab shows the last thought", "Food first." in labels, "labels: " + " | ".join(labels[:6]))
+    record.expect("the tab shows the plan note", plan in labels, "labels: " + " | ".join(labels[:6]))
+    record.expect("the tab shows what the colonist heard", f"{speaker}: {heard}" in labels, "labels: " + " | ".join(labels[:8]))
+
+
+CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "mind-panel": check_mind_panel,
+    "minds-leave": check_minds_leave,
+    "player-orders": check_player_orders,
+    "smoke": check_smoke,
+    "stale-replies": check_stale_replies,
+    "stop-per-save": check_stop_per_save,
+}
+
+
+def build():
+    finished = subprocess.run([BUILD_SCRIPT_PATH], capture_output=True, text=True)
+    if finished.returncode != 0:
+        print((finished.stdout + finished.stderr)[-4000:])
+        raise SystemExit("STOPPED: the build or a test failed, so no live check ran")
+    return "build.sh passed"
+
+
+def write_verdict(check_name, verdict):
+    os.makedirs(VERDICTS_FOLDER, exist_ok=True)
+    path = os.path.join(VERDICTS_FOLDER, f"{check_name}-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    with open(path, "w") as verdict_file:
+        json.dump(verdict, verdict_file, indent=2)
+    return path
+
+
+def run_check(check_name, profile, skip_build):
+    setup = [] if skip_build else [build()]
+    setup.append(run_game_on_current_build(profile))
+    call_tool = game.call_game_tool_json
+    original_settings = run_game.all_setting_values(call_tool(run_game.GET_MOD_SETTINGS_TOOL, {"modId": run_game.MOD_ID}))
+    fake = FakeModel().start()
+    with open(MODEL_OVERRIDE_PATH, "w") as override_file:
+        override_file.write(fake.model_file_text())
+    record = CheckRecord()
+    live = LiveGame(call_tool, fake)
+    stopped_because = None
+    try:
+        CHECKS[check_name](live, record)
+    except SystemExit as stop:
+        stopped_because = str(stop)
+        record.expect("the check ran to its end", False, stopped_because)
+    finally:
+        os.remove(MODEL_OVERRIDE_PATH)
+        run_game.set_mod_switches(
+            call_tool,
+            original_settings.get(run_game.PAWN_MINDS_SETTING) is True,
+            original_settings.get(run_game.CALL_CAP_SETTING),
+        )
+        call_tool(run_game.PAUSE_TOOL, {})
+        fake.stop()
+    errors = mod_errors(live.log_entries_since_start())
+    record.expect("no mod errors in the game log", not errors, f"{len(errors)} errors" + (f", first: {errors[0][:300]}" if errors else ""))
+    changes = run_game.git_output("status", "--porcelain")
+    verdict = {
+        "check": check_name,
+        "passed": record.passed,
+        "steps": [step.__dict__ for step in record.steps],
+        "setup": setup,
+        "fakeModelRequests": fake.requests_received,
+        "decisions": len(live.decisions),
+        "revision": run_game.git_output("rev-parse", "HEAD"),
+        "uncommittedChanges": None if changes is None else changes != "",
+    }
+    path = write_verdict(check_name, verdict)
+    print(("PASSED" if record.passed else "FAILED") + f": {check_name}, verdict in {path}", flush=True)
+    return record.passed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("check", nargs="?", choices=sorted(CHECKS), help="the check to run; leave out to list them")
+    parser.add_argument("--visible", action="store_true", help="start RimWorld in a window you can watch instead of hidden")
+    parser.add_argument("--no-build", action="store_true", help="skip build.sh, for a re-run with no code change")
+    arguments = parser.parse_args()
+    if arguments.check is None:
+        for name, check in sorted(CHECKS.items()):
+            print(f"{name}: {check.__doc__}")
+        return
+    passed = run_check(arguments.check, "visible" if arguments.visible else "hidden", arguments.no_build)
+    sys.exit(0 if passed else 1)
+
+
+if __name__ == "__main__":
+    main()

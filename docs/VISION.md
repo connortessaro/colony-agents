@@ -25,26 +25,67 @@ No colony-wide planner gives these orders. Each line comes from one colonist's o
 - **Play alongside them.** The normal RimWorld controls still work. You can draft a colonist, place blueprints, and change work. The minds react to what you change.
 - **Turn them off.** Clear the setting, and the minds stop asking the model. Each colonist goes back to RimWorld's own behavior when their current job ends.
 
-## Release roadmap
+## Decisions
 
-| Release | What we build | What proves it |
-| --- | --- | --- |
-| **1. Minds without the overseer** | Remove the overseer. Each mind handles the moments that matter to its colonist: eating, rest, danger, fights, gear, and talk. Add reliable wakes, a call budget that grows with the colony, failure handling, save and load, and a panel with each mind's latest decision. | A fresh save plays several in-game days with minds on. The log shows zero mod errors, every call stays inside the budget, and every action appears in the panel. |
-| **2. Minds choose their work** | Each mind sets its colonist's work priorities and schedule from their skills, needs, and what the colony lacks. RimWorld picks the jobs inside those priorities. | The colonists keep the colony fed and housed through the opening days. The player changes no work priorities or schedules. |
-| **3. Colonists plan the colony** | A colonist can place blueprints, zones, bills, and research. Colonists talk to share plans and to avoid two colonists starting the same project. The order handlers written for the overseer become colonist actions. | From a fresh start, the colonists build shelter, a farm, and a kitchen with no player input. |
-| **4. Protect each other** | Colonists take cover, fight, retreat, rescue, and tend each other through raids, fires, and injuries, and they coordinate by talking. | Saved raid and fire scenarios end with the threat handled, the injured tended, and every colonist back at work. |
-| **5. Finish the first winter** | The colonists plan and build shelter, heat, fuel, clothing, and food reserves for a full season. | A full seasonal cycle across fixed seeds, with no player input after setup. |
+- A mind's reach grows in stages. First come moments: needs, danger, fights, gear, and talk. Then come the colonist's own work priorities and schedule, where RimWorld still picks the jobs. Last come colony projects.
+- From Release 3, colonists plan the colony's builds, zones, bills, and research themselves. They agree by talking. The player keeps every normal control and plays alongside them.
+- The minds are the only controller. The overseer and its order handlers were removed in `4c071c8`. When a colonist action needs one of those handlers, take it from that commit's parent and reshape it into a colonist tool.
 
-The first version worth showing a player is Release 1. A player should be able to watch a colonist decide something, read why, and turn the minds off with one switch.
+## Releases
 
-## Decisions to confirm
+| Release | What it proves |
+| --- | --- |
+| **1. Minds a player can watch** | A fresh save plays 3 in-game days with minds on. There are zero mod errors, every call stays inside the budget, and every decision shows in the panel. |
+| **2. Minds choose their work** | The colonists keep the colony fed through the opening 5 days. The player changes no work priorities or schedules. |
+| **3. Colonists plan the colony** | From a fresh start, the colonists build shelter, a farm, and a kitchen with no player input. |
+| **4. Protect each other** | Saved raid and fire scenarios end with the threat handled, the injured tended, and every colonist back at work. |
+| **5. Finish the first winter** | A full seasonal cycle on fixed seeds, with no player input after setup. |
 
-These choices shape the roadmap. Each one is a default until the maintainer confirms it.
+Release 1 is the first version worth showing a player. A player can watch a colonist decide something, read why, and turn the minds off with one switch.
 
-| Question | Default in these docs | Other options |
-| --- | --- | --- |
-| Who plans the colony's builds, zones, bills, and research? | The player until Release 3, then the colonists. | The player always plans. Colonists propose and the player approves. |
-| How much of a colonist's day does their mind decide? | It grows in stages: moments first, then work priorities, then projects. | Moments only. The mind picks every next job. |
-| When does the overseer code go? | Release 1 removes it. Until then the code stays and gets no new work. | Remove it before anything else. |
+## Plan
 
-[Architecture](ARCHITECTURE.md) · [Current capabilities](CAPABILITIES.md)
+Each milestone is one branch and one pull request. A milestone is done when `mods/ColonyAgents/build.sh` passes and its check passes. A check that the game can run is a `scripts/verify.py` check. See [verifying a change](../AGENTS.md#verifying-a-change). The pull request records the check: the scenario or save, the revision, the model, and what the game confirmed. Tick the milestone here in the same pull request.
+
+### Release 1: Minds a player can watch
+
+- [x] **1.1 A stop belongs to the save.** The on switch and the call limit stay mod settings. A full budget, a refused key, or a missing model file stops the minds only in the game that hit it. The reason is saved with that game, shown in the settings window with a resume button, and written to `state.json`, which the runner reads. The settings window describes the 10 to 30 second wait and the early wakes. *Check:* `scripts/verify.py stop-per-save`. A refused key stops one game, the stop survives save and load, and another save still plays.
+- [x] **1.2 Stale replies are dropped.** When a reply arrives, drop it if its colonist died, went down, broke mentally, or got a player order while the call was in flight. Log why. Move the in-flight table from a static into the component. *Check:* `scripts/verify.py stale-replies`. While the fake model is slow, it downs one colonist, breaks one, drafts one, kills one, and orders one, and drops each of those replies. A colonist nothing happened to still acts.
+- [x] **1.3 Player orders win.** A mind does not replace a job the player ordered until that job ends. The colonist's next prompt says what the player ordered. *Check:* `scripts/verify.py player-orders`. A right-click order runs to its end while the mind waits, and the next prompt names it.
+- [x] **1.4 Minds leave with their colonists.** Remove the mind of a colonist who died or left the colony, and do not save it. *Check:* `scripts/verify.py minds-leave`. After a colonist dies, the next save has no mind for them, and the other colonists keep theirs.
+- [x] **1.5 The mind panel.** Add a tab on the colonist's inspect pane. It shows the latest decisions with their results, the last thought, the plan note, and what the colonist heard. *Check:* `scripts/verify.py mind-panel`. In a live run, every line in `minds.jsonl` for that colonist appears in the tab.
+- [ ] **1.6 A colonist eval.** Add a fixed set of written situations, each made of perception text and memory, with the tools a sensible colonist would choose. Examples: a starving colonist with food in reach should eat, and an unarmed colonist with a raider in sight should flee or take shelter. A script sends each situation to the model and reports the pass rate for each model. *Check:* the eval runs against the configured model and prints a pass rate. Later prompt changes report the pass rate before and after.
+- [ ] **1.7 Release run.** Run `scripts/run_game.py --pawn-minds on --days 3 --hands-off` on a fresh save. *Check:* the verdict passes, and the game log has zero `[ColonyAgents]` errors. Tag `v0.1`.
+
+### Release 2: Minds choose their work
+
+- [ ] **2.1 A colonist sees the colony's needs.** Add the colonist's own work priorities and schedule to the prompt. Add the colony needs a colonist could act on: days of food, beds against colonists, and crops waiting for harvest.
+- [ ] **2.2 `set_work_priority`.** A colonist sets their own priority for one work type. Refusals name the cause, such as a work type the colonist is incapable of.
+- [ ] **2.3 `set_schedule`.** A colonist sets their own sleep, work, and recreation hours.
+- [ ] **2.4 Release run.** Run 5 in-game days on a fresh save with the player hands off. *Check:* no colonist starves or reaches the urgent hunger threshold for long, and meals stay above zero by day 5. The minds changed priorities or schedules at least once.
+
+### Release 3: Colonists plan the colony
+
+- [ ] **3.1 A colonist sees the colony.** Add a short colony section to the prompt: stock, zones, buildings, blueprints, and bills near the colonist, capped so the prompt stays small.
+- [ ] **3.2 `place_zone`.** Stockpile and growing zones, with the soil and size rules.
+- [ ] **3.3 `build` and `build_room`.** Single buildings and walled rooms with a door. Refuse a wall that would close off a door.
+- [ ] **3.4 `add_bill`.** A bill at a bench, refused with the missing bench or ingredient named.
+- [ ] **3.5 `start_research`.**
+- [ ] **3.6 Shared projects.** Each prompt lists the projects other colonists placed in the last day, with who placed them, so two colonists do not start the same room.
+- [ ] **3.7 Release run.** Run from a fresh start with no player input. *Check:* by day 10 the colony has a roofed bedroom, a sown growing zone, and a cooking bench with a meal bill.
+
+### Release 4: Protect each other
+
+- [ ] **4.1 `rescue` and `tend`.** Carry a downed colonist to a bed, and tend a wounded one.
+- [ ] **4.2 `take_cover_at` and `retreat_to`.** Move to a named cell during a fight.
+- [ ] **4.3 `fight_fire`.**
+- [ ] **4.4 Saved scenarios.** Make a raid save and a fire save, each with a pass rule that the runner checks.
+- [ ] **4.5 Release run.** *Check:* both scenarios pass on 3 seeds.
+
+### Release 5: Finish the first winter
+
+- [ ] **5.1 Seasonal needs in the prompt.** Add the coming season, the days until winter, fuel, and warm clothing for each colonist.
+- [ ] **5.2 Heat and clothing actions.** Place heaters and set tailoring bills.
+- [ ] **5.3 Release run.** *Check:* a full year on 3 fixed seeds with no player input after setup, and no colonist dies of cold or hunger.
+
+[Architecture](ARCHITECTURE.md)

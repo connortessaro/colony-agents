@@ -35,7 +35,7 @@ namespace ColonyAgents.Game
             if (refusal != null)
                 return new Refused(refusal);
             string text = SpeechRules.Cut(order.Text);
-            mindOf(hearer).Heard.Add(speaker.Name.ToStringShort, text);
+            mindOf(hearer).Hear(speaker.Name.ToStringShort, text);
             MoteMaker.ThrowText(speaker.DrawPos, speaker.Map, SafeText.Cap(text, MindsComponent.MostTextCharactersShown), MindsComponent.TextShownSeconds);
             return new Done(SpeechRules.Said(hearerName));
         }

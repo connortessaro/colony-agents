@@ -8,7 +8,7 @@ namespace ColonyAgents.Game
     {
         public static string FilePath()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "minds.jsonl");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "data", "minds.jsonl");
         }
 
         public static void Write(string line)

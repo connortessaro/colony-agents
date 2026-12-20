@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Managed Condition="'$(Managed)' == ''">$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld/RimWorld.app/Contents/MacOS</Managed>
+    <Managed>/Users/tessaro/Library/Application Support/Steam/steamapps/common/RimWorld/RimWorld.app/Contents/MacOS</Managed>
   </PropertyGroup>
 
   <ItemGroup>

@@ -29,11 +29,11 @@ No colony-wide planner gives these orders. Each line comes from one colonist's m
 5. On the game thread, the mod turns the call into a RimWorld job and puts it at the front of the colonist's think tree.
 6. The colonist's next prompt says how the job ended, and why it failed if it did.
 
-More detail: [architecture](docs/ARCHITECTURE.md), [vision and release plan](docs/VISION.md), [what works today](docs/CAPABILITIES.md).
+More detail: [architecture](docs/ARCHITECTURE.md), [vision and release plan](docs/VISION.md).
 
 ## Status
 
-Work in progress. [docs/CAPABILITIES.md](docs/CAPABILITIES.md) lists each capability as implemented, partial, missing, or unverified, with links to the source. The older overseer mode, where one model plays the whole colony, is still in the code and is being removed.
+Work in progress. Colonists can eat, rest, flee, take shelter, attack, undraft, talk, pick up weapons and apparel, and keep going with their current job. [docs/VISION.md](docs/VISION.md) has the release plan.
 
 ## Build and test
 
@@ -63,9 +63,9 @@ The game project compiles against RimWorld's `Assembly-CSharp.dll`, `UnityStubs.
 
 3. In RimWorld, open Options, Mod Settings, Colony Agents, and turn on **Let AI minds play the colonists**. It is off by default.
 
-The mod writes one line per decision to `~/colony-agents/minds.jsonl` and the colony state to `~/colony-agents/state.json`.
+The mod writes one line per decision to `~/colony-agents/data/minds.jsonl` and the colony state to `~/colony-agents/data/state.json`.
 
-Between routine calls a mind waits 10 seconds, growing to 30 while nothing changes, and it wakes early when something happens to its colonist. A limit on calls per colonist per in-game day turns the minds off when it is reached.
+Between routine calls a mind waits 10 seconds, growing to 30 while nothing changes, and it wakes early when something happens to its colonist. When a game reaches the limit on calls per colonist per in-game day, the minds stop in that game. The settings window shows why and can resume them.
 
 ## Layout
 
@@ -74,9 +74,8 @@ Between routine calls a mind waits 10 seconds, growing to 30 while nothing chang
 | `mods/ColonyAgents/Source/ColonyAgents.Core` | Rules and prompt text with no RimWorld dependency, so they can be tested alone |
 | `mods/ColonyAgents/Source/ColonyAgents.Game` | The part that talks to RimWorld: minds, wakes, model calls, turning actions into jobs |
 | `mods/ColonyAgents/Tests` | C# tests for Core |
-| `mods/ColonyAgents/Tools/OverseerRequest` | Prints the overseer's model request as JSON, for the evaluation scripts |
-| `scripts` | A runner that drives a live game for several in-game days, plus evaluation and viewer tools |
-| `docs` | Vision, architecture, capabilities |
+| `scripts` | `verify.py` for scripted live checks against a fake model, a runner that drives a live game for several in-game days, and a viewer for its runs |
+| `docs` | Vision and architecture |
 
 The runner and viewer in `scripts` are for development. They talk to a running game through a [GABS](https://github.com/pardeike/GABS) server at `http://localhost:8765/mcp`, with the [RimBridgeServer](https://github.com/pardeike/RimBridgeServer) mod loaded. They also call a `colony_pawn_status` tool and load a save named `starting-save-3`, and this repository has neither. You do not need them to build or play the mod.
 

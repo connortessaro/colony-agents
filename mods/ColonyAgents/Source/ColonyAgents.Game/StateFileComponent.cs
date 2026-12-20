@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
 
         public static string StateFilePath()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "state.json");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "colony-agents", "data", "state.json");
         }
 
         public override void LoadedGame()
@@ -32,7 +32,7 @@ namespace ColonyAgents.Game
                 WriteNow();
         }
 
-        private static void WriteNow()
+        internal static void WriteNow()
         {
             Map? home = Find.AnyPlayerHomeMap;
             if (home != null)
@@ -53,7 +53,7 @@ namespace ColonyAgents.Game
                 GrowingCells: farms.Sum(farm => farm.CellCount),
                 CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)))
             {
-                Overseer = Current.Game.GetComponent<OverseerComponent>()?.Status() ?? new StatusView(StatusKind.Off, 0, ""),
+                MindsStoppedBecause = Current.Game.GetComponent<MindsComponent>()?.StoppedBecause ?? "",
             };
         }
 

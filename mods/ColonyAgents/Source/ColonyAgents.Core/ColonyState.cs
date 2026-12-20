@@ -4,7 +4,7 @@ namespace ColonyAgents.Core
 {
     public sealed record ColonyState(int Tick, int UsableMeals, int Medicine, int Silver, int Wood, int Steel, int GrowingCells, int CropsSown)
     {
-        public StatusView Overseer { get; init; } = new StatusView(StatusKind.Off, 0, "");
+        public string MindsStoppedBecause { get; init; } = "";
 
         public string JsonText()
         {
@@ -18,8 +18,7 @@ namespace ColonyAgents.Core
                 ["steel"] = Steel,
                 ["growingCells"] = GrowingCells,
                 ["cropsSown"] = CropsSown,
-                ["overseerStatus"] = Overseer.Kind.ToString().ToLowerInvariant(),
-                ["overseerStopReason"] = Overseer.Reason,
+                ["mindsStoppedBecause"] = MindsStoppedBecause,
             };
             return state.ToJsonString();
         }

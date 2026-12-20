@@ -13,7 +13,7 @@ Anna's mind wakes on its own when Stanley goes down. No part of the mod tells An
 | **Perception** | Write the prompt from what this colonist could know: body, needs, mood, skills, gear, what is in sight, other colonists, what they heard, and their memory. |
 | **Actions** | Turn the model's tool call into a RimWorld job. The job enters the colonist's think tree at `Humanlike_PreMain`, ahead of normal work. `keep_going` leaves the colonist with RimWorld's own choice. |
 | **Speech** | `say` puts words into another colonist's heard list. Heard words wake the listener and appear in their next prompt. |
-| **Memory** | Keep each mind's recent decisions, thoughts, failures, plan note, and self-description, and save them with the game. |
+| **Memory** | Keep each mind's recent decisions, thoughts, failures, plan note, self-description, and the player's orders, and save them with the game. A mind leaves with its colonist: when the colonist dies or leaves the colony, the mind is removed and is not saved. A colonist away in a caravan or a transporter keeps their mind. |
 | **Model calls and budget** | Send one request per mind at a time, apply replies on the game thread, and cap calls per colonist per in-game day. |
 | **RimWorld** | Run pathfinding, combat, construction, work, and the rest of the simulation. |
 
@@ -25,13 +25,15 @@ The minds share no planner. They coordinate the way people do. Each prompt lists
 
 Two minds can want the same thing. RimWorld reservations stop two colonists from taking the same target. The mind that loses sees a refusal or a failed job in its next prompt.
 
-The game thread is the only writer. Model requests run on background threads, and replies wait in a queue until the next frame applies them. A reply can be stale by the time it arrives. A reply from an earlier loaded game is dropped. A reply that arrives after the minds were turned off gives no order. Later releases should also drop a reply when its colonist died, went down, or was given a direct order by the player while the request was in flight.
+The game thread is the only writer. Model requests run on background threads, and replies wait in a queue until the next frame applies them. A reply can be stale by the time it arrives. A reply that belongs to an earlier loaded game is never applied, because the in-flight table and the reply queue belong to that game. A reply that arrives after the minds were turned off gives no order. A reply is also dropped when its colonist died, left the colony, went down, broke mentally, was drafted or undrafted, or got a player order while the model was answering. The decision log records the reason.
 
 ## The player and the minds
 
-The player keeps every normal RimWorld control. A direct player order should win over a mind's choice, and the mind should see the order in its next prompt. Turning the minds off stops new choices. A job that a mind started runs to its end. Work priorities and other settings that the mod changed stay as they are.
+The player keeps every normal RimWorld control. A direct player order wins over a mind's choice. While a colonist carries out a player order, or has one waiting in their job queue, their mind does not ask the model and refuses any action that would change the job. The next prompt lists the order and how it ended. RimWorld marks jobs the mind orders for a drafted colonist the same way as player orders, so each mind remembers the job it ordered last and does not count it as the player's. Turning the minds off stops new choices. A job that a mind started runs to its end. Work priorities and other settings that the mod changed stay as they are.
 
-The switch and the call budget should belong to each save. Today they are mod settings, so a refused API key in one colony turns the minds off in every save.
+The Mind tab on a colonist's inspect pane shows the player what the mind is doing: whether it waits, asks the model, or follows a player order. It also shows the last thought, the plan note, what the colonist heard, and the last 100 decisions with their results and how their jobs ended. The decisions are saved with the game.
+
+The on switch and the call limit are mod settings, the player's choice for every game. When the mod has to stop the minds, it stops them only in the game that hit the problem: a full call budget, a refused API key, or a missing model file. The reason is saved with that game, shown in the settings window and the Mind tab with a button to resume, and written to `state.json`.
 
 ## A decision has two results
 
@@ -45,7 +47,7 @@ When a mind chooses `eat`, RimWorld first accepts or refuses the job. Later the 
 
 The vision adds decisions in stages: moments first, then work priorities and schedules, then colony projects. Each stage adds tools to the colonist tool set. No stage adds a second controller.
 
-Colony projects reuse the game handlers written for the overseer's orders: zones, rooms, buildings, bills, and research. These handlers already take a map and no colonist, and their rules live in Core. The door rule, which refuses a wall that would close off a door, is one example. A colonist who places a project tells the others with `say`, so two colonists do not start the same room.
+Colony projects add colonist actions for zones, rooms, buildings, bills, and research. Each action keeps its rules in Core, where they can be tested without the game, such as a rule that refuses a wall that would close off a door. A colonist who places a project tells the others with `say`, so two colonists do not start the same room. An earlier overseer design had handlers for these orders. They were removed in the commit that removed the overseer, and git history has them.
 
 Deterministic code computes the facts: food runway, reachability, doors, and job outcomes. The model chooses what the colonist does with those facts.
 
@@ -55,4 +57,4 @@ Use Core tests for rule boundaries and for the facts in model-facing text. Use s
 
 Pin the scenario, seed, game version, model, and mod settings when you compare changes. Record calls per colonist per day, tokens, latency, refusals, and every input from outside the minds, including the runner moving time forward or closing a window.
 
-[Product vision and release plan](VISION.md) · [Current capabilities and source references](CAPABILITIES.md)
+[Product vision and release plan](VISION.md)

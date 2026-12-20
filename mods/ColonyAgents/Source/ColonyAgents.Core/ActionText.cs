@@ -21,10 +21,10 @@ namespace ColonyAgents.Core
                 return false;
             }
             string verb = words[0].ToLowerInvariant();
-            ToolDefinition? tool = ToolSets.Pawn.Find(verb) ?? ToolSets.Overseer.Find(verb);
+            ToolDefinition? tool = ToolSets.Pawn.Find(verb);
             if (tool == null)
             {
-                error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ToolSets.Pawn.Names.Concat(ToolSets.Overseer.Names));
+                error = "unknown action \"" + verb + "\". Known: " + string.Join(", ", ToolSets.Pawn.Names);
                 return false;
             }
             string[] rest = words[1..];

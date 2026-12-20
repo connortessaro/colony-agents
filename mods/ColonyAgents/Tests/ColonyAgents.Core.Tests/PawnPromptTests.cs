@@ -53,6 +53,25 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void APlayerOrderShowsWhatWasOrderedAndHowItEnded()
+        {
+            var memory = NothingRemembered with { PlayerOrders = new[] { new PlayerOrderNote(7, "equipping knife at (52,60)", "finished") } };
+
+            string message = PawnPrompt.UserMessage("PERCEPTION", memory);
+
+            Assert.Contains("  equipping knife at (52,60): finished\n", message);
+            Assert.True(message.IndexOf("What the player ordered me", StringComparison.Ordinal) < message.IndexOf("I have not decided anything yet", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void TheSystemPromptNamesTheSectionThatListsPlayerOrders()
+        {
+            string section = FilledLines(PawnPrompt.UserMessage("PERCEPTION", NothingRemembered with { PlayerOrders = new[] { new PlayerOrderNote(7, "equipping knife", "finished") } }))[1];
+
+            Assert.Contains(section.Split(',')[0], PawnPrompt.ColonistSystem);
+        }
+
+        [Fact]
         public void EachDecisionShowsItsActionResultAndOutcomeOnOneLine()
         {
             var memory = NothingRemembered with
@@ -133,12 +152,10 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void SystemPromptSaysTheOverseerSetsTheColonysWorkAndTheColonistLives()
+        public void SystemPromptSaysTheColonistLivesWhileTheRoutineFollowsWorkPriorities()
         {
-            string overseer = Assert.Single(PawnPrompt.ColonistSystem.Split('.'), sentence => sentence.Contains("overseer sets"));
-
-            foreach (string work in new[] { "farm", "buildings", "bills", "work priorities" })
-                Assert.Contains(work, overseer);
+            Assert.Contains("work priorities", PawnPrompt.ColonistSystem);
+            Assert.DoesNotContain("overseer", PawnPrompt.ColonistSystem);
             foreach (string part in new[] { "eat", "rest", "talk with the others", "danger", "say what I want" })
                 Assert.Contains(part, PawnPrompt.ColonistSystem);
         }
