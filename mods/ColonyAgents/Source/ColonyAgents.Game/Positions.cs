@@ -19,12 +19,12 @@ namespace ColonyAgents.Game
                 return new JobRefused(CoverRules.NoHostiles);
             CoverSpot? spot = CoverRules.Spots((x, z) => GroundAt(map, new IntVec3(x, 0, z), pawn), standable.x, standable.z, hostile.Position.x, hostile.Position.z)
                 .FirstOrDefault(each => pawn.CanReach(new IntVec3(each.X, 0, each.Z), PathEndMode.OnCell, Danger.Deadly));
-            IntVec3 destination = spot != null ? new IntVec3(spot.X, 0, spot.Z) : RCellFinder.BestOrderedGotoDestNear(standable, pawn);
-            if (!destination.IsValid)
-                return new JobRefused(CoverRules.NowhereToStand(order.CellX, order.CellZ));
+            if (spot == null)
+                return new JobRefused(CoverRules.NoCover(order.CellX, order.CellZ));
+            var destination = new IntVec3(spot.X, 0, spot.Z);
             if (destination == pawn.Position)
-                return new JobRefused(CoverRules.AlreadyThere(destination.x, destination.z));
-            return new JobReady(JobMaker.MakeJob(JobDefOf.Goto, destination), CoverRules.TakingCover(destination.x, destination.z, spot, order.CellX, order.CellZ));
+                return new JobRefused(CoverRules.AlreadyInCover(spot));
+            return new JobReady(JobMaker.MakeJob(JobDefOf.Goto, destination), CoverRules.TakingCover(spot));
         }
 
         public static JobPlan Retreat(Pawn pawn, RetreatTo order)

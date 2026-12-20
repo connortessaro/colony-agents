@@ -11,7 +11,7 @@ namespace ColonyAgents.Core
     {
         public static readonly ToolDefinition Definition = new ToolDefinition(
             "take_cover_at",
-            "Draft yourself and stand behind the best cover within " + CoverRules.SearchRadius + " cells of cell x,z, on the side away from the nearest hostile, so fewer shots hit you while you fight. You stay drafted until you undraft.",
+            "Draft yourself and move behind cover listed under In sight, such as sandbags, a wall, a rock or a tree, within " + CoverRules.SearchRadius + " cells of cell x,z, on the side away from the nearest hostile, so fewer shots hit you while you fight. With no cover in sight, attack or retreat instead. You stay drafted until you undraft.",
             new[]
             {
                 new ToolParameter("x", "integer", "Cell x of the spot to fight from"),

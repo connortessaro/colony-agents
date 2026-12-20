@@ -37,14 +37,17 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void TakingCoverNamesTheCellTheCoverAndHowMuchItBlocks()
         {
-            string behind = CoverRules.TakingCover(122, 130, new CoverSpot(122, 130, "sandbags", 55), 121, 130);
-            string open = CoverRules.TakingCover(121, 130, null, 121, 130);
+            var sandbags = new CoverSpot(122, 130, "sandbags", 55);
+            string behind = CoverRules.TakingCover(sandbags);
+            string open = CoverRules.NoCover(121, 130);
 
             Assert.Contains("(122,130)", behind);
             Assert.Contains("sandbags", behind);
             Assert.Contains("55%", behind);
+            Assert.Contains("(122,130), behind sandbags", CoverRules.AlreadyInCover(sandbags));
             Assert.Contains("no cover", open);
             Assert.Contains(CoverRules.SearchRadius + " cells of (121,130)", open);
+            Assert.Contains("retreat_to", open);
         }
 
         [Fact]

@@ -67,11 +67,19 @@ namespace ColonyAgents.Core
             return "you already stand at " + Cell(x, z);
         }
 
-        public static string TakingCover(int x, int z, CoverSpot? spot, int askedX, int askedZ)
+        public static string NoCover(int askedX, int askedZ)
         {
-            if (spot == null)
-                return "going to " + Cell(x, z) + ": no cover facing the hostiles within " + SearchRadius + " cells of " + Cell(askedX, askedZ);
-            return "going to " + Cell(x, z) + ", behind " + spot.Cover + ", which blocks about " + spot.BlockPercent + "% of shots from the hostiles";
+            return "no cover within " + SearchRadius + " cells of " + Cell(askedX, askedZ) + " faces the hostiles; attack from where you stand or retreat_to another cell";
+        }
+
+        public static string TakingCover(CoverSpot spot)
+        {
+            return "going to " + Cell(spot.X, spot.Z) + ", behind " + spot.Cover + ", which blocks about " + spot.BlockPercent + "% of shots from the hostiles";
+        }
+
+        public static string AlreadyInCover(CoverSpot spot)
+        {
+            return "you already stand at " + Cell(spot.X, spot.Z) + ", behind " + spot.Cover + ", which blocks about " + spot.BlockPercent + "% of shots from the hostiles";
         }
 
         public static string Retreating(int x, int z)
