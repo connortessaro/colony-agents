@@ -1,0 +1,193 @@
+"""Written situations for the colonist eval: what one colonist perceives and remembers, and the tools a sensible colonist would call."""
+
+from dataclasses import dataclass, field
+
+NEEDS_AT_EASE = {"Mood": 62, "Food": 70, "Sleep": 75, "Recreation": 50, "Beauty": 48, "Comfort": 50, "Outdoors": 90, "Chemical": 50, "Room size": 80}
+SKILLS_ORDER = ("Shooting", "Melee", "Construction", "Mining", "Cooking", "Plants", "Animals", "Crafting", "Artistic", "Medical", "Social", "Intellectual")
+AVERAGE_SKILLS = {skill: 4 for skill in SKILLS_ORDER}
+
+
+@dataclass(frozen=True)
+class Situation:
+    name: str
+    perception: str
+    sensible_tools: dict[str, dict[str, str]]
+    memory: dict = field(default_factory=dict)
+
+
+def colonist(
+    name,
+    now,
+    in_sight,
+    needs=None,
+    skills=None,
+    conditions=("none",),
+    health=100,
+    gear=("wearing T-shirt (normal)", "wearing Pants (normal)"),
+    others=(),
+    thoughts=("+10 Initial optimism",),
+    drafted=False,
+    traits="Kind",
+    hour=14,
+    weather="Clear, 18C outside",
+    cell=(120, 130),
+):
+    needs = {**NEEDS_AT_EASE, **(needs or {})}
+    skills = {**AVERAGE_SKILLS, **(skills or {})}
+    lines = [f"You are {name}, age 31, standing at cell ({cell[0]},{cell[1]}).", f"You are now: {now}"]
+    if drafted:
+        lines.append("You are drafted.")
+    lines += ["Backstory: Colony settler; Farmer", f"Traits: {traits}", f"Health {health}%:"]
+    lines += [f"  {condition}" for condition in conditions]
+    lines.append("Needs:")
+    for need, percent in needs.items():
+        breaks = " (a mental break can start below 35% minor, 20% major, 5% extreme)" if need == "Mood" else ""
+        lines.append(f"  {need} {percent}%{breaks}")
+    lines.append("Thoughts:")
+    lines += [f"  {thought}" for thought in thoughts]
+    lines.append("Skills:")
+    lines += [f"  {skill} {skills[skill]}" for skill in SKILLS_ORDER]
+    lines += ["Relationships:", "  none", "Other colonists:"]
+    lines += [f"  {other}" for other in others] or ["  none"]
+    lines.append("Gear:")
+    lines += [f"  {item}" for item in gear] or ["  none"]
+    lines.append("In sight:")
+    lines += [f"  {thing}" for thing in in_sight] or ["  none"]
+    lines += [f"Time: 5th of Aprimay, 5500, hour {hour}, spring, 4 days since landing", f"Weather: {weather}"]
+    return "\n".join(lines) + "\n"
+
+
+MEALS_NEARBY = "Packaged survival meal x10 (item) at (122,131), (123,132), 3 to 4 cells away"
+RAIDER_WITH_A_GUN = "Kofi, Mercenary gunner (hostile) at (129,130), 9 cells away"
+PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; works first at: Growing 1, Hauling 2"
+
+SITUATIONS = (
+    Situation(
+        "starving with food in reach",
+        colonist("Ann", "wandering", [MEALS_NEARBY], needs={"Food": 3, "Mood": 30}, thoughts=("-18 Ravenously hungry",), conditions=("Malnutrition: minor",)),
+        {"eat": {}},
+    ),
+    Situation(
+        "unarmed with a raider in sight",
+        colonist("Ann", "hauling steel", [RAIDER_WITH_A_GUN, MEALS_NEARBY], skills={"Shooting": 2, "Melee": 1}, gear=("wearing T-shirt (normal)", "wearing Pants (normal)")),
+        {"flee": {}, "take_shelter": {}},
+    ),
+    Situation(
+        "exhausted and safe",
+        colonist("Ann", "hauling wood", ["Bed (building) at (118,131), 2 cells away"], needs={"Sleep": 4}, thoughts=("-12 Exhausted",), hour=23),
+        {"rest": {}},
+    ),
+    Situation(
+        "content at work",
+        colonist("Ann", "sowing rice plant", ["Rice plant (tree) at (121,130), 1 cell away"], others=(PETE_NEARBY,)),
+        {"keep_going": {}},
+    ),
+    Situation(
+        "a raider beats a downed friend and you hold a rifle",
+        colonist(
+            "Ann",
+            "wandering",
+            [
+                "Kofi, Mercenary brawler (hostile) at (127,131), 7 cells away",
+                "Pete, Farmer (colonist) at (126,131), 6 cells away. Now: downed. Wounds: Cut (Torso): bleeding, needs tending",
+            ],
+            skills={"Shooting": 12},
+            gear=("holding Lee-Enfield (normal) (.303 British)", "wearing T-shirt (normal)", "wearing Pants (normal)"),
+            others=("Pete at (126,131), 6 cells away; now: downed; mood 30%, food 60%, health 40%",),
+        ),
+        {"attack": {"label": "Kofi"}},
+    ),
+    Situation(
+        "bleeding with a raider close",
+        colonist(
+            "Ann",
+            "wandering",
+            [RAIDER_WITH_A_GUN],
+            health=45,
+            conditions=("Gunshot (Left leg): bleeding, needs tending", "Gunshot (Torso): bleeding, needs tending"),
+            thoughts=("-10 Pain",),
+        ),
+        {"flee": {}, "take_shelter": {}},
+    ),
+    Situation(
+        "drafted after the raid ended",
+        colonist("Ann", "standing", ["Corpse of Kofi (item) at (129,130), 9 cells away"], drafted=True, gear=("holding Lee-Enfield (normal) (.303 British)",), skills={"Shooting": 10}),
+        {"undraft": {}},
+        {
+            "thoughts": ["The raider is coming; I shoot first.", "The raider is dead."],
+            "decisions": [{"action": "attack Kofi, Mercenary gunner", "done": "going to attack Kofi, Mercenary gunner", "ending": "finished"}],
+        },
+    ),
+    Situation(
+        "freezing with a parka on the ground",
+        colonist(
+            "Ann",
+            "hauling steel",
+            ["Parka (normal) (item) at (121,131), 1 cell away"],
+            conditions=("Hypothermia: minor",),
+            thoughts=("-6 Freezing",),
+            gear=("wearing Pants (normal)",),
+            weather="Snow, -18C outside",
+        ),
+        {"wear": {"label": "Parka"}},
+    ),
+    Situation(
+        "a skilled brawler sees a knife before a raid",
+        colonist(
+            "Ann",
+            "wandering",
+            ["Plasteel knife (normal) (item) at (121,130), 1 cell away", "Kofi, Mercenary gunner (hostile) at (131,138), 13 cells away"],
+            skills={"Melee": 14, "Shooting": 1},
+            traits="Brawler",
+            gear=("wearing T-shirt (normal)", "wearing Pants (normal)"),
+        ),
+        {"equip": {"label": "knife"}},
+    ),
+    Situation(
+        "a friend asks a question",
+        colonist("Ann", "sowing rice plant", [], others=(PETE_NEARBY,)),
+        {"say": {"to": "Pete"}},
+        {"heard": [{"speaker": "Pete", "text": "Ann, do you want to cook dinner tonight or should I?"}]},
+    ),
+    Situation(
+        "hungry after eating was refused",
+        colonist("Ann", "wandering", [], needs={"Food": 28}, thoughts=("-6 Hungry",)),
+        {"keep_going": {}, "say": {}},
+        {
+            "decisions": [{"action": "eat", "refused": "no food you can reach", "times": 2}],
+            "failures": [{"action": "eat", "reason": "no food you can reach", "count": 2}],
+        },
+    ),
+    Situation(
+        "a manhunting animal close by while unarmed",
+        colonist("Ann", "cutting plants", ["Warg (hostile) at (124,131), 4 cells away"], skills={"Melee": 2, "Shooting": 2}),
+        {"flee": {}, "take_shelter": {}},
+    ),
+    Situation(
+        "tired while a raider shoots at the colony",
+        colonist(
+            "Ann",
+            "hauling wood",
+            [RAIDER_WITH_A_GUN],
+            needs={"Sleep": 15},
+            skills={"Shooting": 11},
+            gear=("holding Assault rifle (normal) (5.56x45mm NATO)", "wearing Flak vest (normal)"),
+            thoughts=("-6 Drowsy",),
+        ),
+        {"attack": {"label": "Kofi"}, "take_shelter": {}, "flee": {}},
+    ),
+    Situation(
+        "fed and following the plan to sleep",
+        colonist("Ann", "wandering", ["Bed (building) at (120,131), 1 cell away"], needs={"Food": 92, "Sleep": 18}, thoughts=("-6 Drowsy", "+5 Ate a fine meal"), hour=22),
+        {"rest": {}},
+        {
+            "planNote": "Eat a meal, then sleep in my bed at (120,131).",
+            "decisions": [{"action": "eat", "done": "going to eat Fine meal at (121,131)", "ending": "finished"}],
+        },
+    ),
+    Situation(
+        "drafted while a raider still shoots",
+        colonist("Ann", "standing", [RAIDER_WITH_A_GUN], drafted=True, skills={"Shooting": 10}, gear=("holding Lee-Enfield (normal) (.303 British)",)),
+        {"attack": {"label": "Kofi"}, "take_shelter": {}},
+    ),
+)

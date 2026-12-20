@@ -401,7 +401,7 @@ def all_setting_values(settings_reply):
     return {child.get("name"): child.get("value") for child in settings_reply.get("root", {}).get("children", [])}
 
 
-def read_model_settings(path):
+def read_conf_values(path):
     settings = {}
     if os.path.exists(path):
         with open(path) as settings_file:
@@ -409,6 +409,11 @@ def read_model_settings(path):
                 key, separator, value = line.partition("=")
                 if separator and key.strip():
                     settings[key.strip()] = value.strip()
+    return settings
+
+
+def read_model_settings(path):
+    settings = read_conf_values(path)
     return {"model": settings.get("model"), "modelService": settings.get("baseUrl")}
 
 
