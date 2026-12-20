@@ -14,13 +14,10 @@ namespace ColonyAgents.Game
             if (map == null)
                 return new Refused("you are not on a map");
             List<Building_WorkTable> benches = BenchesNearestFirst(map, pawn.PositionHeld);
-            if (benches.Count == 0)
-                return new Refused(BillRules.NoBench);
-
             List<string> benchLabels = benches.Select(BenchLabel).Distinct().ToList();
             IReadOnlyList<string> benchMatches = NameMatching.Matching(order.Bench, benchLabels);
             if (benchMatches.Count == 0)
-                return new Refused(BillRules.NoSuchBench(order.Bench, benchLabels));
+                return new Refused(BillRules.MissingBench(order.Bench, benchLabels, UnbuiltBenchesNearestFirst(map, pawn.PositionHeld)));
             if (benchMatches.Count > 1)
                 return new Refused(BillRules.SeveralBenches(order.Bench, benchMatches));
             Building_WorkTable bench = benches.First(each => BenchLabel(each) == benchMatches[0]);
@@ -95,9 +92,24 @@ namespace ColonyAgents.Game
         {
             return map.listerBuildings.allBuildingsColonist
                 .OfType<Building_WorkTable>()
-                .Where(bench => bench.def.AllRecipes.Count > 0)
+                .Where(bench => IsBench(bench.def))
                 .OrderBy(bench => bench.Position.DistanceToSquared(from))
                 .ToList();
+        }
+
+        private static List<UnbuiltBench> UnbuiltBenchesNearestFirst(Map map, IntVec3 from)
+        {
+            return map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint)
+                .Concat(map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame))
+                .Where(thing => thing.Faction == Faction.OfPlayer && thing.def.entityDefToBuild is ThingDef building && IsBench(building))
+                .OrderBy(thing => thing.Position.DistanceToSquared(from))
+                .Select(thing => new UnbuiltBench(thing.def.entityDefToBuild.LabelCap.ToString(), thing.Position.x, thing.Position.z))
+                .ToList();
+        }
+
+        private static bool IsBench(ThingDef building)
+        {
+            return typeof(Building_WorkTable).IsAssignableFrom(building.thingClass) && building.AllRecipes.Count > 0;
         }
 
         private static string BenchLabel(Building_WorkTable bench)

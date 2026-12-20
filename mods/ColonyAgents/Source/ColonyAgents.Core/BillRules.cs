@@ -5,6 +5,8 @@ namespace ColonyAgents.Core
 {
     public sealed record MissingIngredient(string Summary, int OnTheMap);
 
+    public sealed record UnbuiltBench(string Label, int X, int Z);
+
     public sealed record BillFacts(
         string Recipe,
         string Bench,
@@ -41,6 +43,20 @@ namespace ColonyAgents.Core
             if (!string.IsNullOrEmpty(producedThing))
                 return producedThing!;
             return recipe;
+        }
+
+        public static string MissingBench(string asked, IReadOnlyList<string> builtBenches, IReadOnlyList<UnbuiltBench> unbuiltNearestFirst)
+        {
+            UnbuiltBench? unbuilt = unbuiltNearestFirst.FirstOrDefault(bench => NameMatching.Matching(asked, new[] { bench.Label }).Count > 0)
+                ?? (builtBenches.Count == 0 ? unbuiltNearestFirst.FirstOrDefault() : null);
+            if (unbuilt != null)
+                return NotBuiltYet(unbuilt);
+            return builtBenches.Count == 0 ? NoBench : NoSuchBench(asked, builtBenches);
+        }
+
+        public static string NotBuiltYet(UnbuiltBench bench)
+        {
+            return "the " + bench.Label + " at (" + bench.X + "," + bench.Z + ") is not built yet; add the bill once colonists build it";
         }
 
         public static string NoSuchBench(string asked, IReadOnlyList<string> benches)

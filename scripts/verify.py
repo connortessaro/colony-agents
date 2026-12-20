@@ -1107,7 +1107,7 @@ def bills_at(live, x, z):
 
 
 def check_add_bill(live, record):
-    """Milestone 3.4: a colonist adds a bill at a bench and changes its count; a missing bench, an unknown recipe and a missing ingredient are refused with the cause."""
+    """Milestone 3.4: a colonist adds a bill at a bench and changes its count; a missing bench, a bench still a blueprint, an unknown recipe and a missing ingredient are refused with the cause."""
     live.new_colony()
     colonists = live.colonists()
     watched = sorted(colonists)[0]
@@ -1118,7 +1118,8 @@ def check_add_bill(live, record):
     run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
     live.set_minds(True)
     run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
-    turn_off_work(live, colonists, ("Cooking",))
+    turn_off_work(live, colonists, ("Cooking", "Construction"))
+    campfire_x, campfire_z = place_near(live, CAMPFIRE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3})[0]
 
     meals = {"recipe": "cook simple meal", "bench": "fueled stove", "keep": 10}
     result = result_of_mind_action(live, watched, "add_bill", meals, bill_line(meals))
@@ -1135,6 +1136,14 @@ def check_add_bill(live, record):
     no_bench = {"recipe": "make tribalwear", "bench": "crafting spot"}
     result = result_of_mind_action(live, watched, "add_bill", no_bench, bill_line(no_bench))
     record.expect("a bench the map lacks is refused, naming the benches it has", result.startswith("Refused") and "crafting spot" in result and "Fueled stove" in result, f"{watched}: {result}")
+
+    unbuilt = {"recipe": "cook simple meal", "bench": "campfire"}
+    result = result_of_mind_action(live, watched, "add_bill", unbuilt, bill_line(unbuilt))
+    record.expect(
+        "a bench still a blueprint is refused, naming it and its cell",
+        result.startswith("Refused") and "Campfire" in result and f"({campfire_x},{campfire_z})" in result and "not built" in result,
+        f"{watched}: {result}",
+    )
 
     no_recipe = {"recipe": "cook lasagna", "bench": "fueled stove"}
     result = result_of_mind_action(live, watched, "add_bill", no_recipe, bill_line(no_recipe))

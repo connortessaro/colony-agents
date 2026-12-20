@@ -73,6 +73,40 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AnAskedBenchStillABlueprintIsNamedWithItsCell()
+        {
+            string refusal = BillRules.MissingBench("campfire", new string[0], new[] { new UnbuiltBench("Campfire", 123, 109) });
+            Assert.Contains("Campfire at (123,109)", refusal);
+            Assert.Contains("not built", refusal);
+        }
+
+        [Fact]
+        public void TheAskedUnbuiltBenchIsNamedOverANearerUnbuiltOne()
+        {
+            UnbuiltBench[] unbuilt = { new UnbuiltBench("Butcher spot", 120, 100), new UnbuiltBench("Fueled stove", 130, 110) };
+            string refusal = BillRules.MissingBench("stove", new[] { "Campfire" }, unbuilt);
+            Assert.Contains("Fueled stove at (130,110)", refusal);
+            Assert.Contains("not built", refusal);
+        }
+
+        [Fact]
+        public void WithNoBenchBuiltTheNearestUnbuiltBenchIsNamed()
+        {
+            UnbuiltBench[] unbuilt = { new UnbuiltBench("Campfire", 123, 109), new UnbuiltBench("Butcher spot", 130, 100) };
+            string refusal = BillRules.MissingBench("stove", new string[0], unbuilt);
+            Assert.Contains("Campfire at (123,109)", refusal);
+            Assert.Contains("not built", refusal);
+        }
+
+        [Fact]
+        public void ABenchNeitherBuiltNorPlannedIsRefusedAsBefore()
+        {
+            Assert.Equal(BillRules.NoSuchBench("stove", new[] { "Campfire" }),
+                BillRules.MissingBench("stove", new[] { "Campfire" }, new[] { new UnbuiltBench("Butcher spot", 120, 100) }));
+            Assert.Equal(BillRules.NoBench, BillRules.MissingBench("stove", new string[0], new UnbuiltBench[0]));
+        }
+
+        [Fact]
         public void BadRecipeNamesAreRefusedWithTheRecipesTheBenchOffers()
         {
             Assert.Equal("the Campfire has no recipe \"fine meal\". It offers: cook simple meal, burn apparel",
