@@ -57,24 +57,14 @@ namespace ColonyAgents.Game
                 ActiveThreats = home.attackTargetsCache.TargetsHostileToColony.Count(target => GenHostility.IsActiveThreatToPlayer(target)),
                 BurningCells = Firefighting.GroundFires(home).Count(),
                 Colonists = home.mapPawns.FreeColonistsSpawned.Select(ReadCondition).ToList(),
-                RoofedBedrooms = home.regionGrid.AllRooms.Count(IsRoofedBedroom),
-                MealBills = home.listerBuildings.allBuildingsColonist.OfType<IBillGiver>().Sum(MealBillsAt),
+                RoofedBedrooms = home.regionGrid.AllRooms.Count(SettlingIn.IsRoofedBedroom),
+                MealBills = home.listerBuildings.allBuildingsColonist.OfType<IBillGiver>().Sum(SettlingIn.MealBillsAt),
                 Deaths = PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead
                     .Where(pawn => pawn.Dead && pawn.Faction == Faction.OfPlayer && pawn.RaceProps.Humanlike)
                     .Distinct()
                     .Select(ReadDeath)
                     .ToList(),
             };
-        }
-
-        private static bool IsRoofedBedroom(Room room)
-        {
-            return (room.Role == RoomRoleDefOf.Bedroom || room.Role == RoomRoleDefOf.Barracks) && !room.TouchesMapEdge && room.OpenRoofCount == 0;
-        }
-
-        private static int MealBillsAt(IBillGiver bench)
-        {
-            return bench.BillStack.Bills.OfType<Bill_Production>().Count(bill => !bill.suspended && bill.recipe.ProducedThingDef?.ingestible?.IsMeal == true);
         }
 
         private static ColonistDeath ReadDeath(Pawn dead)

@@ -59,6 +59,10 @@ SET_WORK_PRIORITY_TOOL = "rimworld_colony_set_work_priority"
 STEP_TICKS_TOOL = "rimworld_rimworld_step_game_ticks"
 TICKS_UNTIL_MINDS_SEED_PRIORITIES = 61
 PLANT_WORK = ("Growing", "PlantCutting")
+ROWS_SEARCHED_FOR_A_GROWING_STRIP = (3, -3, 6, -6, 9, -9, 12, -12, 15, -15)
+CELLS_SEARCHED_ALONG_A_ROW = tuple(offset for distance in range(2, 40) for offset in (distance, -distance))
+DESTROY_ANIMALS_THAT_GRAZE = ("Actions\\Destroy player animals", "Actions\\Destroy factionless animals")
+DESTROY_THINGS_ON_A_CELL = "Actions\\T: Destroy"
 BED_DESIGNATOR = "architect-designator:furniture:build-bed"
 CAMPFIRE_DESIGNATOR = "architect-designator:temperature:build-campfire"
 GROWING_ZONE_DESIGNATOR = "architect-designator:zone:highlight-designator-zoneadd-growing"
@@ -684,24 +688,41 @@ def turn_off_work(live, colonists, work_types):
             run_game.require_success(live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": name, "workType": work_type, "priority": 0}), f"turning {work_type} off for {name}")
 
 
+def growing_strip_near(live, cell, width):
+    """Place a growing zone of cells in a row at the first spot near a cell, row by row outward and each row east then west, where the game takes all of them, and return its cells."""
+    for rows_north in ROWS_SEARCHED_FOR_A_GROWING_STRIP:
+        for cells_east in CELLS_SEARCHED_ALONG_A_ROW:
+            arguments = {"designatorId": GROWING_ZONE_DESIGNATOR, "x": cell["x"] + cells_east, "z": cell["z"] + rows_north, "width": width, "height": 1, "keepSelected": False}
+            if live.call_tool(APPLY_DESIGNATOR_TOOL, {**arguments, "dryRun": True}).get("acceptedCellCount") == width:
+                run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), "placing a growing zone")
+                return [(arguments["x"] + east, arguments["z"]) for east in range(width)]
+    raise SystemExit(f"STOPPED: no spot {max(ROWS_SEARCHED_FOR_A_GROWING_STRIP)} rows or fewer from ({cell['x']},{cell['z']}) takes a growing zone of {width} cells")
+
+
 def check_colony_needs(live, record):
-    """Milestone 2.1: a colonist's prompt shows their own work priorities and schedule, days of food, beds against colonists, and ripe crops."""
+    """Milestone 2.1: a colonist's prompt shows their own work priorities and schedule, days of food, beds against colonists, and ripe crops. The map's animals go first, so none grazes the ripe rice, and each rice cell is cleared of its wild plants, so the rice is the only plant there, as it would be once sown."""
     live.new_colony()
+    for path in DESTROY_ANIMALS_THAT_GRAZE:
+        run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": path}), path)
     colonists = live.colonists()
     watched = sorted(colonists)[0]
     cell = colonists[watched]["position"]
     run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
     place_near(live, BED_DESIGNATOR, cell, stuff="WoodLog")
     ripe = 3
-    for x, z in place_near(live, GROWING_ZONE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 3}, width=ripe):
+    rice = growing_strip_near(live, cell, ripe)
+    for x, z in rice:
+        run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": DESTROY_THINGS_ON_A_CELL, "x": x, "z": z}), f"clearing the wild plants from ({x},{z})")
         run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "Plant_Rice", "x": x, "z": z}), "planting rice")
-        run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": GROW_TO_MATURITY, "x": x, "z": z}), "growing rice to maturity")
     run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
     live.set_minds(True)
     run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
     turn_off_work(live, colonists, PLANT_WORK)
-    live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
-    prompts = live.fake.prompts_from(watched)
+    for x, z in rice:
+        run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": GROW_TO_MATURITY, "x": x, "z": z}), "growing rice to maturity")
+    since = len(live.fake.prompts)
+    crops = latest_line_once(live, watched, "Crops ready to harvest:", since, lambda line: "Rice plant" in line)
+    prompts = live.fake.prompts_from(watched, since_request=since)
     record.expect("the colonist asked the model", bool(prompts), f"{len(prompts)} prompts from {watched}")
     prompt = prompts[-1] if prompts else ""
     shown = work_priorities_in_prompt(prompt)
@@ -714,9 +735,72 @@ def check_colony_needs(live, record):
     food = prompt_line(prompt, "Food:") or ""
     record.expect("the prompt gives days of food for every colonist", f"for {count} colonists" in food and "left" in food, food or "no food line")
     beds = prompt_line(prompt, "Beds:") or ""
-    record.expect("the prompt counts beds against colonists", beds == f"Beds: 1 for {count} colonists", beds or "no beds line")
-    crops = prompt_line(prompt, "Crops ready to harvest:") or ""
-    record.expect("the prompt counts the ripe crops", f"Rice plant x{ripe}" in crops, crops or "no crops line")
+    record.expect("the prompt counts beds against colonists, and the bed outdoors as outside a roofed bedroom", beds == f"Beds: 1 for {count} colonists, 0 in a roofed bedroom", beds or "no beds line")
+    record.expect("the prompt counts the ripe crops", f"Rice plant x{ripe}" in crops, crops)
+
+
+def latest_line_once(live, colonist, start, since, shows):
+    """Play until the colonist's newest prompt since a request has a line starting with this text that shows what is wanted, and return that line."""
+
+    def newest_line():
+        later = live.fake.prompts_from(colonist, since_request=since)
+        return (prompt_line(later[-1], start) or f"no {start} line") if later else "no prompt"
+
+    live.play_until(lambda: shows(newest_line()), most_chunks=4)
+    return newest_line()
+
+
+def cooks_held(live, colonists):
+    """The colonists who have Cooking work, as the game holds their priorities, written the way the Cooking line names them."""
+    held = {name: work_priorities_in_status(live.call_tool(PAWN_STATUS_TOOL, {"pawn": name})).get("Cooking") for name in colonists}
+    cooks = sorted(((priority, name) for name, priority in held.items() if isinstance(priority, int) and priority > 0))
+    return ", ".join(f"{name} {priority}" for priority, name in cooks)
+
+
+def check_settling_needs(live, record):
+    """The colony needs count the beds in a roofed bedroom and say where the colony can cook: no campfire or stove, then a campfire with no meal bill, then its meal bill, each with the colonists who have Cooking work as the game holds them."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    cell = colonists[watched]["position"]
+    corner, _, _ = scenarios.spawn_hut(live.call_tool, colonists)
+    inside_the_hut = {(corner[0] + east, corner[1] + north) for east in range(1, scenarios.HUT_SIDE - 1) for north in range(1, scenarios.HUT_SIDE - 1)}
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    place_near(live, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 3}, stuff="WoodLog")
+    bed_in_the_hut = place_near(live, BED_DESIGNATOR, {"x": corner[0] - 1, "z": corner[1] + 2}, stuff="WoodLog")
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    if not set(bed_in_the_hut) <= inside_the_hut:
+        raise SystemExit(f"STOPPED: the second bed went to {bed_in_the_hut}, outside the hut's cells {sorted(inside_the_hut)}")
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    count = len(colonists)
+    cooks = cooks_held(live, colonists)
+    cooking_work = f"Cooking work: {cooks}" if cooks else "nobody has Cooking work"
+
+    since = len(live.fake.prompts)
+    beds = latest_line_once(live, watched, "Beds:", since, lambda line: line.startswith("Beds:"))
+    record.expect("with the hut open to the sky, the beds line counts both beds and none in a roofed bedroom", beds == f"Beds: 2 for {count} colonists, 0 in a roofed bedroom", beds)
+    cooking = latest_line_once(live, watched, "Cooking:", since, lambda line: line.startswith("Cooking:"))
+    record.expect("with nothing to cook on, the cooking line says so and names the colonists with Cooking work", cooking == f"Cooking: no campfire or stove yet; {cooking_work}", cooking)
+
+    roof_over(live, (corner[0] + 1, corner[1] + 1), (corner[0] + scenarios.HUT_SIDE - 2, corner[1] + scenarios.HUT_SIDE - 2))
+    since = len(live.fake.prompts)
+    beds = latest_line_once(live, watched, "Beds:", since, lambda line: "1 in a roofed bedroom" in line)
+    record.expect("once the hut has a roof, the beds line counts its bed in a roofed bedroom", beds == f"Beds: 2 for {count} colonists, 1 in a roofed bedroom", beds)
+
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    place_near(live, CAMPFIRE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3})
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    since = len(live.fake.prompts)
+    cooking = latest_line_once(live, watched, "Cooking:", since, lambda line: "Campfire" in line)
+    record.expect("with a campfire and no bill, the cooking line names the campfire and the missing meal bill", cooking == f"Cooking: Campfire, no meal bill yet; {cooking_work}", cooking)
+
+    meals = {"recipe": "cook simple meal", "bench": "campfire", "keep": 10}
+    result = result_of_mind_action(live, watched, "add_bill", meals, bill_line(meals))
+    record.expect("the colonist's meal bill at the campfire is added", result.startswith("Done") and "cook simple meal" in result, f"{watched}: {result}")
+    since = len(live.fake.prompts)
+    cooking = latest_line_once(live, watched, "Cooking:", since, lambda line: "meal bill at" in line)
+    record.expect("the next cooking line counts the meal bill at the campfire", cooking == f"Cooking: 1 meal bill at Campfire; {cooking_work}", cooking)
 
 
 def colonist_with_work_they_cannot_do(live):
@@ -1699,6 +1783,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "seasonal-needs": check_seasonal_needs,
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
+    "settling-needs": check_settling_needs,
     "shared-projects": check_shared_projects,
     "smoke": check_smoke,
     "start-research": check_start_research,

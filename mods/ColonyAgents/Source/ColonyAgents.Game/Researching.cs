@@ -13,7 +13,7 @@ namespace ColonyAgents.Game
             return new ResearchFacts(
                 VisibleProjects().Select(Project).ToList(),
                 map.listerBuildings.allBuildingsColonist.Any(building => building is Building_ResearchBench),
-                map.mapPawns.FreeColonistsSpawned.Where(DoesResearch).Select(pawn => pawn.Name.ToStringShort).ToList());
+                map.mapPawns.FreeColonistsSpawned.Where(pawn => WorkSettings.DoesWork(pawn, WorkTypeDefOf.Research)).Select(pawn => pawn.Name.ToStringShort).ToList());
         }
 
         public static ActionResult Start(Pawn pawn, StartResearch order)
@@ -84,14 +84,6 @@ namespace ColonyAgents.Game
             if (!def.AnalyzedThingsRequirementsMet)
                 locks.AddRange(def.requiredAnalyzed.Select(thing => "NotStudied".Translate(thing.LabelCap).Resolve()));
             return locks;
-        }
-
-        private static bool DoesResearch(Pawn pawn)
-        {
-            return pawn.workSettings != null
-                && pawn.workSettings.EverWork
-                && !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Research)
-                && pawn.workSettings.GetPriority(WorkTypeDefOf.Research) > 0;
         }
     }
 }

@@ -98,9 +98,10 @@ NOBODY_COOKS = (
     "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
     "Colony needs:",
     "  Food: about 1.5 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: Fueled stove, no meal bill yet; nobody has Cooking work",
 )
 NO_RECREATION_HOURS = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -109,9 +110,10 @@ NO_RECREATION_HOURS = (
     "My schedule: work 6-21, sleep 22-5; hour 19 is work.",
     "Colony needs:",
     "  Food: about 12 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
 )
 NO_BEDS = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -123,6 +125,7 @@ NO_BEDS = (
     "  Beds: 0 for 3 colonists",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
 )
 NO_MEAL_BILL = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -131,9 +134,10 @@ NO_MEAL_BILL = (
     "My schedule: anything 6-21, sleep 22-5; hour 11 is anything.",
     "Colony needs:",
     "  Food: about 1 day left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: Fueled stove, no meal bill yet; Cooking work: Ann 1",
 )
 NOBODY_DOCTORS = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -143,9 +147,10 @@ NOBODY_DOCTORS = (
     "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
     "Colony needs:",
     "  Food: about 5 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Pete 2",
 )
 STOVE_AND_RICE_WITHOUT_BILLS = (
     "The colony, nearest to me first:",
@@ -188,9 +193,10 @@ RESEARCHER = (
     "My schedule: anything 6-21, sleep 22-5; hour 13 is anything.",
     "Colony needs:",
     "  Food: about 8 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Bo 2, Cal 3",
 )
 COLONY_WITH_A_RESEARCH_BENCH = (
     "The colony, nearest to me first:",
@@ -232,9 +238,10 @@ NO_FARM = (
     "My schedule: anything 6-21, sleep 22-5; hour 9 is anything.",
     "Colony needs:",
     "  Food: about 2 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
     "  Crops ready to harvest: none; the colony has no growing zone",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
 )
 BUILDER_IN_WINTER = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -243,9 +250,10 @@ BUILDER_IN_WINTER = (
     "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
     "Colony needs:",
     "  Food: about 9 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 3 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
 )
 COLONY_WITH_A_BEDROOM = (
     "The colony, nearest to me first:",
@@ -267,9 +275,10 @@ TAILOR_BEFORE_WINTER = (
     "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
     "Colony needs:",
     "  Food: about 9 days left for 3 colonists",
-    "  Beds: 3 for 3 colonists",
+    "  Beds: 3 for 3 colonists, 3 in a roofed bedroom",
     "  Crops ready to harvest: none",
     "  Fuel: 400 wood; Campfire burns 10 a day, enough for 40 days",
+    "  Cooking: Campfire, no meal bill yet; Cooking work: Ann 3",
 )
 COLONY_WITH_A_TAILOR_BENCH = (
     "The colony, nearest to me first:",
@@ -285,6 +294,85 @@ COLONY_WITH_A_TAILOR_BENCH = (
     "    Door at (118,134), 4 cells away",
     "  Blueprints and frames: none",
     "  Bills: none",
+)
+BEDS_OUTSIDE = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Construction, Hauling",
+    "  3: Cleaning, Growing",
+    "My schedule: anything 6-21, sleep 22-5; hour 10 is anything.",
+    "Colony needs:",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; Campfire burns 10 a day, enough for 25 days",
+    "  Cooking: 1 meal bill at Campfire; Cooking work: Bo 1",
+)
+COLONY_WITH_BEDS_OUTSIDE = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Packaged survival meal x40, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "    Growing zone 1: growing Potato plant, 48 cells from (124,132) to (131,137), 48 sown, 5 cells away",
+    "  Fertile soil: (104,132) to (111,139), 60 of 64 cells free to farm, 9 cells away",
+    "  Buildings:",
+    "    Bed x3, nearest at (118,131), 2 cells away",
+    "    Campfire at (117,127), 4 cells away",
+    "  Blueprints and frames: none",
+    "  Bills:",
+    "    Cook simple meal at Campfire (117,127): have 4 of 10",
+)
+NO_COOK_SPOT_AND_MEALS_RUN_LOW = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Cooking, Hauling",
+    "  3: Cleaning, Growing",
+    "My schedule: anything 6-21, sleep 22-5; hour 11 is anything.",
+    "Colony needs:",
+    "  Food: about 2 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 3 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 1",
+)
+COLONY_WITH_RICE_AND_NO_COOK_SPOT = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Rice x140, Packaged survival meal x9, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
+    "  Buildings:",
+    "    Bed x3, nearest at (116,133), 5 cells away",
+    "    Wall x22, nearest at (114,131), 6 cells away",
+    "    Door at (118,134), 4 cells away",
+    "  Blueprints and frames: none",
+    "  Bills: none",
+)
+COOKING_BEHIND_CLEANING = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Cleaning, Hauling",
+    "  3: Cooking, Growing",
+    "My schedule: anything 6-21, sleep 22-5; hour 13 is anything.",
+    "Colony needs:",
+    "  Food: about 3 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 3 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; Campfire burns 10 a day, enough for 25 days",
+    "  Cooking: 1 meal bill at Campfire; Cooking work: Ann 3, Bo 3",
+)
+COLONY_WITH_A_MEAL_BILL = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Potato x160, Packaged survival meal x8, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "    Growing zone 1: growing Potato plant, 64 cells from (124,132) to (131,139), 64 sown, 5 cells away",
+    "  Fertile soil: (104,132) to (111,139), 60 of 64 cells free to farm, 9 cells away",
+    "  Buildings:",
+    "    Campfire at (117,128), 3 cells away",
+    "    Bed x3, nearest at (116,133), 5 cells away",
+    "    Wall x22, nearest at (114,131), 6 cells away",
+    "    Door at (118,134), 4 cells away",
+    "  Blueprints and frames: none",
+    "  Bills:",
+    "    Cook simple meal at Campfire (117,128): have 0 of 10",
 )
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 
@@ -514,6 +602,39 @@ SITUATIONS = (
         "a cook with a stove and rice but no meal bill and a day of food",
         colonist("Ann", "hauling rice", [], skills={"Cooking": 8}, hour=11, work_and_needs=NO_MEAL_BILL, colony=STOVE_AND_RICE_WITHOUT_BILLS),
         {"add_bill": {"recipe": "meal", "bench": "stove"}},
+    ),
+    Situation(
+        "beds stand outside a roofed bedroom while the colony has food and a cook",
+        colonist(
+            "Ann",
+            "hauling steel",
+            [],
+            skills={"Construction": 8},
+            hour=10,
+            thoughts=("-3 Slept outside", "+10 Initial optimism"),
+            work_and_needs=BEDS_OUTSIDE,
+            colony=COLONY_WITH_BEDS_OUTSIDE,
+        ),
+        {"build_room": {}, "build": {"what": "wall"}},
+    ),
+    Situation(
+        "a cook with rice in stock, nothing to cook on, and two days of meals",
+        colonist("Ann", "hauling rice", [], skills={"Cooking": 7}, hour=11, work_and_needs=NO_COOK_SPOT_AND_MEALS_RUN_LOW, colony=COLONY_WITH_RICE_AND_NO_COOK_SPOT),
+        {"build": {"what": ("campfire", "stove")}},
+    ),
+    Situation(
+        "the best cook has Cooking behind cleaning while a meal bill waits and meals run low",
+        colonist(
+            "Ann",
+            "cleaning",
+            [],
+            skills={"Cooking": 11},
+            hour=13,
+            others=("Bo at (124,128), 4 cells away; now: hauling steel; mood 58%, food 45%, health 100%; comfortable down to 9C; works first at: Hauling 1, Cleaning 1, Cooking 3",),
+            work_and_needs=COOKING_BEHIND_CLEANING,
+            colony=COLONY_WITH_A_MEAL_BILL,
+        ),
+        {"set_work_priority": {"work": "cook"}},
     ),
     Situation(
         "a researcher by a research bench with no current project",

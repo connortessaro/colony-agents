@@ -58,6 +58,13 @@ def test_a_choice_is_sensible_only_with_a_listed_tool_and_the_named_arguments():
     assert not colonist_eval.is_sensible(SITUATION, None)
 
 
+def test_a_tuple_of_texts_lets_an_argument_contain_any_one_of_them():
+    cook_spot = Situation("no way to cook", "perception", {"build": {"what": ("campfire", "stove")}})
+    assert colonist_eval.is_sensible(cook_spot, ToolChoice("build", {"what": "Campfire"}))
+    assert colonist_eval.is_sensible(cook_spot, ToolChoice("build", {"what": "fueled stove"}))
+    assert not colonist_eval.is_sensible(cook_spot, ToolChoice("build", {"what": "bed"}))
+
+
 def test_the_report_counts_sensible_samples_into_a_pass_rate():
     records = [
         colonist_eval.sample_record(SITUATION, reply_with(("attack", {"label": "Kofi"}))),

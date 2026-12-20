@@ -69,7 +69,7 @@ namespace ColonyAgents.Core.Tests
             string prompt = PerceptionText.Format(Ann(needs));
 
             Assert.Contains("about 3 days left for 3 colonists", Line(prompt, "Food:"));
-            Assert.Equal("Beds: 1 for 3 colonists", Line(prompt, "Beds:").Trim());
+            Assert.Contains("1 for 3 colonists", Line(prompt, "Beds:"));
             Assert.Contains("Rice plant x24", Line(prompt, "Crops ready to harvest:"));
             Assert.Contains("Corn plant x6", Line(prompt, "Crops ready to harvest:"));
         }
@@ -83,6 +83,74 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Contains("no growing zone", Line(prompt, "Crops ready to harvest:"));
             Assert.Contains("none left", Line(prompt, "Food:"));
+        }
+
+        [Theory]
+        [InlineData(3, 0, "3 for 3 colonists", "0 in a roofed bedroom")]
+        [InlineData(3, 2, "3 for 3 colonists", "2 in a roofed bedroom")]
+        [InlineData(4, 4, "4 for 3 colonists", "4 in a roofed bedroom")]
+        public void TheBedsLineCountsTheBedsInARoofedBedroom(int beds, int roofed, string bedsForColonists, string inARoofedBedroom)
+        {
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, beds) { BedsInRoofedBedrooms = roofed };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Beds:");
+
+            Assert.Contains(bedsForColonists, line);
+            Assert.Contains(inARoofedBedroom, line);
+        }
+
+        [Fact]
+        public void WithNoBedsTheBedsLineLeavesOutTheRoofedBedrooms()
+        {
+            string line = Line(PerceptionText.Format(Ann(new ColonyNeeds(9, 0, 3, ThreeColonists, 0))), "Beds:");
+
+            Assert.Contains("0 for 3 colonists", line);
+            Assert.DoesNotContain("roofed", line);
+        }
+
+        [Fact]
+        public void WithNoBenchToCookAtTheCookingLineSaysNobodyCanCookAndWhoHasCookingWork()
+        {
+            var cooking = new CookingReading(new string[0], 0, new[] { new WorkerPriority("Shad", 2), new WorkerPriority("Anna", 1) });
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3) { Cooking = cooking };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Cooking:");
+
+            Assert.Contains("no campfire or stove", line);
+            Assert.Contains("Anna 1, Shad 2", line);
+        }
+
+        [Fact]
+        public void ABenchWithNoMealBillIsNamedWithNobodyCooking()
+        {
+            var cooking = new CookingReading(new[] { "Campfire", "Campfire" }, 0, new WorkerPriority[0]);
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3) { Cooking = cooking };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Cooking:");
+
+            Assert.Contains("Campfire x2", line);
+            Assert.Contains("no meal bill", line);
+            Assert.Contains("nobody has Cooking work", line);
+        }
+
+        [Theory]
+        [InlineData(1, "1 meal bill at Fueled stove")]
+        [InlineData(3, "3 meal bills at Fueled stove")]
+        public void MealBillsAreCountedAtTheirBench(int bills, string billsAtTheBench)
+        {
+            var cooking = new CookingReading(new[] { "Fueled stove" }, bills, new[] { new WorkerPriority("Anna", 2) });
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3) { Cooking = cooking };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Cooking:");
+
+            Assert.Contains(billsAtTheBench, line);
+            Assert.Contains("Anna 2", line);
+        }
+
+        [Fact]
+        public void WithoutACookingReadingTheCookingLineIsLeftOut()
+        {
+            Assert.DoesNotContain("Cooking:", PerceptionText.Format(Ann(new ColonyNeeds(9, 0, 3, ThreeColonists, 3))));
         }
 
         [Fact]

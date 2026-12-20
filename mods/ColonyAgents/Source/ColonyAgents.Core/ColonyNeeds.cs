@@ -7,11 +7,17 @@ namespace ColonyAgents.Core
 {
     public sealed record CropReading(string Label, int Count);
 
+    public sealed record WorkerPriority(string Name, int Priority);
+
+    public sealed record CookingReading(IReadOnlyList<string> Benches, int MealBills, IReadOnlyList<WorkerPriority> Cooks);
+
     public sealed record ColonyNeeds(double FoodNutrition, double ForbiddenFoodNutrition, double FoodNutritionPerDay, FoodEaters Eaters, int BedsForColonists)
     {
         public bool HasGrowingZone { get; init; }
+        public int BedsInRoofedBedrooms { get; init; }
         public IReadOnlyList<CropReading> ReadyCrops { get; init; } = Array.Empty<CropReading>();
         public FuelSupply? Fuel { get; init; }
+        public CookingReading? Cooking { get; init; }
     }
 
     public static class WorkAndNeedsText
@@ -32,13 +38,35 @@ namespace ColonyAgents.Core
             {
                 text.AppendLine("Colony needs:");
                 text.AppendLine("  " + FoodText.Line(needs.FoodNutrition, needs.ForbiddenFoodNutrition, needs.FoodNutritionPerDay, needs.Eaters));
-                text.AppendLine("  Beds: " + needs.BedsForColonists + " for " + needs.Eaters.Colonists + (needs.Eaters.Colonists == 1 ? " colonist" : " colonists"));
+                text.AppendLine("  Beds: " + BedsText(needs));
                 text.AppendLine("  Crops ready to harvest: " + CropsText(needs));
                 if (needs.Fuel is FuelSupply fuel)
                     text.AppendLine("  Fuel: " + FuelText.Line(fuel));
                 if (WarmClothesText(facts) is string warmClothes)
                     text.AppendLine("  Warm clothes: " + warmClothes);
+                if (needs.Cooking is CookingReading cooking)
+                    text.AppendLine("  Cooking: " + CookingText(cooking));
             }
+        }
+
+        private static string BedsText(ColonyNeeds needs)
+        {
+            string beds = needs.BedsForColonists + " for " + needs.Eaters.Colonists + (needs.Eaters.Colonists == 1 ? " colonist" : " colonists");
+            return needs.BedsForColonists == 0 ? beds : beds + ", " + needs.BedsInRoofedBedrooms + " in a roofed bedroom";
+        }
+
+        private static string CookingText(CookingReading cooking)
+        {
+            string benches = string.Join(", ", cooking.Benches.GroupBy(bench => bench).Select(same => same.Count() == 1 ? same.Key : same.Key + " x" + same.Count()));
+            string kitchen = cooking.Benches.Count == 0
+                ? "no campfire or stove yet"
+                : cooking.MealBills == 0
+                    ? benches + ", no meal bill yet"
+                    : (cooking.MealBills == 1 ? "1 meal bill" : cooking.MealBills + " meal bills") + " at " + benches;
+            string cooks = cooking.Cooks.Count == 0
+                ? "nobody has Cooking work"
+                : "Cooking work: " + string.Join(", ", cooking.Cooks.OrderBy(cook => cook.Priority).ThenBy(cook => cook.Name).Select(cook => cook.Name + " " + cook.Priority));
+            return kitchen + "; " + cooks;
         }
 
         private static string? WarmClothesText(ColonistFacts facts)

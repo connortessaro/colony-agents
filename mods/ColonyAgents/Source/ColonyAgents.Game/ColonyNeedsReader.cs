@@ -15,17 +15,33 @@ namespace ColonyAgents.Game
             List<Pawn> animals = AnimalsEatingStoredFood(map);
             FoodSupply food = FoodReader.Supply(map);
             List<Zone_Growing> growingZones = map.zoneManager.AllZones.OfType<Zone_Growing>().ToList();
+            List<Building_Bed> beds = ColonistBeds(map);
             return new ColonyNeeds(
                 food.UsableNutrition,
                 food.ForbiddenNutrition,
                 colonists.Concat(prisoners).Concat(animals).Sum(DailyFood),
                 new FoodEaters(colonists.Count, prisoners.Count, animals.Count),
-                BedsForColonists(map))
+                beds.Sum(bed => bed.SleepingSlotsCount))
             {
                 HasGrowingZone = growingZones.Count > 0,
+                BedsInRoofedBedrooms = beds.Where(bed => bed.GetRoom() is Room room && SettlingIn.IsRoofedBedroom(room)).Sum(bed => bed.SleepingSlotsCount),
                 ReadyCrops = ReadyCrops(map, growingZones),
                 Fuel = Fuel(map),
+                Cooking = Cooking(map, colonists),
             };
+        }
+
+        private static WorkTypeDef CookingWork => DefDatabase<WorkTypeDef>.GetNamed("Cooking");
+
+        private static CookingReading Cooking(Map map, List<Pawn> colonists)
+        {
+            List<Building> benches = map.listerBuildings.allBuildingsColonist.Where(SettlingIn.CooksMeals).ToList();
+            return new CookingReading(
+                benches.Select(bench => bench.def.LabelCap.ToString()).ToList(),
+                benches.OfType<IBillGiver>().Sum(SettlingIn.MealBillsAt),
+                colonists.Where(colonist => WorkSettings.DoesWork(colonist, CookingWork))
+                    .Select(colonist => new WorkerPriority(colonist.Name.ToStringShort, colonist.workSettings.GetPriority(CookingWork)))
+                    .ToList());
         }
 
         private static FuelSupply Fuel(Map map)
@@ -49,12 +65,12 @@ namespace ColonyAgents.Game
             return (flickable == null || flickable.SwitchIsOn) && refuelable.Props.fuelFilter.Allows(ThingDefOf.WoodLog);
         }
 
-        private static int BedsForColonists(Map map)
+        private static List<Building_Bed> ColonistBeds(Map map)
         {
             return map.listerBuildings.allBuildingsColonist
                 .OfType<Building_Bed>()
                 .Where(bed => bed.def.building.bed_humanlike && !bed.ForPrisoners && !bed.Medical)
-                .Sum(bed => bed.SleepingSlotsCount);
+                .ToList();
         }
 
         private static IReadOnlyList<CropReading> ReadyCrops(Map map, List<Zone_Growing> growingZones)

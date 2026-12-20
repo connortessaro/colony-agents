@@ -69,11 +69,17 @@ def tool_choice_in(reply):
     return ToolChoice(function.get("name", ""), arguments if isinstance(arguments, dict) else {})
 
 
+def argument_fits(given, wanted):
+    """A wanted argument is a text the given one must contain, or a tuple of texts it must contain one of, ignoring case."""
+    alternatives = (wanted,) if isinstance(wanted, str) else wanted
+    return any(alternative.lower() in str(given).lower() for alternative in alternatives)
+
+
 def is_sensible(situation, choice):
     if choice is None or choice.tool not in situation.sensible_tools:
         return False
     required = situation.sensible_tools[choice.tool]
-    return all(text.lower() in str(choice.arguments.get(argument, "")).lower() for argument, text in required.items())
+    return all(argument_fits(choice.arguments.get(argument, ""), wanted) for argument, wanted in required.items())
 
 
 def is_rate_limit(status, said):

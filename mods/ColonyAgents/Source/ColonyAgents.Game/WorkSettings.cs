@@ -28,6 +28,14 @@ namespace ColonyAgents.Game
             return new Done(WorkRules.Done(facts));
         }
 
+        public static bool DoesWork(Pawn pawn, WorkTypeDef workType)
+        {
+            return pawn.workSettings != null
+                && pawn.workSettings.EverWork
+                && !pawn.WorkTypeIsDisabled(workType)
+                && pawn.workSettings.GetPriority(workType) > 0;
+        }
+
         public static IReadOnlyList<WorkPriorityReading> Priorities(Pawn pawn)
         {
             if (pawn.workSettings == null || !pawn.workSettings.EverWork)
