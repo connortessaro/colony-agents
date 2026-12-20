@@ -267,7 +267,17 @@ namespace ColonyAgents.Game
 
         internal static bool LabelMatches(Thing thing, string askedLabel)
         {
-            return NameMatching.AskedForThing(askedLabel, new[] { thing.LabelNoCount.StripTags(), thing.LabelShort.StripTags(), thing.def.label });
+            return NameMatching.AskedForThing(askedLabel, NamesOf(thing));
+        }
+
+        private static IEnumerable<string> NamesOf(Thing thing)
+        {
+            yield return thing.LabelNoCount.StripTags();
+            yield return thing.LabelShort.StripTags();
+            yield return thing.def.label;
+            string? title = (thing as Pawn)?.story?.TitleShortCap;
+            if (!title.NullOrEmpty())
+                yield return title!;
         }
 
         private static int Percent(float level)

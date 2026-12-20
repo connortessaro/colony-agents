@@ -4,6 +4,16 @@ using System.Text.RegularExpressions;
 
 namespace ColonyAgents.Core
 {
+    public sealed record Person(int Id, string Name, string Label);
+
+    public abstract record PersonSearch;
+
+    public sealed record PersonFound(Person Person) : PersonSearch;
+
+    public sealed record NobodyFound : PersonSearch;
+
+    public sealed record SeveralFound(IReadOnlyList<string> Names) : PersonSearch;
+
     public static class NameMatching
     {
         private static readonly Regex TrailingCell = new Regex(@"\s+at\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*$", RegexOptions.IgnoreCase);
@@ -22,6 +32,19 @@ namespace ColonyAgents.Core
                 return containing;
             List<string> ending = containing.Where(name => Key(name).EndsWith(key)).ToList();
             return ending.Count == 1 ? ending : containing;
+        }
+
+        public static PersonSearch FindPerson(string asked, IReadOnlyList<Person> people)
+        {
+            List<Person> byLabel = people.Where(person => Same(asked, person.Label)).ToList();
+            IReadOnlyList<string> matchingNames = Matching(asked, people.Select(person => person.Name).Distinct().ToList());
+            List<Person> matching = byLabel.Count > 0 ? byLabel : people.Where(person => matchingNames.Contains(person.Name)).ToList();
+            List<string> names = matching.Select(person => person.Name).Distinct().ToList();
+            if (matching.Count == 0)
+                return new NobodyFound();
+            if (names.Count > 1)
+                return new SeveralFound(names);
+            return new PersonFound(matching[0]);
         }
 
         public static IReadOnlyList<string> Closest(string asked, IEnumerable<string> names, int count)

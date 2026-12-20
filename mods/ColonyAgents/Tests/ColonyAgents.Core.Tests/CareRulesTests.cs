@@ -79,6 +79,31 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AColonistCarriedByAnotherNamesTheCarrierAndAHostileCarrierIsToBeAttacked()
+        {
+            PatientFacts carriedByCy = DownedBo with { Carrier = new CarriedByFriend("Cy") };
+            PatientFacts carriedByGray = DownedBo with { Carrier = new CarriedByHostile("Gray") };
+
+            Assert.Contains("Cy is already carrying Bo", CareRules.RescueRefusal(carriedByCy, AbleCarer));
+            Assert.Contains("Cy is carrying Bo", CareRules.TendRefusal(carriedByCy, AbleCarer));
+            foreach (string? refusal in new[] { CareRules.RescueRefusal(carriedByGray, AbleCarer), CareRules.TendRefusal(carriedByGray, AbleCarer) })
+            {
+                Assert.Contains("hostile Gray is carrying Bo away", refusal);
+                Assert.Contains("attack Gray", refusal);
+            }
+        }
+
+        [Fact]
+        public void AskedAgainWhileCarryingThePatientTheRescueGoesOnAndTendingWaitsForTheBed()
+        {
+            PatientFacts carriedByYou = DownedBo with { Carrier = new CarriedByYou() };
+
+            Assert.Null(CareRules.RescueRefusal(carriedByYou, AbleCarer));
+            Assert.Contains("you are carrying Bo", CareRules.TendRefusal(carriedByYou, AbleCarer));
+            Assert.Contains("already carrying Bo", CareRules.AlreadyCarrying("Bo"));
+        }
+
+        [Fact]
         public void AnUnknownNameListsTheColonistsOnTheMap()
         {
             string refusal = CareRules.NoColonistNamed("Zed", new[] { "Ann", "Bo" });
@@ -92,7 +117,9 @@ namespace ColonyAgents.Core.Tests
         {
             foreach ((PatientFacts patient, CarerFacts carer) in EveryCase())
             {
-                bool canGo = !patient.IsYou && patient.Downed && !patient.InBed && carer.CanManipulate && patient.Reachable && !patient.ClaimedByOther;
+                bool canGo = !patient.IsYou
+                    && (patient.Carrier is CarriedByYou
+                        || (patient.Carrier is NotCarried && patient.Downed && !patient.InBed && carer.CanManipulate && patient.Reachable && !patient.ClaimedByOther));
                 Assert.Equal(canGo, CareRules.RescueRefusal(patient, carer) == null);
             }
         }
@@ -102,15 +129,18 @@ namespace ColonyAgents.Core.Tests
         {
             foreach ((PatientFacts patient, CarerFacts carer) in EveryCase())
             {
-                bool canGo = !patient.NoMedicalCare && patient.NeedsTending && (patient.IsYou || !patient.InMentalBreak) && !carer.DoctorWorkDisabled
+                bool canGo = patient.Carrier is NotCarried && !patient.NoMedicalCare && patient.NeedsTending && (patient.IsYou || !patient.InMentalBreak) && !carer.DoctorWorkDisabled
                     && carer.CanManipulate && !(patient.IsYou && carer.SelfTendOff) && patient.Reachable && !patient.ClaimedByOther;
                 Assert.Equal(canGo, CareRules.TendRefusal(patient, carer) == null);
             }
         }
 
+        private static readonly PatientCarrier[] EveryCarrier = { new NotCarried(), new CarriedByYou(), new CarriedByFriend("Cy"), new CarriedByHostile("Gray") };
+
         private static IEnumerable<(PatientFacts, CarerFacts)> EveryCase()
         {
             const int facts = 12;
+            foreach (PatientCarrier carrier in EveryCarrier)
             for (int bits = 0; bits < 1 << facts; bits++)
             {
                 bool Bit(int index) => (bits & (1 << index)) != 0;
@@ -124,6 +154,7 @@ namespace ColonyAgents.Core.Tests
                     Reachable = Bit(6),
                     ClaimedByOther = Bit(7),
                     HostilesNear = Bit(8),
+                    Carrier = carrier,
                 };
                 var carer = new CarerFacts { CanManipulate = Bit(9), DoctorWorkDisabled = Bit(10), SelfTendOff = Bit(11) };
                 yield return (patient, carer);

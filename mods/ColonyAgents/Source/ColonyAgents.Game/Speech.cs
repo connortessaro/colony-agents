@@ -19,12 +19,12 @@ namespace ColonyAgents.Game
                 .OrderByDescending(pawn => pawn.IsFreeColonist)
                 .ThenByDescending(pawn => pawn.Map == speaker.Map)
                 .ToList();
-            IReadOnlyList<string> matching = NameMatching.Matching(order.To, people.Select(pawn => pawn.Name.ToStringShort).Distinct().ToList());
-            if (matching.Count == 0)
+            PersonSearch search = NameMatching.FindPerson(order.To, people.Select(People.Of).ToList());
+            if (search is SeveralFound several)
+                return new Refused(SpeechRules.SeveralNamed(order.To, several.Names));
+            if (search is not PersonFound found)
                 return new Refused(SpeechRules.NoOneNamed(order.To));
-            if (matching.Count > 1)
-                return new Refused(SpeechRules.SeveralNamed(order.To, matching));
-            Pawn hearer = people.First(pawn => pawn.Name.ToStringShort == matching[0]);
+            Pawn hearer = people.First(pawn => pawn.thingIDNumber == found.Person.Id);
             string hearerName = hearer.Name.ToStringShort;
             var facts = new SpeechFacts(
                 SameMap: hearer.Map == speaker.Map,

@@ -71,6 +71,50 @@ namespace ColonyAgents.Core.Tests
             Assert.False(NameMatching.AskedForThing("Val, Chief (hostile)", new[] { "Gray, Vengeful", "Gray", "human" }));
         }
 
+        private static readonly Person Vaegirt = new Person(1, "Vaegirt", "Vaegirt, Officer");
+        private static readonly Person Xu = new Person(2, "Xu", "Xu, Housemate");
+
+        [Theory]
+        [InlineData("Vaegirt, Officer")]
+        [InlineData("Vaegirt, Officer (colonist) at (124,120)")]
+        [InlineData("vaegirt, officer")]
+        [InlineData("Vaegirt")]
+        [InlineData("Vaegirt (colonist)")]
+        [InlineData("Vaeg")]
+        public void APersonIsFoundByTheLabelThePromptShowsOrByTheirName(string asked)
+        {
+            Assert.Equal(new PersonFound(Vaegirt), NameMatching.FindPerson(asked, new[] { Xu, Vaegirt }));
+        }
+
+        [Fact]
+        public void ALabelPicksThePersonAmongTwoWhoShareAName()
+        {
+            var cook = new Person(1, "Bo", "Bo, Cook");
+            var raider = new Person(2, "Bo", "Bo, Raider");
+
+            Assert.Equal(new PersonFound(raider), NameMatching.FindPerson("Bo, Raider", new[] { cook, raider }));
+            Assert.Equal(new PersonFound(cook), NameMatching.FindPerson("Bo", new[] { cook, raider }));
+        }
+
+        [Fact]
+        public void ANameThatFitsTwoPeopleNamesBoth()
+        {
+            var ann = new Person(1, "Ann", "Ann, Cook");
+            var annabel = new Person(2, "Annabel", "Annabel, Miner");
+
+            SeveralFound several = Assert.IsType<SeveralFound>(NameMatching.FindPerson("An", new[] { ann, annabel }));
+
+            Assert.Equal(new[] { "Ann", "Annabel" }, several.Names);
+        }
+
+        [Theory]
+        [InlineData("Zed")]
+        [InlineData("Xu, Officer")]
+        public void SomeoneWhoIsNotThereIsNotFound(string asked)
+        {
+            Assert.IsType<NobodyFound>(NameMatching.FindPerson(asked, new[] { Xu, Vaegirt }));
+        }
+
         [Theory]
         [InlineData("Crafting spot at (124,126)")]
         [InlineData("crafting spot at ( 124 , 126 )")]

@@ -18,6 +18,8 @@ namespace ColonyAgents.Game
             string? refusal = CareRules.RescueRefusal(facts, ReadCarer(pawn));
             if (refusal != null)
                 return new JobRefused(refusal);
+            if (facts.Carrier is CarriedByYou)
+                return RescueUnderWay(pawn, patient, facts);
             Building_Bed? bed = RestUtility.FindBedFor(patient, pawn, checkSocialProperness: false, ignoreOtherReservations: false, patient.GuestStatus)
                 ?? RestUtility.FindBedFor(patient, pawn, checkSocialProperness: false, ignoreOtherReservations: true, patient.GuestStatus);
             if (bed == null)
@@ -48,31 +50,65 @@ namespace ColonyAgents.Game
             return new JobReady(job, CareRules.Tending(facts, medicine?.LabelNoCount ?? "", careAllowsMedicine));
         }
 
+        private static JobPlan RescueUnderWay(Pawn pawn, Pawn patient, PatientFacts facts)
+        {
+            Job? rescue = pawn.CurJob;
+            if (rescue == null || rescue.def != JobDefOf.Rescue || rescue.targetA.Thing != patient || rescue.targetB.Thing is not Building_Bed bed)
+                return new JobRefused(CareRules.AlreadyCarrying(facts.Name));
+            Job sameRescue = JobMaker.MakeJob(JobDefOf.Rescue, patient, bed);
+            sameRescue.count = 1;
+            return new JobReady(sameRescue, CareRules.Rescuing(facts, new BedReading(bed.Position.x, bed.Position.z, bed.Medical)));
+        }
+
         private static Pawn? Patient(Pawn pawn, string asked, out string refusal)
         {
-            List<Pawn> colonists = pawn.Map.mapPawns.FreeColonistsSpawned.ToList();
-            List<string> names = colonists.Select(colonist => colonist.Name.ToStringShort).Distinct().ToList();
-            IReadOnlyList<string> matching = NameMatching.Matching(asked, names);
-            refusal = matching.Count == 0 ? CareRules.NoColonistNamed(asked, names)
-                : matching.Count > 1 ? SpeechRules.SeveralNamed(asked, matching)
-                : "";
-            return matching.Count == 1 ? colonists.First(colonist => colonist.Name.ToStringShort == matching[0]) : null;
+            List<Pawn> colonists = pawn.Map.mapPawns.FreeColonistsSpawned.Concat(CarriedColonists(pawn.Map)).ToList();
+            List<Person> people = colonists.Select(People.Of).ToList();
+            refusal = "";
+            switch (NameMatching.FindPerson(asked, people))
+            {
+                case PersonFound found:
+                    return colonists.First(colonist => colonist.thingIDNumber == found.Person.Id);
+                case SeveralFound several:
+                    refusal = SpeechRules.SeveralNamed(asked, several.Names);
+                    return null;
+                default:
+                    refusal = CareRules.NoColonistNamed(asked, people.Select(person => person.Name).Distinct().ToList());
+                    return null;
+            }
+        }
+
+        private static IEnumerable<Pawn> CarriedColonists(Map map)
+        {
+            return map.mapPawns.AllPawnsSpawned.Select(holder => holder.carryTracker?.CarriedThing).OfType<Pawn>().Where(carried => carried.IsFreeColonist);
         }
 
         private static PatientFacts ReadPatient(Pawn pawn, Pawn patient)
         {
             bool isYou = patient == pawn;
+            Pawn? carrier = (patient.ParentHolder as Pawn_CarryTracker)?.pawn;
             return new PatientFacts(patient.Name.ToStringShort, isYou)
             {
+                Carrier = CarrierOf(pawn, carrier),
                 Downed = patient.Downed,
                 InBed = patient.InBed(),
                 NeedsTending = patient.health.HasHediffsNeedingTend(),
                 NoMedicalCare = patient.playerSettings?.medCare == MedicalCareCategory.NoCare,
                 InMentalBreak = patient.InAggroMentalState,
-                Reachable = isYou || pawn.CanReach(patient, PathEndMode.Touch, Danger.Deadly),
-                ClaimedByOther = !isYou && !pawn.CanReserve(patient),
-                HostilesNear = GenAI.EnemyIsNear(patient, CareRules.HostilesNearCells),
+                Reachable = isYou || carrier != null || pawn.CanReach(patient, PathEndMode.Touch, Danger.Deadly),
+                ClaimedByOther = !isYou && carrier == null && !pawn.CanReserve(patient),
+                HostilesNear = GenAI.EnemyIsNear(carrier ?? patient, CareRules.HostilesNearCells),
             };
+        }
+
+        private static PatientCarrier CarrierOf(Pawn pawn, Pawn? carrier)
+        {
+            if (carrier == null)
+                return new NotCarried();
+            if (carrier == pawn)
+                return new CarriedByYou();
+            string name = carrier.LabelShort.StripTags();
+            return carrier.HostileTo(Faction.OfPlayer) ? new CarriedByHostile(name) : new CarriedByFriend(name);
         }
 
         private static CarerFacts ReadCarer(Pawn pawn)

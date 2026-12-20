@@ -42,6 +42,7 @@ EXECUTE_DEBUG_ACTION_TOOL = "rimworld_rimworld_execute_debug_action"
 SET_DRAFT_TOOL = "rimworld_rimworld_set_draft"
 SPAWN_THING_TOOL = "rimworld_rimworld_spawn_thing"
 SELECT_PAWN_TOOL = "rimworld_rimworld_select_pawn"
+SELECTED_PAWN_INVENTORY_TOOL = "rimworld_rimworld_get_selected_pawn_inventory_state"
 RIGHT_CLICK_TOOL = "rimworld_rimworld_right_click_cell"
 EXECUTE_MENU_OPTION_TOOL = "rimworld_rimworld_execute_context_menu_option"
 FIND_CELL_NEAR_TOOL = "rimworld_rimworld_find_random_cell_near"
@@ -1156,8 +1157,38 @@ def status_of(live, name):
     return live.call_tool(PAWN_STATUS_TOOL, {"pawn": name})["pawns"][0]
 
 
+SECONDS_BETWEEN_EARLY_WAKES = 2.5
+TICKS_PER_STEP_WHILE_CARRYING = 10
+MOST_STEPS_WHILE_CARRYING = 300
+
+
+def step_until(live, done, ticks, most_steps, seconds_between_steps=0.2):
+    """Step the paused game a few ticks at a time, reading new decisions, until done() holds."""
+    for _ in range(most_steps):
+        run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": ticks}), "stepping the game")
+        live.read_new_decisions()
+        if done():
+            return True
+        time.sleep(seconds_between_steps)
+    return done()
+
+
+def result_of_mind_action_stepping(live, colonist, tool, arguments, line):
+    """Like result_of_mind_action, but step the game a few ticks at a time, so the check sees the job right after it starts."""
+    since = len(live.decisions)
+    live.fake.answer_colonist_with(colonist, tool, {**arguments, "thought": "The colony needs this."})
+    step_until(live, lambda: first_decision_since(live, colonist, line, since), TICKS_PER_STEP_WHILE_CARRYING, MOST_STEPS_WHILE_CARRYING)
+    return (first_decision_since(live, colonist, line, since) or {}).get("result", "no decision arrived")
+
+
+def carries(live, carrier, carried_pawn_id):
+    run_game.require_success(live.call_tool(SELECT_PAWN_TOOL, {"pawnName": carrier}), f"selecting {carrier}")
+    carried = live.call_tool(SELECTED_PAWN_INVENTORY_TOOL, {}).get("carriedThing") or {}
+    return carried.get("thingId") == carried_pawn_id
+
+
 def check_rescue_and_tend(live, record):
-    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause. Doctor work goes off after the minds seed it, so the game's own doctors stay out, and the fake model repeats the tend at every wake, so a repeated order must not restart the running tend."""
+    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause. Doctor work goes off after the minds seed it, so the game's own doctors stay out, and the fake model repeats the tend at every wake, so a repeated order must not restart the running tend. Asked to rescue again while carrying the patient, after a third colonist going down wakes their mind, the carer keeps carrying, and the tend names the patient by the label the prompt shows, title and all."""
     live.new_colony()
     colonists = live.colonists()
     statuses = {name: status_of(live, name) for name in sorted(colonists)}
@@ -1172,6 +1203,10 @@ def check_rescue_and_tend(live, record):
     if not pairs:
         raise SystemExit(f"STOPPED: no colonist with only old scars has a colonist able to doctor them: { {name: [condition['label'] for condition in found] for name, found in conditions.items()} }")
     patient, carer = pairs[0]
+    bystanders = [name for name in sorted(colonists) if name not in (patient, carer)]
+    if not bystanders:
+        raise SystemExit(f"STOPPED: the colony has no third colonist to down while {carer} carries {patient}: {sorted(colonists)}")
+    patient_id = colonists[patient]["pawnId"]
     cell = colonists[carer]["position"]
     _, bed_cells = scenarios.spot_near(live.call_tool, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 4}, stuff="WoodLog")
     spawned = live.call_tool(SPAWN_THING_TOOL, {"defName": "Bed", "x": bed_cells[0][0], "z": bed_cells[0][1]})
@@ -1187,13 +1222,26 @@ def check_rescue_and_tend(live, record):
 
     live.debug_action(DAMAGE_UNTIL_DOWN, patient)
     hurt = status_of(live, patient)
-    result = result_of_mind_action(live, carer, "rescue", {"patient": patient}, f"rescue {patient}")
+    result = result_of_mind_action_stepping(live, carer, "rescue", {"patient": patient}, f"rescue {patient}")
     record.expect("the carer starts carrying the downed colonist to a bed", result.startswith("Done") and "bed at (" in result, f"{carer}: {result}")
+    carried = step_until(live, lambda: carries(live, carer, patient_id), TICKS_PER_STEP_WHILE_CARRYING, MOST_STEPS_WHILE_CARRYING)
+    record.expect("the carer picks the downed colonist up", carried, f"{patient}: {'carried' if carried else 'never picked up'}")
+    time.sleep(SECONDS_BETWEEN_EARLY_WAKES)
+    since = len(live.decisions)
+    live.debug_action(DAMAGE_UNTIL_DOWN, bystanders[0])
+    step_until(live, lambda: first_decision_since(live, carer, f"rescue {patient}", since), 5, MOST_STEPS_WHILE_CARRYING)
+    repeated = (first_decision_since(live, carer, f"rescue {patient}", since) or {}).get("result", "no decision arrived")
+    record.expect(
+        "asked to rescue again while carrying the patient, the carer keeps carrying them to the bed",
+        repeated.startswith("Done") and "bed at (" in repeated and carries(live, carer, patient_id),
+        f"{carer}: {repeated}; {patient} {'still carried' if carries(live, carer, patient_id) else 'no longer carried'}",
+    )
     in_bed = live.play_until(lambda: status_of(live, patient)["inBed"], most_chunks=8)
     record.expect("the downed colonist ends up in a bed", in_bed, f"{patient}: inBed {status_of(live, patient)['inBed']}")
 
-    result = result_of_mind_action(live, carer, "tend", {"patient": patient}, f"tend {patient}")
-    record.expect("the carer starts tending the patient", result.startswith("Done") and f"tending {patient}" in result, f"{carer}: {result}")
+    label = game.strip_markup(live.colonists()[patient]["label"])
+    result = result_of_mind_action(live, carer, "tend", {"patient": label}, f"tend {label}")
+    record.expect("the carer starts tending the patient, named by the label the prompt shows", result.startswith("Done") and f"tending {patient}" in result, f"{carer}: tend {label}: {result}")
 
     def tended_and_not_bleeding(status):
         return any(condition["tended"] for condition in status["hediffs"]) and status["bleedRatePerDay"] == 0
@@ -1251,6 +1299,54 @@ def check_take_cover_and_retreat(live, record):
     record.expect("retreating names the cell", result.startswith("Done") and retreat is not None, f"{colonist}: {result}")
     retreat_cell = (int(retreat.group(1)), int(retreat.group(2))) if retreat else None
     record.expect("the colonist stands drafted at the retreat cell", retreat_cell is not None and colonist_reaches(live, colonist, retreat_cell), f"{colonist}: {live.colonists().get(colonist, {}).get('position')}")
+
+
+CELLS_FROM_THE_COLONIST_TO_THE_GUNNER = 8
+MOD_SIGHT_RADIUS_CELLS = 12
+
+
+def hostile_label_in(prompt):
+    """The label of the first hostile the prompt's sight list shows, as a model would copy it: the text before its cell."""
+    line = next((line.strip() for line in prompt.splitlines() if "(hostile) at (" in line), None)
+    return line.split(" at (", 1)[0] if line else None
+
+
+def check_attack(live, record):
+    """A colonist able to hunt, so capable of violence, attacks a downed hostile gunner in sight by the label the prompt shows for it and by the title after its name alone; with no hostile in sight, the attack is refused, naming the label asked for. The colonist stands drafted, so they stay in sight of the gunner, and the gunner goes down at once, so it never shoots."""
+    live.new_colony()
+    colonists = live.colonists()
+    fighters = [name for name in sorted(colonists) if "Hunting" not in status_of(live, name)["incapableWork"]]
+    if not fighters:
+        raise SystemExit(f"STOPPED: every colonist is incapable of violence: {sorted(colonists)}")
+    colonist = fighters[0]
+    position = colonists[colonist]["position"]
+    _, cells = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, position, first_offset=CELLS_FROM_THE_COLONIST_TO_THE_GUNNER)
+    gunner_cell = cells[0]
+    run_game.require_success(live.call_tool(SET_DRAFT_TOOL, {"pawnName": colonist, "drafted": True}), f"drafting {colonist}")
+    live.set_minds(True)
+
+    result = result_of_mind_action(live, colonist, "attack", {"label": "Raider"}, "attack Raider")
+    record.expect("attacking with no hostile in sight is refused, naming the label asked for", result.startswith("Refused") and "Raider is in sight" in result, f"{colonist}: {result}")
+
+    spawned = live.call_tool(SPAWN_THING_TOOL, {"defName": "Mercenary_Gunner", "x": gunner_cell[0], "z": gunner_cell[1]})
+    downed = live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": DAMAGE_UNTIL_DOWN, "pawnId": spawned.get("thingId")})
+    label = game.strip_markup(spawned.get("label", ""))
+    title = label.split(", ", 1)[1] if ", " in label else ""
+    record.expect(
+        "a downed hostile gunner with a title after its name lies in sight of the colonist",
+        spawned.get("success") and downed.get("success") and title != "" and gunner_cell[0] - position["x"] <= MOD_SIGHT_RADIUS_CELLS,
+        f"{label} at {gunner_cell}, {gunner_cell[0] - position['x']} cells east of {colonist}",
+    )
+
+    requests_before = len(live.fake.prompts)
+    live.play_until(lambda: any(hostile_label_in(prompt) for prompt in live.fake.prompts_from(colonist, requests_before)), most_chunks=4)
+    shown = next((hostile_label_in(prompt) for prompt in live.fake.prompts_from(colonist, requests_before) if hostile_label_in(prompt)), None)
+    record.expect("the colonist's prompt shows the gunner in sight by its name and title", shown is not None and label in shown, f"{colonist}: {shown or 'no prompt shows a hostile'}")
+    if shown is not None:
+        result = result_of_mind_action(live, colonist, "attack", {"label": shown}, f"attack {shown}")
+        record.expect("attacking by the label the prompt shows goes ahead", result.startswith("Done"), f"{colonist}: attack {shown}: {result}")
+    result = result_of_mind_action(live, colonist, "attack", {"label": title}, f"attack {title}")
+    record.expect("attacking by the title after the gunner's name alone goes ahead", result.startswith("Done"), f"{colonist}: attack {title}: {result}")
 
 
 CELLS_FROM_THE_FIREFIGHTER_TO_THE_WOOD = 6
@@ -1587,6 +1683,7 @@ def check_goal_state(live, record):
 
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
+    "attack": check_attack,
     "build": check_build,
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
