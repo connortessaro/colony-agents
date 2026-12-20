@@ -179,6 +179,8 @@ namespace ColonyAgents.Game
                 return WorkSettings.SetPriority(pawn, setWork.WorkType, setWork.Priority);
             if (action is SetSchedule setSchedule)
                 return Timetables.Set(pawn, setSchedule);
+            if (action is PlaceZone placeZone)
+                return Zoning.Place(pawn, placeZone);
             Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, MindOf(pawn).JobOrderedByMindId);
             if (playerOrder != null)
                 return new Refused(PlayerOrders.Refusal(PlayerOrderWatcher.Describe(pawn, playerOrder)));

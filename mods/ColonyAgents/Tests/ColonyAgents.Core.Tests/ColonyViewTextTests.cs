@@ -187,8 +187,20 @@ namespace ColonyAgents.Core.Tests
         {
             List<string> section = Section(new ColonyView());
 
-            Assert.Equal(6, section.Count);
-            Assert.All(section.Skip(1), line => Assert.EndsWith("none", line));
+            Assert.Equal(7, section.Count);
+            Assert.All(section.Skip(1), line => Assert.Contains("none", line));
+        }
+
+        [Fact]
+        public void FertileSoilNamesThePatchHowMuchOfItCanBeFarmedAndHowFarItIs()
+        {
+            string soil = Line(Section(new ColonyView { FertileSoil = new SoilPatch(100, 120, 107, 127, 60, 13) }), "Fertile soil:");
+
+            Assert.Contains("(100,120)", soil);
+            Assert.Contains("(107,127)", soil);
+            Assert.Contains("60 of 64", soil);
+            Assert.Contains("13 cells away", soil);
+            Assert.Contains(SoilFinder.MostCellsAway.ToString(), Line(Section(new ColonyView()), "Fertile soil:"));
         }
 
         [Fact]
@@ -211,9 +223,10 @@ namespace ColonyAgents.Core.Tests
                 Buildings = fifty.Select(step => new PlacedThing(step + longLabel, far, far)).ToArray(),
                 Planned = fifty.Select(step => new PlannedBuild(step + longLabel, far, far, BuildStage.Frame)).ToArray(),
                 Bills = fifty.Select(step => new BillReading(longLabel, longLabel, far, far, new RepeatUntilHave(many, many)) { Suspended = true }).ToArray(),
+                FertileSoil = new SoilPatch(far, far, far, far, many, many),
             };
 
-            const int mostCharacters = 1900;
+            const int mostCharacters = 2000;
             int characters = string.Join("\n", Section(view)).Length;
 
             Assert.True(characters <= mostCharacters, characters + " characters");

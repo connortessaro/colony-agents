@@ -67,7 +67,11 @@ ADD_BILL_TOOL = "rimworld_colony_add_bill"
 LIST_ZONES_TOOL = "rimworld_rimworld_list_zones"
 WORK_THAT_CHANGES_THE_COLONY = ("Construction", "Cooking", "Growing", "PlantCutting")
 COLONY_VIEW_HEADING = "The colony, nearest to me first:"
-COLONY_VIEW_MOST_CHARACTERS = 1900
+COLONY_VIEW_MOST_CHARACTERS = 2000
+FLOOR_DESIGNATOR = "architect-designator:floors:build-concrete"
+SOIL_PATCH = re.compile(r"Fertile soil: \((\d+),(\d+)\) to \((\d+),(\d+)\)")
+MADE_ZONE = re.compile(r"made (.+?), a ")
+FEWEST_CELLS_A_SOIL_PATCH_FARMS = 32
 WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
@@ -623,17 +627,23 @@ def check_mind_panel(live, record):
     record.expect("the tab shows what the colonist heard", f"{speaker}: {heard}" in labels, "labels: " + " | ".join(labels[:8]))
 
 
-def place_near(live, designator, cell, width=1, height=1, stuff=None):
-    """Place a designator on the first spot east of a cell where the game accepts every cell, and return those cells."""
+def spot_near(live, designator, cell, width=1, height=1, stuff=None):
+    """The first spot east of a cell where the game accepts every cell of a designator: the arguments that place it, and its cells."""
     for offset in range(2, 40):
         arguments = {"designatorId": designator, "x": cell["x"] + offset, "z": cell["z"], "width": width, "height": height, "keepSelected": False}
         if stuff:
             arguments["stuffDefName"] = stuff
         trial = live.call_tool(APPLY_DESIGNATOR_TOOL, {**arguments, "dryRun": True})
         if trial.get("acceptedCellCount") == width * height:
-            run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), f"placing {designator}")
-            return [(accepted["x"], accepted["z"]) for accepted in trial["acceptedCells"]]
+            return arguments, [(accepted["x"], accepted["z"]) for accepted in trial["acceptedCells"]]
     raise SystemExit(f"STOPPED: no room for a {width}x{height} {designator} east of ({cell['x']},{cell['z']})")
+
+
+def place_near(live, designator, cell, width=1, height=1, stuff=None):
+    """Place a designator on the first spot east of a cell where the game accepts every cell, and return those cells."""
+    arguments, cells = spot_near(live, designator, cell, width, height, stuff)
+    run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), f"placing {designator}")
+    return cells
 
 
 def check_colony_needs(live, record):
@@ -809,11 +819,88 @@ def check_colony_view(live, record):
     record.expect("the colony section stays small", characters <= COLONY_VIEW_MOST_CHARACTERS, f"{characters} characters")
 
 
+def first_decision_since(live, colonist, action, since):
+    return next((decision for decision in live.decisions[since:] if decision.get("colonist") == colonist and decision.get("action") == action), None)
+
+
+def zone_arguments(kind, cells):
+    xs, zs = [x for x, _ in cells], [z for _, z in cells]
+    return {"kind": kind, "x": min(xs), "z": min(zs), "x2": max(xs), "z2": max(zs)}
+
+
+def zone_line(arguments):
+    return f"place_zone {arguments['kind']} {arguments['x']} {arguments['z']} {arguments['x2']} {arguments['z2']}"
+
+
+def place_zone_by_mind(live, colonist, arguments):
+    """Have the fake model answer one place_zone, play until the mind carries it out, and return its result."""
+    since = len(live.decisions)
+    live.fake.answer_colonist_with(colonist, "place_zone", {**arguments, "thought": "The colony needs this zone."})
+    live.play_until(lambda: first_decision_since(live, colonist, zone_line(arguments), since), most_chunks=4)
+    return (first_decision_since(live, colonist, zone_line(arguments), since) or {}).get("result", "no decision arrived")
+
+
+def zone_held(live, result):
+    made = MADE_ZONE.search(result)
+    label = made.group(1) if made else ""
+    return label, next((zone for zone in live.call_tool(LIST_ZONES_TOOL, {}).get("zones", []) if zone.get("label") == label), None)
+
+
+def check_place_zone(live, record):
+    """Milestone 3.2: a colonist places stockpile and growing zones; taken cells, poor soil and too many cells are refused with the cause."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    cell = colonists[watched]["position"]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    floor = place_near(live, FLOOR_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 6}, width=2, height=2)
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    _, store = spot_near(live, STOCKPILE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 2}, width=3)
+    live.set_minds(True)
+    live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
+    first = live.fake.prompts_from(watched)
+    soil = SOIL_PATCH.search(first[-1] if first else "")
+    record.expect("the prompt names a patch of fertile soil", soil is not None, soil.group(0) if soil else (prompt_line(first[-1], "Fertile soil:") if first else None) or "no soil line")
+    if soil is None:
+        return
+    patch = {"kind": "growing", "x": int(soil.group(1)), "z": int(soil.group(2)), "x2": int(soil.group(3)), "z2": int(soil.group(4))}
+
+    result = place_zone_by_mind(live, watched, zone_arguments("stockpile", store))
+    label, held = zone_held(live, result)
+    record.expect("the colonist's stockpile zone is made", result.startswith("Done") and "3 cells" in result, f"{watched}: {result}")
+    record.expect("the game holds the stockpile zone", held is not None and held.get("cellCount") == 3, f"{label}: {held}")
+
+    result = place_zone_by_mind(live, watched, patch)
+    label, held = zone_held(live, result)
+    record.expect("a growing zone on the fertile soil the prompt named is made", result.startswith("Done") and held is not None, f"{watched}: {result}")
+    record.expect("the growing zone takes most of the patch", held is not None and held.get("cellCount", 0) >= FEWEST_CELLS_A_SOIL_PATCH_FARMS, f"{label}: {held}")
+
+    result = place_zone_by_mind(live, watched, patch)
+    record.expect("the same zone again is refused, naming the cells already in a zone", result.startswith("Refused") and "already in a zone" in result, f"{watched}: {result}")
+
+    result = place_zone_by_mind(live, watched, zone_arguments("growing", floor))
+    record.expect("a growing zone on a concrete floor is refused for poor soil", result.startswith("Refused") and "soil too poor to grow in: 4" in result, f"{watched}: {result}")
+
+    too_big = {"kind": "stockpile", "x": cell["x"], "z": cell["z"], "x2": cell["x"] + 12, "z2": cell["z"] + 11}
+    result = place_zone_by_mind(live, watched, too_big)
+    record.expect("a zone over more than 144 cells is refused, naming the cap", result.startswith("Refused") and "144" in result and "156" in result, f"{watched}: {result}")
+
+    asked_before = len(live.fake.prompts)
+    live.fake.answer_colonist_with(watched, "keep_going", {"thought": "Done zoning."})
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before), most_chunks=4)
+    later = live.fake.prompts_from(watched, since_request=asked_before)
+    section = colony_section(later[-1] if later else "")
+    zones = [zone.get("label", "?") for zone in live.call_tool(LIST_ZONES_TOOL, {}).get("zones", [])]
+    missing = [zone for zone in zones if not any(line.strip().startswith(zone + ":") for line in section)]
+    record.expect("the next prompt lists the zones the colonist made", len(zones) == 2 and not missing, f"zones in the game: {zones}; missing from the prompt: {missing}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
+    "place-zone": check_place_zone,
     "player-orders": check_player_orders,
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,

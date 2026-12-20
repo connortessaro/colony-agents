@@ -51,6 +51,7 @@ namespace ColonyAgents.Core
         public IReadOnlyList<PlacedThing> Buildings { get; init; } = Array.Empty<PlacedThing>();
         public IReadOnlyList<PlannedBuild> Planned { get; init; } = Array.Empty<PlannedBuild>();
         public IReadOnlyList<BillReading> Bills { get; init; } = Array.Empty<BillReading>();
+        public SoilPatch? FertileSoil { get; init; }
     }
 
     public static class ColonyViewText
@@ -72,6 +73,7 @@ namespace ColonyAgents.Core
                 .OrderBy(zone => zone.Bounds.CellsAwayFrom(facts.CellX, facts.CellZ))
                 .ThenBy(zone => zone.Label, StringComparer.Ordinal)
                 .Select(zone => ZoneLine(zone, facts.CellX, facts.CellZ)), MostZones));
+            text.AppendLine("  Fertile soil: " + SoilText(view.FertileSoil));
             AppendGroup(text, "Buildings", KindLines(view.Buildings.Select(building => (ColonyText.Shorten(building.Label), building.CellX, building.CellZ)), facts, MostBuildingKinds));
             AppendGroup(text, "Blueprints and frames", KindLines(view.Planned.Select(planned => (ColonyText.Shorten(planned.Label) + " " + StageWord(planned.Stage), planned.CellX, planned.CellZ)), facts, MostPlannedKinds));
             AppendGroup(text, "Bills", ColonyText.Capped(view.Bills
@@ -87,6 +89,14 @@ namespace ColonyAgents.Core
                 .OrderByDescending(kind => kind.Count)
                 .ThenBy(kind => kind.Label, StringComparer.Ordinal)
                 .Select(kind => ColonyText.Shorten(kind.Label) + " x" + kind.Count), MostStockKinds));
+        }
+
+        private static string SoilText(SoilPatch? patch)
+        {
+            if (patch == null)
+                return "none free to farm within " + SoilFinder.MostCellsAway + " cells";
+            return Cell(patch.FromX, patch.FromZ) + " to " + Cell(patch.ToX, patch.ToZ) + ", " + patch.UsableCells + " of " + SoilFinder.Side * SoilFinder.Side + " cells free to farm, "
+                + (patch.CellsAway == 0 ? "around you" : ColonyText.AwayText(patch.CellsAway));
         }
 
         private static string ZoneLine(ZoneReading zone, int cellX, int cellZ)

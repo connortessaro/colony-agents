@@ -90,9 +90,20 @@ EARLY_COLONY = (
     "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
     "  Zones:",
     "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
     "  Buildings: none",
     "  Blueprints and frames: none",
     "  Bills: none",
+)
+NO_FARM = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Growing, Hauling",
+    "  3: Cleaning, Cooking",
+    "My schedule: anything 6-21, sleep 22-5; hour 9 is anything.",
+    "Colony needs:",
+    "  Food: about 2 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none; the colony has no growing zone",
 )
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; works first at: Growing 1, Hauling 2"
 
@@ -245,6 +256,11 @@ SITUATIONS = (
             work_and_needs=NO_RECREATION_HOURS,
         ),
         {"set_schedule": {"kind": "recreation"}},
+    ),
+    Situation(
+        "a grower in a colony with no growing zone and two days of food",
+        colonist("Ann", "hauling wood", [], skills={"Plants": 9}, hour=9, work_and_needs=NO_FARM),
+        {"place_zone": {"kind": "growing"}},
     ),
     Situation(
         "drafted while a raider still shoots",

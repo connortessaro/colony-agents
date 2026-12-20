@@ -8,7 +8,7 @@ namespace ColonyAgents.Game
 {
     public static class ColonyViewReader
     {
-        public static ColonyView Read(Map map)
+        public static ColonyView Read(Map map, IntVec3 from)
         {
             return new ColonyView
             {
@@ -17,7 +17,20 @@ namespace ColonyAgents.Game
                 Buildings = map.listerBuildings.allBuildingsColonist.Select(building => new PlacedThing(building.def.LabelCap.ToString(), building.Position.x, building.Position.z)).ToList(),
                 Planned = Planned(map, ThingRequestGroup.Blueprint, BuildStage.Blueprint).Concat(Planned(map, ThingRequestGroup.BuildingFrame, BuildStage.Frame)).ToList(),
                 Bills = Bills(map),
+                FertileSoil = FertileSoil(map, from),
             };
+        }
+
+        private static SoilPatch? FertileSoil(Map map, IntVec3 from)
+        {
+            float fewestFertility = ThingDefOf.Plant_Potato.plant.fertilityMin;
+            var usable = new HashSet<(int X, int Z)>();
+            foreach (IntVec3 cell in CellRect.CenteredOn(from, SoilFinder.MostCellsAway).ClipInsideMap(map))
+            {
+                if (!cell.Fogged(map) && map.zoneManager.ZoneAt(cell) == null && map.fertilityGrid.FertilityAt(cell) >= fewestFertility && Designator_ZoneAdd.IsZoneableCell(cell, map).Accepted)
+                    usable.Add((cell.x, cell.z));
+            }
+            return SoilFinder.Best(usable, from.x, from.z);
         }
 
         private static IReadOnlyList<StockReading> Stock(Map map)
