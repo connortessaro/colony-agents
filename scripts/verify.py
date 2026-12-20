@@ -1134,6 +1134,47 @@ def check_shared_projects(live, record):
     record.expect("the shared project survives save and load", any(line.endswith("ago: " + room_line) for line in shown), f"{watcher} sees after loading: {shown}")
 
 
+def status_of(live, name):
+    return live.call_tool(PAWN_STATUS_TOOL, {"pawn": name})["pawns"][0]
+
+
+def check_rescue_and_tend(live, record):
+    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause."""
+    live.new_colony()
+    colonists = live.colonists()
+    doctors = [name for name in sorted(colonists) if "Doctor" not in status_of(live, name).get("incapableWork", [])]
+    carer = doctors[0]
+    patient = next(name for name in sorted(colonists) if name != carer)
+    turn_off_work(live, colonists, ["Doctor"])
+    cell = colonists[carer]["position"]
+    _, bed_cells = spot_near(live, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 4}, stuff="WoodLog")
+    spawned = live.call_tool(SPAWN_THING_TOOL, {"defName": "Bed", "x": bed_cells[0][0], "z": bed_cells[0][1]})
+    record.expect("a free bed stands near the carer", spawned.get("success"), f"bed at {bed_cells[0]}: {spawned.get('message', '')}")
+    live.set_minds(True)
+
+    result = result_of_mind_action(live, carer, "rescue", {"patient": patient}, f"rescue {patient}")
+    record.expect("rescuing a colonist who is not downed is refused, naming the cause", result.startswith("Refused") and "not downed" in result, f"{carer}: {result}")
+    result = result_of_mind_action(live, carer, "tend", {"patient": patient}, f"tend {patient}")
+    record.expect("tending a colonist with nothing to tend is refused, naming the cause", result.startswith("Refused") and "nothing that needs tending" in result, f"{carer}: {result}")
+
+    live.debug_action(DAMAGE_UNTIL_DOWN, patient)
+    hurt = status_of(live, patient)
+    result = result_of_mind_action(live, carer, "rescue", {"patient": patient}, f"rescue {patient}")
+    record.expect("the carer starts carrying the downed colonist to a bed", result.startswith("Done") and "bed at (" in result, f"{carer}: {result}")
+    in_bed = live.play_until(lambda: status_of(live, patient)["inBed"], most_chunks=8)
+    record.expect("the downed colonist ends up in a bed", in_bed, f"{patient}: inBed {status_of(live, patient)['inBed']}")
+
+    result = result_of_mind_action(live, carer, "tend", {"patient": patient}, f"tend {patient}")
+    record.expect("the carer starts tending the patient", result.startswith("Done") and f"tending {patient}" in result, f"{carer}: {result}")
+    tended = live.play_until(lambda: status_of(live, patient)["bleedRatePerDay"] == 0, most_chunks=8)
+    after = status_of(live, patient)
+    record.expect(
+        "the patient's wounds are tended and stop bleeding",
+        tended and any(condition["tended"] for condition in after["hediffs"]),
+        f"bleeding per day {hurt['bleedRatePerDay']} before, {after['bleedRatePerDay']} after; tended: {[condition['label'] for condition in after['hediffs'] if condition['tended']]}",
+    )
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
@@ -1143,6 +1184,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "minds-leave": check_minds_leave,
     "place-zone": check_place_zone,
     "player-orders": check_player_orders,
+    "rescue-and-tend": check_rescue_and_tend,
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
     "shared-projects": check_shared_projects,

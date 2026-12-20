@@ -76,7 +76,7 @@ Each milestone is one branch and one pull request. A milestone is done when `mod
 
 ### Release 4: Protect each other
 
-- [ ] **4.1 `rescue` and `tend`.** Carry a downed colonist to a bed, and tend a wounded one.
+- [x] **4.1 `rescue` and `tend`.** Carry a downed colonist to a bed, and tend a wounded one.
 - [ ] **4.2 `take_cover_at` and `retreat_to`.** Move to a named cell during a fight.
 - [ ] **4.3 `fight_fire`.**
 - [ ] **4.4 Saved scenarios.** Make a raid save and a fire save, each with a pass rule that the runner checks.
