@@ -348,6 +348,19 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void WhereTheColonistStandsSaysIndoorsOrOutdoorsAndHowWarmItIs()
+        {
+            string indoors = Lines(PerceptionText.Format(Snorton() with { Standing = new StandingInRoom(2, 9) })).Single(line => line.StartsWith("Where you stand"));
+            string outdoors = Lines(PerceptionText.Format(Snorton() with { Standing = new StandingOutdoors(-15) })).Single(line => line.StartsWith("Where you stand"));
+
+            Assert.Contains("indoors", indoors);
+            Assert.Contains("9 cells", indoors);
+            Assert.Contains("2C", indoors);
+            Assert.Contains("outdoors", outdoors);
+            Assert.Contains("-15C", outdoors);
+        }
+
+        [Fact]
         public void SightedThingShowsKindCellAndDistanceFromTheColonist()
         {
             ColonistFacts facts = Snorton() with

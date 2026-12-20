@@ -29,6 +29,8 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
             if (facts.Comfort is ComfortRange comfort)
                 text.AppendLine("Comfortable temperature in your gear: " + comfort.MinCelsius + "C to " + comfort.MaxCelsius + "C");
+            if (facts.Standing is StandingPlace standing)
+                text.AppendLine("Where you stand: " + StandingText(standing));
             AppendBlock(text, "In sight:", InSightLines(facts));
             WorkAndNeedsText.Append(text, facts);
             ColonyViewText.Append(text, facts);
@@ -38,6 +40,19 @@ namespace ColonyAgents.Core
                 text.AppendLine("Seasons: " + SeasonText.Line(seasons));
             text.AppendLine("Weather: " + ColonyText.WeatherText(facts.Colony));
             return text.ToString();
+        }
+
+        private static string StandingText(StandingPlace standing)
+        {
+            switch (standing)
+            {
+                case StandingOutdoors outdoors:
+                    return "outdoors, " + outdoors.Celsius + "C";
+                case StandingInRoom room:
+                    return "indoors, in a room of " + room.Cells + " cells at " + room.Celsius + "C";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(standing), standing, "no text for this place");
+            }
         }
 
         private static string JoinOrNone(IReadOnlyList<string> items, string separator)

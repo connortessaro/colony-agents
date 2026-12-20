@@ -65,23 +65,25 @@ namespace ColonyAgents.Game
                 CountsProduct = countsProduct,
                 Product = production != null ? ProductName(production) : "",
                 Changed = existing != null,
+                CountsWorn = countsProduct && chosen.ProducedThingDef?.IsApparel == true,
             };
             string? refusal = BillRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
             if (production != null && order.Keep > 0)
-                KeepInStock(production, order.Keep, countsProduct);
+                KeepInStock(production, order.Keep, countsProduct, facts.CountsWorn);
             if (existing == null)
                 bench.BillStack.AddBill(bill);
             return new Done(BillRules.Added(facts));
         }
 
-        private static void KeepInStock(Bill_Production production, int keep, bool countsProduct)
+        private static void KeepInStock(Bill_Production production, int keep, bool countsProduct, bool countsWorn)
         {
             if (countsProduct)
             {
                 production.repeatMode = BillRepeatModeDefOf.TargetCount;
                 production.targetCount = keep;
+                production.includeEquipped = countsWorn;
             }
             else
             {

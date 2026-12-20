@@ -95,13 +95,10 @@ def clear_home_area_around(call_tool, corner):
     run_game.require_success(call_tool(APPLY_DESIGNATOR_TOOL, arguments), "clearing the home area around the hut")
 
 
-def make_fire_save(call_tool, save_name):
-    """A fresh debug colony with three walls of a wooden hut on fire, 6 cells east of a colonist and outside the home area, so the game's own firefighting work leaves it alone and the fire still burns at the 3-hour limit."""
-    start_debug_colony(call_tool)
-    colonists = {colonist["name"]: colonist for colonist in game.living_colonists(call_tool(game.LIST_COLONISTS_TOOL, {}))}
-    first_colonist = colonists[sorted(colonists)[0]]
+def spawn_hut(call_tool, colonists):
+    """A hut built at once 6 cells east of the first colonist, on cells where no colonist stands. Returns its south-west corner, its walls and its door."""
     standing = {(colonist["position"]["x"], colonist["position"]["z"]) for colonist in colonists.values()}
-    _, cells = spot_near(call_tool, WALL_DESIGNATOR, first_colonist["position"], width=HUT_SIDE, height=HUT_SIDE, stuff="WoodLog", first_offset=CELLS_FROM_THE_COLONIST_TO_THE_HUT)
+    _, cells = spot_near(call_tool, WALL_DESIGNATOR, colonists[sorted(colonists)[0]]["position"], width=HUT_SIDE, height=HUT_SIDE, stuff="WoodLog", first_offset=CELLS_FROM_THE_COLONIST_TO_THE_HUT)
     if standing & set(cells):
         raise SystemExit(f"STOPPED: a colonist stands where the hut goes: {sorted(standing & set(cells))}")
     corner = cells[0]
@@ -109,6 +106,14 @@ def make_fire_save(call_tool, save_name):
     for x, z in walls:
         run_game.require_success(call_tool(SPAWN_THING_TOOL, {"defName": "Wall", "x": x, "z": z}), f"spawning a wall at ({x},{z})")
     run_game.require_success(call_tool(SPAWN_THING_TOOL, {"defName": "Door", "x": door[0], "z": door[1]}), f"spawning a door at {door}")
+    return corner, walls, door
+
+
+def make_fire_save(call_tool, save_name):
+    """A fresh debug colony with three walls of a wooden hut on fire, 6 cells east of a colonist and outside the home area, so the game's own firefighting work leaves it alone and the fire still burns at the 3-hour limit."""
+    start_debug_colony(call_tool)
+    colonists = {colonist["name"]: colonist for colonist in game.living_colonists(call_tool(game.LIST_COLONISTS_TOOL, {}))}
+    corner, walls, _ = spawn_hut(call_tool, colonists)
     clear_home_area_around(call_tool, corner)
     burning = [walls[0], walls[len(walls) // 2], walls[-1]]
     for x, z in burning:

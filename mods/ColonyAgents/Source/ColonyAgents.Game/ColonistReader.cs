@@ -37,6 +37,7 @@ namespace ColonyAgents.Game
                 OtherColonists = OtherColonistsOnTheMap(pawn),
                 Gear = BodyReader.Gear(pawn),
                 Comfort = Comfort(pawn),
+                Standing = Standing(pawn),
                 InSight = SightReader.InSight(pawn),
                 Colony = ColonyReader.TimeAndWeather(pawn),
                 Drafted = pawn.Drafted,
@@ -70,6 +71,15 @@ namespace ColonyAgents.Game
                     PlanNote = minds?.PlanNoteOf(other) ?? "",
                 })
                 .ToList();
+        }
+
+        private static StandingPlace? Standing(Pawn pawn)
+        {
+            if (!pawn.Spawned)
+                return null;
+            Room? room = pawn.GetRoom();
+            int celsius = ColonyReader.Celsius(pawn.AmbientTemperature);
+            return room == null || room.UsesOutdoorTemperature ? new StandingOutdoors(celsius) : new StandingInRoom(celsius, room.CellCount);
         }
 
         private static ComfortRange Comfort(Pawn pawn)

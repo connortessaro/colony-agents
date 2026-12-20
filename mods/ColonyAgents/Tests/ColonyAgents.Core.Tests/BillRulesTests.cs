@@ -173,6 +173,15 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AStandingClothesBillSaysItCountsWhatColonistsWear()
+        {
+            BillFacts parka = SimpleMeal() with { Recipe = "make parka", Bench = "Hand tailor bench", Product = "parka", WorkType = "Tailoring", Keep = 3, CountsProduct = true };
+
+            Assert.Contains("wear", BillRules.Added(parka with { CountsWorn = true }));
+            Assert.DoesNotContain("wear", BillRules.Added(parka));
+        }
+
+        [Fact]
         public void ABillIsNamedByWhatTheGameCountsInStock()
         {
             Assert.Equal("raw meat", BillRules.ProductName(countedProducts: "raw meat", producedThing: null, recipe: "butcher creature"));

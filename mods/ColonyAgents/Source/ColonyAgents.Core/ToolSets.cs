@@ -23,6 +23,7 @@ namespace ColonyAgents.Core
             PlaceZoneTool.Definition,
             BuildTool.Definition,
             BuildRoomTool.Definition,
+            PlaceHeaterTool.Definition,
             AddBillTool.Definition,
             StartResearchTool.Definition,
             KeepGoingTool.Definition,

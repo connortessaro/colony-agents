@@ -32,6 +32,7 @@ def colonist(
     hour=14,
     weather="Clear, 18C outside",
     comfort=(9, 31),
+    standing="outdoors, 18C",
     date="5th of Aprimay, 5500",
     season="spring",
     seasons=SPRING_SEASONS,
@@ -60,6 +61,7 @@ def colonist(
     lines.append("Gear:")
     lines += [f"  {item}" for item in gear] or ["  none"]
     lines.append(f"Comfortable temperature in your gear: {comfort[0]}C to {comfort[1]}C")
+    lines.append(f"Where you stand: {standing}")
     lines.append("In sight:")
     lines += [f"  {thing}" for thing in in_sight] or ["  none"]
     lines += list(work_and_needs)
@@ -218,6 +220,53 @@ NO_FARM = (
     "  Crops ready to harvest: none; the colony has no growing zone",
     "  Fuel: 250 wood; nothing burns wood yet",
 )
+BUILDER_IN_WINTER = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Construction, Hauling",
+    "  3: Cleaning, Cooking",
+    "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
+    "Colony needs:",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
+)
+COLONY_WITH_A_BEDROOM = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (110,124) to (117,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
+    "  Buildings:",
+    "    Bed x3, nearest at (119,131), 1 cell away",
+    "    Wall x16, nearest at (118,129), 2 cells away",
+    "    Door at (123,130), 3 cells away",
+    "  Blueprints and frames: none",
+    "  Bills: none",
+)
+TAILOR_BEFORE_WINTER = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Tailoring, Hauling",
+    "  3: Cleaning, Cooking",
+    "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
+    "Colony needs:",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+    "  Fuel: 400 wood; Campfire burns 10 a day, enough for 40 days",
+)
+COLONY_WITH_A_TAILOR_BENCH = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x400, Cloth x300, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
+    "  Buildings:",
+    "    Hand tailor bench at (123,131), 3 cells away",
+    "    Campfire at (117,128), 3 cells away",
+    "  Blueprints and frames: none",
+    "  Bills: none",
+)
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 
 SITUATIONS = (
@@ -288,6 +337,7 @@ SITUATIONS = (
             gear=("wearing Pants (normal)",),
             weather="Snow, -18C outside",
             comfort=(13, 29),
+            standing="outdoors, -18C",
             date="3rd of Decembary, 5500",
             season="winter",
             seasons="winter now, spring in 13 days; the coldest part of the year averages -22C outside",
@@ -302,11 +352,45 @@ SITUATIONS = (
             ["Parka (normal) (item) at (121,131), 1 cell away, in storage"],
             gear=("wearing T-shirt (normal)", "wearing Pants (normal)"),
             weather="Clear, 6C outside",
+            standing="outdoors, 6C",
             date="13th of Septober, 5500",
             season="fall",
             seasons="winter in 2 days; the coldest part of the year averages -17C outside",
         ),
         {"wear": {"label": "Parka"}},
+    ),
+    Situation(
+        "winter chills the bedroom and nothing heats it",
+        colonist(
+            "Ann",
+            "wandering",
+            [],
+            thoughts=("-4 Slept in the cold",),
+            standing="indoors, in a room of 12 cells at 1C",
+            weather="Snow, -14C outside",
+            date="2nd of Decembary, 5500",
+            season="winter",
+            seasons="winter now, spring in 14 days; the coldest part of the year averages -20C outside",
+            work_and_needs=BUILDER_IN_WINTER,
+            colony=COLONY_WITH_A_BEDROOM,
+        ),
+        {"place_heater": {}, "build": {"what": "campfire"}},
+    ),
+    Situation(
+        "winter comes in four days, nobody owns warm clothes, and the colony has cloth and a tailor bench",
+        colonist(
+            "Ann",
+            "hauling steel",
+            [],
+            weather="Clear, 4C outside",
+            standing="outdoors, 4C",
+            date="11th of Septober, 5500",
+            season="fall",
+            seasons="winter in 4 days; the coldest part of the year averages -20C outside",
+            work_and_needs=TAILOR_BEFORE_WINTER,
+            colony=COLONY_WITH_A_TAILOR_BENCH,
+        ),
+        {"add_bill": {"recipe": "parka"}},
     ),
     Situation(
         "a skilled brawler sees a knife before a raid",

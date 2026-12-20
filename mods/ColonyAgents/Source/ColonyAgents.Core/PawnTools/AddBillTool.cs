@@ -14,8 +14,8 @@ namespace ColonyAgents.Core
 
         public static readonly ToolDefinition Definition = new ToolDefinition(
             "add_bill",
-            "Add a bill at a bench, such as cook simple meal at a fueled stove or campfire, at the nearest bench with that label. "
-                + "Without keep, colonists with the matching work make it once. With keep, they make it whenever the colony has fewer than keep of what it makes, and the bill waits while ingredients are missing. "
+            "Add a bill at a bench, such as cook simple meal at a fueled stove or campfire, or make parka at a hand tailor bench, at the nearest bench with that label. "
+                + "Without keep, colonists with the matching work make it once. With keep, they make it whenever the colony has fewer than keep of what it makes, and the bill waits while ingredients are missing. For clothes, keep counts the ones colonists wear. "
                 + "A bill for the same recipe at the same bench changes its keep. A recipe the bench lacks is refused with the recipes it offers. Your current job goes on.",
             new[]
             {

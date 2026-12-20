@@ -75,6 +75,11 @@ namespace ColonyAgents.Game
             return new Done(BuildRules.Placed(facts));
         }
 
+        public static int BestConstructionSkill(Map map)
+        {
+            return Builders.Of(map).BestSkill;
+        }
+
         public static ActionResult BuildRoom(Pawn pawn, PlaceRoom order)
         {
             Map? map = pawn.MapHeld;

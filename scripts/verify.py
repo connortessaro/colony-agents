@@ -81,6 +81,17 @@ ROOM_DOOR = re.compile(r"door at \((\d+),(\d+)\)")
 WALLS_AROUND_A_3_BY_3_ROOM = 15
 BUTCHER_SPOT_DESIGNATOR = "architect-designator:production:build-butcherspot"
 LIST_BILLS_TOOL = "rimworld_colony_list_bills"
+CLICK_CELL_TOOL = "rimworld_rimworld_click_cell"
+SET_DEBUG_SETTING_TOOL = "rimworld_rimworld_set_debug_setting"
+ROOF_DEBUG_ACTION = "Actions\\Edit roof (rect)...\\Constructed roof"
+FINISH_ALL_RESEARCH = "Actions\\Finish All Research"
+MAX_ALL_SKILLS = "Actions\\T: Max All Skills"
+TELEPORT = "Actions\\T: Teleport"
+WHERE_YOU_STAND_IN_THE_HUT = "Where you stand: indoors, in a room of 9 cells at "
+UNLIMITED_POWER = "Settings\\Unlimited Power"
+TAILORING_BENCH_DESIGNATOR = "architect-designator:production:build-handtailoringbench"
+PARKA_RECIPE = "Make_Apparel_Parka"
+HEAT_CHECK_SAVE = "check-heat-and-clothing"
 RESEARCH_HEADING = "Research:"
 OPEN_PROJECT = re.compile(r"^    (.+?) (\d+)(?::|$)")
 LOCKED_PROJECT = "fabrication"
@@ -1436,12 +1447,101 @@ def check_seasonal_needs(live, record):
     )
 
 
+def roof_over(live, corner, far_corner):
+    """Roof a rectangle with the game's own debug rect tool, which takes a click on each corner and puts itself away on a right-click."""
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": ROOF_DEBUG_ACTION}), "taking up the roof tool")
+    for x, z in (corner, far_corner):
+        run_game.require_success(live.call_tool(CLICK_CELL_TOOL, {"x": x, "z": z, "button": "left"}), f"clicking the roof corner ({x},{z})")
+    run_game.require_success(live.call_tool(CLICK_CELL_TOOL, {"x": far_corner[0], "z": far_corner[1], "button": "right"}), "putting the roof tool away")
+
+
+def teleport(live, colonist, cell):
+    """Move a colonist with the game's own debug teleport, which takes a click on the colonist and a click on the cell."""
+    position = live.colonists()[colonist]["position"]
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": TELEPORT, "x": position["x"], "z": position["z"]}), f"picking up {colonist}")
+    run_game.require_success(live.call_tool(CLICK_CELL_TOOL, {"x": cell[0], "z": cell[1], "button": "left"}), f"setting {colonist} down at {cell}")
+
+
+def set_unlimited_power(live, enabled):
+    run_game.require_success(live.call_tool(SET_DEBUG_SETTING_TOOL, {"path": UNLIMITED_POWER, "enabled": enabled}), f"turning unlimited power {'on' if enabled else 'off'}")
+
+
+def place_heater_by_mind(live, colonist, cell):
+    return result_of_mind_action(live, colonist, "place_heater", {"x": cell[0], "z": cell[1]}, f"place_heater {cell[0]} {cell[1]}")
+
+
+def saved_bills_for(save_name, recipe):
+    return [bill for bill in ElementTree.parse(os.path.join(SAVES_FOLDER, save_name + ".rws")).getroot().iter("li") if bill.findtext("recipe") == recipe]
+
+
+def check_heat_and_clothing(live, record):
+    """Milestone 5.2: place_heater refuses a hut open to the sky; once the hut has a roof, a colonist teleported into it reads that they stand indoors in a room of 9 cells and how warm it is, and place_heater puts a campfire in the hut, facing a way its cooking spot fits, while no powered conduit runs near, and an electric heater once one does; a standing parka bill counts the parkas colonists wear, in the game and in the save. All research is finished and one builder has every skill at its top, so electricity and the heater's Construction skill are there. Construction and hauling go off after the minds seed them, so the blueprints stay blueprints."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    builder = next((name for name in sorted(colonists) if "Construction" not in status_of(live, name)["incapableWork"]), None)
+    if builder is None:
+        raise SystemExit("STOPPED: no colonist can build")
+    live.debug_action(MAX_ALL_SKILLS, builder)
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": FINISH_ALL_RESEARCH}), "finishing all research")
+    corner, _, door = scenarios.spawn_hut(live.call_tool, colonists)
+    center = (corner[0] + 2, corner[1] + 2)
+    campfire_cell, conduit_cell, heater_cell = (corner[0] + 3, corner[1] + 1), (corner[0] + 1, corner[1] + 1), (corner[0] + 3, corner[1] + 3)
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    turn_off_work(live, colonists, WORK_THAT_TOUCHES_BLUEPRINTS)
+
+    result = place_heater_by_mind(live, watched, center)
+    record.expect("a heater in a hut with no roof is refused, naming the cell and the heat escaping", result.startswith("Refused") and f"({center[0]},{center[1]})" in result and "escapes" in result, f"{watched}: {result}")
+    record.expect("the refused heater is not placed", not planned_in(live, *center), f"planned at {center}: {planned_in(live, *center)}")
+
+    roof_over(live, (corner[0] + 1, corner[1] + 1), (corner[0] + 3, corner[1] + 3))
+    teleport(live, watched, center)
+    run_game.require_success(live.call_tool(SET_DRAFT_TOOL, {"pawnName": watched, "drafted": True}), f"drafting {watched} so they stay in the hut")
+    asked_before = len(live.fake.prompts)
+    result = place_heater_by_mind(live, watched, campfire_cell)
+    standing = [prompt_line(prompt, "Where you stand:") or "no line" for prompt in live.fake.prompts_from(watched, since_request=asked_before)]
+    record.expect("the prompt says the colonist stands indoors in the hut's room of 9 cells and how warm it is", bool(standing) and standing[-1].startswith(WHERE_YOU_STAND_IN_THE_HUT) and standing[-1].endswith("C"), " | ".join(standing) or "no prompt")
+    record.expect(
+        "in the roofed hut with no powered conduit near, the colonist gets a campfire that burns 10 wood a day, naming the missing conduit",
+        result.startswith("Done") and "campfire" in result and "conduit" in result and f"{CAMPFIRE_WOOD_PER_DAY} wood a day" in result,
+        f"{watched}: {result}",
+    )
+    record.expect("the game holds the campfire blueprint by the south wall, which blocks a cooking spot facing north", planned_in(live, *campfire_cell).get(campfire_cell) == "Campfire", f"planned at {campfire_cell}: {planned_in(live, *campfire_cell)}")
+
+    run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "PowerConduit", "x": conduit_cell[0], "z": conduit_cell[1]}), f"spawning a conduit at {conduit_cell}")
+    set_unlimited_power(live, True)
+    try:
+        result = place_heater_by_mind(live, watched, heater_cell)
+    finally:
+        set_unlimited_power(live, False)
+    record.expect("with a powered conduit near, the colonist gets an electric heater", result.startswith("Done") and "heater" in result and "power" in result, f"{watched}: {result}")
+    record.expect("the game holds the heater blueprint", planned_in(live, *heater_cell).get(heater_cell) == "Heater", f"planned at {heater_cell}: {planned_in(live, *heater_cell)}")
+
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    bench_x, bench_z = place_near(live, TAILORING_BENCH_DESIGNATOR, {"x": door[0] - 8, "z": door[1]}, stuff="WoodLog")[0]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    parkas = {"recipe": "make parka", "bench": "hand tailor bench", "keep": 3}
+    result = result_of_mind_action(live, watched, "add_bill", parkas, bill_line(parkas))
+    record.expect("the colonist's parka bill is added and counts the parkas colonists wear", result.startswith("Done") and "make parka" in result and "keep 3" in result and "colonists wear" in result, f"{watched}: {result}")
+    held = bills_at(live, bench_x, bench_z)
+    record.expect("the bench holds the bill, kept until the colony has 3", [(bill.get("repeatMode"), bill.get("count")) for bill in held] == [("untilYouHave", 3)], f"bills at the bench: {held}")
+    live.save(HEAT_CHECK_SAVE)
+    saved = saved_bills_for(HEAT_CHECK_SAVE, PARKA_RECIPE)
+    record.expect(
+        "the saved parka bill counts the parkas colonists wear",
+        [(bill.findtext("targetCount"), bill.findtext("includeEquipped")) for bill in saved] == [("3", "True")],
+        f"saved parka bills: {[(bill.findtext('targetCount'), bill.findtext('includeEquipped')) for bill in saved]}",
+    )
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
     "fight-fire": check_fight_fire,
+    "heat-and-clothing": check_heat_and_clothing,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "place-zone": check_place_zone,

@@ -25,6 +25,7 @@ namespace ColonyAgents.Core
         public bool CountsProduct { get; init; }
         public string Product { get; init; } = "";
         public bool Changed { get; init; }
+        public bool CountsWorn { get; init; }
     }
 
     public static class BillRules
@@ -97,7 +98,7 @@ namespace ColonyAgents.Core
             string added = (facts.Changed ? "changed " : "added ") + facts.Recipe + (facts.Keep == 0 ? " once" : "")
                 + " at the " + facts.Bench + " at (" + facts.BenchX + "," + facts.BenchZ + ")";
             if (facts.Keep > 0)
-                added += facts.CountsProduct ? " to keep " + facts.Keep + (facts.Product.Length > 0 ? " " + facts.Product : "") + " in stock" : " forever, because the game cannot count what it makes";
+                added += facts.CountsProduct ? " to keep " + facts.Keep + (facts.Product.Length > 0 ? " " + facts.Product : "") + " in stock" + (facts.CountsWorn ? ", counting the ones colonists wear" : "") : " forever, because the game cannot count what it makes";
             if (facts.Keep > 0 && facts.MissingIngredients.Count > 0)
                 added += "; it waits for " + string.Join(" and ", facts.MissingIngredients.Select(ingredient => ingredient.Summary));
             if (facts.WorkType.Length == 0)
