@@ -53,6 +53,7 @@ MIND_TAB_ID = "ITab_Pawn_Mind"
 GOD_MODE_TOOL = "rimworld_rimworld_set_god_mode"
 APPLY_DESIGNATOR_TOOL = "rimworld_rimworld_apply_architect_designator"
 PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
+PAWN_DETAILS_TOOL = "rimworld_rimworld_get_pawn_details"
 SET_WORK_PRIORITY_TOOL = "rimworld_colony_set_work_priority"
 STEP_TICKS_TOOL = "rimworld_rimworld_step_game_ticks"
 TICKS_UNTIL_MINDS_SEED_PRIORITIES = 61
@@ -1139,18 +1140,28 @@ def status_of(live, name):
 
 
 def check_rescue_and_tend(live, record):
-    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause."""
+    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause. Doctor work goes off after the minds seed it, so the game's own doctors stay out, and the fake model repeats the tend at every wake, so a repeated order must not restart the running tend."""
     live.new_colony()
     colonists = live.colonists()
-    doctors = [name for name in sorted(colonists) if "Doctor" not in status_of(live, name).get("incapableWork", [])]
-    carer = doctors[0]
-    patient = next(name for name in sorted(colonists) if name != carer)
-    turn_off_work(live, colonists, ["Doctor"])
+    statuses = {name: status_of(live, name) for name in sorted(colonists)}
+    conditions = {name: live.call_tool(PAWN_DETAILS_TOOL, {"pawnName": name})["hediffs"] for name in sorted(colonists)}
+    pairs = [
+        (patient, carer)
+        for patient in sorted(colonists)
+        if all(condition["permanent"] for condition in conditions[patient])
+        for carer in sorted(colonists)
+        if carer != patient and "Doctor" not in statuses[carer]["incapableWork"]
+    ]
+    if not pairs:
+        raise SystemExit(f"STOPPED: no colonist with only old scars has a colonist able to doctor them: { {name: [condition['label'] for condition in found] for name, found in conditions.items()} }")
+    patient, carer = pairs[0]
     cell = colonists[carer]["position"]
     _, bed_cells = spot_near(live, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 4}, stuff="WoodLog")
     spawned = live.call_tool(SPAWN_THING_TOOL, {"defName": "Bed", "x": bed_cells[0][0], "z": bed_cells[0][1]})
     record.expect("a free bed stands near the carer", spawned.get("success"), f"bed at {bed_cells[0]}: {spawned.get('message', '')}")
     live.set_minds(True)
+    live.play()
+    turn_off_work(live, colonists, ["Doctor"])
 
     result = result_of_mind_action(live, carer, "rescue", {"patient": patient}, f"rescue {patient}")
     record.expect("rescuing a colonist who is not downed is refused, naming the cause", result.startswith("Refused") and "not downed" in result, f"{carer}: {result}")
@@ -1166,12 +1177,16 @@ def check_rescue_and_tend(live, record):
 
     result = result_of_mind_action(live, carer, "tend", {"patient": patient}, f"tend {patient}")
     record.expect("the carer starts tending the patient", result.startswith("Done") and f"tending {patient}" in result, f"{carer}: {result}")
-    tended = live.play_until(lambda: status_of(live, patient)["bleedRatePerDay"] == 0, most_chunks=8)
+
+    def tended_and_not_bleeding(status):
+        return any(condition["tended"] for condition in status["hediffs"]) and status["bleedRatePerDay"] == 0
+
+    tended = live.play_until(lambda: tended_and_not_bleeding(status_of(live, patient)), most_chunks=12)
     after = status_of(live, patient)
     record.expect(
         "the patient's wounds are tended and stop bleeding",
-        tended and any(condition["tended"] for condition in after["hediffs"]),
-        f"bleeding per day {hurt['bleedRatePerDay']} before, {after['bleedRatePerDay']} after; tended: {[condition['label'] for condition in after['hediffs'] if condition['tended']]}",
+        tended,
+        f"bleed rate per day {hurt['bleedRatePerDay']}% before, {after['bleedRatePerDay']}% after; tended: {[condition['label'] for condition in after['hediffs'] if condition['tended']]}",
     )
 
 

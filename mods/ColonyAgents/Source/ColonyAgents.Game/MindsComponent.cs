@@ -204,7 +204,7 @@ namespace ColonyAgents.Game
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
             var ready = (JobReady)plan;
-            if (pawn.CurJob != null && pawn.CurJob.JobIsSameAs(pawn, ready.Job))
+            if (AlreadyDoing(pawn, ready.Job))
             {
                 JobMaker.ReturnToPool(ready.Job);
                 return new Done(ready.Description);
@@ -265,6 +265,11 @@ namespace ColonyAgents.Game
             Job job = mind.PendingJob;
             mind.PendingJob = null;
             return job;
+        }
+
+        private static bool AlreadyDoing(Pawn pawn, Job job)
+        {
+            return pawn.CurJob != null && pawn.CurJob.def == job.def && pawn.CurJob.targetA == job.targetA;
         }
 
         private static string BusyWith(Pawn pawn)
