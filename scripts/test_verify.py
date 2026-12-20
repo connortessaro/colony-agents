@@ -183,3 +183,23 @@ def test_the_fake_model_knows_which_colonist_asks():
     request = json.dumps({"messages": [{"role": "system", "content": "I am one colonist"}, {"role": "user", "content": "You are Bojank, age 31, standing at cell (1,2)."}]})
     assert colonist_asking(request) == "Bojank"
     assert colonist_asking("not json") is None
+
+
+PROMPT_WITH_WORK = """You are Ann, age 31, standing at cell (1,1).
+My work priorities, 1 first (RimWorld picks my jobs from these, in this order):
+  1: Doctor, Growing
+  3: Hauling
+  not doing: Research
+  cannot do: Art
+My schedule: sleep 22-5, anything 6-21; hour 14 is anything.
+Time: 5th of Aprimay"""
+
+
+def test_a_check_reads_the_work_priorities_a_prompt_shows():
+    assert verify.work_priorities_in_prompt(PROMPT_WITH_WORK) == {"Doctor": 1, "Growing": 1, "Hauling": 3, "Research": 0, "Art": "cannot"}
+    assert verify.prompt_line(PROMPT_WITH_WORK, "My schedule:").startswith("My schedule: sleep 22-5")
+
+
+def test_a_check_reads_the_work_priorities_the_game_holds():
+    status = {"pawns": [{"workPriorities": {"Doctor": 1, "Hauling": 3}, "incapableWork": ["Art"]}]}
+    assert verify.work_priorities_in_status(status) == {"Doctor": 1, "Hauling": 3, "Art": "cannot"}

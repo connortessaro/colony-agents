@@ -19,5 +19,8 @@ namespace ColonyAgents.Core
         public ColonyFacts Colony { get; init; } = new ColonyFacts();
         public bool Drafted { get; init; }
         public bool HoldsRangedWeapon { get; init; }
+        public IReadOnlyList<WorkPriorityReading> WorkPriorities { get; init; } = Array.Empty<WorkPriorityReading>();
+        public IReadOnlyList<ScheduleKind> Schedule { get; init; } = Array.Empty<ScheduleKind>();
+        public ColonyNeeds? ColonyNeeds { get; init; }
     }
 }

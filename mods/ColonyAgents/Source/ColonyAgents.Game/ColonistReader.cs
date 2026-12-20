@@ -40,6 +40,9 @@ namespace ColonyAgents.Game
                 Colony = ColonyReader.TimeAndWeather(pawn),
                 Drafted = pawn.Drafted,
                 HoldsRangedWeapon = pawn.equipment?.Primary?.def.IsRangedWeapon == true,
+                WorkPriorities = WorkSettings.Priorities(pawn),
+                Schedule = ColonyNeedsReader.Schedule(pawn),
+                ColonyNeeds = pawn.MapHeld != null ? ColonyNeedsReader.Read(pawn.MapHeld) : null,
             };
         }
 

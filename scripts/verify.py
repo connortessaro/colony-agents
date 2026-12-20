@@ -50,6 +50,17 @@ LIST_LOGS_TOOL = "rimworld_rimbridge_list_logs"
 OPEN_INSPECT_TAB_TOOL = "rimworld_rimworld_open_inspect_tab"
 UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
 MIND_TAB_ID = "ITab_Pawn_Mind"
+GOD_MODE_TOOL = "rimworld_rimworld_set_god_mode"
+APPLY_DESIGNATOR_TOOL = "rimworld_rimworld_apply_architect_designator"
+PAWN_STATUS_TOOL = "rimworld_colony_pawn_status"
+SET_WORK_PRIORITY_TOOL = "rimworld_colony_set_work_priority"
+STEP_TICKS_TOOL = "rimworld_rimworld_step_game_ticks"
+TICKS_UNTIL_MINDS_SEED_PRIORITIES = 61
+PLANT_WORK = ("Growing", "PlantCutting")
+BED_DESIGNATOR = "architect-designator:furniture:build-bed"
+GROWING_ZONE_DESIGNATOR = "architect-designator:zone:highlight-designator-zoneadd-growing"
+GROW_TO_MATURITY = "Actions\\T: Grow plant to maturity"
+WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
 PLAY_CHUNK_MS = 15000
@@ -135,6 +146,32 @@ def decisions_missing_from_mind_tab(decisions, rows):
         for index, decision in enumerate(decisions)
         if index >= len(oldest_rows_first) or not shown_in_mind_tab(decision, oldest_rows_first[index])
     ]
+
+
+def prompt_line(prompt, start):
+    return next((line.strip() for line in prompt.split("\n") if line.strip().startswith(start)), None)
+
+
+def work_priorities_in_prompt(prompt):
+    """The colonist's own work priorities as the prompt lists them: a number, 0 for work they are not doing, or "cannot"."""
+    lines = prompt.split("\n")
+    start = next((index for index, line in enumerate(lines) if line.startswith(WORK_PRIORITIES_HEADING)), None)
+    if start is None:
+        return {}
+    priorities = {}
+    for line in lines[start + 1 :]:
+        if not line.startswith("  "):
+            break
+        label, _, work_types = line.strip().partition(": ")
+        value = "cannot" if label == "cannot do" else 0 if label == "not doing" else int(label)
+        for work_type in work_types.split(", "):
+            priorities[work_type] = value
+    return priorities
+
+
+def work_priorities_in_status(status):
+    pawn = status["pawns"][0]
+    return {**pawn.get("workPriorities", {}), **{work_type: "cannot" for work_type in pawn.get("incapableWork", [])}}
 
 
 def decisions_without_errors(records):
@@ -578,7 +615,58 @@ def check_mind_panel(live, record):
     record.expect("the tab shows what the colonist heard", f"{speaker}: {heard}" in labels, "labels: " + " | ".join(labels[:8]))
 
 
+def place_near(live, designator, cell, width=1, height=1, stuff=None):
+    """Place a designator on the first spot east of a cell where the game accepts every cell, and return those cells."""
+    for offset in range(2, 40):
+        arguments = {"designatorId": designator, "x": cell["x"] + offset, "z": cell["z"], "width": width, "height": height, "keepSelected": False}
+        if stuff:
+            arguments["stuffDefName"] = stuff
+        trial = live.call_tool(APPLY_DESIGNATOR_TOOL, {**arguments, "dryRun": True})
+        if trial.get("acceptedCellCount") == width * height:
+            run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), f"placing {designator}")
+            return [(accepted["x"], accepted["z"]) for accepted in trial["acceptedCells"]]
+    raise SystemExit(f"STOPPED: no room for a {width}x{height} {designator} east of ({cell['x']},{cell['z']})")
+
+
+def check_colony_needs(live, record):
+    """Milestone 2.1: a colonist's prompt shows their own work priorities and schedule, days of food, beds against colonists, and ripe crops."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    cell = colonists[watched]["position"]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    place_near(live, BED_DESIGNATOR, cell, stuff="WoodLog")
+    ripe = 3
+    for x, z in place_near(live, GROWING_ZONE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 3}, width=ripe):
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "Plant_Rice", "x": x, "z": z}), "planting rice")
+        run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": GROW_TO_MATURITY, "x": x, "z": z}), "growing rice to maturity")
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    for name in colonists:
+        for work_type in PLANT_WORK:
+            run_game.require_success(live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": name, "workType": work_type, "priority": 0}), f"keeping {name} from harvesting")
+    live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
+    prompts = live.fake.prompts_from(watched)
+    record.expect("the colonist asked the model", bool(prompts), f"{len(prompts)} prompts from {watched}")
+    prompt = prompts[-1] if prompts else ""
+    shown = work_priorities_in_prompt(prompt)
+    held = work_priorities_in_status(live.call_tool(PAWN_STATUS_TOOL, {"pawn": watched}))
+    differing = {work_type: (shown.get(work_type), held[work_type]) for work_type in held if shown.get(work_type) != held[work_type]}
+    record.expect("the prompt shows the colonist's own work priorities as the game holds them", shown and not differing, f"{len(shown)} work types shown; differing (prompt, game): {differing}")
+    schedule = prompt_line(prompt, "My schedule:") or ""
+    record.expect("the prompt shows the colonist's schedule", "sleep 22-5" in schedule and "anything 6-21" in schedule, schedule or "no schedule line")
+    count = len(colonists)
+    food = prompt_line(prompt, "Food:") or ""
+    record.expect("the prompt gives days of food for every colonist", f"for {count} colonists" in food and "left" in food, food or "no food line")
+    beds = prompt_line(prompt, "Beds:") or ""
+    record.expect("the prompt counts beds against colonists", beds == f"Beds: 1 for {count} colonists", beds or "no beds line")
+    crops = prompt_line(prompt, "Crops ready to harvest:") or ""
+    record.expect("the prompt counts the ripe crops", f"Rice plant x{ripe}" in crops, crops or "no crops line")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "colony-needs": check_colony_needs,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "player-orders": check_player_orders,

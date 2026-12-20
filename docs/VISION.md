@@ -59,7 +59,7 @@ Each milestone is one branch and one pull request. A milestone is done when `mod
 
 ### Release 2: Minds choose their work
 
-- [ ] **2.1 A colonist sees the colony's needs.** Add the colonist's own work priorities and schedule to the prompt. Add the colony needs a colonist could act on: days of food, beds against colonists, and crops waiting for harvest.
+- [x] **2.1 A colonist sees the colony's needs.** Add the colonist's own work priorities and schedule to the prompt. Add the colony needs a colonist could act on: days of food, beds against colonists, and crops waiting for harvest. *Check:* `scripts/verify.py colony-needs`. A colonist's prompt shows their work priorities as the game holds them, their schedule, days of food, one bed for three colonists, and three ripe rice plants.
 - [ ] **2.2 `set_work_priority`.** A colonist sets their own priority for one work type. Refusals name the cause, such as a work type the colonist is incapable of.
 - [ ] **2.3 `set_schedule`.** A colonist sets their own sleep, work, and recreation hours.
 - [ ] **2.4 Release run.** Run 5 in-game days on a fresh save with the player hands off. *Check:* no colonist starves or reaches the urgent hunger threshold for long, and meals stay above zero by day 5. The minds changed priorities or schedules at least once.

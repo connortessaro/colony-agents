@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace ColonyAgents.Core
+{
+    public sealed record CropReading(string Label, int Count);
+
+    public sealed record ColonyNeeds(double FoodNutrition, double ForbiddenFoodNutrition, double FoodNutritionPerDay, FoodEaters Eaters, int BedsForColonists)
+    {
+        public bool HasGrowingZone { get; init; }
+        public IReadOnlyList<CropReading> ReadyCrops { get; init; } = Array.Empty<CropReading>();
+    }
+
+    public static class WorkAndNeedsText
+    {
+        public const int MostCropKindsShown = 5;
+
+        public static void Append(StringBuilder text, ColonistFacts facts)
+        {
+            if (facts.WorkPriorities.Count > 0)
+            {
+                text.AppendLine("My work priorities, 1 first (RimWorld picks my jobs from these, in this order):");
+                foreach (string line in PriorityLines(facts.WorkPriorities))
+                    text.AppendLine("  " + line);
+            }
+            if (facts.Schedule.Count == ScheduleRules.HoursPerDay)
+                text.AppendLine("My schedule: " + ScheduleRules.Describe(facts.Schedule) + "; hour " + facts.Colony.Hour + " is " + ScheduleRules.Word(facts.Schedule[facts.Colony.Hour % ScheduleRules.HoursPerDay]) + ".");
+            if (facts.ColonyNeeds is ColonyNeeds needs)
+            {
+                text.AppendLine("Colony needs:");
+                text.AppendLine("  " + FoodText.Line(needs.FoodNutrition, needs.ForbiddenFoodNutrition, needs.FoodNutritionPerDay, needs.Eaters));
+                text.AppendLine("  Beds: " + needs.BedsForColonists + " for " + needs.Eaters.Colonists + (needs.Eaters.Colonists == 1 ? " colonist" : " colonists"));
+                text.AppendLine("  Crops ready to harvest: " + CropsText(needs));
+            }
+        }
+
+        public static IEnumerable<string> PriorityLines(IReadOnlyList<WorkPriorityReading> priorities)
+        {
+            foreach (IGrouping<int, WorkPriorityReading> level in priorities.Where(work => !work.CannotDo && work.Priority > 0).GroupBy(work => work.Priority).OrderBy(group => group.Key))
+                yield return level.Key + ": " + string.Join(", ", level.Select(work => work.WorkType));
+            List<string> off = priorities.Where(work => !work.CannotDo && work.Priority == 0).Select(work => work.WorkType).ToList();
+            if (off.Count > 0)
+                yield return "not doing: " + string.Join(", ", off);
+            List<string> cannot = priorities.Where(work => work.CannotDo).Select(work => work.WorkType).ToList();
+            if (cannot.Count > 0)
+                yield return "cannot do: " + string.Join(", ", cannot);
+        }
+
+        private static string CropsText(ColonyNeeds needs)
+        {
+            if (needs.ReadyCrops.Count == 0)
+                return needs.HasGrowingZone ? "none" : "none; the colony has no growing zone";
+            IEnumerable<string> shown = needs.ReadyCrops.OrderByDescending(crop => crop.Count).Select(crop => crop.Label + " x" + crop.Count);
+            return string.Join(", ", ColonyText.Capped(shown.ToList(), MostCropKindsShown));
+        }
+    }
+}
