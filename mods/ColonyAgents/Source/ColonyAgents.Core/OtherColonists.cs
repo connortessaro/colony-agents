@@ -13,6 +13,7 @@ namespace ColonyAgents.Core
         public bool NeedsTending { get; init; }
         public bool Drafted { get; init; }
         public bool Downed { get; init; }
+        public int? ComfortableDownToCelsius { get; init; }
         public IReadOnlyList<WorkPriorityReading> WorkPriorities { get; init; } = Array.Empty<WorkPriorityReading>();
         public string PlanNote { get; init; } = "";
     }
@@ -41,6 +42,8 @@ namespace ColonyAgents.Core
                 "now: " + FirstCharacters(other.Job.TrimEnd('.'), MostJobCharacters),
                 HealthAndNeeds(other),
             };
+            if (other.ComfortableDownToCelsius is int coldest)
+                parts.Add("comfortable down to " + coldest + "C");
             if (other.Drafted)
                 parts.Add("drafted");
             if (other.Downed)

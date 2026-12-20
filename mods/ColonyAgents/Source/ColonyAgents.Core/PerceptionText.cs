@@ -27,11 +27,15 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
             AppendBlock(text, "Other colonists:", OtherColonists.Lines(facts.OtherColonists, facts.CellX, facts.CellZ));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
+            if (facts.Comfort is ComfortRange comfort)
+                text.AppendLine("Comfortable temperature in your gear: " + comfort.MinCelsius + "C to " + comfort.MaxCelsius + "C");
             AppendBlock(text, "In sight:", InSightLines(facts));
             WorkAndNeedsText.Append(text, facts);
             ColonyViewText.Append(text, facts);
             ResearchRules.Append(text, facts);
             text.AppendLine("Time: " + ColonyText.TimeText(facts.Colony));
+            if (facts.Colony.Seasons is SeasonOutlook seasons)
+                text.AppendLine("Seasons: " + SeasonText.Line(seasons));
             text.AppendLine("Weather: " + ColonyText.WeatherText(facts.Colony));
             return text.ToString();
         }

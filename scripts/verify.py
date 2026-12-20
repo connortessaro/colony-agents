@@ -1,6 +1,7 @@
 """Verify a change in a live RimWorld: build, run the game on the current DLL, play a scripted check against a fake model, write a verdict."""
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -58,6 +59,7 @@ STEP_TICKS_TOOL = "rimworld_rimworld_step_game_ticks"
 TICKS_UNTIL_MINDS_SEED_PRIORITIES = 61
 PLANT_WORK = ("Growing", "PlantCutting")
 BED_DESIGNATOR = "architect-designator:furniture:build-bed"
+CAMPFIRE_DESIGNATOR = "architect-designator:temperature:build-campfire"
 GROWING_ZONE_DESIGNATOR = "architect-designator:zone:highlight-designator-zoneadd-growing"
 GROW_TO_MATURITY = "Actions\\T: Grow plant to maturity"
 STOCKPILE_DESIGNATOR = "architect-designator:zone:highlight-designator-zoneaddstockpile-resources"
@@ -1382,6 +1384,58 @@ def check_saved_scenarios(live, record):
     )
 
 
+SEASONS_IN_ORDER = ("spring", "summer", "fall", "winter")
+CAMPFIRE_WOOD_PER_DAY = 10
+
+
+def season_after(time_line):
+    """The season that follows the one the Time line names, or None in a place with one season all year."""
+    season = time_line.split(", ")[3]
+    return SEASONS_IN_ORDER[(SEASONS_IN_ORDER.index(season) + 1) % len(SEASONS_IN_ORDER)] if season in SEASONS_IN_ORDER else None
+
+
+def prompt_block(prompt, heading):
+    lines = prompt.split("\n")
+    start = next((index for index, line in enumerate(lines) if line.startswith(heading)), None)
+    return [] if start is None else [line.strip() for line in itertools.takewhile(lambda line: line.startswith("  "), lines[start + 1 :])]
+
+
+def check_seasonal_needs(live, record):
+    """Milestone 5.1: a colonist's prompt names the coming season, the days until winter and how cold the year gets, the colony's wood against what its campfire burns a day, and how cold each colonist stays comfortable in their gear."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    place_near(live, CAMPFIRE_DESIGNATOR, colonists[watched]["position"])
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    live.set_minds(True)
+    live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
+    prompts = live.fake.prompts_from(watched)
+    record.expect("the colonist asked the model", bool(prompts), f"{len(prompts)} prompts from {watched}")
+    prompt = prompts[-1] if prompts else ""
+
+    time_line = prompt_line(prompt, "Time:") or ""
+    seasons = prompt_line(prompt, "Seasons:") or ""
+    next_season = season_after(time_line)
+    names_what_comes = ("all year" in seasons) if next_season is None else (seasons.startswith(f"Seasons: {next_season}") or seasons.startswith("Seasons: winter now"))
+    record.expect(
+        "the prompt names the season after this one, the days until winter, and how cold the year gets",
+        names_what_comes and re.search(r"winter (now|in \d+ days?)", seasons) is not None and re.search(r"-?\d+C outside", seasons) is not None,
+        f"{time_line} | {seasons or 'no seasons line'}",
+    )
+    fuel = prompt_line(prompt, "Fuel:") or ""
+    record.expect("the prompt counts the wood against what the campfire burns a day", re.search(r"\d+ wood", fuel) is not None and "Campfire" in fuel and f"{CAMPFIRE_WOOD_PER_DAY} a day" in fuel, fuel or "no fuel line")
+    comfort = prompt_line(prompt, "Comfortable temperature") or ""
+    limits = [int(number) for number in re.findall(r"(-?\d+)C", comfort)]
+    record.expect("the prompt gives the colonist's comfortable temperatures in their gear", len(limits) == 2 and limits[0] < limits[1], comfort or "no comfort line")
+    others = prompt_block(prompt, "Other colonists:")
+    record.expect(
+        "each other colonist's line says how cold they stay comfortable",
+        len(others) == len(colonists) - 1 and all(re.search(r"comfortable down to -?\d+C", line) for line in others),
+        " | ".join(others) or "no other colonists",
+    )
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
@@ -1394,6 +1448,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "player-orders": check_player_orders,
     "rescue-and-tend": check_rescue_and_tend,
     "saved-scenarios": check_saved_scenarios,
+    "seasonal-needs": check_seasonal_needs,
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
     "shared-projects": check_shared_projects,

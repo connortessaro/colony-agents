@@ -8,5 +8,6 @@ namespace ColonyAgents.Core
         public int DaysSinceLanding { get; init; }
         public string Weather { get; init; } = "";
         public int OutdoorCelsius { get; init; }
+        public SeasonOutlook? Seasons { get; init; }
     }
 }

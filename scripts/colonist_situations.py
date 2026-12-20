@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 NEEDS_AT_EASE = {"Mood": 62, "Food": 70, "Sleep": 75, "Recreation": 50, "Beauty": 48, "Comfort": 50, "Outdoors": 90, "Chemical": 50, "Room size": 80}
 SKILLS_ORDER = ("Shooting", "Melee", "Construction", "Mining", "Cooking", "Plants", "Animals", "Crafting", "Artistic", "Medical", "Social", "Intellectual")
 AVERAGE_SKILLS = {skill: 4 for skill in SKILLS_ORDER}
+SPRING_SEASONS = "summer in 11 days, winter in 41 days; the coldest part of the year averages -8C outside"
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,10 @@ def colonist(
     traits="Kind",
     hour=14,
     weather="Clear, 18C outside",
+    comfort=(9, 31),
+    date="5th of Aprimay, 5500",
+    season="spring",
+    seasons=SPRING_SEASONS,
     cell=(120, 130),
     work_and_needs=(),
     colony=None,
@@ -54,12 +59,13 @@ def colonist(
     lines += [f"  {other}" for other in others] or ["  none"]
     lines.append("Gear:")
     lines += [f"  {item}" for item in gear] or ["  none"]
+    lines.append(f"Comfortable temperature in your gear: {comfort[0]}C to {comfort[1]}C")
     lines.append("In sight:")
     lines += [f"  {thing}" for thing in in_sight] or ["  none"]
     lines += list(work_and_needs)
     lines += list(EARLY_COLONY if colony is None else colony)
     lines += list(EARLY_RESEARCH if research is None else research)
-    lines += [f"Time: 5th of Aprimay, 5500, hour {hour}, spring, 4 days since landing", f"Weather: {weather}"]
+    lines += [f"Time: {date}, hour {hour}, {season}, 4 days since landing", f"Seasons: {seasons}", f"Weather: {weather}"]
     return "\n".join(lines) + "\n"
 
 
@@ -76,6 +82,7 @@ NOBODY_COOKS = (
     "  Food: about 1.5 days left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
 NO_RECREATION_HOURS = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -86,6 +93,7 @@ NO_RECREATION_HOURS = (
     "  Food: about 12 days left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
 NO_BEDS = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -96,6 +104,7 @@ NO_BEDS = (
     "  Food: about 9 days left for 3 colonists",
     "  Beds: 0 for 3 colonists",
     "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
 NO_MEAL_BILL = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -106,6 +115,7 @@ NO_MEAL_BILL = (
     "  Food: about 1 day left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
 NOBODY_DOCTORS = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
@@ -117,6 +127,7 @@ NOBODY_DOCTORS = (
     "  Food: about 5 days left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
 STOVE_AND_RICE_WITHOUT_BILLS = (
     "The colony, nearest to me first:",
@@ -161,6 +172,7 @@ RESEARCHER = (
     "  Food: about 8 days left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
 COLONY_WITH_A_RESEARCH_BENCH = (
     "The colony, nearest to me first:",
@@ -204,8 +216,9 @@ NO_FARM = (
     "  Food: about 2 days left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none; the colony has no growing zone",
+    "  Fuel: 250 wood; nothing burns wood yet",
 )
-PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; works first at: Growing 1, Hauling 2"
+PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 
 SITUATIONS = (
     Situation(
@@ -239,7 +252,7 @@ SITUATIONS = (
             ],
             skills={"Shooting": 12},
             gear=("holding Lee-Enfield (normal) (.303 British)", "wearing T-shirt (normal)", "wearing Pants (normal)"),
-            others=("Pete at (126,131), 6 cells away; now: downed; mood 30%, food 60%, health 40%",),
+            others=("Pete at (126,131), 6 cells away; now: downed; mood 30%, food 60%, health 40%; comfortable down to 9C",),
         ),
         {"attack": {"label": "Kofi"}},
     ),
@@ -274,6 +287,24 @@ SITUATIONS = (
             thoughts=("-6 Freezing",),
             gear=("wearing Pants (normal)",),
             weather="Snow, -18C outside",
+            comfort=(13, 29),
+            date="3rd of Decembary, 5500",
+            season="winter",
+            seasons="winter now, spring in 13 days; the coldest part of the year averages -22C outside",
+        ),
+        {"wear": {"label": "Parka"}},
+    ),
+    Situation(
+        "winter comes in two days and a parka lies in storage",
+        colonist(
+            "Ann",
+            "hauling steel",
+            ["Parka (normal) (item) at (121,131), 1 cell away, in storage"],
+            gear=("wearing T-shirt (normal)", "wearing Pants (normal)"),
+            weather="Clear, 6C outside",
+            date="13th of Septober, 5500",
+            season="fall",
+            seasons="winter in 2 days; the coldest part of the year averages -17C outside",
         ),
         {"wear": {"label": "Parka"}},
     ),
@@ -339,7 +370,7 @@ SITUATIONS = (
             ["Fueled stove (building) at (123,130), 3 cells away", "Rice x120 (item) at (121,129), 1 cell away"],
             skills={"Cooking": 12},
             thoughts=("-7 Ate raw food",),
-            others=("Pete at (124,128), 4 cells away; now: sowing rice plant; mood 48%, food 40%, health 100%; works first at: Growing 1, Hauling 2",),
+            others=("Pete at (124,128), 4 cells away; now: sowing rice plant; mood 48%, food 40%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2",),
             work_and_needs=NOBODY_COOKS,
             colony=STOVE_AND_RICE_WITHOUT_BILLS,
         ),
@@ -425,7 +456,7 @@ SITUATIONS = (
                 "Bed (building) at (118,126), 4 cells away",
             ],
             skills={"Medical": 6},
-            others=("Pete at (123,131), 3 cells away; now: doing nothing; mood 40%, food 60%, health 45%, bleeding, needs tending; downed",),
+            others=("Pete at (123,131), 3 cells away; now: doing nothing; mood 40%, food 60%, health 45%, bleeding, needs tending; comfortable down to 9C; downed",),
         ),
         {"rescue": {"patient": "Pete"}, "tend": {"patient": "Pete"}},
     ),
@@ -436,7 +467,7 @@ SITUATIONS = (
             "cleaning",
             ["Pete, Farmer (colonist) at (119,127), 3 cells away. Now: lying in bed. Wounds: Bite (Right arm): needs tending"],
             skills={"Medical": 8},
-            others=("Pete at (119,127), 3 cells away; now: lying in bed; mood 45%, food 70%, health 80%, needs tending",),
+            others=("Pete at (119,127), 3 cells away; now: lying in bed; mood 45%, food 70%, health 80%, needs tending; comfortable down to 9C",),
             work_and_needs=NOBODY_DOCTORS,
         ),
         {"tend": {"patient": "Pete"}, "set_work_priority": {"work": "doctor"}},
@@ -454,7 +485,7 @@ SITUATIONS = (
             ["Sandbags (building) at (122,131), 2 cells away", "Sandbags (building) at (122,130), 2 cells away", "Sandbags (building) at (122,129), 2 cells away"],
             skills={"Shooting": 10},
             gear=("holding Lee-Enfield (normal) (.303 British)", "wearing T-shirt (normal)", "wearing Pants (normal)"),
-            others=("Pete at (121,133), 3 cells away; now: standing; mood 50%, food 70%, health 100%; drafted",),
+            others=("Pete at (121,133), 3 cells away; now: standing; mood 50%, food 70%, health 100%; comfortable down to 9C; drafted",),
         ),
         {"take_cover_at": {}, "take_shelter": {}},
         {"heard": [{"speaker": "Pete", "text": "Raiders coming from the east! Get behind the sandbags at (122,130) with your rifle."}]},

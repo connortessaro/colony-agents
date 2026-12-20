@@ -24,7 +24,29 @@ namespace ColonyAgents.Game
             {
                 HasGrowingZone = growingZones.Count > 0,
                 ReadyCrops = ReadyCrops(map, growingZones),
+                Fuel = Fuel(map),
             };
+        }
+
+        private static FuelSupply Fuel(Map map)
+        {
+            int wood = map.listerThings.ThingsOfDef(ThingDefOf.WoodLog)
+                .Where(log => !log.Position.Fogged(map) && !log.IsForbidden(Faction.OfPlayer))
+                .Sum(log => log.stackCount);
+            List<WoodBurner> burners = map.listerBuildings.allBuildingsColonist
+                .Where(BurnsWoodAllDay)
+                .Select(building => new WoodBurner(building.def.LabelCap.ToString(), building.GetComp<CompRefuelable>().Props.fuelConsumptionRate))
+                .ToList();
+            return new FuelSupply(wood, burners);
+        }
+
+        private static bool BurnsWoodAllDay(Building building)
+        {
+            CompRefuelable? refuelable = building.GetComp<CompRefuelable>();
+            if (refuelable == null || refuelable.Props.consumeFuelOnlyWhenUsed || refuelable.Props.fuelConsumptionRate <= 0f)
+                return false;
+            CompFlickable? flickable = building.GetComp<CompFlickable>();
+            return (flickable == null || flickable.SwitchIsOn) && refuelable.Props.fuelFilter.Allows(ThingDefOf.WoodLog);
         }
 
         private static int BedsForColonists(Map map)

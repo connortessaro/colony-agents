@@ -36,6 +36,7 @@ namespace ColonyAgents.Game
                 Relationships = MindReader.Relationships(pawn),
                 OtherColonists = OtherColonistsOnTheMap(pawn),
                 Gear = BodyReader.Gear(pawn),
+                Comfort = Comfort(pawn),
                 InSight = SightReader.InSight(pawn),
                 Colony = ColonyReader.TimeAndWeather(pawn),
                 Drafted = pawn.Drafted,
@@ -64,10 +65,17 @@ namespace ColonyAgents.Game
                     NeedsTending = other.health.HasHediffsNeedingTend(),
                     Drafted = other.Drafted,
                     Downed = other.Downed,
+                    ComfortableDownToCelsius = Comfort(other).MinCelsius,
                     WorkPriorities = WorkSettings.Priorities(other),
                     PlanNote = minds?.PlanNoteOf(other) ?? "",
                 })
                 .ToList();
+        }
+
+        private static ComfortRange Comfort(Pawn pawn)
+        {
+            FloatRange range = pawn.ComfortableTemperatureRange();
+            return new ComfortRange(ColonyReader.Celsius(range.min), ColonyReader.Celsius(range.max));
         }
 
         public static string JobReport(Pawn pawn)

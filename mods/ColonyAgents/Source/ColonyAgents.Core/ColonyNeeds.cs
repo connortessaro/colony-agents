@@ -11,6 +11,7 @@ namespace ColonyAgents.Core
     {
         public bool HasGrowingZone { get; init; }
         public IReadOnlyList<CropReading> ReadyCrops { get; init; } = Array.Empty<CropReading>();
+        public FuelSupply? Fuel { get; init; }
     }
 
     public static class WorkAndNeedsText
@@ -33,6 +34,8 @@ namespace ColonyAgents.Core
                 text.AppendLine("  " + FoodText.Line(needs.FoodNutrition, needs.ForbiddenFoodNutrition, needs.FoodNutritionPerDay, needs.Eaters));
                 text.AppendLine("  Beds: " + needs.BedsForColonists + " for " + needs.Eaters.Colonists + (needs.Eaters.Colonists == 1 ? " colonist" : " colonists"));
                 text.AppendLine("  Crops ready to harvest: " + CropsText(needs));
+                if (needs.Fuel is FuelSupply fuel)
+                    text.AppendLine("  Fuel: " + FuelText.Line(fuel));
             }
         }
 

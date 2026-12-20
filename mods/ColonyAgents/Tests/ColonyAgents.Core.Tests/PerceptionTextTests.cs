@@ -334,6 +334,20 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void TheComfortableTemperatureInTheColonistsGearFollowsTheGear()
+        {
+            ColonistFacts facts = Snorton() with { Gear = new[] { new GearReading("wearing", "Parka", 1) }, Comfort = new ComfortRange(-31, 30) };
+
+            string[] lines = Lines(PerceptionText.Format(facts));
+            int gear = Array.FindIndex(lines, line => line.StartsWith("Gear"));
+            string comfort = lines.Skip(gear + 1).First(line => !line.StartsWith("  "));
+
+            Assert.Contains("-31C", comfort);
+            Assert.Contains("30C", comfort);
+            Assert.Equal(lines.Length - 1, Lines(PerceptionText.Format(facts with { Comfort = null })).Length);
+        }
+
+        [Fact]
         public void SightedThingShowsKindCellAndDistanceFromTheColonist()
         {
             ColonistFacts facts = Snorton() with

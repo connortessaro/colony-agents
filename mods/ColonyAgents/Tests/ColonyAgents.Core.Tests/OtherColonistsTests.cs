@@ -123,6 +123,16 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AnotherColonistsLineNamesHowColdTheyStayComfortableInTheirGear()
+        {
+            string withComfort = Assert.Single(Lines(Olive() with { ComfortableDownToCelsius = -6 }));
+            string withoutComfort = Assert.Single(Lines(Olive()));
+
+            Assert.Contains("-6C", withComfort);
+            Assert.Equal(withoutComfort.Split("; ").Length + 1, withComfort.Split("; ").Length);
+        }
+
+        [Fact]
         public void ThePerceptionListsTheOtherColonistsInTheirOwnBlock()
         {
             var facts = new ColonistFacts("Snorton", 16, FromX, FromZ, "hauling steel", Array.Empty<NeedReading>())
