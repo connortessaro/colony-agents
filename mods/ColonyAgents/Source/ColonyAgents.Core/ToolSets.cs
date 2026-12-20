@@ -10,6 +10,8 @@ namespace ColonyAgents.Core
             TakeShelterTool.Definition,
             AttackTool.Definition,
             UndraftTool.Definition,
+            RescueTool.Definition,
+            TendTool.Definition,
             SayTool.Definition,
             EquipTool.Definition,
             WearTool.Definition,

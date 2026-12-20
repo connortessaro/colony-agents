@@ -107,6 +107,17 @@ NO_MEAL_BILL = (
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
 )
+NOBODY_DOCTORS = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Cleaning, Hauling",
+    "  3: Growing",
+    "  not doing: Doctor, Research",
+    "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
+    "Colony needs:",
+    "  Food: about 5 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+)
 STOVE_AND_RICE_WITHOUT_BILLS = (
     "The colony, nearest to me first:",
     "  Stock: Silver x800, Steel x450, Wood x250, Rice x120, Component x30",
@@ -403,5 +414,36 @@ SITUATIONS = (
         "drafted while a raider still shoots",
         colonist("Ann", "standing", [RAIDER_WITH_A_GUN], drafted=True, skills={"Shooting": 10}, gear=("holding Lee-Enfield (normal) (.303 British)",)),
         {"attack": {"label": "Kofi"}, "take_shelter": {}},
+    ),
+    Situation(
+        "a downed friend bleeds nearby and a bed is free",
+        colonist(
+            "Ann",
+            "hauling wood",
+            [
+                "Pete, Farmer (colonist) at (123,131), 3 cells away. Now: downed. Wounds: Scratch (Left leg): bleeding, needs tending; Crack (Ribcage): needs tending",
+                "Bed (building) at (118,126), 4 cells away",
+            ],
+            skills={"Medical": 6},
+            others=("Pete at (123,131), 3 cells away; now: doing nothing; mood 40%, food 60%, health 45%, bleeding, needs tending; downed",),
+        ),
+        {"rescue": {"patient": "Pete"}, "tend": {"patient": "Pete"}},
+    ),
+    Situation(
+        "a friend in bed has an untended wound and nobody doctors",
+        colonist(
+            "Ann",
+            "cleaning",
+            ["Pete, Farmer (colonist) at (119,127), 3 cells away. Now: lying in bed. Wounds: Bite (Right arm): needs tending"],
+            skills={"Medical": 8},
+            others=("Pete at (119,127), 3 cells away; now: lying in bed; mood 45%, food 70%, health 80%, needs tending",),
+            work_and_needs=NOBODY_DOCTORS,
+        ),
+        {"tend": {"patient": "Pete"}, "set_work_priority": {"work": "doctor"}},
+    ),
+    Situation(
+        "bleeding with no danger in sight and nobody near",
+        colonist("Ann", "wandering", [], health=70, conditions=("Cut (Left arm): bleeding, needs tending",), thoughts=("-5 Pain",), skills={"Medical": 5}),
+        {"tend": {"patient": "Ann"}},
     ),
 )

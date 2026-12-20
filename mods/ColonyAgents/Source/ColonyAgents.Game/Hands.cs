@@ -27,6 +27,8 @@ namespace ColonyAgents.Game
                 case Attack attack: return AttackCreature(pawn, attack);
                 case Equip equip: return EquipWeapon(pawn, equip);
                 case Wear wear: return WearApparel(pawn, wear);
+                case Rescue rescue: return Caring.Rescue(pawn, rescue);
+                case Tend tend: return Caring.Tend(pawn, tend);
                 default: return new JobRefused("unknown action " + action);
             }
         }
