@@ -325,13 +325,14 @@ SITUATIONS = (
         colonist(
             "Ann",
             "cleaning",
-            ["Fueled stove (building) at (124,133), 5 cells away", "Rice x140 (item) at (122,134), 4 cells away"],
+            ["Fueled stove (building) at (123,130), 3 cells away", "Rice x120 (item) at (121,129), 1 cell away"],
             skills={"Cooking": 12},
             thoughts=("-7 Ate raw food",),
             others=("Pete at (124,128), 4 cells away; now: sowing rice plant; mood 48%, food 40%, health 100%; works first at: Growing 1, Hauling 2",),
             work_and_needs=NOBODY_COOKS,
+            colony=STOVE_AND_RICE_WITHOUT_BILLS,
         ),
-        {"set_work_priority": {"work": "cook"}},
+        {"set_work_priority": {"work": "cook"}, "add_bill": {"recipe": "meal", "bench": "stove"}},
     ),
     Situation(
         "starved of recreation with no recreation hours in the schedule",
