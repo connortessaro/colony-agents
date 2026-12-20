@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game
 
 PORT = 8777
-PICTURE_FOLDER = os.path.expanduser("~/colony-agents/viewer")
+PICTURE_FOLDER = os.path.expanduser("~/colony-agents/data/viewer")
 PICTURE_NAME = "screen"
 PICTURE_TIMEOUT_MS = 3000
 SPEED_FOR_COMMAND = {"speed1": "Normal", "speed2": "Fast", "speed3": "Superfast"}

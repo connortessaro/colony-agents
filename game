@@ -1,0 +1,3 @@
+#!/bin/bash
+# Call RimWorld through GABS. Run ./game with no words to list the commands; the logic is in scripts/game.py.
+exec python3 "$(cd "$(dirname "$0")" && pwd)/scripts/game.py" "$@"

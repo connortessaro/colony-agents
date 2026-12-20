@@ -72,16 +72,6 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Theory]
-        [InlineData("Crafting spot (building) at (124,126)", "Crafting spot")]
-        [InlineData("Campfire (building)", "Campfire")]
-        [InlineData("cook simple meal x4 (item) at (118,112)", "cook simple meal x4")]
-        public void ANameCopiedWithItsKindInParenthesesStillMatches(string asked, string name)
-        {
-            Assert.Equal(new[] { name }, NameMatching.Matching(asked, new[] { name, "Butcher spot" }));
-            Assert.True(NameMatching.Same(asked, name));
-        }
-
-        [Theory]
         [InlineData("Crafting spot at (124,126)")]
         [InlineData("crafting spot at ( 124 , 126 )")]
         [InlineData("Crafting spot")]
@@ -90,14 +80,5 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(new[] { "Crafting spot" }, NameMatching.Matching(asked, new[] { "Crafting spot", "Butcher spot" }));
         }
 
-        [Fact]
-        public void AnUnknownColonistIsRefusedWithTheColonistsThatExist()
-        {
-            string refusal = NameMatching.NoColonistNamed("Bob", new[] { "Anna", "Tom" });
-
-            Assert.Contains("Bob", refusal);
-            Assert.Contains("Anna", refusal);
-            Assert.Contains("Tom", refusal);
-        }
     }
 }

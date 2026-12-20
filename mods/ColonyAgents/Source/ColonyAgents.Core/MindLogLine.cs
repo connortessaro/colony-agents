@@ -40,48 +40,5 @@ namespace ColonyAgents.Core
             };
             return line.ToJsonString();
         }
-
-        public static string Day(int tick, DayRecord day)
-        {
-            var line = new JsonObject
-            {
-                ["tick"] = tick,
-                ["kind"] = "day",
-                ["dayEnded"] = day.Day,
-                ["line"] = DayLog.Line(day),
-            };
-            return line.ToJsonString();
-        }
-
-        public static string Message(int tick, string from, string to, string text)
-        {
-            var line = new JsonObject
-            {
-                ["tick"] = tick,
-                ["kind"] = "message",
-                ["from"] = from,
-                ["to"] = to,
-                ["text"] = text,
-            };
-            return line.ToJsonString();
-        }
-
-        public static string Goal(int tick, GoalChange change)
-        {
-            string what = change.Ending == null ? "set" : change.Ending == GoalEnding.Done ? "done" : "dropped";
-            var line = new JsonObject
-            {
-                ["tick"] = tick,
-                ["kind"] = "goal",
-                ["change"] = what,
-                ["number"] = change.Goal.Number,
-                ["term"] = change.Goal.Term == GoalTerm.Long ? "long" : "short",
-                ["goal"] = change.Goal.Text,
-                ["doneWhen"] = change.Goal.DoneWhen,
-                ["setOnDay"] = change.Goal.SetOnDay,
-                ["note"] = change.Note,
-            };
-            return line.ToJsonString();
-        }
     }
 }

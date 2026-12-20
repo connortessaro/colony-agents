@@ -19,9 +19,9 @@ baseUrl=https://your-provider.example/v1
 apiKey=your-key
 model=your-model-name
 
-Every model call uses your API quota. After each answer, a colonist waits 10 to 30 seconds before it asks again, and something that happens to the colonist can wake it sooner. The minds turn off when the colony reaches its daily call limit, which you set in the same settings window.
+Every model call uses your API quota. After each answer, a colonist waits 10 to 30 seconds before it asks again, and something that happens to the colonist can wake it sooner. You set a daily limit on calls per colonist in the same settings window. When a game reaches it, the minds stop in that game, and the settings window and each colonist's Mind tab show why, with a button to resume.
 
-The mod still has an older overseer mode, where one model plays the whole colony. Press Play on the strip under the colonist bar to start it, and Take control to play yourself again. It uses the same model file. This mode will be removed.
+Open a colonist's Mind tab to see their last thought, their plan, what they heard, and the decisions their mind made.
 
 Work in progress.</description>
 </ModMetaData>

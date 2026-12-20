@@ -41,23 +41,7 @@ namespace ColonyAgents.Game
                 Log.Message("[ColonyAgents] action: cannot read \"" + line + "\": " + error);
                 return;
             }
-            string verb = line.Trim().Split(' ')[0].ToLowerInvariant();
-            if (ToolSets.Overseer.Names.Contains(verb))
-                OrderForTheColony(line, action);
-            else
-                OfferToAColonist(line, action);
-        }
-
-        private static void OrderForTheColony(string line, ColonistAction action)
-        {
-            Map? map = Find.AnyPlayerHomeMap;
-            List<Pawn> colonists = map?.mapPawns.FreeColonistsSpawned.ToList() ?? new List<Pawn>();
-            if (map == null || colonists.Count == 0)
-            {
-                Log.Message("[ColonyAgents] action: no colony to order");
-                return;
-            }
-            Log.Message("[ColonyAgents] action: " + OverseerComponent.Name + " \"" + line + "\" -> " + ActionText.FormatResult(Current.Game.GetComponent<OverseerComponent>().GiveOrder(map, colonists, action)));
+            OfferToAColonist(line, action);
         }
 
         private static void OfferToAColonist(string line, ColonistAction action)

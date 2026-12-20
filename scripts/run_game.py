@@ -22,7 +22,7 @@ LONGEST_CHUNK_MS = game.LONGEST_RUN_MS
 LONGEST_SUPERFAST_CHUNK_MS = game.LONGEST_SUPERFAST_RUN_MS
 CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
 SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
-COLONY_AGENTS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents")
+COLONY_AGENTS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "data")
 MODEL_SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".colony-agents.conf")
 STATE_FILE_PATH = os.path.join(COLONY_AGENTS_FOLDER, "state.json")
 PLAYER_LOG_PATH = os.path.join(
@@ -54,9 +54,6 @@ READ_TOOLS = frozenset(
 )
 TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN = READ_TOOLS | {SAVE_TOOL}
 NAMING_DIALOG_TYPE = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
-OVERSEER_STRIP_TYPE = "ColonyAgents.Game.OverseerStrip"
-PLAY_BUTTON = "Play"
-TAKE_CONTROL_BUTTON = "Take control"
 MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK = 5
 STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
 
@@ -66,7 +63,6 @@ class StopKind(Enum):
     ALL_DEAD = "all_dead"
     DAY_LIMIT = "day_limit"
     CALL_CAP = "call_cap"
-    OVERSEER_STOPPED = "overseer_stopped"
     PAWN_MINDS_STOPPED = "pawn_minds_stopped"
     TIME_STOPPED = "time_stopped"
 
@@ -81,7 +77,6 @@ class Stop:
 class RunPlan:
     run_id: str
     save_name: str
-    overseer_on: bool
     pawn_minds_on: bool
     days: int
     speed: str
@@ -182,7 +177,7 @@ def keep_run_mind_lines(run_folder, records):
 
 def model_usage_for_day(records, day):
     records_of_day = [
-        record for record in records if day_number(record.get("tick", 0)) == day and "kind" not in record
+        record for record in records if day_number(record.get("tick", 0)) == day
     ]
     return {
         "modelCalls": len(records_of_day),
@@ -245,10 +240,6 @@ def farm_counts(colony_state):
     return {key: colony_state[key] for key in ("growingCells", "cropsSown") if key in colony_state}
 
 
-def overseer_stop_reason(colony_state):
-    return colony_state.get("overseerStopReason") if colony_state.get("overseerStatus") == "stopped" else None
-
-
 def scorecard_line(day, check, map_summary_reply, building_replies, stop):
     return {
         "day": day,
@@ -282,7 +273,7 @@ def call_cap_reached(records, day, call_cap, colonist_count):
     return model_usage_for_day(records, day)["modelCalls"] >= calls_allowed_for_colony(call_cap, colonist_count)
 
 
-def turned_itself_off(settings_reply, setting, wanted_on):
+def switch_turned_off(settings_reply, setting, wanted_on):
     return wanted_on and setting_value(settings_reply, setting) is not True
 
 
@@ -348,14 +339,11 @@ def stop_reason(plan, start, check):
             StopKind.CALL_CAP,
             f"the call cap of {total} model calls on day {day} was reached ({start.call_cap} for each of {colonist_count} colonists)",
         )
-    overseer_stopped_because = overseer_stop_reason(check.colony_state)
-    if plan.overseer_on and overseer_stopped_because is not None:
-        return Stop(StopKind.OVERSEER_STOPPED, f"the overseer turned itself off: {overseer_stopped_because}")
-    if turned_itself_off(check.settings_reply, PAWN_MINDS_SETTING, plan.pawn_minds_on):
-        return Stop(
-            StopKind.PAWN_MINDS_STOPPED,
-            f"the AI minds turned themselves off: the reason is on a [ColonyAgents] AI minds turned off line in {PLAYER_LOG_PATH}",
-        )
+    minds_stopped_because = check.colony_state.get("mindsStoppedBecause")
+    if plan.pawn_minds_on and minds_stopped_because:
+        return Stop(StopKind.PAWN_MINDS_STOPPED, f"the AI minds stopped in this game: {minds_stopped_because}")
+    if switch_turned_off(check.settings_reply, PAWN_MINDS_SETTING, plan.pawn_minds_on):
+        return Stop(StopKind.PAWN_MINDS_STOPPED, "the Let AI minds play the colonists setting was turned off during the run")
     if time_stopped(check.recent_ticks):
         return Stop(
             StopKind.TIME_STOPPED,
@@ -434,7 +422,6 @@ def record_of_what_ran(plan, settings_reply, paths):
     return {
         "runId": plan.run_id,
         "save": plan.save_name,
-        "overseer": plan.overseer_on,
         "pawnMinds": plan.pawn_minds_on,
         "days": plan.days,
         "speed": plan.speed,
@@ -444,18 +431,6 @@ def record_of_what_ran(plan, settings_reply, paths):
         "revision": git_output("rev-parse", "HEAD"),
         "uncommittedChanges": None if changes is None else changes != "",
     }
-
-
-def hand_the_overseer(call_tool, overseer_on):
-    shown_when_done, to_press = (TAKE_CONTROL_BUTTON, PLAY_BUTTON) if overseer_on else (PLAY_BUTTON, TAKE_CONTROL_BUTTON)
-    if button_target(call_tool, OVERSEER_STRIP_TYPE, shown_when_done):
-        return
-    target = button_target(call_tool, OVERSEER_STRIP_TYPE, to_press)
-    if target is None:
-        raise SystemExit(f"STOPPED: no {OVERSEER_STRIP_TYPE} window with a {to_press} button is on screen")
-    require_success(call_tool(CLICK_UI_TARGET_TOOL, {"targetId": target}), f"pressing {to_press} on the overseer strip")
-    if button_target(call_tool, OVERSEER_STRIP_TYPE, shown_when_done) is None:
-        raise SystemExit(f"STOPPED: the overseer strip did not show {shown_when_done} after {to_press} was pressed")
 
 
 def button_target(call_tool, window_type, label):
@@ -556,7 +531,6 @@ def run_game(call_tool, plan, paths):
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
     settings_after_setup = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
-    hand_the_overseer(call_tool, plan.overseer_on)
     what_ran = record_of_what_ran(plan, settings_after_setup, paths)
     log_offset = log_size(paths.minds_log)
     records = []
@@ -625,7 +599,6 @@ def parse_command_line(words):
     )
     parser.add_argument("--id", default=time.strftime("%Y%m%d-%H%M%S"), help="run name, used in the folder and save names")
     parser.add_argument("--save", default="starting-save-3", help="save to load first")
-    parser.add_argument("--overseer", choices=("on", "off"), default="off", help="whether the overseer plays the colony in this run")
     parser.add_argument("--pawn-minds", choices=("on", "off"), default="off", help="whether AI minds play the colonists in this run")
     parser.add_argument("--days", type=int, default=5, help="how many in-game days to play")
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
@@ -643,7 +616,6 @@ def main():
     plan = RunPlan(
         run_id=arguments.id,
         save_name=arguments.save,
-        overseer_on=arguments.overseer == "on",
         pawn_minds_on=arguments.pawn_minds == "on",
         days=arguments.days,
         speed=arguments.speed,

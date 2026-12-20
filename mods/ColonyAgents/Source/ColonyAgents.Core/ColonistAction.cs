@@ -9,10 +9,7 @@ namespace ColonyAgents.Core
 
     public abstract record ActionResult;
 
-    public sealed record Done(string Description) : ActionResult
-    {
-        public OrderTarget? Target { get; init; }
-    }
+    public sealed record Done(string Description) : ActionResult;
 
     public sealed record Refused(string Reason) : ActionResult;
 }

@@ -26,12 +26,12 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void OffersTheTenPersonalActionsAsFunctionToolsAndLetsTheModelChoose()
+        public void OffersThePersonalActionsAsFunctionToolsAndLetsTheModelChoose()
         {
             JsonElement request = Request("https://api.openai.com/v1");
 
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
-            Assert.Equal(new[] { "eat", "rest", "flee", "take_shelter", "attack", "undraft", "say", "tell_overseer", "equip", "wear", "keep_going" }, names);
+            Assert.Equal(new[] { "eat", "rest", "flee", "take_shelter", "attack", "undraft", "say", "equip", "wear", "keep_going" }, names);
             Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
             Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
         }

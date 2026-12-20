@@ -60,57 +60,6 @@ namespace ColonyAgents.Game
             return hediff.SeverityLabel ?? "";
         }
 
-        public static IReadOnlyList<CareCondition> CareConditions(Pawn pawn)
-        {
-            return pawn.health.hediffSet.hediffs
-                .Where(MattersForCare)
-                .OrderByDescending(hediff => hediff.BleedRateScaled)
-                .Select(CareReading)
-                .ToList();
-        }
-
-        private static bool MattersForCare(Hediff hediff)
-        {
-            if (!hediff.Visible || !hediff.def.isBad || hediff.def.chronic || hediff.IsPermanent())
-                return false;
-            if (hediff is Hediff_MissingPart missingPart)
-                return missingPart.IsFresh;
-            return hediff is Hediff_Injury
-                || hediff.Bleeding
-                || hediff.def.tendable
-                || hediff.def.lethalSeverity > 0
-                || hediff.TryGetComp<HediffComp_Immunizable>() != null;
-        }
-
-        private static CareCondition CareReading(Hediff hediff)
-        {
-            HediffComp_Immunizable? immunizable = hediff.TryGetComp<HediffComp_Immunizable>();
-            return new CareCondition(hediff.Label, hediff.Part?.Label ?? "")
-            {
-                BleedingPercentPerDay = Percent(hediff.BleedRateScaled),
-                Tended = hediff.IsTended(),
-                NeedsTending = hediff.TendableNow(),
-                LethalPercent = hediff.def.lethalSeverity > 0 ? Percent(hediff.Severity / hediff.def.lethalSeverity) : null,
-                ImmunityPercent = immunizable != null ? Percent(immunizable.Immunity) : null,
-            };
-        }
-
-        public static BedKind Bed(Pawn pawn)
-        {
-            Building_Bed? bed = pawn.CurrentBed();
-            if (bed == null)
-                return BedKind.None;
-            return bed.Medical ? BedKind.Medical : BedKind.Plain;
-        }
-
-        public static int? HoursUntilBleedingOut(Pawn pawn)
-        {
-            int ticks = HealthUtility.TicksUntilDeathDueToBloodLoss(pawn);
-            if (ticks == int.MaxValue)
-                return null;
-            return Math.Max(1, (int)Math.Round(ticks / (double)GenDate.TicksPerHour));
-        }
-
         private static int Percent(float fraction)
         {
             return (int)Math.Round(fraction * 100f, MidpointRounding.AwayFromZero);
