@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -21,8 +22,16 @@ BUILD_SCRIPT_PATH = os.path.join(game.PROJECT_FOLDER, "mods", "ColonyAgents", "b
 VERDICTS_FOLDER = os.path.join(run_game.COLONY_AGENTS_FOLDER, "verify")
 MODEL_OVERRIDE_PATH = os.path.join(run_game.COLONY_AGENTS_FOLDER, "model-override.conf")
 GAME_PROCESS_NAME = "RimWorld"
+STEAM_PROCESS_NAME = "steam_osx"
+SECONDS_FOR_STEAM_TO_SIGN_IN = 40
+GAME_MODS_FOLDER = os.path.join(
+    os.path.expanduser("~"), "Library", "Application Support", "Steam", "steamapps", "common", "RimWorld", "RimWorld.app", "Mods"
+)
+MODS_A_CHECK_NEEDS = ("ColonyAgents", "RimBridgeServer")
 PREFS_PATH = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Config", "Prefs.xml")
 DEV_MODE_OFF, DEV_MODE_ON = "<devMode>False</devMode>", "<devMode>True</devMode>"
+MASTER_VOLUME = re.compile(r"<volumeMaster>[^<]*</volumeMaster>")
+MASTER_VOLUME_MUTED = "<volumeMaster>0</volumeMaster>"
 SEARCH_DEBUG_ACTIONS_TOOL = "rimworld_rimworld_search_debug_actions"
 EXECUTE_DEBUG_ACTION_TOOL = "rimworld_rimworld_execute_debug_action"
 SET_DRAFT_TOOL = "rimworld_rimworld_set_draft"
@@ -74,24 +83,56 @@ def decisions_without_errors(records):
     return [record for record in records if not record.get("error")]
 
 
-def prefs_with_dev_mode(prefs_text):
-    if DEV_MODE_ON in prefs_text:
-        return prefs_text
-    if DEV_MODE_OFF not in prefs_text:
+def prefs_for_checks(prefs_text):
+    """Dev mode on and the game muted, both left that way after the check."""
+    if DEV_MODE_ON not in prefs_text and DEV_MODE_OFF not in prefs_text:
         raise SystemExit(f"STOPPED: {PREFS_PATH} has no devMode setting to turn on")
-    return prefs_text.replace(DEV_MODE_OFF, DEV_MODE_ON)
+    if not MASTER_VOLUME.search(prefs_text):
+        raise SystemExit(f"STOPPED: {PREFS_PATH} has no volumeMaster setting to mute")
+    return MASTER_VOLUME.sub(MASTER_VOLUME_MUTED, prefs_text.replace(DEV_MODE_OFF, DEV_MODE_ON))
 
 
-def turn_on_dev_mode_in_prefs():
+def set_prefs_for_checks():
     with open(PREFS_PATH) as prefs_file:
         text = prefs_file.read()
     with open(PREFS_PATH, "w") as prefs_file:
-        prefs_file.write(prefs_with_dev_mode(text))
+        prefs_file.write(prefs_for_checks(text))
 
 
 def running_game_has_dev_mode():
     reply = game.call_game_tool_json(SEARCH_DEBUG_ACTIONS_TOOL, {"query": "dev mode probe", "limit": 1})
     return reply.get("devModeEnabled") is True
+
+
+def process_runs(name):
+    return subprocess.run(["pgrep", "-x", name], capture_output=True).returncode == 0
+
+
+def mods_missing_from(mod_folder_names):
+    return [name for name in MODS_A_CHECK_NEEDS if name not in mod_folder_names]
+
+
+def require_the_mods_in_the_game_folder():
+    """A game update can leave the app's Mods folder empty; then the bridge never loads and every check times out."""
+    present = os.listdir(GAME_MODS_FOLDER) if os.path.isdir(GAME_MODS_FOLDER) else []
+    missing = mods_missing_from(present)
+    if missing:
+        raise SystemExit(f"STOPPED: {GAME_MODS_FOLDER} lacks {', '.join(missing)}; link them there so RimWorld loads them")
+
+
+def start_steam_hidden():
+    """RimWorld loads Workshop mods, Harmony among them, only while Steam runs. Without them the bridge never loads."""
+    if process_runs(STEAM_PROCESS_NAME):
+        return
+    print("starting Steam, hidden: RimWorld needs it for the Workshop mods", flush=True)
+    subprocess.run(["open", "-g", "-j", "-a", "Steam"], check=True)
+    for _ in range(SECONDS_FOR_STEAM_TO_SIGN_IN):
+        time.sleep(1)
+        if process_runs(STEAM_PROCESS_NAME):
+            break
+    else:
+        raise SystemExit("STOPPED: Steam did not start, and RimWorld needs it for the Workshop mods")
+    time.sleep(SECONDS_FOR_STEAM_TO_SIGN_IN)
 
 
 def game_process_started_at():
@@ -145,10 +186,12 @@ def run_game_on_current_build(profile):
         game.post_to_gabs("games_stop", {"gameId": game.GAME_ID})
         while game_process_started_at() is not None:
             time.sleep(1)
-    turn_on_dev_mode_in_prefs()
+    set_prefs_for_checks()
+    require_the_mods_in_the_game_folder()
+    start_steam_hidden()
     started = gabs_json("games_start", {"gameId": game.GAME_ID, "profile": profile, "timeout": 180})
-    if not started.get("gabpConnected"):
-        raise SystemExit(f"STOPPED: RimWorld started but its bridge did not connect: {json.dumps(started)[:400]}")
+    if not started.get("gabpConnected") and not started.get("gameStillRunning"):
+        raise SystemExit(f"STOPPED: RimWorld did not start: {json.dumps(started)[:400]}")
     wait_for_bridge()
     if not running_game_has_dev_mode():
         raise SystemExit(f"STOPPED: RimWorld started without dev mode although {PREFS_PATH} turns it on")

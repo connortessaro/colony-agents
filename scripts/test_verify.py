@@ -4,6 +4,8 @@ import sys
 import urllib.error
 import urllib.request
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify
@@ -76,11 +78,23 @@ def test_a_check_with_a_failed_step_fails():
     assert not verify.CheckRecord().passed
 
 
-def test_dev_mode_is_turned_on_in_the_prefs_and_left_on():
-    prefs = "<PrefsData>\n  <devMode>False</devMode>\n</PrefsData>"
-    turned_on = verify.prefs_with_dev_mode(prefs)
-    assert "<devMode>True</devMode>" in turned_on
-    assert verify.prefs_with_dev_mode(turned_on) == turned_on
+def test_checks_turn_on_dev_mode_and_mute_the_game_in_the_prefs():
+    prefs = "<PrefsData>\n  <volumeMaster>0.5297143</volumeMaster>\n  <volumeMusic>0.4</volumeMusic>\n  <devMode>False</devMode>\n</PrefsData>"
+    for_checks = verify.prefs_for_checks(prefs)
+    assert "<devMode>True</devMode>" in for_checks
+    assert "<volumeMaster>0</volumeMaster>" in for_checks
+    assert "<volumeMusic>0.4</volumeMusic>" in for_checks
+    assert verify.prefs_for_checks(for_checks) == for_checks
+
+
+def test_a_check_names_the_mods_missing_from_the_game_folder():
+    assert verify.mods_missing_from(["ColonyAgents", "RimBridgeServer", "CombatExtended"]) == []
+    assert verify.mods_missing_from(["CombatExtended"]) == ["ColonyAgents", "RimBridgeServer"]
+
+
+def test_prefs_without_a_master_volume_stop_the_check():
+    with pytest.raises(SystemExit, match="volumeMaster"):
+        verify.prefs_for_checks("<PrefsData>\n  <devMode>True</devMode>\n</PrefsData>")
 
 
 def test_the_fake_model_knows_which_colonist_asks():
