@@ -41,7 +41,7 @@ namespace ColonyAgents.Game
                 Drafted = pawn.Drafted,
                 HoldsRangedWeapon = pawn.equipment?.Primary?.def.IsRangedWeapon == true,
                 WorkPriorities = WorkSettings.Priorities(pawn),
-                Schedule = ColonyNeedsReader.Schedule(pawn),
+                Schedule = Timetables.Read(pawn),
                 ColonyNeeds = pawn.MapHeld != null ? ColonyNeedsReader.Read(pawn.MapHeld) : null,
             };
         }

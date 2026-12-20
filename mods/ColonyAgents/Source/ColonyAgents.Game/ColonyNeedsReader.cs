@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using ColonyAgents.Core;
@@ -26,22 +25,6 @@ namespace ColonyAgents.Game
                 HasGrowingZone = growingZones.Count > 0,
                 ReadyCrops = ReadyCrops(map, growingZones),
             };
-        }
-
-        public static IReadOnlyList<ScheduleKind> Schedule(Pawn pawn)
-        {
-            if (pawn.timetable == null)
-                return Array.Empty<ScheduleKind>();
-            return Enumerable.Range(0, ScheduleRules.HoursPerDay).Select(hour => Kind(pawn.timetable.GetAssignment(hour))).ToList();
-        }
-
-        public static ScheduleKind Kind(TimeAssignmentDef assignment)
-        {
-            if (assignment == TimeAssignmentDefOf.Sleep) return ScheduleKind.Sleep;
-            if (assignment == TimeAssignmentDefOf.Work) return ScheduleKind.Work;
-            if (assignment == TimeAssignmentDefOf.Joy) return ScheduleKind.Joy;
-            if (assignment == TimeAssignmentDefOf.Meditate) return ScheduleKind.Meditate;
-            return ScheduleKind.Anything;
         }
 
         private static int BedsForColonists(Map map)

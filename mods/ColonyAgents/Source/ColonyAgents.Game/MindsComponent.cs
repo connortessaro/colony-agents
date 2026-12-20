@@ -177,6 +177,8 @@ namespace ColonyAgents.Game
                 return Speech.Say(pawn, say, MindOf);
             if (action is SetWorkPriority setWork)
                 return WorkSettings.SetPriority(pawn, setWork.WorkType, setWork.Priority);
+            if (action is SetSchedule setSchedule)
+                return Timetables.Set(pawn, setSchedule);
             Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, MindOf(pawn).JobOrderedByMindId);
             if (playerOrder != null)
                 return new Refused(PlayerOrders.Refusal(PlayerOrderWatcher.Describe(pawn, playerOrder)));

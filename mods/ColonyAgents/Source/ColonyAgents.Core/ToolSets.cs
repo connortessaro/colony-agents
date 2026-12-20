@@ -14,6 +14,7 @@ namespace ColonyAgents.Core
             EquipTool.Definition,
             WearTool.Definition,
             SetWorkPriorityTool.Definition,
+            SetScheduleTool.Definition,
             KeepGoingTool.Definition,
         });
     }

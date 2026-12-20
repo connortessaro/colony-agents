@@ -713,11 +713,38 @@ def check_set_work_priority(live, record):
     record.expect("the next prompt tells the colonist why the refused change did not work", "incapable" in prompt, prompt_line(prompt, "set_work_priority " + incapable) or "no line naming the refusal")
 
 
+def check_set_schedule(live, record):
+    """Milestone 2.3: a colonist sets their own schedule, and a change that leaves too little sleep is refused with the sleep hours left."""
+    live.new_colony()
+    watched = sorted(live.colonists())[0]
+    live.fake.answer_colonist_with(watched, "set_schedule", {"from_hour": 18, "to_hour": 21, "kind": "recreation", "thought": "I need time to unwind."})
+    live.set_minds(True)
+    live.play_until(lambda: newest_decision_starting(live, watched, "set_schedule 18 21"), most_chunks=4)
+    decision = newest_decision_starting(live, watched, "set_schedule 18 21") or {}
+    result = decision.get("result", "no decision arrived")
+    record.expect("the colonist's set_schedule is carried out", result.startswith("Done") and "recreation 18-21" in result, f"{watched}: {result}")
+
+    asked_before = len(live.fake.prompts)
+    live.fake.answer_colonist_with(watched, "set_schedule", {"from_hour": 0, "to_hour": 23, "kind": "work", "thought": "I will work all day."})
+    live.play_until(lambda: newest_decision_starting(live, watched, "set_schedule 0 23"), most_chunks=4)
+    decision = newest_decision_starting(live, watched, "set_schedule 0 23") or {}
+    result = decision.get("result", "no decision arrived")
+    record.expect("a day with too little sleep is refused, naming the sleep hours left", result.startswith("Refused") and "0 sleep hours" in result, f"{watched}: {result}")
+
+    live.fake.answer_colonist_with(watched, "keep_going", {"thought": "Fine."})
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before + 1), most_chunks=4)
+    later = live.fake.prompts_from(watched, since_request=asked_before + 1)
+    prompt = later[-1] if later else ""
+    schedule = prompt_line(prompt, "My schedule:") or ""
+    record.expect("the next prompt shows the schedule the game holds, with the recreation hours and the night kept", "recreation 18-21" in schedule and "sleep 22-5" in schedule, schedule or "no schedule line")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "colony-needs": check_colony_needs,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "player-orders": check_player_orders,
+    "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
     "smoke": check_smoke,
     "stale-replies": check_stale_replies,

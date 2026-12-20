@@ -73,6 +73,16 @@ NOBODY_COOKS = (
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
 )
+NO_RECREATION_HOURS = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Growing",
+    "  3: Hauling, Cleaning, Cooking",
+    "My schedule: work 6-21, sleep 22-5; hour 19 is work.",
+    "Colony needs:",
+    "  Food: about 12 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+)
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; works first at: Growing 1, Hauling 2"
 
 SITUATIONS = (
@@ -211,6 +221,19 @@ SITUATIONS = (
             work_and_needs=NOBODY_COOKS,
         ),
         {"set_work_priority": {"work": "cook"}},
+    ),
+    Situation(
+        "starved of recreation with no recreation hours in the schedule",
+        colonist(
+            "Ann",
+            "hauling wood",
+            ["Horseshoes pin (building) at (123,132), 3 cells away"],
+            needs={"Recreation": 4, "Mood": 31},
+            thoughts=("-20 Recreation-starved", "-5 Ate without table"),
+            hour=19,
+            work_and_needs=NO_RECREATION_HOURS,
+        ),
+        {"set_schedule": {"kind": "recreation"}},
     ),
     Situation(
         "drafted while a raider still shoots",
