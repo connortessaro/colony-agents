@@ -66,7 +66,7 @@ Each milestone is one branch and one pull request. A milestone is done when `mod
 
 ### Release 3: Colonists plan the colony
 
-- [ ] **3.1 A colonist sees the colony.** Add a short colony section to the prompt: stock, zones, buildings, blueprints, and bills near the colonist, capped so the prompt stays small.
+- [x] **3.1 A colonist sees the colony.** Add a short colony section to the prompt: stock, zones, buildings, blueprints, and bills near the colonist, capped so the prompt stays small. *Check:* `scripts/verify.py colony-view`. A colonist's prompt shows the stock, a stockpile and a growing zone with their sizes, a stove where it stands, four wall blueprints, and a meal bill with the meals left, in under 1900 characters.
 - [ ] **3.2 `place_zone`.** Stockpile and growing zones, with the soil and size rules.
 - [ ] **3.3 `build` and `build_room`.** Single buildings and walled rooms with a door. Refuse a wall that would close off a door.
 - [ ] **3.4 `add_bill`.** A bill at a bench, refused with the missing bench or ingredient named.

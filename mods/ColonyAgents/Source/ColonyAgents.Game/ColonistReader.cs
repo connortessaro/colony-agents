@@ -43,6 +43,7 @@ namespace ColonyAgents.Game
                 WorkPriorities = WorkSettings.Priorities(pawn),
                 Schedule = Timetables.Read(pawn),
                 ColonyNeeds = pawn.MapHeld != null ? ColonyNeedsReader.Read(pawn.MapHeld) : null,
+                ColonyView = pawn.MapHeld != null ? ColonyViewReader.Read(pawn.MapHeld) : null,
             };
         }
 

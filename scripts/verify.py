@@ -60,6 +60,14 @@ PLANT_WORK = ("Growing", "PlantCutting")
 BED_DESIGNATOR = "architect-designator:furniture:build-bed"
 GROWING_ZONE_DESIGNATOR = "architect-designator:zone:highlight-designator-zoneadd-growing"
 GROW_TO_MATURITY = "Actions\\T: Grow plant to maturity"
+STOCKPILE_DESIGNATOR = "architect-designator:zone:highlight-designator-zoneaddstockpile-resources"
+STOVE_DESIGNATOR = "architect-designator:production:build-fueledstove"
+WALL_DESIGNATOR = "architect-designator:structure:build-wall"
+ADD_BILL_TOOL = "rimworld_colony_add_bill"
+LIST_ZONES_TOOL = "rimworld_rimworld_list_zones"
+WORK_THAT_CHANGES_THE_COLONY = ("Construction", "Cooking", "Growing", "PlantCutting")
+COLONY_VIEW_HEADING = "The colony, nearest to me first:"
+COLONY_VIEW_MOST_CHARACTERS = 1900
 WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
@@ -739,8 +747,71 @@ def check_set_schedule(live, record):
     record.expect("the next prompt shows the schedule the game holds, with the recreation hours and the night kept", "recreation 18-21" in schedule and "sleep 22-5" in schedule, schedule or "no schedule line")
 
 
+def colony_section(prompt):
+    lines = prompt.splitlines()
+    if COLONY_VIEW_HEADING not in lines:
+        return []
+    start = lines.index(COLONY_VIEW_HEADING)
+    end = next((index for index in range(start, len(lines)) if lines[index].startswith("Time:")), len(lines))
+    return lines[start:end]
+
+
+def count_of_kind(lines, label):
+    """How many of one kind the colony section lists: the xN after the label, or 1 when it shows a single one."""
+    line = next((line for line in lines if line.strip().startswith(label)), None)
+    if line is None:
+        return 0
+    counted = re.match(re.escape(label) + r" x(\d+)", line.strip())
+    return int(counted.group(1)) if counted else 1
+
+
+def check_colony_view(live, record):
+    """Milestone 3.1: a colonist's prompt shows the colony: stock, zones, buildings, blueprints and bills, nearest first and capped."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    cell = colonists[watched]["position"]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    stove_x, stove_z = place_near(live, STOVE_DESIGNATOR, cell)[0]
+    run_game.require_success(live.call_tool(ADD_BILL_TOOL, {"x": stove_x, "z": stove_z, "recipe": "CookMealSimple", "repeatMode": "count", "count": 5}), "adding a meal bill")
+    place_near(live, STOCKPILE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 3}, width=3, height=2)
+    place_near(live, GROWING_ZONE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 6}, width=3)
+    gold = 500
+    run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "Gold", "stackCount": gold, "x": cell["x"], "z": cell["z"] - 1}), "spawning gold")
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    walls = len(place_near(live, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 4}, width=4, stuff="WoodLog"))
+    zones = live.call_tool(LIST_ZONES_TOOL, {}).get("zones", [])
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    for name in colonists:
+        for work_type in WORK_THAT_CHANGES_THE_COLONY:
+            run_game.require_success(live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": name, "workType": work_type, "priority": 0}), f"keeping {name} from changing the colony")
+    asked_before = len(live.fake.prompts)
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before), most_chunks=4)
+    prompts = live.fake.prompts_from(watched, since_request=asked_before)
+    record.expect("the colonist asked the model", bool(prompts), f"{len(prompts)} prompts from {watched}")
+    section = colony_section(prompts[-1] if prompts else "")
+    record.expect("the prompt has a colony section", bool(section), f"{len(section)} lines")
+    stock = next((line for line in section if line.strip().startswith("Stock:")), "")
+    record.expect("the stock shows what the colony holds", f"Gold x{gold}" in stock, stock or "no stock line")
+    for zone in zones:
+        label, cells = zone.get("label", "?"), zone.get("cellCount", "?")
+        shown = next((line.strip() for line in section if line.strip().startswith(label + ":")), "")
+        record.expect(f"the zones show {label} with its size", f"{cells} cells" in shown, shown or f"no line for {label}")
+    record.expect("the colony section lists the zones placed", len(zones) == 2, f"{len(zones)} zones in the game")
+    stove = next((line.strip() for line in section if line.strip().startswith("Fueled stove")), "")
+    record.expect("the buildings show the stove where it stands", f"({stove_x},{stove_z})" in stove, stove or "no stove line")
+    planned = count_of_kind(section, "Wall blueprint") + count_of_kind(section, "Wall frame")
+    record.expect("the blueprints and frames count the walls placed", planned == walls, f"{planned} walls shown, {walls} placed")
+    bill = next((line.strip() for line in section if "Cook simple meal" in line), "")
+    record.expect("the bills show the meal bill at its bench with the meals left", "Fueled stove" in bill and "5" in bill.split(")")[-1], bill or "no bill line")
+    characters = len("\n".join(section))
+    record.expect("the colony section stays small", characters <= COLONY_VIEW_MOST_CHARACTERS, f"{characters} characters")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "colony-needs": check_colony_needs,
+    "colony-view": check_colony_view,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "player-orders": check_player_orders,

@@ -32,6 +32,7 @@ def colonist(
     weather="Clear, 18C outside",
     cell=(120, 130),
     work_and_needs=(),
+    colony=None,
 ):
     needs = {**NEEDS_AT_EASE, **(needs or {})}
     skills = {**AVERAGE_SKILLS, **(skills or {})}
@@ -55,6 +56,7 @@ def colonist(
     lines.append("In sight:")
     lines += [f"  {thing}" for thing in in_sight] or ["  none"]
     lines += list(work_and_needs)
+    lines += list(EARLY_COLONY if colony is None else colony)
     lines += [f"Time: 5th of Aprimay, 5500, hour {hour}, spring, 4 days since landing", f"Weather: {weather}"]
     return "\n".join(lines) + "\n"
 
@@ -82,6 +84,15 @@ NO_RECREATION_HOURS = (
     "  Food: about 12 days left for 3 colonists",
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
+)
+EARLY_COLONY = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Buildings: none",
+    "  Blueprints and frames: none",
+    "  Bills: none",
 )
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; works first at: Growing 1, Hauling 2"
 

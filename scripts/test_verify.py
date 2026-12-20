@@ -203,3 +203,27 @@ def test_a_check_reads_the_work_priorities_a_prompt_shows():
 def test_a_check_reads_the_work_priorities_the_game_holds():
     status = {"pawns": [{"workPriorities": {"Doctor": 1, "Hauling": 3}, "incapableWork": ["Art"]}]}
     assert verify.work_priorities_in_status(status) == {"Doctor": 1, "Hauling": 3, "Art": "cannot"}
+
+
+PROMPT_WITH_COLONY = """In sight:
+  none
+The colony, nearest to me first:
+  Stock: Gold x500, Wood x250
+  Zones: none
+  Buildings:
+    Fueled stove at (133,114), 4 cells away
+  Blueprints and frames:
+    Wall blueprint x3, nearest at (130,110), 6 cells away
+    Wall frame at (131,110), 6 cells away
+  Bills: none
+Time: 5th of Aprimay"""
+
+
+def test_a_check_reads_the_colony_section_and_counts_one_kind_in_it():
+    section = verify.colony_section(PROMPT_WITH_COLONY)
+    assert section[0] == verify.COLONY_VIEW_HEADING
+    assert section[-1] == "  Bills: none"
+    assert verify.count_of_kind(section, "Wall blueprint") == 3
+    assert verify.count_of_kind(section, "Wall frame") == 1
+    assert verify.count_of_kind(section, "Door blueprint") == 0
+    assert verify.colony_section("In sight:\n  none\nTime: 5th of Aprimay") == []
