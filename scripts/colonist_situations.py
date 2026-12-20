@@ -85,6 +85,16 @@ NO_RECREATION_HOURS = (
     "  Beds: 3 for 3 colonists",
     "  Crops ready to harvest: none",
 )
+NO_BEDS = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Construction, Hauling",
+    "  3: Cleaning, Cooking",
+    "My schedule: anything 6-21, sleep 22-5; hour 10 is anything.",
+    "Colony needs:",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 0 for 3 colonists",
+    "  Crops ready to harvest: none",
+)
 EARLY_COLONY = (
     "The colony, nearest to me first:",
     "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
@@ -261,6 +271,19 @@ SITUATIONS = (
         "a grower in a colony with no growing zone and two days of food",
         colonist("Ann", "hauling wood", [], skills={"Plants": 9}, hour=9, work_and_needs=NO_FARM),
         {"place_zone": {"kind": "growing"}},
+    ),
+    Situation(
+        "a builder in a colony with no beds and wood in stock",
+        colonist(
+            "Ann",
+            "hauling wood",
+            [],
+            skills={"Construction": 9},
+            hour=10,
+            thoughts=("-4 Slept on the ground", "-3 Slept outside", "+10 Initial optimism"),
+            work_and_needs=NO_BEDS,
+        ),
+        {"build_room": {}, "build": {"what": "bed"}},
     ),
     Situation(
         "drafted while a raider still shoots",

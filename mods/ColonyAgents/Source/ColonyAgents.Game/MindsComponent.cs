@@ -181,6 +181,10 @@ namespace ColonyAgents.Game
                 return Timetables.Set(pawn, setSchedule);
             if (action is PlaceZone placeZone)
                 return Zoning.Place(pawn, placeZone);
+            if (action is PlaceBuilding placeBuilding)
+                return Construction.Build(pawn, placeBuilding);
+            if (action is PlaceRoom placeRoom)
+                return Construction.BuildRoom(pawn, placeRoom);
             Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, MindOf(pawn).JobOrderedByMindId);
             if (playerOrder != null)
                 return new Refused(PlayerOrders.Refusal(PlayerOrderWatcher.Describe(pawn, playerOrder)));

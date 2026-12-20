@@ -72,6 +72,11 @@ FLOOR_DESIGNATOR = "architect-designator:floors:build-concrete"
 SOIL_PATCH = re.compile(r"Fertile soil: \((\d+),(\d+)\) to \((\d+),(\d+)\)")
 MADE_ZONE = re.compile(r"made (.+?), a ")
 FEWEST_CELLS_A_SOIL_PATCH_FARMS = 32
+CELLS_INFO_TOOL = "rimworld_rimworld_get_cells_info"
+PLANNED_PREFIXES = ("Blueprint_", "Frame_")
+WORK_THAT_TOUCHES_BLUEPRINTS = ("Construction", "Hauling")
+ROOM_DOOR = re.compile(r"door at \((\d+),(\d+)\)")
+WALLS_AROUND_A_3_BY_3_ROOM = 15
 WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
@@ -635,7 +640,7 @@ def spot_near(live, designator, cell, width=1, height=1, stuff=None):
             arguments["stuffDefName"] = stuff
         trial = live.call_tool(APPLY_DESIGNATOR_TOOL, {**arguments, "dryRun": True})
         if trial.get("acceptedCellCount") == width * height:
-            return arguments, [(accepted["x"], accepted["z"]) for accepted in trial["acceptedCells"]]
+            return arguments, [(arguments["x"] + east, arguments["z"] + north) for north in range(height) for east in range(width)]
     raise SystemExit(f"STOPPED: no room for a {width}x{height} {designator} east of ({cell['x']},{cell['z']})")
 
 
@@ -644,6 +649,14 @@ def place_near(live, designator, cell, width=1, height=1, stuff=None):
     arguments, cells = spot_near(live, designator, cell, width, height, stuff)
     run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), f"placing {designator}")
     return cells
+
+
+def turn_off_work(live, colonists, work_types):
+    """Set each work type to 0 for every colonist who is capable of it; a colonist incapable of it never does it anyway."""
+    for name in colonists:
+        incapable = set(live.call_tool(PAWN_STATUS_TOOL, {"pawn": name})["pawns"][0].get("incapableWork", []))
+        for work_type in set(work_types) - incapable:
+            run_game.require_success(live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": name, "workType": work_type, "priority": 0}), f"turning {work_type} off for {name}")
 
 
 def check_colony_needs(live, record):
@@ -661,9 +674,7 @@ def check_colony_needs(live, record):
     run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
     live.set_minds(True)
     run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
-    for name in colonists:
-        for work_type in PLANT_WORK:
-            run_game.require_success(live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": name, "workType": work_type, "priority": 0}), f"keeping {name} from harvesting")
+    turn_off_work(live, colonists, PLANT_WORK)
     live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
     prompts = live.fake.prompts_from(watched)
     record.expect("the colonist asked the model", bool(prompts), f"{len(prompts)} prompts from {watched}")
@@ -793,9 +804,7 @@ def check_colony_view(live, record):
     zones = live.call_tool(LIST_ZONES_TOOL, {}).get("zones", [])
     live.set_minds(True)
     run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
-    for name in colonists:
-        for work_type in WORK_THAT_CHANGES_THE_COLONY:
-            run_game.require_success(live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": name, "workType": work_type, "priority": 0}), f"keeping {name} from changing the colony")
+    turn_off_work(live, colonists, WORK_THAT_CHANGES_THE_COLONY)
     asked_before = len(live.fake.prompts)
     live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before), most_chunks=4)
     prompts = live.fake.prompts_from(watched, since_request=asked_before)
@@ -832,12 +841,16 @@ def zone_line(arguments):
     return f"place_zone {arguments['kind']} {arguments['x']} {arguments['z']} {arguments['x2']} {arguments['z2']}"
 
 
-def place_zone_by_mind(live, colonist, arguments):
-    """Have the fake model answer one place_zone, play until the mind carries it out, and return its result."""
+def result_of_mind_action(live, colonist, tool, arguments, line):
+    """Have the fake model answer one tool call, play until the mind carries out the action with this line, and return its result."""
     since = len(live.decisions)
-    live.fake.answer_colonist_with(colonist, "place_zone", {**arguments, "thought": "The colony needs this zone."})
-    live.play_until(lambda: first_decision_since(live, colonist, zone_line(arguments), since), most_chunks=4)
-    return (first_decision_since(live, colonist, zone_line(arguments), since) or {}).get("result", "no decision arrived")
+    live.fake.answer_colonist_with(colonist, tool, {**arguments, "thought": "The colony needs this."})
+    live.play_until(lambda: first_decision_since(live, colonist, line, since), most_chunks=4)
+    return (first_decision_since(live, colonist, line, since) or {}).get("result", "no decision arrived")
+
+
+def place_zone_by_mind(live, colonist, arguments):
+    return result_of_mind_action(live, colonist, "place_zone", arguments, zone_line(arguments))
 
 
 def zone_held(live, result):
@@ -895,7 +908,84 @@ def check_place_zone(live, record):
     record.expect("the next prompt lists the zones the colonist made", len(zones) == 2 and not missing, f"zones in the game: {zones}; missing from the prompt: {missing}")
 
 
+def planned_builds(cells_info):
+    """The blueprints and frames in a get_cells_info answer: the building each will become, by cell."""
+    page = cells_info.get("page", {})
+    if page.get("returned") != page.get("total"):
+        raise SystemExit(f"STOPPED: the cells answer came in pages: {page}")
+    return {
+        (cell["x"], cell["z"]): thing["defName"].split("_", 1)[1]
+        for cell in cells_info.get("cells", [])
+        for thing in cell.get("things", [])
+        if thing.get("defName", "").startswith(PLANNED_PREFIXES)
+    }
+
+
+def planned_in(live, x, z, width=1, height=1):
+    return planned_builds(live.call_tool(CELLS_INFO_TOOL, {"x": x, "z": z, "width": width, "height": height}))
+
+
+def build_line(arguments):
+    return f"build {arguments['what']} {arguments['x']} {arguments['z']}"
+
+
+def check_build(live, record):
+    """Milestone 3.3: a colonist places a building and a closed room as blueprints; a wall that closes off a door and an unknown building are refused with the cause."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    cell = colonists[watched]["position"]
+    bed_spot, _ = spot_near(live, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 4}, stuff="WoodLog")
+    _, room_spot = spot_near(live, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3}, width=5, height=6, stuff="WoodLog")
+    corner_x, south_of_room = min(x for x, _ in room_spot), min(z for _, z in room_spot)
+    room = {"x": corner_x, "z": south_of_room + 1, "width": 3, "depth": 3}
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    turn_off_work(live, colonists, WORK_THAT_TOUCHES_BLUEPRINTS)
+
+    bed = {"what": "bed", "x": bed_spot["x"], "z": bed_spot["z"]}
+    result = result_of_mind_action(live, watched, "build", bed, build_line(bed))
+    record.expect("the colonist's build of a bed is carried out", result.startswith("Done") and "placed a blueprint for a bed" in result, f"{watched}: {result}")
+    held = planned_in(live, bed["x"], bed["z"])
+    record.expect("the game holds the bed blueprint at the cell", held.get((bed["x"], bed["z"])) == "Bed", f"planned at ({bed['x']},{bed['z']}): {held}")
+
+    result = result_of_mind_action(live, watched, "build_room", room, f"build_room {room['x']} {room['z']} 3 3")
+    record.expect("the colonist's build_room is carried out", result.startswith("Done") and f"{WALLS_AROUND_A_3_BY_3_ROOM} walls and a door" in result, f"{watched}: {result}")
+    door = ROOM_DOOR.search(result)
+    held = list(planned_in(live, room["x"], room["z"], width=5, height=5).values())
+    record.expect(
+        "the game holds the room's wall and door blueprints",
+        held.count("Wall") == WALLS_AROUND_A_3_BY_3_ROOM and held.count("Door") == 1,
+        f"{held.count('Wall')} walls and {held.count('Door')} doors planned",
+    )
+    if door is None:
+        return
+    door_x, door_z = int(door.group(1)), int(door.group(2))
+
+    closing = {"what": "wall", "x": door_x, "z": door_z - 1}
+    result = result_of_mind_action(live, watched, "build", closing, build_line(closing))
+    record.expect("a wall that closes off the room's door is refused, naming the door", result.startswith("Refused") and f"block the door at ({door_x},{door_z})" in result, f"{watched}: {result}")
+    record.expect("the refused wall is not placed", not planned_in(live, closing["x"], closing["z"]), f"planned at ({closing['x']},{closing['z']}): {planned_in(live, closing['x'], closing['z'])}")
+
+    unknown = {"what": "warp gate", "x": door_x, "z": door_z - 1}
+    result = result_of_mind_action(live, watched, "build", unknown, build_line(unknown))
+    record.expect("an unknown building is refused, naming the closest buildings", result.startswith("Refused") and "no building called warp gate" in result and "closest are" in result, f"{watched}: {result}")
+
+    asked_before = len(live.fake.prompts)
+    live.fake.answer_colonist_with(watched, "keep_going", {"thought": "Done planning."})
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before), most_chunks=4)
+    later = live.fake.prompts_from(watched, since_request=asked_before)
+    section = colony_section(later[-1] if later else "")
+    shown = {kind: count_of_kind(section, kind + " blueprint") + count_of_kind(section, kind + " frame") for kind in ("Bed", "Wall", "Door")}
+    record.expect(
+        "the next prompt lists the blueprints the colonist placed",
+        shown == {"Bed": 1, "Wall": WALLS_AROUND_A_3_BY_3_ROOM, "Door": 1},
+        f"shown: {shown}",
+    )
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "build": check_build,
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
     "mind-panel": check_mind_panel,

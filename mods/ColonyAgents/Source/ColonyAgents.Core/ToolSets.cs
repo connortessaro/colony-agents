@@ -16,6 +16,8 @@ namespace ColonyAgents.Core
             SetWorkPriorityTool.Definition,
             SetScheduleTool.Definition,
             PlaceZoneTool.Definition,
+            BuildTool.Definition,
+            BuildRoomTool.Definition,
             KeepGoingTool.Definition,
         });
     }

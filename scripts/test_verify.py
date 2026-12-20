@@ -227,3 +227,20 @@ def test_a_check_reads_the_colony_section_and_counts_one_kind_in_it():
     assert verify.count_of_kind(section, "Wall frame") == 1
     assert verify.count_of_kind(section, "Door blueprint") == 0
     assert verify.colony_section("In sight:\n  none\nTime: 5th of Aprimay") == []
+
+
+def test_a_check_reads_the_blueprints_and_frames_in_cells_by_the_building_they_become():
+    cells_info = {
+        "page": {"offset": 0, "returned": 3, "total": 3},
+        "cells": [
+            {"x": 120, "z": 120, "things": [{"defName": "Blueprint_Door", "label": "Wooden door (blueprint)"}]},
+            {"x": 121, "z": 120, "things": [{"defName": "WoodLog", "label": "wood x20"}, {"defName": "Frame_Wall", "label": "Wooden wall (building)"}]},
+            {"x": 122, "z": 120, "thingCount": 0},
+        ],
+    }
+    assert verify.planned_builds(cells_info) == {(120, 120): "Door", (121, 120): "Wall"}
+
+
+def test_a_cells_answer_that_came_in_pages_stops_the_check():
+    with pytest.raises(SystemExit):
+        verify.planned_builds({"page": {"offset": 0, "returned": 2, "total": 30}, "cells": []})
