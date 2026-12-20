@@ -54,6 +54,8 @@ namespace ColonyAgents.Core
 
         public int Count => words.Count;
 
+        public IReadOnlyList<HeardWord> All => words;
+
         public void Add(string speaker, string text)
         {
             string kept = SpeechRules.Cut(text);

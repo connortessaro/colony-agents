@@ -21,5 +21,19 @@ namespace ColonyAgents.Game
         public readonly RecentThoughts Thoughts = new RecentThoughts();
         public readonly FailureMemory Failures = new FailureMemory();
         public readonly HeardWords Heard = new HeardWords();
+        public readonly HeardWords HeardLately = new HeardWords();
+        public readonly DecisionHistory Shown = new DecisionHistory();
+
+        public void Hear(string speaker, string text)
+        {
+            Heard.Add(speaker, text);
+            HeardLately.Add(speaker, text);
+        }
+
+        public void EndRunningJob(string ending)
+        {
+            Recent.EndRunning(ending);
+            Shown.EndRunning(ending);
+        }
     }
 }

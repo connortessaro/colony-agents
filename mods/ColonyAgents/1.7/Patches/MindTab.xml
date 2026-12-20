@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Human"]/inspectorTabs</xpath>
+    <match Class="PatchOperationAdd">
+      <xpath>Defs/ThingDef[defName="Human"]/inspectorTabs</xpath>
+      <value>
+        <li>ColonyAgents.Game.ITab_Pawn_Mind</li>
+      </value>
+    </match>
+    <nomatch Class="PatchOperationAdd">
+      <xpath>Defs/ThingDef[defName="Human"]</xpath>
+      <value>
+        <inspectorTabs>
+          <li>ColonyAgents.Game.ITab_Pawn_Mind</li>
+        </inspectorTabs>
+      </value>
+    </nomatch>
+  </Operation>
+</Patch>

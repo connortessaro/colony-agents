@@ -111,6 +111,50 @@ def test_a_save_without_the_minds_component_stops_the_check():
         verify.mind_pawn_ids_in_save(ElementTree.fromstring("<savegame><game /></savegame>"))
 
 
+MIND_TAB_LAYOUT = {
+    "surfaces": [
+        {"type": "RimWorld.MainTabWindow_Inspect", "elements": [{"kind": "button", "label": "Mind"}, {"kind": "label", "label": "Lu, Hunter"}]},
+        {
+            "type": "Verse.ImmediateWindow",
+            "elements": [
+                {"kind": "label", "label": "Last thought"},
+                {"kind": "label", "label": "Food first."},
+                {"kind": "label", "label": "Decisions, newest first"},
+                {"kind": "scroll_view", "label": None},
+                {"kind": "label", "label": "Day 1, 7h   say"},
+                {"kind": "label", "label": "Done: you said it"},
+                {"kind": "label", "label": "\u201cFood first.\u201d"},
+                {"kind": "label", "label": "Day 1, 6h   equip club"},
+                {"kind": "label", "label": "Done: you go to equip the club. Outcome: finished"},
+            ],
+        },
+    ]
+}
+LOGGED_EQUIP = {"action": "equip club", "result": "Done: you go to equip the club", "thought": ""}
+LOGGED_SAY = {"action": "say", "result": "Done: you said it", "thought": "Food first."}
+
+
+def test_a_check_reads_the_rows_of_the_mind_tab():
+    rows = verify.mind_tab_rows(verify.mind_tab_labels(MIND_TAB_LAYOUT))
+    assert rows == [
+        ["Day 1, 7h   say", "Done: you said it", "\u201cFood first.\u201d"],
+        ["Day 1, 6h   equip club", "Done: you go to equip the club. Outcome: finished"],
+    ]
+
+
+def test_every_logged_decision_shown_in_order_leaves_none_missing():
+    rows = verify.mind_tab_rows(verify.mind_tab_labels(MIND_TAB_LAYOUT))
+    assert verify.decisions_missing_from_mind_tab([LOGGED_EQUIP, LOGGED_SAY], rows) == []
+
+
+def test_a_decision_the_tab_lacks_or_shows_differently_is_missing():
+    rows = verify.mind_tab_rows(verify.mind_tab_labels(MIND_TAB_LAYOUT))
+    later = {"action": "keep going", "result": "Done: you keep doing what you were doing", "thought": ""}
+    other_thought = dict(LOGGED_SAY, thought="Water first.")
+    assert verify.decisions_missing_from_mind_tab([LOGGED_EQUIP, LOGGED_SAY, later], rows) == [later]
+    assert verify.decisions_missing_from_mind_tab([LOGGED_EQUIP, other_thought], rows) == [other_thought]
+
+
 def test_prefs_without_a_master_volume_stop_the_check():
     with pytest.raises(SystemExit, match="volumeMaster"):
         verify.prefs_for_checks("<PrefsData>\n  <devMode>True</devMode>\n</PrefsData>")

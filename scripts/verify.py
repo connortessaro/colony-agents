@@ -47,6 +47,11 @@ FIND_CELL_NEAR_TOOL = "rimworld_rimworld_find_random_cell_near"
 CLOSE_MENU_TOOL = "rimworld_rimworld_close_context_menu"
 GO_TO_MAIN_MENU_TOOL = "rimworld_rimworld_go_to_main_menu"
 LIST_LOGS_TOOL = "rimworld_rimbridge_list_logs"
+OPEN_INSPECT_TAB_TOOL = "rimworld_rimworld_open_inspect_tab"
+UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
+MIND_TAB_ID = "ITab_Pawn_Mind"
+MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
+MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
 PLAY_CHUNK_MS = 15000
 SECONDS_TO_WAIT_FOR_THE_BRIDGE = 120
 MOD_NAME_IN_STACK_TRACES = "ColonyAgents"
@@ -91,6 +96,45 @@ def mind_pawn_ids_in_save(save_root):
     if component is None:
         raise SystemExit(f"STOPPED: the save has no {MINDS_COMPONENT_CLASS}")
     return {int(pawn_id.text) for pawn_id in component.iterfind("minds/li/pawnId")}
+
+
+def mind_tab_labels(ui_layout):
+    for surface in ui_layout.get("surfaces", []):
+        labels = [element["label"] for element in surface.get("elements", []) if element.get("kind") == "label" and element.get("label")]
+        if MIND_TAB_DECISIONS_HEADING in labels:
+            return labels
+    return []
+
+
+def mind_tab_rows(labels):
+    """Split the labels under the decisions heading into rows: a header, a result, and a quoted thought when there is one."""
+    rows = []
+    for label in labels[labels.index(MIND_TAB_DECISIONS_HEADING) + 1 :] if MIND_TAB_DECISIONS_HEADING in labels else []:
+        if MIND_TAB_ROW_HEADER.match(label):
+            rows.append([label])
+        elif rows:
+            rows[-1].append(label)
+    return rows
+
+
+def shown_in_mind_tab(decision, row):
+    header, result, thought_shown = (row + ["", ""])[:3]
+    thought = decision.get("thought") or decision.get("modelSaid") or ""
+    return (
+        MIND_TAB_ROW_HEADER.sub("", header) == (decision.get("action") or "no action")
+        and result.startswith(decision.get("result", ""))
+        and thought_shown == (f"\u201c{thought}\u201d" if thought else "")
+    )
+
+
+def decisions_missing_from_mind_tab(decisions, rows):
+    """The colonist's logged decisions, oldest first, that the tab's rows, newest first, do not show in the same order."""
+    oldest_rows_first = list(reversed(rows))
+    return [
+        decision
+        for index, decision in enumerate(decisions)
+        if index >= len(oldest_rows_first) or not shown_in_mind_tab(decision, oldest_rows_first[index])
+    ]
 
 
 def decisions_without_errors(records):
@@ -505,7 +549,37 @@ def check_minds_leave(live, record):
     record.expect("the living colonists keep their minds", saved >= kept, f"living pawns {sorted(kept)}; minds saved for pawns {sorted(saved)}")
 
 
+def check_mind_panel(live, record):
+    """Milestone 1.5: the Mind tab shows every logged decision of the colonist, their last thought, their plan note, and what they heard."""
+    live.new_colony()
+    watched, speaker, *_ = sorted(live.colonists())
+    heard = "The berries by the river look ripe."
+    plan = "gather berries, then build a bed"
+    live.fake.answer_colonist_with(speaker, "say", {"to": watched, "text": heard, "thought": "I tell the others where food is."})
+    live.fake.answer_colonist_with(watched, "say", {"to": speaker, "text": "I will look.", "thought": "Food first.", "plan": plan})
+    live.set_minds(True)
+    live.play_until(lambda: len([decision for decision in live.decisions if decision.get("colonist") == watched]) >= 3, most_chunks=6)
+
+    run_game.require_success(live.call_tool(SELECT_PAWN_TOOL, {"pawnName": watched}), f"selecting {watched}")
+    run_game.require_success(live.call_tool(OPEN_INSPECT_TAB_TOOL, {"inspectTabId": MIND_TAB_ID}), "opening the Mind tab")
+    labels = mind_tab_labels(live.call_tool(UI_LAYOUT_TOOL, {"includeOffscreen": True}))
+    live.read_new_decisions()
+    logged = [decision for decision in live.decisions if decision.get("colonist") == watched]
+    rows = mind_tab_rows(labels)
+    missing = decisions_missing_from_mind_tab(logged, rows)
+    record.expect("the colonist has decisions in minds.jsonl", len(logged) >= 3, f"{len(logged)} decisions logged for {watched}")
+    record.expect(
+        "every logged decision appears in the Mind tab",
+        logged and not missing,
+        f"{len(rows)} rows in the tab, {len(logged)} logged, {len(missing)} missing" + (f", first missing: {missing[0].get('action')} -> {missing[0].get('result')}" if missing else ""),
+    )
+    record.expect("the tab shows the last thought", "Food first." in labels, "labels: " + " | ".join(labels[:6]))
+    record.expect("the tab shows the plan note", plan in labels, "labels: " + " | ".join(labels[:6]))
+    record.expect("the tab shows what the colonist heard", f"{speaker}: {heard}" in labels, "labels: " + " | ".join(labels[:8]))
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "player-orders": check_player_orders,
     "smoke": check_smoke,

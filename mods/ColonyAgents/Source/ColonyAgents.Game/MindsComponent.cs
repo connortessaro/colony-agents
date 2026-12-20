@@ -18,7 +18,7 @@ namespace ColonyAgents.Game
 
         private sealed record FinishedCall(Pawn Pawn, ColonistNow AtCall, int WakeTick, string Prompt, string Model, ModelCallResult Result);
 
-        private sealed record ChosenToolOutcome(string ActionText, ActionResult Result, Riders Riders, bool ChangedSomething);
+        private sealed record ChosenToolOutcome(string ActionText, ActionResult Result, Riders Riders, bool ChangedSomething, bool StartedJob);
 
         private readonly ConcurrentQueue<FinishedCall> finished = new ConcurrentQueue<FinishedCall>();
         private readonly HashSet<int> callsInFlight = new HashSet<int>();
@@ -30,6 +30,16 @@ namespace ColonyAgents.Game
         public string StoppedBecause => stoppedBecause;
 
         private bool MindsPlay => ColonyAgentsMod.Settings.PawnMindsPlay && stoppedBecause.Length == 0;
+
+        public Mind? KnownMind(Pawn pawn)
+        {
+            return minds.TryGetValue(pawn.thingIDNumber, out Mind? mind) ? mind : null;
+        }
+
+        public bool AsksTheModelFor(Pawn pawn)
+        {
+            return callsInFlight.Contains(pawn.thingIDNumber);
+        }
 
         public MindsComponent(Verse.Game game)
         {
@@ -194,7 +204,7 @@ namespace ColonyAgents.Game
             }
             if (pawn.CurJob != null && pawn.CurJob.JobIsSameAs(pawn, ready.Job))
             {
-                pawn.jobs.curDriver?.AddFinishAction(condition => mind.Recent.EndRunning(JobEnding.Describe(condition.ToString())));
+                pawn.jobs.curDriver?.AddFinishAction(condition => mind.EndRunningJob(JobEnding.Describe(condition.ToString())));
                 return new Done(ready.Description);
             }
             return new Refused("the game did not start it: you are " + BusyWith(pawn));
@@ -219,7 +229,7 @@ namespace ColonyAgents.Game
             }
             Mind mind = MindOf(pawn);
             mind.JobOrderedByMindId = ready.Job.loadID;
-            pawn.jobs.curDriver?.AddFinishAction(condition => mind.Recent.EndRunning(JobEnding.Describe(condition.ToString())));
+            pawn.jobs.curDriver?.AddFinishAction(condition => mind.EndRunningJob(JobEnding.Describe(condition.ToString())));
             return new Done((draftedHere ? "drafted, " : "") + ready.Description);
         }
 
@@ -314,6 +324,7 @@ namespace ColonyAgents.Game
             ModelReply reply = RequestRules.ReadReply(call.Result);
             var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, "", "", "", "", call.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             bool changedSomething = false;
+            bool startedJob = false;
             string? whyDropped = reply is ReplyFailed ? null : StaleReplies.WhyDropped(call.AtCall, ColonistNowReader.Read(pawn, mind?.JobOrderedByMindId));
             if (whyDropped != null)
             {
@@ -324,6 +335,7 @@ namespace ColonyAgents.Game
             {
                 ChosenToolOutcome outcome = OfferChosenTool(pawn, mind, chose.Calls[0]);
                 changedSomething = outcome.ChangedSomething;
+                startedJob = outcome.StartedJob;
                 decision = decision with { Thinking = chose.Thinking, Usage = chose.Usage, Action = outcome.ActionText, Result = ActionText.FormatResult(outcome.Result), Riders = outcome.Riders };
             }
             else if (reply is SaidOnly said)
@@ -344,6 +356,7 @@ namespace ColonyAgents.Game
             }
 
             MindsLog.Write(MindLogLine.Build(decision));
+            mind?.Shown.Add(DecisionHistory.From(decision, startedJob));
             string ridersText = ActionText.FormatRiders(decision.Riders);
             Log.Message("[ColonyAgents] " + name + ": " + (decision.Action.Length > 0 ? decision.Action + " -> " : "") + decision.Result + " (" + decision.LatencyMs + " ms, " + decision.Usage.PromptTokens + "+" + decision.Usage.CompletionTokens + " tokens)" + (ridersText.Length > 0 ? " " + ridersText : ""));
         }
@@ -382,7 +395,7 @@ namespace ColonyAgents.Game
                 }
             }
             mind?.Recent.Add(new DecisionNote(actionText, result, startedJob ? JobEnding.StillRunning : ""));
-            return new ChosenToolOutcome(actionText, result, riders, changedSomething);
+            return new ChosenToolOutcome(actionText, result, riders, changedSomething, startedJob);
         }
 
         private static void Remember(Mind mind, Riders riders)

@@ -16,6 +16,7 @@ namespace ColonyAgents.Game
         public List<SavedFailure>? Failures;
         public List<SavedDecision>? Decisions;
         public List<SavedPlayerOrder>? PlayerOrders;
+        public List<SavedShownDecision>? Shown;
 
         private const int NoJob = -1;
 
@@ -32,6 +33,7 @@ namespace ColonyAgents.Game
                 Failures = mind.Failures.All.Select(SavedFailure.From).ToList(),
                 Decisions = mind.Recent.Notes.Select(SavedDecision.From).ToList(),
                 PlayerOrders = mind.PlayerOrders.Notes.Select(SavedPlayerOrder.From).ToList(),
+                Shown = mind.Shown.OldestFirst.Select(SavedShownDecision.From).ToList(),
             };
         }
 
@@ -50,6 +52,8 @@ namespace ColonyAgents.Game
                 mind.Recent.AddSaved(Decisions.Where(decision => decision != null).Select(decision => decision.ToNote()));
             if (PlayerOrders != null)
                 mind.PlayerOrders.AddSaved(PlayerOrders.Where(order => order != null).Select(order => order.ToNote()));
+            if (Shown != null)
+                mind.Shown.AddSaved(Shown.Where(decision => decision != null).Select(decision => decision.ToShown()));
             return mind;
         }
 
@@ -64,6 +68,35 @@ namespace ColonyAgents.Game
             Scribe_Collections.Look(ref Failures, "failures", LookMode.Deep);
             Scribe_Collections.Look(ref Decisions, "decisions", LookMode.Deep);
             Scribe_Collections.Look(ref PlayerOrders, "playerOrders", LookMode.Deep);
+            Scribe_Collections.Look(ref Shown, "shownDecisions", LookMode.Deep);
+        }
+    }
+
+    public sealed class SavedShownDecision : IExposable
+    {
+        public int Tick;
+        public string Action = "";
+        public string Result = "";
+        public string Thought = "";
+        public string Ending = "";
+
+        public static SavedShownDecision From(ShownDecision shown)
+        {
+            return new SavedShownDecision { Tick = shown.Tick, Action = shown.Action, Result = shown.Result, Thought = shown.Thought, Ending = shown.Ending };
+        }
+
+        public ShownDecision ToShown()
+        {
+            return new ShownDecision(Tick, Action ?? "", Result ?? "", Thought ?? "", Ending ?? "");
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Tick, "tick");
+            Scribe_Values.Look(ref Action, "action", "");
+            Scribe_Values.Look(ref Result, "result", "");
+            Scribe_Values.Look(ref Thought, "thought", "");
+            Scribe_Values.Look(ref Ending, "ending", "");
         }
     }
 
