@@ -73,7 +73,7 @@ namespace ColonyAgents.Game
                 if (!(building is IBillGiver giver))
                     continue;
                 foreach (Bill bill in giver.BillStack.Bills)
-                    bills.Add(new BillReading(bill.LabelCap, building.LabelCapNoCount, building.Position.x, building.Position.z, Repeat(bill)) { Suspended = bill.suspended });
+                    bills.Add(new BillReading(bill.LabelCap, building.def.LabelCap.ToString(), building.Position.x, building.Position.z, Repeat(bill)) { Suspended = bill.suspended });
             }
             return bills;
         }

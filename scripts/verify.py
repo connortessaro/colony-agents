@@ -77,6 +77,8 @@ PLANNED_PREFIXES = ("Blueprint_", "Frame_")
 WORK_THAT_TOUCHES_BLUEPRINTS = ("Construction", "Hauling")
 ROOM_DOOR = re.compile(r"door at \((\d+),(\d+)\)")
 WALLS_AROUND_A_3_BY_3_ROOM = 15
+BUTCHER_SPOT_DESIGNATOR = "architect-designator:production:build-butcherspot"
+LIST_BILLS_TOOL = "rimworld_colony_list_bills"
 WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
@@ -984,7 +986,63 @@ def check_build(live, record):
     )
 
 
+def bill_line(arguments):
+    return f"add_bill {arguments['recipe']} at {arguments['bench']}" + (f" keep {arguments['keep']}" if "keep" in arguments else "")
+
+
+def bills_at(live, x, z):
+    return run_game.require_success(live.call_tool(LIST_BILLS_TOOL, {"x": x, "z": z}), f"reading the bills at ({x},{z})").get("bills", [])
+
+
+def check_add_bill(live, record):
+    """Milestone 3.4: a colonist adds a bill at a bench and changes its count; a missing bench, an unknown recipe and a missing ingredient are refused with the cause."""
+    live.new_colony()
+    colonists = live.colonists()
+    watched = sorted(colonists)[0]
+    cell = colonists[watched]["position"]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    stove_x, stove_z = place_near(live, STOVE_DESIGNATOR, cell)[0]
+    place_near(live, BUTCHER_SPOT_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 3})
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    turn_off_work(live, colonists, ("Cooking",))
+
+    meals = {"recipe": "cook simple meal", "bench": "fueled stove", "keep": 10}
+    result = result_of_mind_action(live, watched, "add_bill", meals, bill_line(meals))
+    record.expect("the colonist's bill is added", result.startswith("Done") and "cook simple meal" in result and "keep 10" in result, f"{watched}: {result}")
+    held = bills_at(live, stove_x, stove_z)
+    record.expect("the stove holds the bill, kept until the colony has 10", [(bill.get("repeatMode"), bill.get("count")) for bill in held] == [("untilYouHave", 10)], f"bills at the stove: {held}")
+
+    more_meals = {**meals, "keep": 20}
+    result = result_of_mind_action(live, watched, "add_bill", more_meals, bill_line(more_meals))
+    record.expect("the same bill again changes its count", result.startswith("Done") and "changed" in result and "keep 20" in result, f"{watched}: {result}")
+    held = bills_at(live, stove_x, stove_z)
+    record.expect("the stove still holds one bill, now kept until 20", [(bill.get("repeatMode"), bill.get("count")) for bill in held] == [("untilYouHave", 20)], f"bills at the stove: {held}")
+
+    no_bench = {"recipe": "make tribalwear", "bench": "crafting spot"}
+    result = result_of_mind_action(live, watched, "add_bill", no_bench, bill_line(no_bench))
+    record.expect("a bench the map lacks is refused, naming the benches it has", result.startswith("Refused") and "crafting spot" in result and "Fueled stove" in result, f"{watched}: {result}")
+
+    no_recipe = {"recipe": "cook lasagna", "bench": "fueled stove"}
+    result = result_of_mind_action(live, watched, "add_bill", no_recipe, bill_line(no_recipe))
+    record.expect("a recipe the bench lacks is refused, naming the recipes it offers", result.startswith("Refused") and "cook lasagna" in result and "cook simple meal" in result, f"{watched}: {result}")
+
+    no_corpse = {"recipe": "butcher creature", "bench": "butcher spot"}
+    result = result_of_mind_action(live, watched, "add_bill", no_corpse, bill_line(no_corpse))
+    record.expect("a bill whose ingredient the map lacks is refused, naming the ingredient", result.startswith("Refused") and "butcher creature needs" in result, f"{watched}: {result}")
+
+    asked_before = len(live.fake.prompts)
+    live.fake.answer_colonist_with(watched, "keep_going", {"thought": "The stove has its bill."})
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before), most_chunks=4)
+    later = live.fake.prompts_from(watched, since_request=asked_before)
+    section = colony_section(later[-1] if later else "")
+    bill = next((line.strip() for line in section if line.strip().startswith("Cook simple meal at Fueled stove")), "")
+    record.expect("the next prompt lists the bill with its count", f"({stove_x},{stove_z})" in bill and "of 20" in bill, bill or "no meal bill line")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "add-bill": check_add_bill,
     "build": check_build,
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,

@@ -18,6 +18,7 @@ namespace ColonyAgents.Core
             PlaceZoneTool.Definition,
             BuildTool.Definition,
             BuildRoomTool.Definition,
+            AddBillTool.Definition,
             KeepGoingTool.Definition,
         });
     }

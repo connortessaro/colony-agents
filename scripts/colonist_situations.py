@@ -95,6 +95,27 @@ NO_BEDS = (
     "  Beds: 0 for 3 colonists",
     "  Crops ready to harvest: none",
 )
+NO_MEAL_BILL = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Cooking, Hauling",
+    "  3: Cleaning, Growing",
+    "My schedule: anything 6-21, sleep 22-5; hour 11 is anything.",
+    "Colony needs:",
+    "  Food: about 1 day left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+)
+STOVE_AND_RICE_WITHOUT_BILLS = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Rice x120, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
+    "  Buildings:",
+    "    Fueled stove at (123,130), 3 cells away",
+    "  Blueprints and frames: none",
+    "  Bills: none",
+)
 EARLY_COLONY = (
     "The colony, nearest to me first:",
     "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
@@ -284,6 +305,11 @@ SITUATIONS = (
             work_and_needs=NO_BEDS,
         ),
         {"build_room": {}, "build": {"what": "bed"}},
+    ),
+    Situation(
+        "a cook with a stove and rice but no meal bill and a day of food",
+        colonist("Ann", "hauling rice", [], skills={"Cooking": 8}, hour=11, work_and_needs=NO_MEAL_BILL, colony=STOVE_AND_RICE_WITHOUT_BILLS),
+        {"add_bill": {"recipe": "meal", "bench": "stove"}},
     ),
     Situation(
         "drafted while a raider still shoots",
