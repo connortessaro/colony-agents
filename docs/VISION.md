@@ -84,7 +84,7 @@ Each milestone is one branch and one pull request. A milestone is done when `mod
 
 ### Release 5: Finish the first winter
 
-- [ ] **5.1 Seasonal needs in the prompt.** Add the coming season, the days until winter, fuel, and warm clothing for each colonist.
+- [x] **5.1 Seasonal needs in the prompt.** Add the coming season, the days until winter, fuel, and warm clothing for each colonist. *Check:* `scripts/verify.py seasonal-needs`. In a fresh colony with a campfire, the prompt names the season after the current one, the days until winter and how cold the year gets, counts the wood against the 10 a day the campfire burns, and gives the colonist's comfortable temperatures in their gear and how cold each other colonist stays comfortable.
 - [ ] **5.2 Heat and clothing actions.** Place heaters and set tailoring bills.
 - [ ] **5.3 Release run.** *Check:* a full year on 3 fixed seeds with no player input after setup, and no colonist dies of cold or hunger.
 
