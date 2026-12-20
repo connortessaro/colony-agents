@@ -10,6 +10,7 @@ namespace ColonyAgents.Game
     public static class Construction
     {
         private const string NotInView = "you are not on the map in view, and only that map can be built on";
+        private const int NearestFitRadius = 8;
 
         public static ActionResult Build(Pawn pawn, PlaceBuilding order)
         {
@@ -50,7 +51,6 @@ namespace ColonyAgents.Game
 
             AcceptanceReport cellCheck = designator.CanDesignateCell(cell);
             CellRect covers = GenAdj.OccupiedRect(cell, rotation, def.Size);
-            List<MapCell> covered = covers.Cells.Select(each => new MapCell(each.x, each.z)).ToList();
             Builders builders = Builders.Of(map);
             var facts = new BuildFacts(
                 Label: def.label,
@@ -66,13 +66,28 @@ namespace ColonyAgents.Game
             {
                 Facing = def.rotatable ? FacingOf(rotation) : null,
                 Covers = covers.Area > 1 ? new CellBox(covers.minX, covers.minZ, covers.maxX, covers.maxZ) : null,
-                BlocksDoor = DoorsOnMap.FirstBlocked(map, def.passability == Traversability.Impassable ? covered : new List<MapCell>(), def.IsDoor ? covered : new List<MapCell>()),
+                BlocksDoor = BlockedDoorAt(map, def, cell, rotation),
+                NearestFit = cellCheck.Accepted ? null : NearestFit(map, designator, def, cell, rotation),
             };
             string? refusal = BuildRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);
             designator.DesignateSingleCell(cell);
             return new Done(BuildRules.Placed(facts));
+        }
+
+        private static BlockedDoor? BlockedDoorAt(Map map, ThingDef def, IntVec3 cell, Rot4 rotation)
+        {
+            List<MapCell> covered = GenAdj.OccupiedRect(cell, rotation, def.Size).Cells.Select(each => new MapCell(each.x, each.z)).ToList();
+            return DoorsOnMap.FirstBlocked(map, def.passability == Traversability.Impassable ? covered : new List<MapCell>(), def.IsDoor ? covered : new List<MapCell>());
+        }
+
+        private static MapCell? NearestFit(Map map, RotatedBuildDesignator designator, ThingDef def, IntVec3 asked, Rot4 rotation)
+        {
+            return GenRadial.RadialCellsAround(asked, NearestFitRadius, useCenter: false)
+                .Where(candidate => candidate.InBounds(map) && !candidate.Fogged(map) && designator.CanDesignateCell(candidate).Accepted && BlockedDoorAt(map, def, candidate, rotation) == null)
+                .Select(candidate => new MapCell(candidate.x, candidate.z))
+                .FirstOrDefault();
         }
 
         public static int BestConstructionSkill(Map map)

@@ -59,6 +59,7 @@ SET_WORK_PRIORITY_TOOL = "rimworld_colony_set_work_priority"
 STEP_TICKS_TOOL = "rimworld_rimworld_step_game_ticks"
 TICKS_UNTIL_MINDS_SEED_PRIORITIES = 61
 MOST_CHUNKS_UNTIL_IDLE = 12
+NEAREST_FIT = re.compile(r"nearest cell where it fits is \((-?\d+),(-?\d+)\)")
 PLANT_WORK = ("Growing", "PlantCutting")
 ROWS_SEARCHED_FOR_A_GROWING_STRIP = (3, -3, 6, -6, 9, -9, 12, -12, 15, -15)
 CELLS_SEARCHED_ALONG_A_ROW = tuple(offset for distance in range(2, 40) for offset in (distance, -distance))
@@ -1072,7 +1073,7 @@ def build_line(arguments):
 
 
 def check_build(live, record):
-    """Milestone 3.3: a colonist places a building and a closed room as blueprints; a wall that closes off a door and an unknown building are refused with the cause."""
+    """Milestone 3.3: a colonist places a building and a closed room as blueprints; a wall that closes off a door and an unknown building are refused with the cause, and a cell another blueprint holds is refused with the nearest cell where the building fits."""
     live.new_colony()
     colonists = live.colonists()
     watched = sorted(colonists)[0]
@@ -1090,6 +1091,14 @@ def check_build(live, record):
     record.expect("the colonist's build of a bed is carried out", result.startswith("Done") and "placed a blueprint for a bed" in result, f"{watched}: {result}")
     held = planned_in(live, bed["x"], bed["z"])
     record.expect("the game holds the bed blueprint at the cell", held.get((bed["x"], bed["z"])) == "Bed", f"planned at ({bed['x']},{bed['z']}): {held}")
+
+    result = result_of_mind_action(live, watched, "build", bed, build_line(bed))
+    fit = NEAREST_FIT.search(result)
+    record.expect("a bed on the cell the first bed holds is refused, naming the nearest cell where it fits", result.startswith("Refused") and fit is not None, f"{watched}: {result}")
+    if fit is not None:
+        moved = {**bed, "x": int(fit.group(1)), "z": int(fit.group(2))}
+        result = result_of_mind_action(live, watched, "build", moved, build_line(moved))
+        record.expect("a bed fits at the cell the refusal named", result.startswith("Done") and "placed a blueprint for a bed" in result, f"{watched}: {result}")
 
     result = result_of_mind_action(live, watched, "build_room", room, f"build_room {room['x']} {room['z']} 3 3")
     record.expect("the colonist's build_room is carried out", result.startswith("Done") and f"{WALLS_AROUND_A_3_BY_3_ROOM} walls and a door" in result, f"{watched}: {result}")
@@ -1121,7 +1130,7 @@ def check_build(live, record):
     shown = {kind: count_of_kind(section, kind + " blueprint") + count_of_kind(section, kind + " frame") for kind in ("Bed", "Wall", "Door")}
     record.expect(
         "the next prompt lists the blueprints the colonist placed",
-        shown == {"Bed": 1, "Wall": WALLS_AROUND_A_3_BY_3_ROOM, "Door": 1},
+        shown == {"Bed": 2, "Wall": WALLS_AROUND_A_3_BY_3_ROOM, "Door": 1},
         f"shown: {shown}",
     )
 

@@ -20,6 +20,7 @@ namespace ColonyAgents.Core
         public Facing? Facing { get; init; }
         public CellBox? Covers { get; init; }
         public BlockedDoor? BlocksDoor { get; init; }
+        public MapCell? NearestFit { get; init; }
     }
 
     public static class BuildRules
@@ -30,7 +31,8 @@ namespace ColonyAgents.Core
             {
                 string reason = facts.CellRefusal.Trim().TrimEnd('.');
                 string place = "cannot place " + WithArticle(facts.Label) + " at " + Cell(facts.CellX, facts.CellZ);
-                return reason.Length == 0 ? place : place + ": " + char.ToLowerInvariant(reason[0]) + reason.Substring(1);
+                string refusal = reason.Length == 0 ? place : place + ": " + char.ToLowerInvariant(reason[0]) + reason.Substring(1);
+                return facts.NearestFit is MapCell fit ? refusal + "; the nearest cell where it fits is " + Cell(fit.X, fit.Z) : refusal;
             }
             if (facts.BlocksDoor != null)
                 return DoorRules.Refusal(facts.BlocksDoor);

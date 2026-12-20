@@ -16,6 +16,17 @@ namespace ColonyAgents.Core.Tests
             Materials: new MaterialCount[0]);
 
         [Fact]
+        public void ACellTheGameRefusesNamesTheNearestCellWhereTheBuildingFits()
+        {
+            string? refusal = BuildRules.Refusal(Wall(woodOnMap: 50) with { CellRefusal = "Interaction spot is blocked by slate chunk.", NearestFit = new MapCell(6, 4) });
+
+            Assert.NotNull(refusal);
+            Assert.Contains("(3,4)", refusal);
+            Assert.Contains("slate chunk", refusal);
+            Assert.Contains("fits is (6,4)", refusal);
+        }
+
+        [Fact]
         public void ACellTheGameRefusesGivesTheGameReason()
         {
             Assert.Equal("cannot place a wall at (3,4): space already occupied",
