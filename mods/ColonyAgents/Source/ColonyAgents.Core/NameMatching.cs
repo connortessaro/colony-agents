@@ -24,6 +24,12 @@ namespace ColonyAgents.Core
             return ending.Count == 1 ? ending : containing;
         }
 
+        public static bool Same(string asked, string name)
+        {
+            string key = Key(asked);
+            return key.Length > 0 && key == Key(name);
+        }
+
         public static bool AskedForThing(string asked, IEnumerable<string> namesOfThing)
         {
             string label = WithoutCellAndStackCount(asked);

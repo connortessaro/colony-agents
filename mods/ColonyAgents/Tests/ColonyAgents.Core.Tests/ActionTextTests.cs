@@ -31,6 +31,14 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SetWorkPriorityReadsAWorkTypeOfSeveralWordsThenThePriority()
+        {
+            Assert.Equal(new SetWorkPriority("Plant cutting", 2), Parsed("set_work_priority Plant cutting 2"));
+            Assert.Equal(new SetWorkPriority("Cooking", 0), Parsed("set_work_priority Cooking 0"));
+            Assert.Contains("set_work_priority <work type> <priority>", ErrorFor("set_work_priority Cooking"));
+        }
+
+        [Fact]
         public void UndraftAttackAndTakeShelterAreRead()
         {
             Assert.Equal(new Undraft(), Parsed("undraft"));

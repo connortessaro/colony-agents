@@ -665,11 +665,60 @@ def check_colony_needs(live, record):
     record.expect("the prompt counts the ripe crops", f"Rice plant x{ripe}" in crops, crops or "no crops line")
 
 
+def colonist_with_work_they_cannot_do(live):
+    """A colonist with at least one work type they are incapable of, with their work priorities as the game holds them."""
+    for name in sorted(live.colonists()):
+        held = work_priorities_in_status(live.call_tool(PAWN_STATUS_TOOL, {"pawn": name}))
+        if "cannot" in held.values():
+            return name, held
+    raise SystemExit("STOPPED: no colonist in this colony is incapable of any work type")
+
+
+def newest_decision_starting(live, colonist, action_start):
+    return next((decision for decision in reversed(live.decisions) if decision.get("colonist") == colonist and decision.get("action", "").startswith(action_start)), None)
+
+
+def check_set_work_priority(live, record):
+    """Milestone 2.2: a colonist sets their own priority for a work type, and a refusal for work they are incapable of names the cause."""
+    live.new_colony()
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    watched, held = colonist_with_work_they_cannot_do(live)
+    taken_up = next(work_type for work_type, priority in sorted(held.items()) if priority not in ("cannot", 1))
+    incapable = next(work_type for work_type, priority in sorted(held.items()) if priority == "cannot")
+
+    live.fake.answer_colonist_with(watched, "set_work_priority", {"work": taken_up, "priority": 1, "thought": f"I will put {taken_up} first."})
+    live.play_until(lambda: newest_decision_starting(live, watched, "set_work_priority " + taken_up), most_chunks=4)
+    decision = newest_decision_starting(live, watched, "set_work_priority " + taken_up) or {}
+    result = decision.get("result", "no decision arrived")
+    record.expect("the colonist's set_work_priority is carried out", result.startswith("Done") and taken_up in result, f"{watched}: {result}")
+    now_held = work_priorities_in_status(live.call_tool(PAWN_STATUS_TOOL, {"pawn": watched}))
+    record.expect("the game holds the new priority", now_held.get(taken_up) == 1, f"{taken_up}: {held.get(taken_up)} before, {now_held.get(taken_up)} now")
+
+    asked_before = len(live.fake.prompts)
+    live.fake.answer_colonist_with(watched, "set_work_priority", {"work": incapable, "priority": 1, "thought": f"I will try {incapable}."})
+    live.play_until(lambda: newest_decision_starting(live, watched, "set_work_priority " + incapable), most_chunks=4)
+    decision = newest_decision_starting(live, watched, "set_work_priority " + incapable) or {}
+    result = decision.get("result", "no decision arrived")
+    record.expect("work the colonist is incapable of is refused, naming the cause", result.startswith("Refused") and "incapable" in result and incapable in result, f"{watched}: {result}")
+    refused_held = work_priorities_in_status(live.call_tool(PAWN_STATUS_TOOL, {"pawn": watched}))
+    record.expect("the refused work stays as it was", refused_held.get(incapable) == "cannot", f"{incapable}: {refused_held.get(incapable)}")
+
+    live.fake.answer_colonist_with(watched, "keep_going", {"thought": "Fine."})
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before + 1), most_chunks=4)
+    later = live.fake.prompts_from(watched, since_request=asked_before + 1)
+    prompt = later[-1] if later else ""
+    shown = work_priorities_in_prompt(prompt)
+    record.expect("the next prompt shows the new priority", shown.get(taken_up) == 1, f"{taken_up} shown as {shown.get(taken_up)}")
+    record.expect("the next prompt tells the colonist why the refused change did not work", "incapable" in prompt, prompt_line(prompt, "set_work_priority " + incapable) or "no line naming the refusal")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "colony-needs": check_colony_needs,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "player-orders": check_player_orders,
+    "set-work-priority": check_set_work_priority,
     "smoke": check_smoke,
     "stale-replies": check_stale_replies,
     "stop-per-save": check_stop_per_save,

@@ -8,6 +8,26 @@ namespace ColonyAgents.Game
 {
     public static class WorkSettings
     {
+        public static ActionResult SetPriority(Pawn pawn, string askedWorkType, int priority)
+        {
+            if (pawn.workSettings == null || !pawn.workSettings.EverWork)
+                return new Refused("you do no work at all");
+            List<WorkTypeDef> workTypes = WorkTypesInOrder();
+            WorkTypeDef? workType = workTypes.FirstOrDefault(def => NamesOf(def).Any(name => NameMatching.Same(askedWorkType, name)));
+            if (workType == null)
+                return new Refused(WorkRules.UnknownWorkType(askedWorkType, workTypes.Select(def => def.defName).ToList()));
+            var facts = new WorkFacts(
+                WorkType: workType.defName,
+                Priority: priority,
+                PriorityBefore: pawn.workSettings.GetPriority(workType),
+                CannotDo: pawn.WorkTypeIsDisabled(workType));
+            string? refusal = WorkRules.Refusal(facts);
+            if (refusal != null)
+                return new Refused(refusal);
+            pawn.workSettings.SetPriority(workType, priority);
+            return new Done(WorkRules.Done(facts));
+        }
+
         public static IReadOnlyList<WorkPriorityReading> Priorities(Pawn pawn)
         {
             if (pawn.workSettings == null || !pawn.workSettings.EverWork)
@@ -92,6 +112,11 @@ namespace ColonyAgents.Game
                 .Where(def => def.VisibleCurrently)
                 .OrderByDescending(def => def.naturalPriority)
                 .ToList();
+        }
+
+        private static IEnumerable<string> NamesOf(WorkTypeDef def)
+        {
+            return new[] { def.defName, def.labelShort, def.gerundLabel, def.pawnLabel }.Where(name => !name.NullOrEmpty());
         }
     }
 }

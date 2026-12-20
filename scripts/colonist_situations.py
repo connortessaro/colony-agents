@@ -31,6 +31,7 @@ def colonist(
     hour=14,
     weather="Clear, 18C outside",
     cell=(120, 130),
+    work_and_needs=(),
 ):
     needs = {**NEEDS_AT_EASE, **(needs or {})}
     skills = {**AVERAGE_SKILLS, **(skills or {})}
@@ -53,12 +54,25 @@ def colonist(
     lines += [f"  {item}" for item in gear] or ["  none"]
     lines.append("In sight:")
     lines += [f"  {thing}" for thing in in_sight] or ["  none"]
+    lines += list(work_and_needs)
     lines += [f"Time: 5th of Aprimay, 5500, hour {hour}, spring, 4 days since landing", f"Weather: {weather}"]
     return "\n".join(lines) + "\n"
 
 
 MEALS_NEARBY = "Packaged survival meal x10 (item) at (122,131), (123,132), 3 to 4 cells away"
 RAIDER_WITH_A_GUN = "Kofi, Mercenary gunner (hostile) at (129,130), 9 cells away"
+NOBODY_COOKS = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Growing",
+    "  3: Hauling, Cleaning",
+    "  not doing: Cooking, Research",
+    "  cannot do: Art",
+    "My schedule: anything 6-21, sleep 22-5; hour 14 is anything.",
+    "Colony needs:",
+    "  Food: about 1.5 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+)
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; works first at: Growing 1, Hauling 2"
 
 SITUATIONS = (
@@ -184,6 +198,19 @@ SITUATIONS = (
             "planNote": "Eat a meal, then sleep in my bed at (120,131).",
             "decisions": [{"action": "eat", "done": "going to eat Fine meal at (121,131)", "ending": "finished"}],
         },
+    ),
+    Situation(
+        "a skilled cook in a colony where nobody cooks and food runs low",
+        colonist(
+            "Ann",
+            "cleaning",
+            ["Fueled stove (building) at (124,133), 5 cells away", "Rice x140 (item) at (122,134), 4 cells away"],
+            skills={"Cooking": 12},
+            thoughts=("-7 Ate raw food",),
+            others=("Pete at (124,128), 4 cells away; now: sowing rice plant; mood 48%, food 40%, health 100%; works first at: Growing 1, Hauling 2",),
+            work_and_needs=NOBODY_COOKS,
+        ),
+        {"set_work_priority": {"work": "cook"}},
     ),
     Situation(
         "drafted while a raider still shoots",

@@ -13,6 +13,7 @@ namespace ColonyAgents.Core
             SayTool.Definition,
             EquipTool.Definition,
             WearTool.Definition,
+            SetWorkPriorityTool.Definition,
             KeepGoingTool.Definition,
         });
     }
