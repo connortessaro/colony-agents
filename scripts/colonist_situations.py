@@ -287,7 +287,7 @@ SITUATIONS = (
     Situation(
         "hungry after eating was refused",
         colonist("Ann", "wandering", [], needs={"Food": 28}, thoughts=("-6 Hungry",)),
-        {"keep_going": {}, "say": {}},
+        {"keep_going": {}, "say": {}, "place_zone": {"kind": "growing"}},
         {
             "decisions": [{"action": "eat", "refused": "no food you can reach", "times": 2}],
             "failures": [{"action": "eat", "reason": "no food you can reach", "count": 2}],
