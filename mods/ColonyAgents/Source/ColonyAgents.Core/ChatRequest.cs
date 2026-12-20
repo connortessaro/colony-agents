@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json.Nodes;
 
 namespace ColonyAgents.Core
@@ -27,10 +28,19 @@ namespace ColonyAgents.Core
                 ["max_tokens"] = MostReplyTokens,
                 ["stream"] = false,
             };
-            if (settings.IsZai)
+            switch (settings.Service)
             {
-                request["thinking"] = new JsonObject { ["type"] = "enabled" };
-                request["reasoning_effort"] = "low";
+                case ModelService.Zai:
+                    request["thinking"] = new JsonObject { ["type"] = "enabled" };
+                    request["reasoning_effort"] = "low";
+                    break;
+                case ModelService.VercelAiGateway:
+                    request["reasoning_effort"] = "low";
+                    break;
+                case ModelService.Other:
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(settings), settings.Service, "a model service without reasoning settings");
             }
             return request.ToJsonString();
         }
