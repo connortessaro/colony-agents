@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game
 
 TICKS_PER_DAY = 60000
+TICKS_PER_HOUR = 2500
 MOD_ID = "mod-settings:connor.colonyagents:66032c084008d6f8"
 PAWN_MINDS_SETTING = "PawnMindsPlay"
 CALL_CAP_SETTING = "MostCallsPerDay"
@@ -22,6 +23,7 @@ LONGEST_CHUNK_MS = game.LONGEST_RUN_MS
 LONGEST_SUPERFAST_CHUNK_MS = game.LONGEST_SUPERFAST_RUN_MS
 CHUNKS_WITHOUT_TIME_BEFORE_STOP = 3
 SECONDS_TO_WAIT_FOR_COLONIST_AFTER_LOAD = 60
+SECONDS_TO_WAIT_FOR_STATE_FILE_AFTER_LOAD = 60
 COLONY_AGENTS_FOLDER = os.path.join(os.path.expanduser("~"), "colony-agents", "data")
 MODEL_SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".colony-agents.conf")
 STATE_FILE_PATH = os.path.join(COLONY_AGENTS_FOLDER, "state.json")
@@ -41,6 +43,8 @@ UI_STATE_TOOL = "rimworld_rimworld_get_ui_state"
 CLOSE_WINDOW_TOOL = "rimworld_rimworld_close_window"
 CLICK_UI_TARGET_TOOL = "rimworld_rimworld_click_ui_target"
 SET_TIME_SPEED_TOOL = "rimworld_rimworld_set_time_speed"
+PREFS_PATH = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Config", "Prefs.xml")
+AUTOMATIC_PAUSE_OFF = "<automaticPauseMode>Never</automaticPauseMode>"
 READ_TOOLS = frozenset(
     {
         game.LIST_COLONISTS_TOOL,
@@ -61,10 +65,20 @@ STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable",
 class StopKind(Enum):
     NO_GAME = "no_game"
     ALL_DEAD = "all_dead"
+    SCENARIO_HANDLED = "scenario_handled"
+    SCENARIO_TIME_LIMIT = "scenario_time_limit"
     DAY_LIMIT = "day_limit"
     CALL_CAP = "call_cap"
     PAWN_MINDS_STOPPED = "pawn_minds_stopped"
     TIME_STOPPED = "time_stopped"
+
+
+class Scenario(Enum):
+    RAID = "raid"
+    FIRE = "fire"
+
+
+SCENARIO_HOURS = {Scenario.RAID: 24, Scenario.FIRE: 3}
 
 
 @dataclass(frozen=True)
@@ -82,6 +96,7 @@ class RunPlan:
     speed: str
     call_cap: int | None
     hands_off: bool
+    scenario: Scenario | None = None
 
 
 @dataclass(frozen=True)
@@ -91,6 +106,7 @@ class RunPaths:
     state_file: str
     game_log: str
     model_settings: str
+    prefs: str
 
 
 @dataclass(frozen=True)
@@ -98,6 +114,7 @@ class RunStart:
     starting_names: list[str]
     last_day: int
     call_cap: int
+    scenario_ends_at_tick: int | None = None
 
 
 @dataclass
@@ -121,6 +138,7 @@ def run_paths(run_id):
         state_file=STATE_FILE_PATH,
         game_log=PLAYER_LOG_PATH,
         model_settings=MODEL_SETTINGS_PATH,
+        prefs=PREFS_PATH,
     )
 
 
@@ -299,6 +317,47 @@ def gate_failures(starting_names, living_names, usable_meals, stopped_early_beca
     return failures
 
 
+def plural(count, singular, plural_form):
+    return f"{count} {singular if count == 1 else plural_form}"
+
+
+def threat_missing_at_start(scenario, colony_state):
+    if scenario is Scenario.RAID and not colony_state["activeThreats"]:
+        return "no hostile threatens the colony, so the save holds no raid"
+    if scenario is Scenario.FIRE and not colony_state["burningCells"]:
+        return "no fire burns on the home map, so the save holds no fire"
+    return None
+
+
+def scenario_failures(starting_names, colony_state):
+    failures = []
+    if colony_state["activeThreats"]:
+        failures.append(plural(colony_state["activeThreats"], "hostile still threatens", "hostiles still threaten") + " the colony")
+    if colony_state["burningCells"]:
+        failures.append(plural(colony_state["burningCells"], "cell still burns", "cells still burn"))
+    conditions = {condition["name"]: condition for condition in colony_state["colonists"]}
+    for name in starting_names:
+        condition = conditions.get(name)
+        if condition is None:
+            failures.append(f"{name} is not among the colonists on the home map")
+            continue
+        if condition["untendedWounds"]:
+            failures.append(f"{name} has " + plural(condition["untendedWounds"], "untended wound", "untended wounds"))
+        if condition["downed"]:
+            failures.append(f"{name} is downed")
+        if condition["drafted"]:
+            failures.append(f"{name} is still drafted")
+        if condition["mentalState"]:
+            failures.append(f"{name} is in a mental state: {condition['mentalState']}")
+    return failures
+
+
+def scenario_verdict_failures(stop, starting_names, colony_state):
+    if stop.kind is StopKind.SCENARIO_HANDLED:
+        return []
+    return [f"the run stopped before the scenario was handled: {stop.because}"] + scenario_failures(starting_names, colony_state)
+
+
 def intervention_failures(interventions):
     return [
         f"the runner tried to send {intervention['tool']} on day {intervention['day']} in a hands-off run"
@@ -330,6 +389,10 @@ def stop_reason(plan, start, check):
         return Stop(StopKind.NO_GAME, "no game is loaded")
     if every_colonist_died(check.colonists_reply):
         return Stop(StopKind.ALL_DEAD, "every colonist died")
+    if plan.scenario and not scenario_failures(start.starting_names, check.colony_state):
+        return Stop(StopKind.SCENARIO_HANDLED, f"the {plan.scenario.value} is handled: the threat is gone, nobody is left untended, and every colonist is back at work")
+    if plan.scenario and tick >= start.scenario_ends_at_tick:
+        return Stop(StopKind.SCENARIO_TIME_LIMIT, f"the {plan.scenario.value}'s time limit of {SCENARIO_HOURS[plan.scenario]} in-game hours passed")
     if day_limit_passed(tick, start.last_day):
         return Stop(StopKind.DAY_LIMIT, f"the day limit passed: day {start.last_day} was the last day")
     colonist_count = len(game.living_colonist_names(check.colonists_reply))
@@ -367,6 +430,29 @@ def require_success(reply, what):
     if not reply.get("success"):
         raise SystemExit(f"STOPPED: {what} failed: {reply.get('message') or reply}")
     return reply
+
+
+def remove_state_file(state_path):
+    if os.path.exists(state_path):
+        os.remove(state_path)
+
+
+def wait_for_state_file(state_path):
+    for _ in range(SECONDS_TO_WAIT_FOR_STATE_FILE_AFTER_LOAD):
+        state = read_state_file(state_path)
+        if state:
+            return state
+        time.sleep(1)
+    raise SystemExit(f"STOPPED: the loaded game wrote no state file to {state_path} within {SECONDS_TO_WAIT_FOR_STATE_FILE_AFTER_LOAD} seconds")
+
+
+def require_threat_at_start(plan, state_path):
+    state = wait_for_state_file(state_path)
+    if "activeThreats" not in state:
+        raise SystemExit(f"STOPPED: the state file {state_path} has no threat counts, so the mod build is older than this runner")
+    missing = threat_missing_at_start(plan.scenario, state)
+    if missing:
+        raise SystemExit(f"STOPPED: {plan.save_name} cannot start the {plan.scenario.value} scenario: {missing}")
 
 
 def load_save(call_tool, save_name):
@@ -431,6 +517,7 @@ def record_of_what_ran(plan, settings_reply, paths):
         "days": plan.days,
         "speed": plan.speed,
         "handsOff": plan.hands_off,
+        "scenario": plan.scenario.value if plan.scenario else None,
         "modSettings": all_setting_values(settings_reply),
         **read_model_settings(paths.model_settings),
         "revision": git_output("rev-parse", "HEAD"),
@@ -529,12 +616,31 @@ def finish_day(call_tool, plan, run_folder, day, check, stop, game_errors):
     return line
 
 
+def require_no_automatic_pause(prefs_path):
+    with open(prefs_path) as prefs_file:
+        if AUTOMATIC_PAUSE_OFF in prefs_file.read():
+            return
+    raise SystemExit(
+        f"STOPPED: RimWorld pauses itself when a threat letter arrives unless {prefs_path} holds {AUTOMATIC_PAUSE_OFF}, "
+        "and a hands-off run sends no input to unpause it. Set Options, Gameplay, Automatic pause to Never, then start the run again."
+    )
+
+
 def run_game(call_tool, plan, paths):
     if os.path.exists(os.path.join(paths.run_folder, "days.jsonl")):
         raise SystemExit(f"STOPPED: {paths.run_folder} already holds a run. Pick another --id.")
-    os.makedirs(paths.run_folder, exist_ok=True)
+    if plan.hands_off:
+        require_no_automatic_pause(paths.prefs)
+    remove_state_file(paths.state_file)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
+    return play_loaded_game(call_tool, plan, paths)
+
+
+def play_loaded_game(call_tool, plan, paths):
+    os.makedirs(paths.run_folder, exist_ok=True)
+    if plan.scenario:
+        require_threat_at_start(plan, paths.state_file)
     settings_after_setup = set_mod_switches(call_tool, plan.pawn_minds_on, plan.call_cap)
     what_ran = record_of_what_ran(plan, settings_after_setup, paths)
     log_offset = log_size(paths.minds_log)
@@ -547,6 +653,7 @@ def run_game(call_tool, plan, paths):
         starting_names=game.living_colonist_names(colonists_reply),
         last_day=day + plan.days - 1,
         call_cap=setting_value(settings_after_setup, CALL_CAP_SETTING) or DEFAULT_CALL_CAP,
+        scenario_ends_at_tick=game_tick(colonists_reply) + SCENARIO_HOURS[plan.scenario] * TICKS_PER_HOUR if plan.scenario else None,
     )
     recent_ticks = [game_tick(colonists_reply)]
     let_time_pass = start_time(call_tool, plan)
@@ -582,9 +689,12 @@ def run_game(call_tool, plan, paths):
         if stop:
             line = finish_day(call_tool_after_setup, plan, paths.run_folder, day, check, stop, game_errors)
             print("STOPPED: " + stop.because, flush=True)
-            stopped_early_because = None if day_limit_passed(check.tick, start.last_day) else stop.because
-            living_names = game.living_colonist_names(check.colonists_reply)
-            failures = gate_failures(start.starting_names, living_names, line["usableMeals"], stopped_early_because)
+            if plan.scenario:
+                failures = scenario_verdict_failures(stop, start.starting_names, check.colony_state)
+            else:
+                stopped_early_because = None if day_limit_passed(check.tick, start.last_day) else stop.because
+                living_names = game.living_colonist_names(check.colonists_reply)
+                failures = gate_failures(start.starting_names, living_names, line["usableMeals"], stopped_early_because)
             failures += intervention_failures(interventions)
             verdict = {
                 "passed": not failures,
@@ -609,6 +719,12 @@ def parse_command_line(words):
     parser.add_argument("--speed", choices=SPEEDS, default="Normal")
     parser.add_argument("--call-cap", type=int, default=None, help="set the mod's most model calls per colonist per in-game day")
     parser.add_argument(
+        "--scenario",
+        choices=[scenario.value for scenario in Scenario],
+        default=None,
+        help="play a saved raid or fire scenario: the save must start with its threat, and the run passes once the threat is gone, nobody is left untended and every colonist is back at work, within 24 in-game hours for a raid and 3 for a fire",
+    )
+    parser.add_argument(
         "--hands-off",
         action="store_true",
         help="after setup, set the speed once and only read the game; refuse and count every other input",
@@ -626,6 +742,7 @@ def main():
         speed=arguments.speed,
         call_cap=arguments.call_cap,
         hands_off=arguments.hands_off,
+        scenario=Scenario(arguments.scenario) if arguments.scenario else None,
     )
     run_game(game.call_game_tool_json, plan, run_paths(plan.run_id))
 

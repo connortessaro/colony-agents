@@ -33,7 +33,44 @@ namespace ColonyAgents.Core.Tests
             using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
 
             Assert.Equal(0, parsed.RootElement.GetProperty("usableMeals").GetInt32());
-            Assert.Equal(9, parsed.RootElement.EnumerateObject().Count());
+            Assert.Equal(0, parsed.RootElement.GetProperty("activeThreats").GetInt32());
+            Assert.Equal(0, parsed.RootElement.GetProperty("burningCells").GetInt32());
+            Assert.Equal(0, parsed.RootElement.GetProperty("colonists").GetArrayLength());
+            Assert.Equal(12, parsed.RootElement.EnumerateObject().Count());
+        }
+
+        [Fact]
+        public void TheJsonTextCountsTheThreatsAndTheFiresOnTheHomeMap()
+        {
+            var state = new ColonyState(Tick: 2500, UsableMeals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0) { ActiveThreats = 3, BurningCells = 11 };
+
+            using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
+
+            Assert.Equal(3, parsed.RootElement.GetProperty("activeThreats").GetInt32());
+            Assert.Equal(11, parsed.RootElement.GetProperty("burningCells").GetInt32());
+        }
+
+        [Fact]
+        public void TheJsonTextCarriesEachColonistsCondition()
+        {
+            var state = new ColonyState(Tick: 2500, UsableMeals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0)
+            {
+                Colonists = new[]
+                {
+                    new ColonistCondition(Name: "Ann", Downed: true, Drafted: false, MentalState: "", UntendedWounds: 2),
+                    new ColonistCondition(Name: "Pete", Downed: false, Drafted: true, MentalState: "sad wandering", UntendedWounds: 0),
+                },
+            };
+
+            using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
+            JsonElement[] colonists = parsed.RootElement.GetProperty("colonists").EnumerateArray().ToArray();
+
+            Assert.Equal(new[] { "Ann", "Pete" }, colonists.Select(colonist => colonist.GetProperty("name").GetString()));
+            Assert.True(colonists[0].GetProperty("downed").GetBoolean());
+            Assert.Equal(2, colonists[0].GetProperty("untendedWounds").GetInt32());
+            Assert.True(colonists[1].GetProperty("drafted").GetBoolean());
+            Assert.Equal("sad wandering", colonists[1].GetProperty("mentalState").GetString());
+            Assert.Equal("", colonists[0].GetProperty("mentalState").GetString());
         }
 
 

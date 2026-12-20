@@ -56,6 +56,8 @@ Deterministic code computes the facts: food runway, reachability, doors, and job
 
 Use Core tests for rule boundaries and for the facts in model-facing text. Use saved scenarios in the live game for action outcomes. Use the game runner for runs that last several days.
 
+`scripts/scenarios.py` makes the saved raid and fire scenarios, each from a fresh debug colony, so each save has its own map. `scripts/run_game.py --scenario` plays one with the minds on. The run passes once no hostile threatens the colony, no fire burns, and every starting colonist is on the map with no untended wound, not downed, not drafted, and not in a mental state. A raid gets 24 in-game hours and a fire gets 3. The rule reads `state.json`, where the mod writes the colony's active threats, burning cells, and each colonist's condition every 250 ticks.
+
 Pin the scenario, seed, game version, model, and mod settings when you compare changes. Record calls per colonist per day, tokens, latency, refusals, and every input from outside the minds, including the runner moving time forward or closing a window.
 
 [Product vision and release plan](VISION.md)

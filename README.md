@@ -74,7 +74,7 @@ Between routine calls a mind waits 10 seconds, growing to 30 while nothing chang
 | `mods/ColonyAgents/Source/ColonyAgents.Core` | Rules and prompt text with no RimWorld dependency, so they can be tested alone |
 | `mods/ColonyAgents/Source/ColonyAgents.Game` | The part that talks to RimWorld: minds, wakes, model calls, turning actions into jobs |
 | `mods/ColonyAgents/Tests` | C# tests for Core |
-| `scripts` | `verify.py` for scripted live checks against a fake model, a runner that drives a live game for several in-game days, and a viewer for its runs |
+| `scripts` | `verify.py` for scripted live checks against a fake model, a runner that drives a live game for several in-game days or through a saved raid or fire, `scenarios.py` to make those saves, and a viewer for the runs |
 | `docs` | Vision and architecture |
 
 The runner and viewer in `scripts` are for development. They talk to a running game through a [GABS](https://github.com/pardeike/GABS) server at `http://localhost:8765/mcp`, with the [RimBridgeServer](https://github.com/pardeike/RimBridgeServer) mod loaded. They also call a `colony_pawn_status` tool and load a save named `starting-save-3`, and this repository has neither. You do not need them to build or play the mod.

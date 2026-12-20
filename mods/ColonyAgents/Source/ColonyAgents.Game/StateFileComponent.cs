@@ -10,7 +10,7 @@ namespace ColonyAgents.Game
 {
     public class StateFileComponent : GameComponent
     {
-        private const int TicksBetweenWrites = 2500;
+        private const int TicksBetweenWrites = 250;
 
         public StateFileComponent(Verse.Game game)
         {
@@ -54,7 +54,20 @@ namespace ColonyAgents.Game
                 CropsSown: farms.Sum(farm => farm.Cells.Count(cell => cell.GetPlant(home)?.def == farm.PlantDefToGrow)))
             {
                 MindsStoppedBecause = Current.Game.GetComponent<MindsComponent>()?.StoppedBecause ?? "",
+                ActiveThreats = home.attackTargetsCache.TargetsHostileToColony.Count(target => GenHostility.IsActiveThreatToPlayer(target)),
+                BurningCells = Firefighting.GroundFires(home).Count(),
+                Colonists = home.mapPawns.FreeColonistsSpawned.Select(ReadCondition).ToList(),
             };
+        }
+
+        private static ColonistCondition ReadCondition(Pawn pawn)
+        {
+            return new ColonistCondition(
+                Name: pawn.Name.ToStringShort,
+                Downed: pawn.Downed,
+                Drafted: pawn.Drafted,
+                MentalState: pawn.MentalStateDef?.label ?? "",
+                UntendedWounds: pawn.health.hediffSet.hediffs.Count(hediff => (hediff is Hediff_Injury || hediff is Hediff_MissingPart) && hediff.TendableNow()));
         }
 
         private static void Write(ColonyState state)

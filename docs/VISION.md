@@ -79,7 +79,7 @@ Each milestone is one branch and one pull request. A milestone is done when `mod
 - [x] **4.1 `rescue` and `tend`.** Carry a downed colonist to a bed, and tend a wounded one.
 - [x] **4.2 `take_cover_at` and `retreat_to`.** Move to a named cell during a fight.
 - [x] **4.3 `fight_fire`.** Beat out a fire and the fires near it. A fire in sight wakes the colonist's mind, and the prompt lists the burning cells. *Check:* `scripts/verify.py fight-fire`. A colonist woken by three fires in a wood pile beats them all out within 90 seconds, while the same pile left alone spreads to 23 burning cells; a cell with no fire near is refused with that cause.
-- [ ] **4.4 Saved scenarios.** Make a raid save and a fire save, each with a pass rule that the runner checks.
+- [x] **4.4 Saved scenarios.** Make a raid save and a fire save, each with a pass rule that the runner checks. `scripts/scenarios.py raid fire` makes the saves, and `scripts/run_game.py --scenario` plays one: it passes once the threat is gone, nobody has an untended wound, and every colonist is back at work, within 24 in-game hours for a raid and 3 for a fire. *Check:* `scripts/verify.py saved-scenarios`. The fire save fails at its 3-hour limit when nobody fights the fire and passes when the colonists beat it out. On the raid save, the rule counts the raiders, passes once they are dead, and names a drafted colonist and a downed one with untended wounds.
 - [ ] **4.5 Release run.** *Check:* both scenarios pass on 3 seeds.
 
 ### Release 5: Finish the first winter

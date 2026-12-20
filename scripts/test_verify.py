@@ -10,6 +10,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import run_game
 import verify
 from fake_model import FakeModel, colonist_asking
 
@@ -80,12 +81,15 @@ def test_a_check_with_a_failed_step_fails():
     assert not verify.CheckRecord().passed
 
 
-def test_checks_turn_on_dev_mode_and_mute_the_game_in_the_prefs():
-    prefs = "<PrefsData>\n  <volumeMaster>0.5297143</volumeMaster>\n  <volumeMusic>0.4</volumeMusic>\n  <devMode>False</devMode>\n</PrefsData>"
-    for_checks = verify.prefs_for_checks(prefs)
+PREFS = "<PrefsData>\n  <volumeMaster>0.5297143</volumeMaster>\n  <volumeMusic>0.4</volumeMusic>\n  <automaticPauseMode>MajorThreat</automaticPauseMode>\n  <devMode>False</devMode>\n</PrefsData>"
+
+
+def test_checks_turn_on_dev_mode_mute_the_game_and_stop_the_automatic_pause_in_the_prefs():
+    for_checks = verify.prefs_for_checks(PREFS)
     assert "<devMode>True</devMode>" in for_checks
     assert "<volumeMaster>0</volumeMaster>" in for_checks
     assert "<volumeMusic>0.4</volumeMusic>" in for_checks
+    assert run_game.AUTOMATIC_PAUSE_OFF in for_checks
     assert verify.prefs_for_checks(for_checks) == for_checks
 
 
@@ -158,6 +162,11 @@ def test_a_decision_the_tab_lacks_or_shows_differently_is_missing():
 def test_prefs_without_a_master_volume_stop_the_check():
     with pytest.raises(SystemExit, match="volumeMaster"):
         verify.prefs_for_checks("<PrefsData>\n  <devMode>True</devMode>\n</PrefsData>")
+
+
+def test_prefs_without_an_automatic_pause_mode_stop_the_check():
+    with pytest.raises(SystemExit, match="automaticPauseMode"):
+        verify.prefs_for_checks(PREFS.replace("  <automaticPauseMode>MajorThreat</automaticPauseMode>\n", ""))
 
 
 def colonist_request(colonist):

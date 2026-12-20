@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import game
 import run_game
+import scenarios
 from fake_model import FakeModel
 
 GAME_DLL_PATH = os.path.join(game.PROJECT_FOLDER, "mods", "ColonyAgents", "1.7", "Assemblies", "ColonyAgents.Game.dll")
@@ -31,21 +32,19 @@ GAME_MODS_FOLDER = os.path.join(
 MODS_A_CHECK_NEEDS = ("ColonyAgents", "RimBridgeServer")
 SAVES_FOLDER = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Saves")
 MINDS_COMPONENT_CLASS = "ColonyAgents.Game.MindsComponent"
-PREFS_PATH = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Config", "Prefs.xml")
 DEV_MODE_OFF, DEV_MODE_ON = "<devMode>False</devMode>", "<devMode>True</devMode>"
 MASTER_VOLUME = re.compile(r"<volumeMaster>[^<]*</volumeMaster>")
 MASTER_VOLUME_MUTED = "<volumeMaster>0</volumeMaster>"
+AUTOMATIC_PAUSE = re.compile(r"<automaticPauseMode>[^<]*</automaticPauseMode>")
 SEARCH_DEBUG_ACTIONS_TOOL = "rimworld_rimworld_search_debug_actions"
 EXECUTE_DEBUG_ACTION_TOOL = "rimworld_rimworld_execute_debug_action"
 SET_DRAFT_TOOL = "rimworld_rimworld_set_draft"
 SPAWN_THING_TOOL = "rimworld_rimworld_spawn_thing"
-START_DEBUG_GAME_TOOL = "rimworld_rimworld_start_debug_game_ready"
 SELECT_PAWN_TOOL = "rimworld_rimworld_select_pawn"
 RIGHT_CLICK_TOOL = "rimworld_rimworld_right_click_cell"
 EXECUTE_MENU_OPTION_TOOL = "rimworld_rimworld_execute_context_menu_option"
 FIND_CELL_NEAR_TOOL = "rimworld_rimworld_find_random_cell_near"
 CLOSE_MENU_TOOL = "rimworld_rimworld_close_context_menu"
-GO_TO_MAIN_MENU_TOOL = "rimworld_rimworld_go_to_main_menu"
 LIST_LOGS_TOOL = "rimworld_rimbridge_list_logs"
 OPEN_INSPECT_TAB_TOOL = "rimworld_rimworld_open_inspect_tab"
 UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
@@ -203,19 +202,31 @@ def decisions_without_errors(records):
 
 
 def prefs_for_checks(prefs_text):
-    """Dev mode on and the game muted, both left that way after the check."""
+    """Dev mode on, the game muted, and no automatic pause for letters, all left that way after the check."""
     if DEV_MODE_ON not in prefs_text and DEV_MODE_OFF not in prefs_text:
-        raise SystemExit(f"STOPPED: {PREFS_PATH} has no devMode setting to turn on")
+        raise SystemExit(f"STOPPED: {run_game.PREFS_PATH} has no devMode setting to turn on")
     if not MASTER_VOLUME.search(prefs_text):
-        raise SystemExit(f"STOPPED: {PREFS_PATH} has no volumeMaster setting to mute")
-    return MASTER_VOLUME.sub(MASTER_VOLUME_MUTED, prefs_text.replace(DEV_MODE_OFF, DEV_MODE_ON))
+        raise SystemExit(f"STOPPED: {run_game.PREFS_PATH} has no volumeMaster setting to mute")
+    if not AUTOMATIC_PAUSE.search(prefs_text):
+        raise SystemExit(f"STOPPED: {run_game.PREFS_PATH} has no automaticPauseMode setting to turn off")
+    muted = MASTER_VOLUME.sub(MASTER_VOLUME_MUTED, prefs_text.replace(DEV_MODE_OFF, DEV_MODE_ON))
+    return AUTOMATIC_PAUSE.sub(run_game.AUTOMATIC_PAUSE_OFF, muted)
+
+
+def read_prefs():
+    with open(run_game.PREFS_PATH) as prefs_file:
+        return prefs_file.read()
+
+
+def prefs_lack_a_check_setting():
+    current = read_prefs()
+    return prefs_for_checks(current) != current
 
 
 def set_prefs_for_checks():
-    with open(PREFS_PATH) as prefs_file:
-        text = prefs_file.read()
-    with open(PREFS_PATH, "w") as prefs_file:
-        prefs_file.write(prefs_for_checks(text))
+    text = prefs_for_checks(read_prefs())
+    with open(run_game.PREFS_PATH, "w") as prefs_file:
+        prefs_file.write(text)
 
 
 def running_game_has_dev_mode():
@@ -294,9 +305,12 @@ def run_game_on_current_build(profile):
         if not bridge_answers():
             gabs_json("games_connect", {"gameId": game.GAME_ID, "timeout": 60})
         wait_for_bridge()
-        if running_game_has_dev_mode():
-            return "the running game already has the current DLL and dev mode"
-        print("restarting RimWorld: the running game has dev mode off", flush=True)
+        if not running_game_has_dev_mode():
+            print("restarting RimWorld: the running game has dev mode off", flush=True)
+        elif prefs_lack_a_check_setting():
+            print(f"restarting RimWorld: {run_game.PREFS_PATH} lacks a check setting, and the game reads it only at start", flush=True)
+        else:
+            return "the running game already has the current DLL and the check settings"
     elif started_at is not None:
         print("restarting RimWorld: the mod DLL is newer than the running game", flush=True)
     else:
@@ -313,7 +327,7 @@ def run_game_on_current_build(profile):
         raise SystemExit(f"STOPPED: RimWorld did not start: {json.dumps(started)[:400]}")
     wait_for_bridge()
     if not running_game_has_dev_mode():
-        raise SystemExit(f"STOPPED: RimWorld started without dev mode although {PREFS_PATH} turns it on")
+        raise SystemExit(f"STOPPED: RimWorld started without dev mode although {run_game.PREFS_PATH} turns it on")
     return f"started RimWorld ({profile}) on the current DLL, with dev mode"
 
 
@@ -335,16 +349,14 @@ class LiveGame:
         return self.call_tool(LIST_LOGS_TOOL, {"afterSequence": self.log_sequence, "minimumLevel": "info", "limit": 1000}).get("logs", [])
 
     def new_colony(self):
-        if game.game_is_loaded(self.call_tool(game.LIST_COLONISTS_TOOL, {})):
-            run_game.require_success(self.call_tool(GO_TO_MAIN_MENU_TOOL, {}), "going to the main menu")
-        arguments = {"readiness": "visual", "pauseIfNeeded": True, "timeoutMs": 120000}
-        run_game.require_success(self.call_tool(START_DEBUG_GAME_TOOL, arguments), "starting a debug colony")
-        run_game.wait_for_colonist_then_pause(self.call_tool)
+        scenarios.start_debug_colony(self.call_tool)
 
     def load(self, save_name):
+        run_game.remove_state_file(run_game.STATE_FILE_PATH)
         arguments = {"saveName": save_name, "readiness": "visual", "pauseIfNeeded": True, "timeoutMs": 120000}
         run_game.require_success(self.call_tool(game.LOAD_TOOL, arguments), f"loading {save_name}")
         run_game.wait_for_colonist_then_pause(self.call_tool)
+        run_game.wait_for_state_file(run_game.STATE_FILE_PATH)
 
     def save(self, save_name):
         run_game.require_success(self.call_tool(run_game.SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
@@ -639,21 +651,9 @@ def check_mind_panel(live, record):
     record.expect("the tab shows what the colonist heard", f"{speaker}: {heard}" in labels, "labels: " + " | ".join(labels[:8]))
 
 
-def spot_near(live, designator, cell, width=1, height=1, stuff=None):
-    """The first spot east of a cell where the game accepts every cell of a designator: the arguments that place it, and its cells."""
-    for offset in range(2, 40):
-        arguments = {"designatorId": designator, "x": cell["x"] + offset, "z": cell["z"], "width": width, "height": height, "keepSelected": False}
-        if stuff:
-            arguments["stuffDefName"] = stuff
-        trial = live.call_tool(APPLY_DESIGNATOR_TOOL, {**arguments, "dryRun": True})
-        if trial.get("acceptedCellCount") == width * height:
-            return arguments, [(arguments["x"] + east, arguments["z"] + north) for north in range(height) for east in range(width)]
-    raise SystemExit(f"STOPPED: no room for a {width}x{height} {designator} east of ({cell['x']},{cell['z']})")
-
-
 def place_near(live, designator, cell, width=1, height=1, stuff=None):
     """Place a designator on the first spot east of a cell where the game accepts every cell, and return those cells."""
-    arguments, cells = spot_near(live, designator, cell, width, height, stuff)
+    arguments, cells = scenarios.spot_near(live.call_tool, designator, cell, width, height, stuff)
     run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), f"placing {designator}")
     return cells
 
@@ -880,7 +880,7 @@ def check_place_zone(live, record):
     run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
     floor = place_near(live, FLOOR_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 6}, width=2, height=2)
     run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
-    _, store = spot_near(live, STOCKPILE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 2}, width=3)
+    _, store = scenarios.spot_near(live.call_tool, STOCKPILE_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 2}, width=3)
     live.set_minds(True)
     live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
     first = live.fake.prompts_from(watched)
@@ -947,8 +947,8 @@ def check_build(live, record):
     colonists = live.colonists()
     watched = sorted(colonists)[0]
     cell = colonists[watched]["position"]
-    bed_spot, _ = spot_near(live, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 4}, stuff="WoodLog")
-    _, room_spot = spot_near(live, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3}, width=5, height=6, stuff="WoodLog")
+    bed_spot, _ = scenarios.spot_near(live.call_tool, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 4}, stuff="WoodLog")
+    _, room_spot = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3}, width=5, height=6, stuff="WoodLog")
     corner_x, south_of_room = min(x for x, _ in room_spot), min(z for _, z in room_spot)
     room = {"x": corner_x, "z": south_of_room + 1, "width": 3, "depth": 3}
     live.set_minds(True)
@@ -1111,7 +1111,7 @@ def check_shared_projects(live, record):
     colonists = live.colonists()
     placer, watcher = sorted(colonists)[:2]
     cell = colonists[placer]["position"]
-    _, room_spot = spot_near(live, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3}, width=5, height=5, stuff="WoodLog")
+    _, room_spot = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3}, width=5, height=5, stuff="WoodLog")
     room = {"x": min(x for x, _ in room_spot), "z": min(z for _, z in room_spot), "width": 3, "depth": 3}
     room_line = f"build_room {room['x']} {room['z']} 3 3"
     live.set_minds(True)
@@ -1156,7 +1156,7 @@ def check_rescue_and_tend(live, record):
         raise SystemExit(f"STOPPED: no colonist with only old scars has a colonist able to doctor them: { {name: [condition['label'] for condition in found] for name, found in conditions.items()} }")
     patient, carer = pairs[0]
     cell = colonists[carer]["position"]
-    _, bed_cells = spot_near(live, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 4}, stuff="WoodLog")
+    _, bed_cells = scenarios.spot_near(live.call_tool, BED_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 4}, stuff="WoodLog")
     spawned = live.call_tool(SPAWN_THING_TOOL, {"defName": "Bed", "x": bed_cells[0][0], "z": bed_cells[0][1]})
     record.expect("a free bed stands near the carer", spawned.get("success"), f"bed at {bed_cells[0]}: {spawned.get('message', '')}")
     live.set_minds(True)
@@ -1209,7 +1209,7 @@ def check_take_cover_and_retreat(live, record):
     colonists = live.colonists()
     colonist = sorted(colonists)[0]
     position = colonists[colonist]["position"]
-    _, row = spot_near(live, WALL_DESIGNATOR, position, width=4, height=1, stuff="WoodLog")
+    _, row = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, position, width=4, height=1, stuff="WoodLog")
     (x, z), sandbags = row[0], row[3]
     live.set_minds(True)
 
@@ -1298,6 +1298,90 @@ def check_fight_fire(live, record):
     record.expect("the colonist's own firefighting ran to its end", "finished" in outcomes, f"fight_fire outcomes seen: {sorted(set(outcomes))}")
 
 
+SCENARIO_SAVES = {"fire": "check-scenario-fire", "raid": "check-scenario-raid"}
+CHUNK_MS_UNTIL_THE_NEXT_STATE = 5000
+
+
+def scenario_run_paths(run_name):
+    return run_game.RunPaths(
+        run_folder=os.path.join(VERDICTS_FOLDER, "scenario-runs", f"{run_name}-{time.strftime('%Y%m%d-%H%M%S')}"),
+        minds_log=os.path.join(run_game.COLONY_AGENTS_FOLDER, "minds.jsonl"),
+        state_file=run_game.STATE_FILE_PATH,
+        game_log=run_game.PLAYER_LOG_PATH,
+        model_settings=MODEL_OVERRIDE_PATH,
+        prefs=run_game.PREFS_PATH,
+    )
+
+
+def runner_verdict_on(live, save_name, scenario, speed, run_name):
+    """Load a scenario save and let the runner play it hands off with minds on, as a release run does, then return the runner's verdict."""
+    live.load(save_name)
+    paths = scenario_run_paths(run_name)
+    plan = run_game.RunPlan(run_id=os.path.basename(paths.run_folder), save_name=save_name, pawn_minds_on=True, days=2, speed=speed, call_cap=None, hands_off=True, scenario=scenario)
+    run_game.play_loaded_game(live.call_tool, plan, paths)
+    live.call_tool(run_game.PAUSE_TOOL, {})
+    live.read_new_decisions()
+    with open(os.path.join(paths.run_folder, "verdict.json")) as verdict_file:
+        return json.load(verdict_file)
+
+
+def rule_failures_after_the_next_state(live, starting_names):
+    """Play until the mod writes the state file again, then return what the scenario rule says of that state."""
+    written_at = live.state().get("tick", -1)
+    live.play_until(lambda: live.state().get("tick", -1) > written_at, most_chunks=3, chunk_ms=CHUNK_MS_UNTIL_THE_NEXT_STATE)
+    return run_game.scenario_failures(starting_names, live.state())
+
+
+def check_saved_scenarios(live, record):
+    """Milestone 4.4: scripts/scenarios.py makes a fire save, three walls of a wooden hut burning outside the home area, and a raid save, 60 points of raiders just arrived. The runner fails the fire save at its 3-hour limit when nobody fights the fire and passes it when the colonists beat the fire out. On the raid save, the rule names the raiders while they stand, passes once they are dead, and names a drafted colonist and a downed one with untended wounds."""
+    live.set_minds(False)
+    fire = scenarios.make_fire_save(live.call_tool, SCENARIO_SAVES["fire"])
+    record.expect("the fire save holds three burning walls of a wooden hut", len(fire["litWalls"]) == 3, f"{fire['save']}: walls lit at {fire['litWalls']}, hut center {fire['hutCenter']}")
+    raid = scenarios.make_raid_save(live.call_tool, SCENARIO_SAVES["raid"])
+    record.expect("the raid save holds raiders on the map", bool(raid["raiders"]), f"{raid['save']}: {[(raider['name'], raider['kind']) for raider in raid['raiders']]}")
+
+    left_alone = runner_verdict_on(live, fire["save"], run_game.Scenario.FIRE, "Superfast", "fire-left-alone")
+    record.expect(
+        "left alone, the fire save fails at its 3-hour limit, naming the burning cells",
+        not left_alone["passed"] and left_alone["stopKind"] == "scenario_time_limit" and any("still burn" in failure for failure in left_alone["failures"]),
+        "; ".join(left_alone["failures"]),
+    )
+
+    center_x, center_z = fire["hutCenter"]
+    for colonist in fire["colonists"]:
+        live.fake.answer_colonist_with(colonist, "fight_fire", {"x": center_x, "z": center_z, "thought": "The hut is burning."})
+    fought = runner_verdict_on(live, fire["save"], run_game.Scenario.FIRE, "Normal", "fire-fought")
+    record.expect(
+        "fought, the fire save passes: the fire is out, nobody is left untended, and every colonist is back at work",
+        fought["passed"] and fought["stopKind"] == "scenario_handled",
+        "; ".join(fought["failures"]) or f"stopped: {fought['stopKind']}",
+    )
+
+    live.load(raid["save"])
+    starting = sorted(live.colonists())
+    state_at_load = live.state()
+    failures = run_game.scenario_failures(starting, state_at_load)
+    record.expect(
+        "loaded, the raid save starts with its raiders, and the rule counts each of them",
+        state_at_load["activeThreats"] == len(raid["raiders"]) and any("the colony" in failure for failure in failures),
+        f"{run_game.plural(len(raid['raiders']), 'raider', 'raiders')} came with the raid; " + "; ".join(failures),
+    )
+    for raider in raid["raiders"]:
+        run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": DAMAGE_TO_DEATH, "pawnId": raider["pawnId"]}), f"killing {raider['name']}")
+    failures = rule_failures_after_the_next_state(live, starting)
+    record.expect("once the raiders are dead, the rule passes", failures == [], "; ".join(failures) or "no failures")
+
+    drafted, downed = starting[0], starting[1]
+    run_game.require_success(live.call_tool(SET_DRAFT_TOOL, {"pawnName": drafted, "drafted": True}), f"drafting {drafted}")
+    live.debug_action(DAMAGE_UNTIL_DOWN, downed)
+    failures = rule_failures_after_the_next_state(live, starting)
+    record.expect(
+        "the rule names a drafted colonist, and a downed one with untended wounds",
+        f"{drafted} is still drafted" in failures and f"{downed} is downed" in failures and any(failure.startswith(f"{downed} has ") and "untended wound" in failure for failure in failures),
+        "; ".join(failures),
+    )
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
@@ -1309,6 +1393,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "place-zone": check_place_zone,
     "player-orders": check_player_orders,
     "rescue-and-tend": check_rescue_and_tend,
+    "saved-scenarios": check_saved_scenarios,
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
     "shared-projects": check_shared_projects,
