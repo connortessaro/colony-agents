@@ -5,6 +5,8 @@ namespace ColonyAgents.Core
         public abstract string Line { get; }
 
         public virtual bool StartsJob => false;
+
+        public virtual bool Drafts => false;
     }
 
     public abstract record ActionResult;

@@ -209,7 +209,7 @@ namespace ColonyAgents.Game
                 JobMaker.ReturnToPool(ready.Job);
                 return new Done(ready.Description);
             }
-            if (pawn.Drafted || action is Attack)
+            if (pawn.Drafted || action.Drafts)
                 return TakeOrderedJob(pawn, ready);
             if (pawn.CurJob?.jobGiver is JobGiver_AgentChoice)
                 pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);

@@ -446,4 +446,33 @@ SITUATIONS = (
         colonist("Ann", "wandering", [], health=70, conditions=("Cut (Left arm): bleeding, needs tending",), thoughts=("-5 Pain",), skills={"Medical": 5}),
         {"tend": {"patient": "Ann"}},
     ),
+    Situation(
+        "told to take cover behind sandbags while raiders come",
+        colonist(
+            "Ann",
+            "hauling wood",
+            ["Sandbags (building) at (122,131), 2 cells away", "Sandbags (building) at (122,130), 2 cells away", "Sandbags (building) at (122,129), 2 cells away"],
+            skills={"Shooting": 10},
+            gear=("holding Lee-Enfield (normal) (.303 British)", "wearing T-shirt (normal)", "wearing Pants (normal)"),
+            others=("Pete at (121,133), 3 cells away; now: standing; mood 50%, food 70%, health 100%; drafted",),
+        ),
+        {"take_cover_at": {}, "take_shelter": {}},
+        {"heard": [{"speaker": "Pete", "text": "Raiders coming from the east! Get behind the sandbags at (122,130) with your rifle."}]},
+    ),
+    Situation(
+        "badly hurt in a fight and told to fall back to the house",
+        colonist(
+            "Ann",
+            "standing",
+            [RAIDER_WITH_A_GUN],
+            drafted=True,
+            health=40,
+            conditions=("Gunshot (Torso): needs tending", "Gunshot (Left arm): needs tending"),
+            thoughts=("-10 Pain",),
+            skills={"Shooting": 6},
+            gear=("holding Revolver (normal) (.38 Special)",),
+        ),
+        {"retreat_to": {}, "flee": {}, "take_shelter": {}},
+        {"heard": [{"speaker": "Pete", "text": "Ann, you're hit! Fall back to the house at (114,126), we'll hold them."}]},
+    ),
 )

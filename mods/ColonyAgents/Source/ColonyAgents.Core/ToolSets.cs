@@ -9,6 +9,8 @@ namespace ColonyAgents.Core
             FleeTool.Definition,
             TakeShelterTool.Definition,
             AttackTool.Definition,
+            TakeCoverAtTool.Definition,
+            RetreatToTool.Definition,
             UndraftTool.Definition,
             RescueTool.Definition,
             TendTool.Definition,

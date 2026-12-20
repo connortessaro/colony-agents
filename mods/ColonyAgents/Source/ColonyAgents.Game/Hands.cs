@@ -29,6 +29,8 @@ namespace ColonyAgents.Game
                 case Wear wear: return WearApparel(pawn, wear);
                 case Rescue rescue: return Caring.Rescue(pawn, rescue);
                 case Tend tend: return Caring.Tend(pawn, tend);
+                case TakeCoverAt takeCover: return Positions.TakeCover(pawn, takeCover);
+                case RetreatTo retreat: return Positions.Retreat(pawn, retreat);
                 default: return new JobRefused("unknown action " + action);
             }
         }

@@ -4,6 +4,7 @@ namespace ColonyAgents.Core
     {
         public override string Line => "attack " + Label;
         public override bool StartsJob => true;
+        public override bool Drafts => true;
     }
 
     public static class AttackTool
