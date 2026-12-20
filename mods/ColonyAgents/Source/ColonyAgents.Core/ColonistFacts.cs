@@ -23,5 +23,6 @@ namespace ColonyAgents.Core
         public IReadOnlyList<ScheduleKind> Schedule { get; init; } = Array.Empty<ScheduleKind>();
         public ColonyNeeds? ColonyNeeds { get; init; }
         public ColonyView? ColonyView { get; init; }
+        public ResearchFacts? Research { get; init; }
     }
 }

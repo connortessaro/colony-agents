@@ -244,3 +244,19 @@ def test_a_check_reads_the_blueprints_and_frames_in_cells_by_the_building_they_b
 def test_a_cells_answer_that_came_in_pages_stops_the_check():
     with pytest.raises(SystemExit):
         verify.planned_builds({"page": {"offset": 0, "returned": 2, "total": 30}, "cells": []})
+
+
+def test_a_check_reads_the_research_projects_a_prompt_lists_as_able_to_start():
+    prompt = "\n".join([
+        "Research:",
+        "  There is no current project, so nobody researches until a colonist starts one with start_research.",
+        "  Can start now (cost: buildings it unlocks):",
+        "    pemmican 300",
+        "    stonecutting 300: stonecutter's table",
+        "    and 14 more",
+        "Time: 5th of Aprimay, 5500, hour 14",
+    ])
+    section = verify.prompt_section(prompt, verify.RESEARCH_HEADING)
+    assert section[-1] == "    and 14 more"
+    assert verify.open_projects(section) == [("pemmican", 300), ("stonecutting", 300)]
+    assert verify.prompt_section("Time: 5th of Aprimay", verify.RESEARCH_HEADING) == []

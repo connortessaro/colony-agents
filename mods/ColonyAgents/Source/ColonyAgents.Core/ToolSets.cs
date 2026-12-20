@@ -19,6 +19,7 @@ namespace ColonyAgents.Core
             BuildTool.Definition,
             BuildRoomTool.Definition,
             AddBillTool.Definition,
+            StartResearchTool.Definition,
             KeepGoingTool.Definition,
         });
     }

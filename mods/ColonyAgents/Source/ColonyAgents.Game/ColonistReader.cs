@@ -44,6 +44,7 @@ namespace ColonyAgents.Game
                 Schedule = Timetables.Read(pawn),
                 ColonyNeeds = pawn.MapHeld != null ? ColonyNeedsReader.Read(pawn.MapHeld) : null,
                 ColonyView = pawn.MapHeld != null ? ColonyViewReader.Read(pawn.MapHeld, pawn.PositionHeld) : null,
+                Research = pawn.MapHeld != null ? Researching.Read(pawn.MapHeld) : null,
             };
         }
 

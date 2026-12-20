@@ -187,6 +187,8 @@ namespace ColonyAgents.Game
                 return Construction.BuildRoom(pawn, placeRoom);
             if (action is AddBill addBill)
                 return Bills.Add(pawn, addBill);
+            if (action is StartResearch startResearch)
+                return Researching.Start(pawn, startResearch);
             Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, MindOf(pawn).JobOrderedByMindId);
             if (playerOrder != null)
                 return new Refused(PlayerOrders.Refusal(PlayerOrderWatcher.Describe(pawn, playerOrder)));

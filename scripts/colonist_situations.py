@@ -33,6 +33,7 @@ def colonist(
     cell=(120, 130),
     work_and_needs=(),
     colony=None,
+    research=None,
 ):
     needs = {**NEEDS_AT_EASE, **(needs or {})}
     skills = {**AVERAGE_SKILLS, **(skills or {})}
@@ -57,6 +58,7 @@ def colonist(
     lines += [f"  {thing}" for thing in in_sight] or ["  none"]
     lines += list(work_and_needs)
     lines += list(EARLY_COLONY if colony is None else colony)
+    lines += list(EARLY_RESEARCH if research is None else research)
     lines += [f"Time: 5th of Aprimay, 5500, hour {hour}, spring, 4 days since landing", f"Weather: {weather}"]
     return "\n".join(lines) + "\n"
 
@@ -113,6 +115,50 @@ STOVE_AND_RICE_WITHOUT_BILLS = (
     "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
     "  Buildings:",
     "    Fueled stove at (123,130), 3 cells away",
+    "  Blueprints and frames: none",
+    "  Bills: none",
+)
+RESEARCH_CHOICES = (
+    "  Can start now (cost: buildings it unlocks):",
+    "    advanced lights 300: flood light",
+    "    battery 400: battery",
+    "    beer brewing 400: brewery, fermenting barrel",
+    "    noble apparel 400",
+    "    recurve bow 400",
+    "    IEDs 500: IED antigrain warhead trap, IED EMP trap, IED firefoam trap, IED incendiary trap and 2 more",
+    "    and 19 more",
+)
+EARLY_RESEARCH = (
+    "Research:",
+    "  There is no current project, so nobody researches until a colonist starts one with start_research.",
+    "  Research cannot happen now: the colony has no research bench",
+    "  Colonists with Research work: Ann, Bo, Cal",
+    *RESEARCH_CHOICES,
+)
+IDLE_RESEARCH_BENCH = (
+    "Research:",
+    "  There is no current project, so nobody researches until a colonist starts one with start_research.",
+    "  Colonists with Research work: Ann",
+    *RESEARCH_CHOICES,
+)
+RESEARCHER = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Research",
+    "  3: Hauling, Cleaning",
+    "My schedule: anything 6-21, sleep 22-5; hour 13 is anything.",
+    "Colony needs:",
+    "  Food: about 8 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists",
+    "  Crops ready to harvest: none",
+)
+COLONY_WITH_A_RESEARCH_BENCH = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
+    "  Buildings:",
+    "    Simple research bench at (122,131), 2 cells away",
     "  Blueprints and frames: none",
     "  Bills: none",
 )
@@ -310,6 +356,20 @@ SITUATIONS = (
         "a cook with a stove and rice but no meal bill and a day of food",
         colonist("Ann", "hauling rice", [], skills={"Cooking": 8}, hour=11, work_and_needs=NO_MEAL_BILL, colony=STOVE_AND_RICE_WITHOUT_BILLS),
         {"add_bill": {"recipe": "meal", "bench": "stove"}},
+    ),
+    Situation(
+        "a researcher by a research bench with no current project",
+        colonist(
+            "Ann",
+            "wandering",
+            [],
+            skills={"Intellectual": 10},
+            hour=13,
+            work_and_needs=RESEARCHER,
+            colony=COLONY_WITH_A_RESEARCH_BENCH,
+            research=IDLE_RESEARCH_BENCH,
+        ),
+        {"start_research": {}},
     ),
     Situation(
         "drafted while a raider still shoots",

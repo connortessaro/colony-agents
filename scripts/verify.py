@@ -79,6 +79,9 @@ ROOM_DOOR = re.compile(r"door at \((\d+),(\d+)\)")
 WALLS_AROUND_A_3_BY_3_ROOM = 15
 BUTCHER_SPOT_DESIGNATOR = "architect-designator:production:build-butcherspot"
 LIST_BILLS_TOOL = "rimworld_colony_list_bills"
+RESEARCH_HEADING = "Research:"
+OPEN_PROJECT = re.compile(r"^    (.+?) (\d+)(?::|$)")
+LOCKED_PROJECT = "fabrication"
 WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
@@ -770,13 +773,18 @@ def check_set_schedule(live, record):
     record.expect("the next prompt shows the schedule the game holds, with the recreation hours and the night kept", "recreation 18-21" in schedule and "sleep 22-5" in schedule, schedule or "no schedule line")
 
 
-def colony_section(prompt):
+def prompt_section(prompt, heading):
+    """A heading line of the prompt and the indented lines under it, or no lines when the prompt lacks the heading."""
     lines = prompt.splitlines()
-    if COLONY_VIEW_HEADING not in lines:
+    if heading not in lines:
         return []
-    start = lines.index(COLONY_VIEW_HEADING)
-    end = next((index for index in range(start, len(lines)) if lines[index].startswith("Time:")), len(lines))
+    start = lines.index(heading)
+    end = next((index for index in range(start + 1, len(lines)) if not lines[index].startswith(" ")), len(lines))
     return lines[start:end]
+
+
+def colony_section(prompt):
+    return prompt_section(prompt, COLONY_VIEW_HEADING)
 
 
 def count_of_kind(lines, label):
@@ -1041,6 +1049,47 @@ def check_add_bill(live, record):
     record.expect("the next prompt lists the bill with its count", f"({stove_x},{stove_z})" in bill and "of 20" in bill, bill or "no meal bill line")
 
 
+def open_projects(section):
+    """The research projects a research section lists as able to start now: label and cost, cheapest first."""
+    return [(found.group(1), int(found.group(2))) for found in (OPEN_PROJECT.match(line) for line in section) if found]
+
+
+def check_start_research(live, record):
+    """Milestone 3.5: a colonist starts a research project their prompt lists; a locked project and an unknown one are refused with the cause."""
+    live.new_colony()
+    watched = sorted(live.colonists())[0]
+    live.set_minds(True)
+    live.play_until(lambda: live.fake.prompts_from(watched), most_chunks=4)
+    first = live.fake.prompts_from(watched)
+    section = prompt_section(first[-1] if first else "", RESEARCH_HEADING)
+    projects = open_projects(section)
+    record.expect("the prompt lists research projects that can start now", bool(projects), " | ".join(section) or "no research section")
+    if not projects:
+        return
+    label, cost = projects[0]
+
+    chosen = {"project": label}
+    result = result_of_mind_action(live, watched, "start_research", chosen, f"start_research {label}")
+    record.expect("the colonist's start_research is carried out", result.startswith("Done") and f"current research project is now {label}" in result, f"{watched}: {result}")
+
+    locked = {"project": LOCKED_PROJECT}
+    result = result_of_mind_action(live, watched, "start_research", locked, f"start_research {LOCKED_PROJECT}")
+    record.expect("a project with research still needed first is refused, naming it", result.startswith("Refused") and "cannot start yet" in result and "research first" in result, f"{watched}: {result}")
+
+    unknown = {"project": "warp drive"}
+    result = result_of_mind_action(live, watched, "start_research", unknown, "start_research warp drive")
+    record.expect("an unknown project is refused, naming the closest projects", result.startswith("Refused") and "no research project called warp drive" in result and "closest are" in result, f"{watched}: {result}")
+
+    asked_before = len(live.fake.prompts)
+    live.fake.answer_colonist_with(watched, "keep_going", {"thought": "The colony studies something now."})
+    live.play_until(lambda: live.fake.prompts_from(watched, since_request=asked_before), most_chunks=4)
+    later = live.fake.prompts_from(watched, since_request=asked_before)
+    section = prompt_section(later[-1] if later else "", RESEARCH_HEADING)
+    current = next((line.strip() for line in section if line.strip().startswith("Current project:")), "")
+    record.expect("the next prompt shows the project the game now studies", current.startswith(f"Current project: {label}, ") and f"of {cost} done" in current, current or " | ".join(section) or "no research section")
+    record.expect("the started project leaves the list of projects that can start", label not in [open_label for open_label, _ in open_projects(section)], " | ".join(section))
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
@@ -1053,6 +1102,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
     "smoke": check_smoke,
+    "start-research": check_start_research,
     "stale-replies": check_stale_replies,
     "stop-per-save": check_stop_per_save,
 }

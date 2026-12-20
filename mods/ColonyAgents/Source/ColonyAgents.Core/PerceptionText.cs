@@ -29,6 +29,7 @@ namespace ColonyAgents.Core
             AppendBlock(text, "In sight:", InSightLines(facts));
             WorkAndNeedsText.Append(text, facts);
             ColonyViewText.Append(text, facts);
+            ResearchRules.Append(text, facts);
             text.AppendLine("Time: " + ColonyText.TimeText(facts.Colony));
             text.AppendLine("Weather: " + ColonyText.WeatherText(facts.Colony));
             return text.ToString();
