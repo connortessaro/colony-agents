@@ -1,5 +1,6 @@
 """Written situations for the colonist eval: what one colonist perceives and remembers, and the tools a sensible colonist would call."""
 
+import re
 from dataclasses import dataclass, field
 
 NEEDS_AT_EASE = {"Mood": 62, "Food": 70, "Sleep": 75, "Recreation": 50, "Beauty": 48, "Comfort": 50, "Outdoors": 90, "Chemical": 50, "Room size": 80}
@@ -64,11 +65,26 @@ def colonist(
     lines.append(f"Where you stand: {standing}")
     lines.append("In sight:")
     lines += [f"  {thing}" for thing in in_sight] or ["  none"]
-    lines += list(work_and_needs)
+    lines += with_warm_clothes(work_and_needs, comfort, others, seasons)
     lines += list(EARLY_COLONY if colony is None else colony)
     lines += list(EARLY_RESEARCH if research is None else research)
     lines += [f"Time: {date}, hour {hour}, {season}, 4 days since landing", f"Seasons: {seasons}", f"Weather: {weather}"]
     return "\n".join(lines) + "\n"
+
+
+def with_warm_clothes(work_and_needs, comfort, others, seasons):
+    """The colony needs as the mod writes them: a warm clothes line after the fuel line, counting the colonists in the prompt dressed for the coldest part of the year."""
+    coldest = int(re.search(r"averages (-?\d+)C outside", seasons).group(1))
+    comfortable_down_to = [comfort[0]] + [int(found.group(1)) for other in others if (found := re.search(r"comfortable down to (-?\d+)C", other))]
+    dressed = sum(lowest <= coldest for lowest in comfortable_down_to)
+    colonists = "colonist" if len(comfortable_down_to) == 1 else "colonists"
+    warm_clothes = f"  Warm clothes: {dressed} of {len(comfortable_down_to)} {colonists} dressed for {coldest}C, the coldest the year gets"
+    lines = []
+    for line in work_and_needs:
+        lines.append(line)
+        if line.startswith("  Fuel:"):
+            lines.append(warm_clothes)
+    return lines
 
 
 MEALS_NEARBY = "Packaged survival meal x10 (item) at (122,131), (123,132), 3 to 4 cells away"
@@ -264,6 +280,9 @@ COLONY_WITH_A_TAILOR_BENCH = (
     "  Buildings:",
     "    Hand tailor bench at (123,131), 3 cells away",
     "    Campfire at (117,128), 3 cells away",
+    "    Bed x3, nearest at (116,133), 5 cells away",
+    "    Wall x22, nearest at (114,131), 6 cells away",
+    "    Door at (118,134), 4 cells away",
     "  Blueprints and frames: none",
     "  Bills: none",
 )

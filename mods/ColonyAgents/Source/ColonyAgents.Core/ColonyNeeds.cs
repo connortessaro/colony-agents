@@ -36,7 +36,21 @@ namespace ColonyAgents.Core
                 text.AppendLine("  Crops ready to harvest: " + CropsText(needs));
                 if (needs.Fuel is FuelSupply fuel)
                     text.AppendLine("  Fuel: " + FuelText.Line(fuel));
+                if (WarmClothesText(facts) is string warmClothes)
+                    text.AppendLine("  Warm clothes: " + warmClothes);
             }
+        }
+
+        private static string? WarmClothesText(ColonistFacts facts)
+        {
+            if (!(facts.Comfort is ComfortRange comfort) || !(facts.Colony.Seasons is SeasonOutlook seasons))
+                return null;
+            List<int> comfortableDownTo = new[] { comfort.MinCelsius }
+                .Concat(facts.OtherColonists.Select(other => other.ComfortableDownToCelsius).OfType<int>())
+                .ToList();
+            int dressed = comfortableDownTo.Count(lowest => lowest <= seasons.ColdestCelsius);
+            return dressed + " of " + comfortableDownTo.Count + (comfortableDownTo.Count == 1 ? " colonist" : " colonists")
+                + " dressed for " + seasons.ColdestCelsius + "C, the coldest the year gets";
         }
 
         public static IEnumerable<string> PriorityLines(IReadOnlyList<WorkPriorityReading> priorities)

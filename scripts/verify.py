@@ -1475,7 +1475,7 @@ def saved_bills_for(save_name, recipe):
 
 
 def check_heat_and_clothing(live, record):
-    """Milestone 5.2: place_heater refuses a hut open to the sky; once the hut has a roof, a colonist teleported into it reads that they stand indoors in a room of 9 cells and how warm it is, and place_heater puts a campfire in the hut, facing a way its cooking spot fits, while no powered conduit runs near, and an electric heater once one does; a standing parka bill counts the parkas colonists wear, in the game and in the save. All research is finished and one builder has every skill at its top, so electricity and the heater's Construction skill are there. Construction and hauling go off after the minds seed them, so the blueprints stay blueprints."""
+    """Milestone 5.2: place_heater refuses a hut open to the sky; once the hut has a roof, a colonist teleported into it reads that they stand indoors in a room of 9 cells and how warm it is, and how many colonists are dressed for the coldest part of the year, and place_heater puts a campfire in the hut, facing a way its cooking spot fits, while no powered conduit runs near, and an electric heater once one does; a standing parka bill counts the parkas colonists wear, in the game and in the save. All research is finished and one builder has every skill at its top, so electricity and the heater's Construction skill are there. Construction and hauling go off after the minds seed them, so the blueprints stay blueprints."""
     live.new_colony()
     colonists = live.colonists()
     watched = sorted(colonists)[0]
@@ -1502,6 +1502,12 @@ def check_heat_and_clothing(live, record):
     result = place_heater_by_mind(live, watched, campfire_cell)
     standing = [prompt_line(prompt, "Where you stand:") or "no line" for prompt in live.fake.prompts_from(watched, since_request=asked_before)]
     record.expect("the prompt says the colonist stands indoors in the hut's room of 9 cells and how warm it is", bool(standing) and standing[-1].startswith(WHERE_YOU_STAND_IN_THE_HUT) and standing[-1].endswith("C"), " | ".join(standing) or "no prompt")
+    warm_clothes = [prompt_line(prompt, "Warm clothes:") or "no line" for prompt in live.fake.prompts_from(watched, since_request=asked_before)]
+    record.expect(
+        "the colony needs count the colonists dressed for the coldest part of the year",
+        bool(warm_clothes) and re.fullmatch(rf"Warm clothes: \d+ of {len(colonists)} colonists dressed for -?\d+C, the coldest the year gets", warm_clothes[-1]) is not None,
+        " | ".join(warm_clothes) or "no prompt",
+    )
     record.expect(
         "in the roofed hut with no powered conduit near, the colonist gets a campfire that burns 10 wood a day, naming the missing conduit",
         result.startswith("Done") and "campfire" in result and "conduit" in result and f"{CAMPFIRE_WOOD_PER_DAY} wood a day" in result,

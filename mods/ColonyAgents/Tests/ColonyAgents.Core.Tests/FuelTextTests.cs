@@ -54,5 +54,28 @@ namespace ColonyAgents.Core.Tests
             Assert.Contains("40 wood", fuel);
             Assert.Contains("4 days", fuel);
         }
+
+        [Fact]
+        public void WarmClothesCountsTheColonistsDressedForTheColdestPartOfTheYear()
+        {
+            var facts = new ColonistFacts("Ann", 31, 10, 10, "sowing rice plant", new NeedReading[0])
+            {
+                Comfort = new ComfortRange(9, 31),
+                OtherColonists = new[]
+                {
+                    new OtherColonist("Bo", 12, 10, "hauling") { ComfortableDownToCelsius = -25 },
+                    new OtherColonist("Cal", 14, 10, "cooking") { ComfortableDownToCelsius = 7 },
+                },
+                Colony = new ColonyFacts { Seasons = new ChangingSeasons("winter", 4, 4, -20) },
+                ColonyNeeds = new ColonyNeeds(30, 0, 5.4, new FoodEaters(3, 0, 0), 3),
+            };
+
+            string[] lines = PerceptionText.Format(facts).Split('\n');
+            int needsAt = System.Array.FindIndex(lines, line => line.StartsWith("Colony needs:"));
+            string warmClothes = lines.Skip(needsAt + 1).TakeWhile(line => line.StartsWith("  ")).Single(line => line.TrimStart().StartsWith("Warm clothes:"));
+
+            Assert.Contains("1 of 3", warmClothes);
+            Assert.Contains("-20C", warmClothes);
+        }
     }
 }
