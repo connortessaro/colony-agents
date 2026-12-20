@@ -149,7 +149,7 @@ def load_refusal(permission_file_exists, living_names, loaded):
     if not loaded:
         return (
             "REFUSED: no game is loaded, and restarting the game is not a way to get a reload. "
-            "Connor restarts the game."
+            "The person running this script restarts the game."
         )
     if not living_names:
         return None
