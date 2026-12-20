@@ -9,6 +9,7 @@ namespace ColonyAgents.Core
     {
         public const int MostThingsInSight = 30;
         public const int MostWoundGroupsInSight = 5;
+        public const int MostFireCellsListed = 5;
 
         public static string Format(ColonistFacts facts)
         {
@@ -122,8 +123,14 @@ namespace ColonyAgents.Core
 
         private static IEnumerable<string> InSightLines(ColonistFacts facts)
         {
+            List<SightedThing> fires = facts.InSight
+                .Where(IsFire)
+                .OrderBy(fire => DistanceFromColonist(facts, fire))
+                .ToList();
+            if (fires.Count > 0)
+                yield return FireLine(facts, fires);
             List<SightedThing> inOrder = facts.InSight
-                .Where(sighted => !sighted.StoneChunk)
+                .Where(sighted => !sighted.StoneChunk && !IsFire(sighted))
                 .OrderBy(sighted => ListingRank(sighted.Kind))
                 .ThenBy(sighted => DistanceFromColonist(facts, sighted))
                 .ToList();
@@ -150,6 +157,19 @@ namespace ColonyAgents.Core
             int leftOut = inOrder.Count - nearest.Count;
             if (leftOut > 0)
                 yield return "and " + leftOut + " more";
+        }
+
+        private static bool IsFire(SightedThing sighted)
+        {
+            return sighted.Kind == "fire";
+        }
+
+        private static string FireLine(ColonistFacts facts, List<SightedThing> nearestFirst)
+        {
+            string cells = string.Join(", ", nearestFirst.Take(MostFireCellsListed).Select(fire => "(" + fire.CellX + "," + fire.CellZ + ")"));
+            int unlisted = nearestFirst.Count - MostFireCellsListed;
+            string more = unlisted > 0 ? " and " + unlisted + " more burning " + (unlisted == 1 ? "cell" : "cells") : "";
+            return "Fire at " + cells + more + ", " + DistanceText(facts, nearestFirst);
         }
 
         private static bool CanShareALine(SightedThing sighted)

@@ -31,6 +31,7 @@ namespace ColonyAgents.Game
                 case Tend tend: return Caring.Tend(pawn, tend);
                 case TakeCoverAt takeCover: return Positions.TakeCover(pawn, takeCover);
                 case RetreatTo retreat: return Positions.Retreat(pawn, retreat);
+                case FightFire fightFire: return Firefighting.Fight(pawn, fightFire);
                 default: return new JobRefused("unknown action " + action);
             }
         }

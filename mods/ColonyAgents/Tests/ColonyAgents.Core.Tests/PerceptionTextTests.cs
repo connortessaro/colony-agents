@@ -651,6 +651,63 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void FiresShareOneLineAtTheTopOfInSightNearestFirst()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Olive", 1, 59, 97),
+                    new SightedThing("fire", "Fire", 1, 62, 95),
+                    new SightedThing("fire", "Fire", 1, 60, 95),
+                },
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(2, sight.Length);
+            Assert.StartsWith("  Fire at (60,95), (62,95)", sight[0]);
+            Assert.Contains("1 to 3 cells away", sight[0]);
+            Assert.Contains("Olive", sight[1]);
+        }
+
+        [Fact]
+        public void ManyFiresListTheNearestCellsAndCountTheRest()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = Enumerable.Range(1, PerceptionText.MostFireCellsListed + 7)
+                    .Select(step => new SightedThing("fire", "Fire", 1, 59 + step, 95))
+                    .ToArray(),
+            };
+
+            string fireLine = Block(facts, "In sight").Single();
+
+            Assert.Contains("(60,95)", fireLine);
+            Assert.Contains("(" + (59 + PerceptionText.MostFireCellsListed) + ",95)", fireLine);
+            Assert.DoesNotContain("(" + (60 + PerceptionText.MostFireCellsListed) + ",95)", fireLine);
+            Assert.Contains("7 more", fireLine);
+        }
+
+        [Fact]
+        public void FiresTakeNoPlaceInTheCapOfThingsInSight()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = Enumerable.Range(1, PerceptionText.MostThingsInSight)
+                    .Select(step => new SightedThing("item", "Thing " + step, 1, 59 + step % 12, 95))
+                    .Concat(Enumerable.Range(1, 3).Select(step => new SightedThing("fire", "Fire", 1, 59, 95 + step)))
+                    .ToArray(),
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(PerceptionText.MostThingsInSight + 1, sight.Length);
+            Assert.StartsWith("  Fire at", sight[0]);
+            Assert.DoesNotContain(sight, line => line.Contains(" more") && !line.Contains("Fire"));
+        }
+
+        [Fact]
         public void NothingInSightSaysNone()
         {
             Assert.Equal(new[] { "  none" }, Block(Snorton(), "In sight"));

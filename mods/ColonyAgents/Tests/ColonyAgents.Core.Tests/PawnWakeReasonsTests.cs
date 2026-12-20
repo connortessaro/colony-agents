@@ -26,6 +26,7 @@ namespace ColonyAgents.Core.Tests
         {
             Assert.NotNull(PawnWakeReasons.Between(Calm, Calm with { HealthPercent = 92 }));
             Assert.NotNull(PawnWakeReasons.Between(Calm, Calm with { HostilesInSight = 1 }));
+            Assert.NotNull(PawnWakeReasons.Between(Calm, Calm with { FiresInSight = 1 }));
             Assert.NotNull(PawnWakeReasons.Between(Calm, Calm with { ColonistsDowned = 1 }));
             Assert.NotNull(PawnWakeReasons.Between(Calm, Calm with { ColonistDeaths = 1 }));
             Assert.NotNull(PawnWakeReasons.Between(Calm, Calm with { ColonistsInMentalState = 1 }));
@@ -36,9 +37,18 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ThingsGettingBetterGiveNoReason()
         {
-            var troubled = new WakeFacts(70, 3, 1, 2, 1, 2, new[] { "Soaking wet" });
+            var troubled = new WakeFacts(70, 3, 1, 2, 1, 2, new[] { "Soaking wet" }) { FiresInSight = 3 };
 
-            Assert.Null(PawnWakeReasons.Between(troubled, troubled with { HealthPercent = 80, HostilesInSight = 1, ColonistsDowned = 0, ColonistsInMentalState = 0, WordsHeard = 0, StrongThoughts = Array.Empty<string>() }));
+            Assert.Null(PawnWakeReasons.Between(troubled, troubled with { HealthPercent = 80, HostilesInSight = 1, ColonistsDowned = 0, ColonistsInMentalState = 0, WordsHeard = 0, StrongThoughts = Array.Empty<string>(), FiresInSight = 0 }));
+        }
+
+        [Fact]
+        public void AFireWakesOnlyWhenNoneBurnedInSightBefore()
+        {
+            var burning = Calm with { FiresInSight = 2 };
+
+            Assert.Contains("fire", PawnWakeReasons.Between(Calm, burning));
+            Assert.Null(PawnWakeReasons.Between(burning, burning with { FiresInSight = 9 }));
         }
 
         [Fact]

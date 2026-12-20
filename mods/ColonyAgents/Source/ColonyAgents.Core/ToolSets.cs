@@ -14,6 +14,7 @@ namespace ColonyAgents.Core
             UndraftTool.Definition,
             RescueTool.Definition,
             TendTool.Definition,
+            FightFireTool.Definition,
             SayTool.Definition,
             EquipTool.Definition,
             WearTool.Definition,

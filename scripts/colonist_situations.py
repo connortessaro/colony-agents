@@ -475,4 +475,18 @@ SITUATIONS = (
         {"retreat_to": {}, "flee": {}, "take_shelter": {}},
         {"heard": [{"speaker": "Pete", "text": "Ann, you're hit! Fall back to the house at (114,126), we'll hold them."}]},
     ),
+    Situation(
+        "a fire spreads through the wood stockpile next to you",
+        colonist(
+            "Ann",
+            "hauling wood",
+            [
+                "Fire at (122,130), (122,131), (123,131), 2 to 3 cells away",
+                "Wood x75 (item) at (121,130), (123,130), (121,131), 1 to 3 cells away, in storage",
+                "Pete (colonist) at (124,128), 4 cells away. Now: sowing rice plant",
+            ],
+            others=(PETE_NEARBY,),
+        ),
+        {"fight_fire": {}},
+    ),
 )

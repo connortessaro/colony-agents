@@ -11,7 +11,10 @@ namespace ColonyAgents.Core
         int ColonistDeaths,
         int ColonistsInMentalState,
         int WordsHeard,
-        IReadOnlyList<string> StrongThoughts);
+        IReadOnlyList<string> StrongThoughts)
+    {
+        public int FiresInSight { get; init; }
+    }
 
     public static class PawnWakeReasons
     {
@@ -28,6 +31,8 @@ namespace ColonyAgents.Core
                 return "my health fell from " + before.HealthPercent + "% to " + after.HealthPercent + "%";
             if (after.HostilesInSight > before.HostilesInSight)
                 return "a new hostile is in sight";
+            if (before.FiresInSight == 0 && after.FiresInSight > 0)
+                return "a fire is burning in sight";
             if (after.ColonistsInMentalState > before.ColonistsInMentalState)
                 return "a colonist had a mental break";
             if (after.WordsHeard > before.WordsHeard)
