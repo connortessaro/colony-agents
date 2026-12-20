@@ -260,3 +260,22 @@ def test_a_check_reads_the_research_projects_a_prompt_lists_as_able_to_start():
     assert section[-1] == "    and 14 more"
     assert verify.open_projects(section) == [("pemmican", 300), ("stonecutting", 300)]
     assert verify.prompt_section("Time: 5th of Aprimay", verify.RESEARCH_HEADING) == []
+
+
+def test_a_check_reads_the_projects_a_prompt_says_one_colonist_placed():
+    prompt = "\n".join([
+        "My last decisions, oldest first:",
+        "  keep_going: Done: you keep doing what you were doing",
+        "",
+        verify.OTHERS_PROJECTS_HEADING,
+        "  Bo, less than an hour ago: build_room 108 124 3 3",
+        "  Cal, 2 hours ago: start_research battery",
+        "  Bo, 3 hours ago: add_bill cook simple meal at fueled stove keep 10",
+        "",
+        "Choose one action now by calling a tool.",
+    ])
+    assert verify.shared_project_lines(prompt, "Bo") == [
+        "Bo, less than an hour ago: build_room 108 124 3 3",
+        "Bo, 3 hours ago: add_bill cook simple meal at fueled stove keep 10",
+    ]
+    assert verify.shared_project_lines("Choose one action now by calling a tool.", "Bo") == []

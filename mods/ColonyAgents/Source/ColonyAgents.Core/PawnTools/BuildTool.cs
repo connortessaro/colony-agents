@@ -5,7 +5,7 @@ namespace ColonyAgents.Core
 {
     public enum Facing { North, East, South, West }
 
-    public sealed record PlaceBuilding(string What, int CellX, int CellZ, Facing? Rotation = null, string Material = "") : ColonistAction
+    public sealed record PlaceBuilding(string What, int CellX, int CellZ, Facing? Rotation = null, string Material = "") : ColonyProject
     {
         public override string Line => "build " + What + " " + CellX + " " + CellZ
             + (Rotation is Facing facing ? " " + BuildTool.Word(facing) : "")

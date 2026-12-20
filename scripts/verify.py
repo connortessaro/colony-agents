@@ -82,6 +82,7 @@ LIST_BILLS_TOOL = "rimworld_colony_list_bills"
 RESEARCH_HEADING = "Research:"
 OPEN_PROJECT = re.compile(r"^    (.+?) (\d+)(?::|$)")
 LOCKED_PROJECT = "fabrication"
+OTHERS_PROJECTS_HEADING = "Projects other colonists placed in the last day, newest first:"
 WORK_PRIORITIES_HEADING = "My work priorities"
 MIND_TAB_DECISIONS_HEADING = "Decisions, newest first"
 MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
@@ -1090,6 +1091,49 @@ def check_start_research(live, record):
     record.expect("the started project leaves the list of projects that can start", label not in [open_label for open_label, _ in open_projects(section)], " | ".join(section))
 
 
+def shared_project_lines(prompt, placer):
+    """The lines of a prompt's block of projects other colonists placed that name this placer, without the indent."""
+    return [line.strip() for line in prompt_section(prompt, OTHERS_PROJECTS_HEADING)[1:] if line.strip().startswith(placer + ", ")]
+
+
+def next_prompt_of(live, colonist):
+    asked_before = len(live.fake.prompts)
+    live.play_until(lambda: live.fake.prompts_from(colonist, since_request=asked_before), most_chunks=4)
+    later = live.fake.prompts_from(colonist, since_request=asked_before)
+    return later[-1] if later else ""
+
+
+def check_shared_projects(live, record):
+    """Milestone 3.6: a project one colonist places shows in the other colonists' prompts with who placed it, survives save and load, and a refused one does not show."""
+    save_name = "verify-shared-projects"
+    live.new_colony()
+    colonists = live.colonists()
+    placer, watcher = sorted(colonists)[:2]
+    cell = colonists[placer]["position"]
+    _, room_spot = spot_near(live, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] - 3}, width=5, height=5, stuff="WoodLog")
+    room = {"x": min(x for x, _ in room_spot), "z": min(z for _, z in room_spot), "width": 3, "depth": 3}
+    room_line = f"build_room {room['x']} {room['z']} 3 3"
+    live.set_minds(True)
+
+    result = result_of_mind_action(live, placer, "build_room", room, room_line)
+    record.expect("the placer's room is placed", result.startswith("Done"), f"{placer}: {result}")
+    unknown = {"what": "warp gate", "x": room["x"], "z": room["z"]}
+    result = result_of_mind_action(live, placer, "build", unknown, build_line(unknown))
+    record.expect("the placer's unknown building is refused", result.startswith("Refused"), f"{placer}: {result}")
+    live.fake.answer_colonist_with(placer, "keep_going", {"thought": "The room is planned."})
+
+    shown = shared_project_lines(next_prompt_of(live, watcher), placer)
+    record.expect("another colonist's next prompt names the room and who placed it", any(line.endswith("ago: " + room_line) for line in shown), f"{watcher} sees: {shown}")
+    record.expect("a refused project is not shared", not any("warp gate" in line for line in shown), f"{watcher} sees: {shown}")
+    own = shared_project_lines(next_prompt_of(live, placer), placer)
+    record.expect("the placer's own prompt leaves out their own project", not own, f"{placer} sees: {own}")
+
+    live.save(save_name)
+    live.load(save_name)
+    shown = shared_project_lines(next_prompt_of(live, watcher), placer)
+    record.expect("the shared project survives save and load", any(line.endswith("ago: " + room_line) for line in shown), f"{watcher} sees after loading: {shown}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
@@ -1101,6 +1145,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "player-orders": check_player_orders,
     "set-schedule": check_set_schedule,
     "set-work-priority": check_set_work_priority,
+    "shared-projects": check_shared_projects,
     "smoke": check_smoke,
     "start-research": check_start_research,
     "stale-replies": check_stale_replies,

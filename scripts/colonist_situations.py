@@ -162,6 +162,18 @@ COLONY_WITH_A_RESEARCH_BENCH = (
     "  Blueprints and frames: none",
     "  Bills: none",
 )
+ROOM_BO_PLACED = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "  Fertile soil: (124,132) to (131,139), 60 of 64 cells free to farm, 5 cells away",
+    "  Buildings: none",
+    "  Blueprints and frames:",
+    "    Wall blueprint x15, nearest at (118,128), 2 cells away",
+    "    Door blueprint at (120,124), 6 cells away",
+    "  Bills: none",
+)
 EARLY_COLONY = (
     "The colony, nearest to me first:",
     "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
@@ -370,6 +382,21 @@ SITUATIONS = (
             research=IDLE_RESEARCH_BENCH,
         ),
         {"start_research": {}},
+    ),
+    Situation(
+        "a builder with no beds after another colonist placed a room",
+        colonist(
+            "Ann",
+            "hauling wood",
+            [],
+            skills={"Construction": 9},
+            hour=10,
+            thoughts=("-4 Slept on the ground", "+10 Initial optimism"),
+            work_and_needs=NO_BEDS,
+            colony=ROOM_BO_PLACED,
+        ),
+        {"keep_going": {}, "build": {"what": "bed"}, "say": {}},
+        memory={"othersProjects": [{"placer": "Bo", "action": "build_room 118 124 3 3", "hoursAgo": 1}]},
     ),
     Situation(
         "drafted while a raider still shoots",

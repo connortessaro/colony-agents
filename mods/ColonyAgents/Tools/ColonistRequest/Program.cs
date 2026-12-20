@@ -44,6 +44,7 @@ static MindMemory MemoryFrom(JsonNode memory)
     {
         Heard = Items(memory, "heard").Select(word => new HeardWord(Text(word, "speaker"), Text(word, "text"))).ToList(),
         PlayerOrders = Items(memory, "playerOrders").Select(order => new PlayerOrderNote(0, Text(order, "description"), Text(order, "ending"))).ToList(),
+        OthersProjects = Items(memory, "othersProjects").Select(project => new SharedProject(Text(project, "placer"), Text(project, "action"), project["hoursAgo"]?.GetValue<int>() ?? 0)).ToList(),
     };
 }
 

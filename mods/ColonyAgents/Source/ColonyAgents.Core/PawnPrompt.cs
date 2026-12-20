@@ -13,6 +13,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<HeardWord> Heard { get; init; } = new HeardWord[0];
 
         public IReadOnlyList<PlayerOrderNote> PlayerOrders { get; init; } = new PlayerOrderNote[0];
+
+        public IReadOnlyList<SharedProject> OthersProjects { get; init; } = new SharedProject[0];
     }
 
     public static class PawnPrompt
@@ -75,6 +77,12 @@ namespace ColonyAgents.Core
                     text.Append('\n');
                 }
             }
+            if (memory.OthersProjects.Count > 0)
+            {
+                text.Append("\nProjects other colonists placed in the last day, newest first:\n");
+                foreach (SharedProject project in memory.OthersProjects)
+                    text.Append("  ").Append(project.Placer).Append(", ").Append(HoursAgoText(project.HoursAgo)).Append(": ").Append(project.Action).Append('\n');
+            }
             if (memory.Heard.Count > 0)
             {
                 text.Append('\n');
@@ -83,6 +91,13 @@ namespace ColonyAgents.Core
             }
             text.Append("\nChoose one action now by calling a tool.");
             return text.ToString();
+        }
+
+        private static string HoursAgoText(int hours)
+        {
+            if (hours < 1)
+                return "less than an hour ago";
+            return hours == 1 ? "1 hour ago" : hours + " hours ago";
         }
 
         private static string WithTimes(string action, int times)

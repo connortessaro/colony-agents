@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ColonyAgents.Core
 {
-    public sealed record AddBill(string Recipe, string Bench, int Keep = 0) : ColonistAction
+    public sealed record AddBill(string Recipe, string Bench, int Keep = 0) : ColonyProject
     {
         public override string Line => "add_bill " + Recipe + " at " + Bench + (Keep > 0 ? " keep " + Keep : "");
     }

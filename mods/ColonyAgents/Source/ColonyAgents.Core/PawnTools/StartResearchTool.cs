@@ -1,6 +1,6 @@
 namespace ColonyAgents.Core
 {
-    public sealed record StartResearch(string Project) : ColonistAction
+    public sealed record StartResearch(string Project) : ColonyProject
     {
         public override string Line => "start_research " + Project;
     }

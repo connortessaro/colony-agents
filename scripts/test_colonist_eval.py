@@ -32,6 +32,12 @@ def test_a_remembered_refusal_reaches_the_prompt_with_its_reason():
     assert "eat x2: Refused: no food you can reach" in user_message(body)
 
 
+def test_a_project_another_colonist_placed_reaches_the_prompt_with_who_placed_it():
+    shared = next(situation for situation in SITUATIONS if situation.name == "a builder with no beds after another colonist placed a room")
+    body = colonist_eval.request_bodies([shared], ZAI_BASE_URL, "glm-5.3-flash")[0]
+    assert "Bo, 1 hour ago: build_room 118 124 3 3" in user_message(body)
+
+
 def reply_with(*tool_calls, content=""):
     return {"choices": [{"message": {"content": content, "tool_calls": [{"function": {"name": name, "arguments": json.dumps(arguments)}} for name, arguments in tool_calls]}}]}
 

@@ -24,6 +24,7 @@ namespace ColonyAgents.Game
         private readonly HashSet<int> callsInFlight = new HashSet<int>();
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
         private CallsPerDay callsPerDay = new CallsPerDay();
+        private SharedProjects projects = new SharedProjects();
         private bool colonySettingsTurnedOn;
         private string stoppedBecause = "";
 
@@ -141,12 +142,17 @@ namespace ColonyAgents.Game
         public override void ExposeData()
         {
             List<SavedMind>? saved = null;
+            List<SavedProject>? savedProjects = null;
             if (Scribe.mode == LoadSaveMode.Saving)
             {
                 ForgetDepartedColonists();
                 saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
+                savedProjects = projects.Placed.Select(SavedProject.From).ToList();
             }
             Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
+            Scribe_Collections.Look(ref savedProjects, "projects", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+                projects = new SharedProjects((savedProjects ?? new List<SavedProject>()).Where(one => one != null).Select(one => one.ToProject()));
             Scribe_Values.Look(ref colonySettingsTurnedOn, "colonySettingsTurnedOn", false);
             Scribe_Values.Look(ref stoppedBecause, "stoppedBecause", "");
             stoppedBecause ??= "";
@@ -317,6 +323,7 @@ namespace ColonyAgents.Game
             {
                 Heard = mind.Heard.TakeAll(),
                 PlayerOrders = mind.PlayerOrders.Notes,
+                OthersProjects = projects.ByOthers(pawn.thingIDNumber, Find.TickManager.TicksGame),
             };
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = PawnPrompt.UserMessage(perception, memory);
@@ -400,6 +407,8 @@ namespace ColonyAgents.Game
                 else
                 {
                     result = Offer(pawn, action);
+                    if (result is Done && action is ColonyProject)
+                        projects.Add(new PlacedProject(pawn.thingIDNumber, pawn.Name.ToStringShort, actionText, Find.TickManager.TicksGame));
                     if (result is Refused refused)
                         mind?.Failures.Remember(actionText, refused.Reason, Find.TickManager.TicksGame);
                     else

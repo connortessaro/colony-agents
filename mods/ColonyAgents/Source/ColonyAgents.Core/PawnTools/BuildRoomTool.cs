@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ColonyAgents.Core
 {
-    public sealed record PlaceRoom(int CornerX, int CornerZ, int InnerWidth, int InnerDepth) : ColonistAction
+    public sealed record PlaceRoom(int CornerX, int CornerZ, int InnerWidth, int InnerDepth) : ColonyProject
     {
         public IReadOnlyList<RoomDoor> Doors { get; init; } = Array.Empty<RoomDoor>();
         public string Material { get; init; } = "";
