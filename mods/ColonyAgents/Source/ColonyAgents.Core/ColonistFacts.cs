@@ -11,6 +11,14 @@ namespace ColonyAgents.Core
 
     public sealed record StandingInRoom(int Celsius, int Cells) : StandingPlace(Celsius);
 
+    public static class JobReports
+    {
+        public static string Doing(string report, bool idle)
+        {
+            return idle ? report.TrimEnd('.') + " (idle)" : report;
+        }
+    }
+
     public sealed record ColonistFacts(string Name, int Age, int CellX, int CellZ, string CurrentJob, IReadOnlyList<NeedReading> Needs)
     {
         public IReadOnlyList<string> Backstories { get; init; } = Array.Empty<string>();

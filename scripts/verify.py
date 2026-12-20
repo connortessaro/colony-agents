@@ -58,6 +58,7 @@ PAWN_DETAILS_TOOL = "rimworld_rimworld_get_pawn_details"
 SET_WORK_PRIORITY_TOOL = "rimworld_colony_set_work_priority"
 STEP_TICKS_TOOL = "rimworld_rimworld_step_game_ticks"
 TICKS_UNTIL_MINDS_SEED_PRIORITIES = 61
+MOST_CHUNKS_UNTIL_IDLE = 12
 PLANT_WORK = ("Growing", "PlantCutting")
 ROWS_SEARCHED_FOR_A_GROWING_STRIP = (3, -3, 6, -6, 9, -9, 12, -12, 15, -15)
 CELLS_SEARCHED_ALONG_A_ROW = tuple(offset for distance in range(2, 40) for offset in (distance, -distance))
@@ -849,6 +850,33 @@ def check_set_work_priority(live, record):
     shown = work_priorities_in_prompt(prompt)
     record.expect("the next prompt shows the new priority", shown.get(taken_up) == 1, f"{taken_up} shown as {shown.get(taken_up)}")
     record.expect("the next prompt tells the colonist why the refused change did not work", "incapable" in prompt, prompt_line(prompt, "set_work_priority " + incapable) or "no line naming the refusal")
+
+
+def prompt_lines_once(live, colonist, since, line_of, wanted, most_chunks):
+    """Play until a prompt from the colonist since a request has a line that holds what is wanted, and return every such line."""
+
+    def lines():
+        return [line for line in (line_of(prompt) or "" for prompt in live.fake.prompts_from(colonist, since_request=since)) if wanted in line]
+
+    live.play_until(lambda: bool(lines()), most_chunks=most_chunks)
+    return lines()
+
+
+def check_idle_colonist(live, record):
+    """A colonist with every work type off wanders idly, and both their own prompt and another colonist's prompt call them idle."""
+    live.new_colony()
+    watched, other = sorted(live.colonists())[:2]
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    held = work_priorities_in_status(live.call_tool(PAWN_STATUS_TOOL, {"pawn": watched}))
+    turn_off_work(live, [watched], [work_type for work_type, priority in held.items() if priority != "cannot"])
+    asked_before = len(live.fake.prompts)
+
+    own = prompt_lines_once(live, watched, asked_before, lambda prompt: prompt_line(prompt, "You are now:"), "You are now: wandering", MOST_CHUNKS_UNTIL_IDLE)
+    record.expect("a colonist with every work type off wanders, and their prompt calls them idle", bool(own) and all("(idle)" in line for line in own), "; ".join(own) or f"{watched} never wandered")
+
+    seen = prompt_lines_once(live, other, asked_before, lambda prompt: prompt_line(prompt, f"{watched} at ("), "now: wandering", MOST_CHUNKS_UNTIL_IDLE)
+    record.expect("another colonist's prompt calls them idle too", bool(seen) and all("now: wandering (idle)" in line for line in seen), "; ".join(seen)[:600] or f"{other} never saw {watched} wander")
 
 
 def check_set_schedule(live, record):
@@ -1783,6 +1811,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "fight-fire": check_fight_fire,
     "goal-state": check_goal_state,
     "heat-and-clothing": check_heat_and_clothing,
+    "idle-colonist": check_idle_colonist,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "place-zone": check_place_zone,

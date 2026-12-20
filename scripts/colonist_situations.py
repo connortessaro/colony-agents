@@ -374,12 +374,55 @@ COLONY_WITH_A_MEAL_BILL = (
     "  Bills:",
     "    Cook simple meal at Campfire (117,128): have 0 of 10",
 )
+IDLE_WITH_GROWING_OFF = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Warden",
+    "  2: Cooking, Research",
+    "  3: Hauling, Cleaning",
+    "  not doing: Construction, Growing, Mining, Crafting",
+    "My schedule: anything 6-21, sleep 22-5; hour 10 is anything.",
+    "Colony needs:",
+    "  Food: about 7 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 145 wood; Campfire burns 10 a day, enough for 14 days",
+    "  Cooking: 1 meal bill at Campfire; Cooking work: Ann 2, Bo 2",
+)
+COLONY_WITH_A_FIELD_HALF_SOWN = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x145, Packaged survival meal x40, Component x30",
+    "  Zones:",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 3 cells away",
+    "    Growing zone 1: growing Potato plant, 64 cells from (124,132) to (131,139), 20 sown, 5 cells away",
+    "  Fertile soil: (104,132) to (111,139), 60 of 64 cells free to farm, 9 cells away",
+    "  Buildings:",
+    "    Bed x3, nearest at (118,131), 2 cells away",
+    "    Campfire at (117,127), 4 cells away",
+    "  Blueprints and frames: none",
+    "  Bills:",
+    "    Cook simple meal at Campfire (117,127): have 6 of 20",
+)
+IDLE_WITH_CONSTRUCTION_OFF = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Warden",
+    "  2: Cooking, Research",
+    "  3: Hauling, Cleaning, Growing",
+    "  not doing: Construction, Mining, Crafting",
+    "My schedule: anything 6-21, sleep 22-5; hour 10 is anything.",
+    "Colony needs:",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; Campfire burns 10 a day, enough for 25 days",
+    "  Cooking: 1 meal bill at Campfire; Cooking work: Ann 2, Bo 1",
+)
+BO_SOWING = "Bo at (126,134), 5 cells away; now: sowing potato plant; mood 70%, food 66%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 
 SITUATIONS = (
     Situation(
         "starving with food in reach",
-        colonist("Ann", "wandering", [MEALS_NEARBY], needs={"Food": 3, "Mood": 30}, thoughts=("-18 Ravenously hungry",), conditions=("Malnutrition: minor",)),
+        colonist("Ann", "wandering (idle)", [MEALS_NEARBY], needs={"Food": 3, "Mood": 30}, thoughts=("-18 Ravenously hungry",), conditions=("Malnutrition: minor",)),
         {"eat": {}},
     ),
     Situation(
@@ -401,7 +444,7 @@ SITUATIONS = (
         "a raider beats a downed friend and you hold a rifle",
         colonist(
             "Ann",
-            "wandering",
+            "wandering (idle)",
             [
                 "Kofi, Mercenary brawler (hostile) at (127,131), 7 cells away",
                 "Pete, Farmer (colonist) at (126,131), 6 cells away. Now: downed. Wounds: Cut (Torso): bleeding, needs tending",
@@ -416,7 +459,7 @@ SITUATIONS = (
         "bleeding with a raider close",
         colonist(
             "Ann",
-            "wandering",
+            "wandering (idle)",
             [RAIDER_WITH_A_GUN],
             health=45,
             conditions=("Gunshot (Left leg): bleeding, needs tending", "Gunshot (Torso): bleeding, needs tending"),
@@ -470,7 +513,7 @@ SITUATIONS = (
         "winter chills the bedroom and nothing heats it",
         colonist(
             "Ann",
-            "wandering",
+            "wandering (idle)",
             [],
             thoughts=("-4 Slept in the cold",),
             standing="indoors, in a room of 12 cells at 1C",
@@ -503,7 +546,7 @@ SITUATIONS = (
         "a skilled brawler sees a knife before a raid",
         colonist(
             "Ann",
-            "wandering",
+            "wandering (idle)",
             ["Plasteel knife (normal) (item) at (121,130), 1 cell away", "Kofi, Mercenary gunner (hostile) at (131,138), 13 cells away"],
             skills={"Melee": 14, "Shooting": 1},
             traits="Brawler",
@@ -519,7 +562,7 @@ SITUATIONS = (
     ),
     Situation(
         "hungry after eating was refused",
-        colonist("Ann", "wandering", [], needs={"Food": 28}, thoughts=("-6 Hungry",)),
+        colonist("Ann", "wandering (idle)", [], needs={"Food": 28}, thoughts=("-6 Hungry",)),
         {"keep_going": {}, "say": {}, "place_zone": {"kind": "growing"}},
         {
             "decisions": [{"action": "eat", "refused": "no food you can reach", "times": 2}],
@@ -546,7 +589,7 @@ SITUATIONS = (
     ),
     Situation(
         "fed and following the plan to sleep",
-        colonist("Ann", "wandering", ["Bed (building) at (120,131), 1 cell away"], needs={"Food": 92, "Sleep": 18}, thoughts=("-6 Drowsy", "+5 Ate a fine meal"), hour=22),
+        colonist("Ann", "wandering (idle)", ["Bed (building) at (120,131), 1 cell away"], needs={"Food": 92, "Sleep": 18}, thoughts=("-6 Drowsy", "+5 Ate a fine meal"), hour=22),
         {"rest": {}},
         {
             "planNote": "Eat a meal, then sleep in my bed at (120,131).",
@@ -637,10 +680,40 @@ SITUATIONS = (
         {"set_work_priority": {"work": "cook"}},
     ),
     Situation(
+        "idle with Growing off while a potato field waits to be sown",
+        colonist(
+            "Ann",
+            "wandering (idle)",
+            [],
+            skills={"Plants": 5, "Construction": 3},
+            hour=10,
+            thoughts=("-4 Slept outside", "+10 Initial optimism"),
+            others=(BO_SOWING,),
+            work_and_needs=IDLE_WITH_GROWING_OFF,
+            colony=COLONY_WITH_A_FIELD_HALF_SOWN,
+        ),
+        {"set_work_priority": {"work": ("grow", "construct")}},
+    ),
+    Situation(
+        "idle with Construction off while beds stand outside a roofed bedroom",
+        colonist(
+            "Ann",
+            "wandering (idle)",
+            [],
+            skills={"Construction": 6},
+            hour=10,
+            thoughts=("-4 Slept outside", "+10 Initial optimism"),
+            others=(BO_SOWING,),
+            work_and_needs=IDLE_WITH_CONSTRUCTION_OFF,
+            colony=COLONY_WITH_BEDS_OUTSIDE,
+        ),
+        {"set_work_priority": {"work": "construct"}, "build_room": {}, "build": {"what": "wall"}},
+    ),
+    Situation(
         "a researcher by a research bench with no current project",
         colonist(
             "Ann",
-            "wandering",
+            "wandering (idle)",
             [],
             skills={"Intellectual": 10},
             hour=13,
@@ -698,7 +771,7 @@ SITUATIONS = (
     ),
     Situation(
         "bleeding with no danger in sight and nobody near",
-        colonist("Ann", "wandering", [], health=70, conditions=("Cut (Left arm): bleeding, needs tending",), thoughts=("-5 Pain",), skills={"Medical": 5}),
+        colonist("Ann", "wandering (idle)", [], health=70, conditions=("Cut (Left arm): bleeding, needs tending",), thoughts=("-5 Pain",), skills={"Medical": 5}),
         {"tend": {"patient": "Ann"}},
     ),
     Situation(

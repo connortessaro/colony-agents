@@ -47,6 +47,24 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("You are now: hauling steel", lines[1]);
         }
 
+        [Theory]
+        [InlineData("wandering.")]
+        [InlineData("wandering")]
+        public void AnIdleColonistsJobSaysTheyAreIdle(string report)
+        {
+            string doing = JobReports.Doing(report, idle: true);
+
+            Assert.StartsWith("wandering", doing);
+            Assert.EndsWith("(idle)", doing);
+            Assert.DoesNotContain(".", doing);
+        }
+
+        [Fact]
+        public void ABusyColonistsJobIsTheGamesReport()
+        {
+            Assert.Equal("sowing potato plant.", JobReports.Doing("sowing potato plant.", idle: false));
+        }
+
         [Fact]
         public void ADraftedColonistIsToldSoRightAfterWhatItIsDoing()
         {
