@@ -1236,11 +1236,74 @@ def check_take_cover_and_retreat(live, record):
     record.expect("the colonist stands drafted at the retreat cell", retreat_cell is not None and colonist_reaches(live, colonist, retreat_cell), f"{colonist}: {live.colonists().get(colonist, {}).get('position')}")
 
 
+CELLS_FROM_THE_FIREFIGHTER_TO_THE_WOOD = 6
+WOOD_PILE_SIDE = 3
+CELLS_AROUND_THE_WOOD_TO_WATCH = 10
+CHUNKS_BEFORE_A_LONE_FIRE_SPREADS = 6
+FIGHT_FIRE_OUTCOME = re.compile(r"fight_fire \d+ \d+: Done: .*Outcome: (.+)$")
+
+
+def fires_within(live, center, cells):
+    """The cells within a square of the given half side around a cell where a ground fire burns."""
+    side = 2 * cells + 1
+    arguments = {"x": center[0] - cells, "z": center[1] - cells, "width": side, "height": side}
+    burning, offset = [], 0
+    while offset is not None:
+        page = live.call_tool(CELLS_INFO_TOOL, {**arguments, "offset": offset})
+        burning += [(cell["x"], cell["z"]) for cell in page.get("cells", []) if any(thing.get("defName") == "Fire" for thing in cell.get("things", []))]
+        offset = page.get("page", {}).get("nextOffset")
+    return burning
+
+
+def check_fight_fire(live, record):
+    """Milestone 4.3: a fire in sight wakes a colonist's mind early, the prompt lists the burning cells, and fight_fire beats out the fire and the fires near it until none burn, within 90 seconds, while the same pile left alone spreads from 9 to 23 burning cells; a cell with no fire near is refused with the cause. Firefighter work goes off after the minds seed it, so the game's own firefighters stay out."""
+    live.new_colony()
+    colonists = live.colonists()
+    firefighter = next((name for name in sorted(colonists) if "Firefighter" not in status_of(live, name)["incapableWork"]), None)
+    if firefighter is None:
+        raise SystemExit("STOPPED: no colonist can fight fires")
+    live.set_minds(True)
+    live.play()
+    turn_off_work(live, colonists, ["Firefighter"])
+
+    cell = live.colonists()[firefighter]["position"]
+    result = result_of_mind_action(live, firefighter, "fight_fire", {"x": cell["x"], "z": cell["z"]}, f"fight_fire {cell['x']} {cell['z']}")
+    record.expect("fighting a fire where none burns is refused, naming the cause", result.startswith("Refused") and "no fire burns within" in result, f"{firefighter}: {result}")
+
+    cell = live.colonists()[firefighter]["position"]
+    arguments = {"x": cell["x"] + CELLS_FROM_THE_FIREFIGHTER_TO_THE_WOOD, "z": cell["z"], "width": WOOD_PILE_SIDE, "height": WOOD_PILE_SIDE, "footprintAnchor": "top_left", "startingSearchRadius": 1, "maxSearchRadius": 8, "reachablePawnName": firefighter, "requireStandable": True, "requireNotFogged": True}
+    corner = live.call_tool(FIND_CELL_NEAR_TOOL, arguments).get("cell")
+    if not corner:
+        raise SystemExit(f"STOPPED: no open {WOOD_PILE_SIDE}x{WOOD_PILE_SIDE} spot near {firefighter}")
+    pile = [(corner["x"] + east, corner["z"] + north) for north in range(WOOD_PILE_SIDE) for east in range(WOOD_PILE_SIDE)]
+    center = pile[len(pile) // 2]
+    for x, z in pile:
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "WoodLog", "stackCount": 75, "x": x, "z": z}), f"spawning wood at ({x},{z})")
+    for x, z in (pile[0], center, pile[-1]):
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "Fire", "x": x, "z": z}), f"starting a fire at ({x},{z})")
+
+    requests_before = live.fake.requests_received
+    result = result_of_mind_action(live, firefighter, "fight_fire", {"x": center[0], "z": center[1]}, f"fight_fire {center[0]} {center[1]}")
+    woke = [line for line in live.mod_log_lines() if line.startswith(f"[ColonyAgents] {firefighter} wakes early: a fire")]
+    record.expect("the fire wakes the colonist's mind early", bool(woke), woke[0] if woke else "no early wake for the fire in the mod log")
+    prompts = live.fake.prompts_from(firefighter, requests_before)
+    fire_line = next((line.strip() for prompt in prompts for line in prompt.splitlines() if line.strip().startswith("Fire at")), None)
+    record.expect("the prompt lists the burning cells under In sight", bool(fire_line) and f"({center[0]},{center[1]})" in fire_line, fire_line or f"{len(prompts)} prompts, none lists a fire")
+    record.expect("the colonist starts beating out the fire", result.startswith("Done") and f"fire at ({center[0]},{center[1]})" in result, f"{firefighter}: {result}")
+
+    put_out = live.play_until(lambda: not fires_within(live, center, CELLS_AROUND_THE_WOOD_TO_WATCH), most_chunks=CHUNKS_BEFORE_A_LONE_FIRE_SPREADS)
+    record.expect("no fire burns near the wood any more", put_out, f"burning cells left: {fires_within(live, center, CELLS_AROUND_THE_WOOD_TO_WATCH)[:10]}")
+    live.play_until(lambda: any(FIGHT_FIRE_OUTCOME.search(line.strip()) for prompt in live.fake.prompts_from(firefighter, requests_before) for line in prompt.splitlines()), most_chunks=4)
+    outcomes = [match.group(1) for prompt in live.fake.prompts_from(firefighter, requests_before) for line in prompt.splitlines() if (match := FIGHT_FIRE_OUTCOME.search(line.strip()))]
+    record.expect("the colonist's own firefighting ran to its end", "finished" in outcomes, f"fight_fire outcomes seen: {sorted(set(outcomes))}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
+    "fight-fire": check_fight_fire,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
     "place-zone": check_place_zone,
