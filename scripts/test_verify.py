@@ -97,6 +97,25 @@ def test_prefs_without_a_master_volume_stop_the_check():
         verify.prefs_for_checks("<PrefsData>\n  <devMode>True</devMode>\n</PrefsData>")
 
 
+def colonist_request(colonist):
+    return json.dumps({"messages": [{"role": "user", "content": f"You are {colonist}, age 30, standing at cell (1,2)."}]})
+
+
+def test_the_fake_model_answers_one_colonist_with_the_tool_a_check_chose_and_keeps_their_prompts():
+    fake = FakeModel()
+    fake.answer_colonist_with("Nash", "equip", {"label": "club", "thought": "I want the club."})
+
+    _, nash_reply = fake.answer(colonist_request("Nash"))
+    _, sam_reply = fake.answer(colonist_request("Sam"))
+
+    called = lambda reply: reply["choices"][0]["message"]["tool_calls"][0]["function"]
+    assert called(nash_reply)["name"] == "equip"
+    assert json.loads(called(nash_reply)["arguments"])["label"] == "club"
+    assert called(sam_reply)["name"] == "keep_going"
+    assert fake.prompts_from("Nash") == ["You are Nash, age 30, standing at cell (1,2)."]
+    assert fake.prompts_from("Nash", since_request=1) == []
+
+
 def test_the_fake_model_knows_which_colonist_asks():
     request = json.dumps({"messages": [{"role": "system", "content": "I am one colonist"}, {"role": "user", "content": "You are Bojank, age 31, standing at cell (1,2)."}]})
     assert colonist_asking(request) == "Bojank"

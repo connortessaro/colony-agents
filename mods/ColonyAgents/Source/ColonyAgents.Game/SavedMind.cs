@@ -11,9 +11,13 @@ namespace ColonyAgents.Game
         public string Note = "";
         public string AboutMe = "";
         public bool FirstSettingsApplied;
+        public int JobOrderedByMindId = NoJob;
         public List<string>? Thoughts;
         public List<SavedFailure>? Failures;
         public List<SavedDecision>? Decisions;
+        public List<SavedPlayerOrder>? PlayerOrders;
+
+        private const int NoJob = -1;
 
         public static SavedMind From(int pawnId, Mind mind)
         {
@@ -23,9 +27,11 @@ namespace ColonyAgents.Game
                 Note = mind.PlanNote,
                 AboutMe = mind.AboutMe,
                 FirstSettingsApplied = mind.FirstSettingsApplied,
+                JobOrderedByMindId = mind.JobOrderedByMindId ?? NoJob,
                 Thoughts = mind.Thoughts.All.ToList(),
                 Failures = mind.Failures.All.Select(SavedFailure.From).ToList(),
                 Decisions = mind.Recent.Notes.Select(SavedDecision.From).ToList(),
+                PlayerOrders = mind.PlayerOrders.Notes.Select(SavedPlayerOrder.From).ToList(),
             };
         }
 
@@ -35,12 +41,15 @@ namespace ColonyAgents.Game
             mind.PlanNote = PlanNote.Cut(Note ?? "");
             mind.AboutMe = IdentityText.Cut(AboutMe ?? "");
             mind.FirstSettingsApplied = FirstSettingsApplied;
+            mind.JobOrderedByMindId = JobOrderedByMindId == NoJob ? null : JobOrderedByMindId;
             if (Thoughts != null)
                 mind.Thoughts.AddSaved(Thoughts.Where(thought => thought != null));
             if (Failures != null)
                 mind.Failures.AddSaved(Failures.Where(failure => failure != null).Select(failure => failure.ToFailure()));
             if (Decisions != null)
                 mind.Recent.AddSaved(Decisions.Where(decision => decision != null).Select(decision => decision.ToNote()));
+            if (PlayerOrders != null)
+                mind.PlayerOrders.AddSaved(PlayerOrders.Where(order => order != null).Select(order => order.ToNote()));
             return mind;
         }
 
@@ -50,9 +59,35 @@ namespace ColonyAgents.Game
             Scribe_Values.Look(ref Note, "planNote", "");
             Scribe_Values.Look(ref AboutMe, "aboutMe", "");
             Scribe_Values.Look(ref FirstSettingsApplied, "firstSettingsApplied", false);
+            Scribe_Values.Look(ref JobOrderedByMindId, "jobOrderedByMindId", NoJob);
             Scribe_Collections.Look(ref Thoughts, "thoughts", LookMode.Value);
             Scribe_Collections.Look(ref Failures, "failures", LookMode.Deep);
             Scribe_Collections.Look(ref Decisions, "decisions", LookMode.Deep);
+            Scribe_Collections.Look(ref PlayerOrders, "playerOrders", LookMode.Deep);
+        }
+    }
+
+    public sealed class SavedPlayerOrder : IExposable
+    {
+        public int JobId;
+        public string Description = "";
+        public string Ending = "";
+
+        public static SavedPlayerOrder From(PlayerOrderNote note)
+        {
+            return new SavedPlayerOrder { JobId = note.JobId, Description = note.Description, Ending = note.Ending };
+        }
+
+        public PlayerOrderNote ToNote()
+        {
+            return new PlayerOrderNote(JobId, Description ?? "", Ending ?? "");
+        }
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref JobId, "jobId");
+            Scribe_Values.Look(ref Description, "description", "");
+            Scribe_Values.Look(ref Ending, "ending", "");
         }
     }
 

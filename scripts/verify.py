@@ -36,8 +36,12 @@ SEARCH_DEBUG_ACTIONS_TOOL = "rimworld_rimworld_search_debug_actions"
 EXECUTE_DEBUG_ACTION_TOOL = "rimworld_rimworld_execute_debug_action"
 SET_DRAFT_TOOL = "rimworld_rimworld_set_draft"
 SPAWN_THING_TOOL = "rimworld_rimworld_spawn_thing"
-ORDER_TOOL = "rimworld_colony_order"
 START_DEBUG_GAME_TOOL = "rimworld_rimworld_start_debug_game_ready"
+SELECT_PAWN_TOOL = "rimworld_rimworld_select_pawn"
+RIGHT_CLICK_TOOL = "rimworld_rimworld_right_click_cell"
+EXECUTE_MENU_OPTION_TOOL = "rimworld_rimworld_execute_context_menu_option"
+FIND_CELL_NEAR_TOOL = "rimworld_rimworld_find_random_cell_near"
+CLOSE_MENU_TOOL = "rimworld_rimworld_close_context_menu"
 GO_TO_MAIN_MENU_TOOL = "rimworld_rimworld_go_to_main_menu"
 LIST_LOGS_TOOL = "rimworld_rimbridge_list_logs"
 PLAY_CHUNK_MS = 15000
@@ -267,6 +271,9 @@ class LiveGame:
             self.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": path, "pawnName": pawn_name}), f"the debug action {path} on {pawn_name}"
         )
 
+    def mod_log_lines(self):
+        return [entry.get("Message", "") for entry in self.log_entries_since_start() if "[ColonyAgents]" in entry.get("Message", "")]
+
     def wait_for_decisions(self, colonists, most_seconds=90):
         """Wait, with the game paused, until each named colonist has a new decision. Return the newest decision of each."""
         newest = {}
@@ -341,17 +348,14 @@ def colonists_with_calls_in_flight(live):
 
 
 def give_an_equip_order_to_one_of(live, names):
-    """Order the first colonist who can take it to equip a knife; a colonist incapable of violence cannot."""
-    refusals = []
+    """Right-click a knife next to the first colonist who can take it; a colonist incapable of violence cannot."""
     for name in names:
         cell = live.colonists()[name]["position"]
         knife_x, knife_z = cell["x"] + 1, cell["z"]
         run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "MeleeWeapon_Knife", "x": knife_x, "z": knife_z}), "spawning a knife")
-        reply = live.call_tool(ORDER_TOOL, {"action": "equip", "pawn": name, "targetX": knife_x, "targetZ": knife_z})
-        if reply.get("success"):
+        if right_click_equip(live, name, knife_x, knife_z):
             return name
-        refusals.append(reply.get("message") or str(reply))
-    raise SystemExit("STOPPED: no colonist could take an equip order: " + "; ".join(refusals))
+    raise SystemExit("STOPPED: no colonist could take a right-click Equip order")
 
 
 def expect_dropped(record, decisions, colonist, cause, what_happened):
@@ -387,7 +391,85 @@ def check_stale_replies(live, record):
     record.expect("a reply for a colonist nothing happened to is carried out", kept.startswith("Done"), f"{left_alone}: {kept}")
 
 
+CELLS_TO_THE_FAR_KNIFE = 50
+CHUNK_MS_WHILE_THE_ORDER_RUNS = 5000
+
+
+def far_cell_the_colonist_can_reach(live, name):
+    cell = live.colonists()[name]["position"]
+    arguments = {"x": cell["x"] + CELLS_TO_THE_FAR_KNIFE, "z": cell["z"], "maxSearchRadius": 30, "reachablePawnName": name, "requireStandable": True, "requireNotFogged": True}
+    found = live.call_tool(FIND_CELL_NEAR_TOOL, arguments).get("cell")
+    if not found:
+        raise SystemExit(f"STOPPED: no reachable cell about {CELLS_TO_THE_FAR_KNIFE} cells from {name}")
+    return found["x"], found["z"]
+
+
+def right_click_equip(live, name, x, z):
+    """Order the colonist the way a player does: select them, right-click the knife, choose Equip. Return the menu label, or None when the option is off."""
+    run_game.require_success(live.call_tool(SELECT_PAWN_TOOL, {"pawnName": name}), f"selecting {name}")
+    menu = live.call_tool(RIGHT_CLICK_TOOL, {"x": x, "z": z})
+    option = next((option for option in menu.get("options", []) if option["label"].startswith("Equip") and not option["disabled"]), None)
+    if option is None:
+        live.call_tool(CLOSE_MENU_TOOL, {})
+        return None
+    run_game.require_success(live.call_tool(EXECUTE_MENU_OPTION_TOOL, {"optionIndex": option["index"]}), f"choosing {option['label']} for {name}")
+    return option["label"]
+
+
+def order_line_in(prompt, cell_text):
+    return next((line.strip() for line in prompt.splitlines() if cell_text in line and "equipping" in line), None)
+
+
+def check_player_orders(live, record):
+    """Milestone 1.3: a right-click order runs to its end while the colonist's mind waits, and the colonist's next prompt names it."""
+    live.new_colony()
+    names = sorted(live.colonists())
+    for name in names:
+        listener = next(other for other in names if other != name)
+        live.fake.answer_colonist_with(name, "say", {"to": listener, "text": "I am here.", "thought": "I talk to keep the others close."})
+    live.set_minds(True)
+    live.play_until(lambda: {decision.get("colonist") for decision in decisions_without_errors(live.decisions)} >= set(names), most_chunks=4)
+
+    knife_x, knife_z = 0, 0
+    ordered, label = None, None
+    for name in names:
+        knife_x, knife_z = far_cell_the_colonist_can_reach(live, name)
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "MeleeWeapon_Knife", "x": knife_x, "z": knife_z}), "spawning a far knife")
+        requests_before = len(live.fake.prompts)
+        label = right_click_equip(live, name, knife_x, knife_z)
+        if label:
+            ordered = name
+            break
+    if ordered is None:
+        raise SystemExit("STOPPED: no colonist could take a right-click Equip order")
+    position = live.colonists()[ordered]["position"]
+    run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "MeleeWeapon_Club", "x": position["x"], "z": position["z"] + 1}), "spawning a club")
+    live.fake.answer_colonist_with(ordered, "equip", {"label": "club", "thought": "A club suits me better."})
+    record.expect("a player right-clicks an order", True, f"{ordered}: {label} at ({knife_x},{knife_z})")
+
+    ended_line = lambda: next((line for line in live.mod_log_lines() if line.startswith(f"[ColonyAgents] {ordered}'s order from the player ended")), None)
+    live.play_until(lambda: ended_line() is not None, most_chunks=16, chunk_ms=CHUNK_MS_WHILE_THE_ORDER_RUNS)
+    lines = live.mod_log_lines()
+    waited = next((line for line in lines if line.startswith(f"[ColonyAgents] {ordered}'s mind waits until the player's order ends")), None)
+    record.expect("the mind was due while the order ran, and waited", waited, waited or "no wait line in the mod log")
+    ended = ended_line() or "the order did not end"
+    record.expect("the order runs to its end", ended.endswith(": finished"), ended)
+
+    live.play_until(lambda: live.fake.prompts_from(ordered, requests_before), most_chunks=4)
+    prompts = live.fake.prompts_from(ordered, requests_before)
+    cell_text = f"at ({knife_x},{knife_z})"
+    first = order_line_in(prompts[0], cell_text) if prompts else None
+    record.expect("the next prompt names the order and how it ended", first and first.endswith(": finished"), first or f"{len(prompts)} prompts after the order, none names it")
+    asked_while_running = [prompt for prompt in prompts if not (order_line_in(prompt, cell_text) or "").endswith(": finished")]
+    record.expect("the model was not asked while the order ran", prompts and not asked_while_running, f"{len(asked_while_running)} of {len(prompts)} prompts came before the order ended")
+
+    live.play_until(lambda: any(decision.get("colonist") == ordered and decision.get("action", "").startswith("equip") for decision in live.decisions), most_chunks=3)
+    after = next((decision for decision in live.decisions if decision.get("colonist") == ordered and decision.get("action", "").startswith("equip")), {})
+    record.expect("the mind chooses again once the order ended", after.get("result", "").startswith("Done"), f"{after.get('action', 'no equip decision')} -> {after.get('result', '')}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "player-orders": check_player_orders,
     "smoke": check_smoke,
     "stale-replies": check_stale_replies,
     "stop-per-save": check_stop_per_save,

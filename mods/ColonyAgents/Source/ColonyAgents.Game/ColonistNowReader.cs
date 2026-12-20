@@ -6,7 +6,7 @@ namespace ColonyAgents.Game
 {
     public static class ColonistNowReader
     {
-        public static ColonistNow Read(Pawn pawn)
+        public static ColonistNow Read(Pawn pawn, int? jobOrderedByMindId)
         {
             return new ColonistNow(
                 Dead: pawn.Dead,
@@ -14,7 +14,7 @@ namespace ColonyAgents.Game
                 Downed: pawn.Downed,
                 InMentalBreak: pawn.InMentalState,
                 Drafted: pawn.Drafted,
-                PlayerOrderedJobId: pawn.CurJob is { playerForced: true } job ? job.loadID : null);
+                PlayerOrderedJobId: PlayerOrderWatcher.Waiting(pawn, jobOrderedByMindId)?.loadID);
         }
     }
 }

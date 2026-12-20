@@ -12,6 +12,9 @@ namespace ColonyAgents.Game
         public int UnchangedStreak;
         public bool FirstSettingsApplied;
         public Job? PendingJob;
+        public int? JobOrderedByMindId;
+        public int? HeldForPlayerOrderJobId;
+        public readonly PlayerOrders PlayerOrders = new PlayerOrders();
         public readonly RecentDecisions Recent = new RecentDecisions();
         public string PlanNote = "";
         public string AboutMe = "";

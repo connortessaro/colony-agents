@@ -43,8 +43,12 @@ namespace ColonyAgents.Game
 
         public override void GameComponentTick()
         {
+            if (!MindsPlay)
+                return;
+            foreach (Pawn colonist in PawnsFinder.AllMaps_FreeColonists)
+                PlayerOrderWatcher.NoteNewOrder(colonist, MindOf(colonist));
             int tick = Find.TickManager.TicksGame;
-            if (tick % 60 != 0 || !MindsPlay)
+            if (tick % 60 != 0)
                 return;
             Allowing.AllowEverything();
             List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
@@ -65,6 +69,12 @@ namespace ColonyAgents.Game
                 }
                 if (Hands.CannotActNow(pawn) != null || !pawn.Awake() || pawn.GetLord() != null)
                     continue;
+                Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, mind.JobOrderedByMindId);
+                if (playerOrder != null)
+                {
+                    HoldForPlayerOrder(pawn, mind, playerOrder, tick, nowMilliseconds);
+                    continue;
+                }
                 bool callInFlight = callsInFlight.Contains(pawn.thingIDNumber);
                 WakeWatcher.WakeEarlyIfSomethingHappened(pawn, mind, callInFlight, tick, nowMilliseconds);
                 if (!callInFlight && tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds)
@@ -72,6 +82,15 @@ namespace ColonyAgents.Game
                 if (!MindsPlay)
                     return;
             }
+        }
+
+        private static void HoldForPlayerOrder(Pawn pawn, Mind mind, Job playerOrder, int tick, long nowMilliseconds)
+        {
+            bool wakeIsDue = tick >= mind.NextWakeTick && nowMilliseconds >= mind.NextWakeRealMilliseconds;
+            if (!wakeIsDue || mind.HeldForPlayerOrderJobId == playerOrder.loadID)
+                return;
+            mind.HeldForPlayerOrderJobId = playerOrder.loadID;
+            Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + "'s mind waits until the player's order ends: " + PlayerOrderWatcher.Describe(pawn, playerOrder));
         }
 
         private Mind MindOf(Pawn pawn)
@@ -124,6 +143,9 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Say say)
                 return Speech.Say(pawn, say, MindOf);
+            Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, MindOf(pawn).JobOrderedByMindId);
+            if (playerOrder != null)
+                return new Refused(PlayerOrders.Refusal(PlayerOrderWatcher.Describe(pawn, playerOrder)));
             if (action is Undraft)
                 return Drafting.Undraft(pawn);
             JobPlan plan = Hands.Plan(pawn, action);
@@ -174,6 +196,7 @@ namespace ColonyAgents.Game
                 return new Refused("the game did not start it: you are " + busy);
             }
             Mind mind = MindOf(pawn);
+            mind.JobOrderedByMindId = ready.Job.loadID;
             pawn.jobs.curDriver?.AddFinishAction(condition => mind.Recent.EndRunning(JobEnding.Describe(condition.ToString())));
             return new Done((draftedHere ? "drafted, " : "") + ready.Description);
         }
@@ -247,12 +270,13 @@ namespace ColonyAgents.Game
             var memory = new MindMemory(mind.AboutMe, mind.PlanNote, mind.Thoughts.All, mind.Failures.Current(Find.TickManager.TicksGame), mind.Recent.Notes)
             {
                 Heard = mind.Heard.TakeAll(),
+                PlayerOrders = mind.PlayerOrders.Notes,
             };
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = PawnPrompt.UserMessage(perception, memory);
             string body = ChatRequest.Build(settings, PawnPrompt.ColonistSystem, userMessage);
             int tick = Find.TickManager.TicksGame;
-            ColonistNow atCall = ColonistNowReader.Read(pawn);
+            ColonistNow atCall = ColonistNowReader.Read(pawn, mind.JobOrderedByMindId);
             callsInFlight.Add(pawn.thingIDNumber);
             callsPerDay.Count(tick);
             ModelCall.Start(settings, body, result => finished.Enqueue(new FinishedCall(pawn, atCall, tick, userMessage, settings.Model, result)));
@@ -268,7 +292,7 @@ namespace ColonyAgents.Game
             ModelReply reply = RequestRules.ReadReply(call.Result);
             var decision = new MindDecision(call.WakeTick, name, call.Prompt, call.Model, "", "", "", "", call.Result.LatencyMs, new TokenUsage(0, 0), "", new Riders("", "", ""));
             bool changedSomething = false;
-            string? whyDropped = reply is ReplyFailed ? null : StaleReplies.WhyDropped(call.AtCall, ColonistNowReader.Read(pawn));
+            string? whyDropped = reply is ReplyFailed ? null : StaleReplies.WhyDropped(call.AtCall, ColonistNowReader.Read(pawn, mind?.JobOrderedByMindId));
             if (whyDropped != null)
             {
                 string chosen = reply is ChoseTool dropped ? dropped.Calls[0].Name + " " + dropped.Calls[0].ArgumentsJson : "";

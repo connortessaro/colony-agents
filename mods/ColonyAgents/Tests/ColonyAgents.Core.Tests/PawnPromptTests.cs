@@ -53,6 +53,25 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void APlayerOrderShowsWhatWasOrderedAndHowItEnded()
+        {
+            var memory = NothingRemembered with { PlayerOrders = new[] { new PlayerOrderNote(7, "equipping knife at (52,60)", "finished") } };
+
+            string message = PawnPrompt.UserMessage("PERCEPTION", memory);
+
+            Assert.Contains("  equipping knife at (52,60): finished\n", message);
+            Assert.True(message.IndexOf("What the player ordered me", StringComparison.Ordinal) < message.IndexOf("I have not decided anything yet", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void TheSystemPromptNamesTheSectionThatListsPlayerOrders()
+        {
+            string section = FilledLines(PawnPrompt.UserMessage("PERCEPTION", NothingRemembered with { PlayerOrders = new[] { new PlayerOrderNote(7, "equipping knife", "finished") } }))[1];
+
+            Assert.Contains(section.Split(',')[0], PawnPrompt.ColonistSystem);
+        }
+
+        [Fact]
         public void EachDecisionShowsItsActionResultAndOutcomeOnOneLine()
         {
             var memory = NothingRemembered with

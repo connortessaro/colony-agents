@@ -29,7 +29,7 @@ The game thread is the only writer. Model requests run on background threads, an
 
 ## The player and the minds
 
-The player keeps every normal RimWorld control. A direct player order should win over a mind's choice, and the mind should see the order in its next prompt. Turning the minds off stops new choices. A job that a mind started runs to its end. Work priorities and other settings that the mod changed stay as they are.
+The player keeps every normal RimWorld control. A direct player order wins over a mind's choice. While a colonist carries out a player order, or has one waiting in their job queue, their mind does not ask the model and refuses any action that would change the job. The next prompt lists the order and how it ended. RimWorld marks jobs the mind orders for a drafted colonist the same way as player orders, so each mind remembers the job it ordered last and does not count it as the player's. Turning the minds off stops new choices. A job that a mind started runs to its end. Work priorities and other settings that the mod changed stay as they are.
 
 The on switch and the call limit are mod settings, the player's choice for every game. When the mod has to stop the minds, it stops them only in the game that hit the problem: a full call budget, a refused API key, or a missing model file. The reason is saved with that game, shown in the settings window with a button to resume, and written to `state.json`.
 

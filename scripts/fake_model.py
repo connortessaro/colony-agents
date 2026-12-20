@@ -5,38 +5,38 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-KEEP_GOING_REPLY = {
-    "choices": [
-        {
-            "finish_reason": "tool_calls",
-            "message": {
-                "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": "call_fake",
-                        "type": "function",
-                        "function": {"name": "keep_going", "arguments": json.dumps({"thought": "I keep at my work."})},
-                    }
-                ],
-            },
-        }
-    ],
-    "usage": {"prompt_tokens": 100, "completion_tokens": 10},
-}
+
+def tool_call_reply(tool_name, arguments):
+    return {
+        "choices": [
+            {
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "tool_calls": [{"id": "call_fake", "type": "function", "function": {"name": tool_name, "arguments": json.dumps(arguments)}}],
+                },
+            }
+        ],
+        "usage": {"prompt_tokens": 100, "completion_tokens": 10},
+    }
+
+
+KEEP_GOING_REPLY = tool_call_reply("keep_going", {"thought": "I keep at my work."})
 REFUSED_KEY_REPLY = {"error": {"message": "the fake model refuses this key", "type": "invalid_api_key"}}
 COLONIST_NAME_IN_PROMPT = re.compile(r"You are (.+?), age ")
 
 
-def colonist_asking(request_text):
+def prompt_of(request_text):
     try:
         messages = json.loads(request_text).get("messages", [])
     except (json.JSONDecodeError, AttributeError):
-        return None
-    for message in messages:
-        found = COLONIST_NAME_IN_PROMPT.search(str(message.get("content", ""))) if message.get("role") == "user" else None
-        if found:
-            return found.group(1)
-    return None
+        return ""
+    return next((str(message.get("content", "")) for message in messages if message.get("role") == "user"), "")
+
+
+def colonist_asking(request_text):
+    found = COLONIST_NAME_IN_PROMPT.search(prompt_of(request_text))
+    return found.group(1) if found else None
 
 
 class FakeModel:
@@ -46,6 +46,8 @@ class FakeModel:
         self.status_to_answer = 200
         self.seconds_before_answer = 0.0
         self.requests_received = 0
+        self.prompts = []
+        self.replies_by_colonist = {}
         self.waiting_colonists = []
         self.lock = threading.Lock()
         self.server = None
@@ -54,13 +56,23 @@ class FakeModel:
         colonist = colonist_asking(request_text)
         with self.lock:
             self.requests_received += 1
+            self.prompts.append((colonist, prompt_of(request_text)))
             self.waiting_colonists.append(colonist)
             status, delay = self.status_to_answer, self.seconds_before_answer
+            reply = self.replies_by_colonist.get(colonist, KEEP_GOING_REPLY)
         if delay > 0:
             time.sleep(delay)
         with self.lock:
             self.waiting_colonists.remove(colonist)
-        return status, KEEP_GOING_REPLY if status == 200 else REFUSED_KEY_REPLY
+        return status, reply if status == 200 else REFUSED_KEY_REPLY
+
+    def answer_colonist_with(self, colonist, tool_name, arguments):
+        with self.lock:
+            self.replies_by_colonist[colonist] = tool_call_reply(tool_name, arguments)
+
+    def prompts_from(self, colonist, since_request=0):
+        with self.lock:
+            return [prompt for asking, prompt in self.prompts[since_request:] if asking == colonist]
 
     def colonists_waiting(self):
         with self.lock:
@@ -108,7 +120,7 @@ class FakeModel:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Serve a fake chat completions model that always answers keep_going.")
+    parser = argparse.ArgumentParser(description="Serve a fake chat completions model that answers keep_going.")
     parser.add_argument("--port", type=int, default=8790)
     parser.add_argument("--status", type=int, default=200, help="HTTP status to answer, e.g. 401 for a refused key")
     parser.add_argument("--delay", type=float, default=0.0, help="seconds to wait before each answer")

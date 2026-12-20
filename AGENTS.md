@@ -37,7 +37,7 @@ Verify a game-facing change in the live game with `scripts/verify.py <check>`. R
 3. Plays a scripted scenario through GABS against a local fake model.
 4. Writes a verdict to `data/verify/`.
 
-The fake model answers `keep_going`. A check can make it refuse the key or answer slowly, and it knows which colonists are waiting for an answer. Checks run RimWorld in dev mode, so they can use debug actions such as Damage Until Down. `verify.py` turns dev mode on and the master volume to 0 in RimWorld's `Prefs.xml`, and leaves both that way. While a check runs, the mod reads `data/model-override.conf` and never reads `~/.colony-agents.conf`. The check removes the override file and restores the mod settings when it ends.
+The fake model answers `keep_going`. A check can make it refuse the key, answer slowly, or answer one colonist with a chosen tool. It knows which colonists are waiting for an answer and keeps each colonist's prompts. Checks run RimWorld in dev mode, so they can use debug actions such as Damage Until Down. `verify.py` turns dev mode on and the master volume to 0 in RimWorld's `Prefs.xml`, and leaves both that way. While a check runs, the mod reads `data/model-override.conf` and never reads `~/.colony-agents.conf`. The check removes the override file and restores the mod settings when it ends.
 
 Work in a loop. Write the change and its check, then run the check. When a step fails, read it, fix the cause, and run the check again until every step passes. Each milestone in the [plan](docs/VISION.md#plan) names its check. Add the check to `CHECKS` in `scripts/verify.py` in the same pull request. Run `smoke` after any change to the minds. Put the verdict's steps in the pull request.
 
