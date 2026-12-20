@@ -57,7 +57,35 @@ namespace ColonyAgents.Game
                 ActiveThreats = home.attackTargetsCache.TargetsHostileToColony.Count(target => GenHostility.IsActiveThreatToPlayer(target)),
                 BurningCells = Firefighting.GroundFires(home).Count(),
                 Colonists = home.mapPawns.FreeColonistsSpawned.Select(ReadCondition).ToList(),
+                RoofedBedrooms = home.regionGrid.AllRooms.Count(IsRoofedBedroom),
+                MealBills = home.listerBuildings.allBuildingsColonist.OfType<IBillGiver>().Sum(MealBillsAt),
+                Deaths = PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead
+                    .Where(pawn => pawn.Dead && pawn.Faction == Faction.OfPlayer && pawn.RaceProps.Humanlike)
+                    .Distinct()
+                    .Select(ReadDeath)
+                    .ToList(),
             };
+        }
+
+        private static bool IsRoofedBedroom(Room room)
+        {
+            return (room.Role == RoomRoleDefOf.Bedroom || room.Role == RoomRoleDefOf.Barracks) && !room.TouchesMapEdge && room.OpenRoofCount == 0;
+        }
+
+        private static int MealBillsAt(IBillGiver bench)
+        {
+            return bench.BillStack.Bills.OfType<Bill_Production>().Count(bill => !bill.suspended && bill.recipe.ProducedThingDef?.ingestible?.IsMeal == true);
+        }
+
+        private static ColonistDeath ReadDeath(Pawn dead)
+        {
+            HediffDef? lethal = dead.health.hediffSet.hediffs
+                .FirstOrDefault(hediff => hediff.def.lethalSeverity > 0f && hediff.Severity >= hediff.def.lethalSeverity)?.def;
+            DeathCause cause = lethal == HediffDefOf.Hypothermia ? DeathCause.Cold
+                : lethal == HediffDefOf.Heatstroke ? DeathCause.Heat
+                : lethal == HediffDefOf.Malnutrition ? DeathCause.Hunger
+                : DeathCause.Other;
+            return new ColonistDeath(dead.Name.ToStringShort, cause);
         }
 
         private static ColonistCondition ReadCondition(Pawn pawn)
@@ -67,7 +95,10 @@ namespace ColonyAgents.Game
                 Downed: pawn.Downed,
                 Drafted: pawn.Drafted,
                 MentalState: pawn.MentalStateDef?.label ?? "",
-                UntendedWounds: pawn.health.hediffSet.hediffs.Count(hediff => (hediff is Hediff_Injury || hediff is Hediff_MissingPart) && hediff.TendableNow()));
+                UntendedWounds: pawn.health.hediffSet.hediffs.Count(hediff => (hediff is Hediff_Injury || hediff is Hediff_MissingPart) && hediff.TendableNow()))
+            {
+                Hunger = pawn.needs?.food?.CurCategory.ToString() ?? "",
+            };
         }
 
         private static void Write(ColonyState state)

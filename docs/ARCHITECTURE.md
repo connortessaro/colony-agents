@@ -58,6 +58,8 @@ Use Core tests for rule boundaries and for the facts in model-facing text. Use s
 
 `scripts/scenarios.py` makes the saved raid and fire scenarios, each from a fresh debug colony, so each save has its own map. `scripts/run_game.py --scenario` plays one with the minds on. The run passes once no hostile threatens the colony, no fire burns, and every starting colonist is on the map with no untended wound, not downed, not drafted, and not in a mental state. A raid gets 24 in-game hours and a fire gets 3. The rule reads `state.json`, where the mod writes the colony's active threats, burning cells, and each colonist's condition every 250 ticks.
 
+A run of whole days ends with the verdict of its `--goal`. The default, `stay-alive-and-fed`, passes when every starting colonist lives and the colony holds at least 6 usable meals. `feed-the-colony` passes when nobody dies, nobody stays urgently hungry or starving for more than 3 in-game hours, the colony holds a usable meal, and a mind changed a work priority or a schedule. `settle-in` passes when the colony has a roofed bedroom, a crop sown in a growing zone, and a meal bill at a cooking bench. `survive-the-year` passes when no colonist dies of the cold or of hunger. The goals read each colonist's hunger, the roofed bedrooms, the meal bills, and each dead colonist with the cause of death from `state.json`. `scripts/scenarios.py start` saves fresh starts for long runs.
+
 Pin the scenario, seed, game version, model, and mod settings when you compare changes. Record calls per colonist per day, tokens, latency, refusals, and every input from outside the minds, including the runner moving time forward or closing a window.
 
 [Product vision and release plan](VISION.md)

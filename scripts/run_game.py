@@ -81,6 +81,31 @@ class Scenario(Enum):
 SCENARIO_HOURS = {Scenario.RAID: 24, Scenario.FIRE: 3}
 
 
+class Goal(Enum):
+    STAY_ALIVE_AND_FED = "stay-alive-and-fed"
+    FEED_THE_COLONY = "feed-the-colony"
+    SETTLE_IN = "settle-in"
+    SURVIVE_THE_YEAR = "survive-the-year"
+
+
+GOAL_HELP = {
+    Goal.STAY_ALIVE_AND_FED: "every starting colonist lives and the colony holds at least 6 usable meals",
+    Goal.FEED_THE_COLONY: "nobody dies, nobody stays urgently hungry or starving for more than 3 in-game hours, the colony holds a usable meal, and a mind changed a work priority or a schedule",
+    Goal.SETTLE_IN: "the colony has a roofed bedroom, a crop sown in a growing zone, and a meal bill at a cooking bench",
+    Goal.SURVIVE_THE_YEAR: "no colonist dies of the cold or of hunger",
+}
+GOAL_STATE_KEYS = {
+    Goal.STAY_ALIVE_AND_FED: (),
+    Goal.FEED_THE_COLONY: ("colonists",),
+    Goal.SETTLE_IN: ("roofedBedrooms", "cropsSown", "mealBills"),
+    Goal.SURVIVE_THE_YEAR: ("deaths",),
+}
+MOST_HOURS_URGENTLY_HUNGRY = 3
+URGENT_HUNGER = ("UrgentlyHungry", "Starving")
+WORK_CHANGES = ("set_work_priority", "set_schedule")
+DEATHS_THE_YEAR_FORBIDS = {"cold": "the cold", "hunger": "hunger"}
+
+
 @dataclass(frozen=True)
 class Stop:
     kind: StopKind
@@ -97,6 +122,7 @@ class RunPlan:
     call_cap: int | None
     hands_off: bool
     scenario: Scenario | None = None
+    goal: Goal = Goal.STAY_ALIVE_AND_FED
 
 
 @dataclass(frozen=True)
@@ -317,6 +343,63 @@ def gate_failures(starting_names, living_names, usable_meals, stopped_early_beca
     return failures
 
 
+def hunger_sample(colony_state):
+    return {condition["name"]: condition.get("hunger", "") for condition in colony_state.get("colonists", [])}
+
+
+def longest_urgent_hunger_ticks(samples):
+    """For each colonist, the longest stretch in ticks from a sample that finds them urgently hungry or starving to the last sample in a row that still does."""
+    longest, since = {}, {}
+    for tick, hungers in samples:
+        for name in list(since):
+            if hungers.get(name) not in URGENT_HUNGER:
+                del since[name]
+        for name, hunger in hungers.items():
+            if hunger in URGENT_HUNGER:
+                since.setdefault(name, tick)
+                longest[name] = max(longest.get(name, 0), tick - since[name])
+    return longest
+
+
+def work_changes_by_minds(records):
+    return [record for record in records if record.get("action", "").split(" ")[0] in WORK_CHANGES and record.get("result", "").startswith("Done")]
+
+
+def missing_state_failures(goal, colony_state):
+    missing = [key for key in GOAL_STATE_KEYS[goal] if key not in colony_state]
+    if goal is Goal.FEED_THE_COLONY and any("hunger" not in condition for condition in colony_state.get("colonists", [])):
+        missing.append("colonists' hunger")
+    return [f"the state file {STATE_FILE_PATH} lacks {', '.join(missing)}, so the game ran an older mod build"] if missing else []
+
+
+def goal_failures(goal, starting_names, living_names, colony_state, usable_meals, records, hunger_samples, stopped_early_because):
+    if goal is Goal.STAY_ALIVE_AND_FED:
+        return gate_failures(starting_names, living_names, usable_meals, stopped_early_because)
+    failures = [f"the run stopped before the last day ended: {stopped_early_because}"] if stopped_early_because else []
+    failures += missing_state_failures(goal, colony_state)
+    if goal is Goal.FEED_THE_COLONY:
+        failures += [f"{name} is not among the living colonists" for name in starting_names if name not in living_names]
+        failures += [
+            f"{name} stayed urgently hungry or starving for {ticks / TICKS_PER_HOUR:.1f} in-game hours, more than {MOST_HOURS_URGENTLY_HUNGRY}"
+            for name, ticks in sorted(longest_urgent_hunger_ticks(hunger_samples).items())
+            if ticks > MOST_HOURS_URGENTLY_HUNGRY * TICKS_PER_HOUR
+        ]
+        if usable_meals is not None and usable_meals <= 0:
+            failures.append("the colony holds no usable meals")
+        if not work_changes_by_minds(records):
+            failures.append("no mind changed a work priority or a schedule")
+    if goal is Goal.SETTLE_IN:
+        if colony_state.get("roofedBedrooms") == 0:
+            failures.append("the colony has no roofed bedroom")
+        if colony_state.get("cropsSown") == 0:
+            failures.append("no crop is sown in a growing zone")
+        if colony_state.get("mealBills") == 0:
+            failures.append("no cooking bench holds a meal bill")
+    if goal is Goal.SURVIVE_THE_YEAR:
+        failures += [f"{death['name']} died of {DEATHS_THE_YEAR_FORBIDS[death['cause']]}" for death in colony_state.get("deaths", []) if death["cause"] in DEATHS_THE_YEAR_FORBIDS]
+    return failures
+
+
 def plural(count, singular, plural_form):
     return f"{count} {singular if count == 1 else plural_form}"
 
@@ -518,6 +601,7 @@ def record_of_what_ran(plan, settings_reply, paths):
         "speed": plan.speed,
         "handsOff": plan.hands_off,
         "scenario": plan.scenario.value if plan.scenario else None,
+        "goal": None if plan.scenario else plan.goal.value,
         "modSettings": all_setting_values(settings_reply),
         **read_model_settings(paths.model_settings),
         "revision": git_output("rev-parse", "HEAD"),
@@ -656,6 +740,7 @@ def play_loaded_game(call_tool, plan, paths):
         scenario_ends_at_tick=game_tick(colonists_reply) + SCENARIO_HOURS[plan.scenario] * TICKS_PER_HOUR if plan.scenario else None,
     )
     recent_ticks = [game_tick(colonists_reply)]
+    hunger_samples = []
     let_time_pass = start_time(call_tool, plan)
     interventions = []
     while True:
@@ -678,6 +763,7 @@ def play_loaded_game(call_tool, plan, paths):
             records=records,
             recent_ticks=recent_ticks,
         )
+        hunger_samples.append((check.tick, hunger_sample(check.colony_state)))
         stop = stop_reason(plan, start, check)
         if stop and stop.kind is StopKind.TIME_STOPPED:
             pausing_windows_named = f"pausing windows: {pausing_window_names(call_tool_after_setup)}"
@@ -694,7 +780,7 @@ def play_loaded_game(call_tool, plan, paths):
             else:
                 stopped_early_because = None if day_limit_passed(check.tick, start.last_day) else stop.because
                 living_names = game.living_colonist_names(check.colonists_reply)
-                failures = gate_failures(start.starting_names, living_names, line["usableMeals"], stopped_early_because)
+                failures = goal_failures(plan.goal, start.starting_names, living_names, check.colony_state, line["usableMeals"], records, hunger_samples, stopped_early_because)
             failures += intervention_failures(interventions)
             verdict = {
                 "passed": not failures,
@@ -725,6 +811,12 @@ def parse_command_line(words):
         help="play a saved raid or fire scenario: the save must start with its threat, and the run passes once the threat is gone, nobody is left untended and every colonist is back at work, within 24 in-game hours for a raid and 3 for a fire",
     )
     parser.add_argument(
+        "--goal",
+        choices=[goal.value for goal in Goal],
+        default=Goal.STAY_ALIVE_AND_FED.value,
+        help="what a run of whole days must show at its end to pass; ignored with --scenario. " + "; ".join(f"{goal.value}: {text}" for goal, text in GOAL_HELP.items()),
+    )
+    parser.add_argument(
         "--hands-off",
         action="store_true",
         help="after setup, set the speed once and only read the game; refuse and count every other input",
@@ -743,6 +835,7 @@ def main():
         call_cap=arguments.call_cap,
         hands_off=arguments.hands_off,
         scenario=Scenario(arguments.scenario) if arguments.scenario else None,
+        goal=Goal(arguments.goal),
     )
     run_game(game.call_game_tool_json, plan, run_paths(plan.run_id))
 

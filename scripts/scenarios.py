@@ -1,4 +1,4 @@
-"""Make the saved raid and fire scenarios that run_game.py --scenario plays, each from a fresh debug colony, one save for each seed."""
+"""Make the saves run_game.py plays, each from a fresh debug colony, one save for each seed: raid and fire scenarios for --scenario, and plain starts for long runs."""
 
 import argparse
 import os
@@ -26,7 +26,7 @@ CELLS_FROM_THE_COLONIST_TO_THE_HUT = 6
 CELLS_OF_HOME_AREA_CLEARED_AROUND_THE_HUT = 8
 CHUNK_MS_WHILE_THE_THREAT_ARRIVES = 5000
 MOST_CHUNKS_FOR_THE_THREAT_TO_ARRIVE = 12
-KINDS = ("raid", "fire")
+KINDS = ("raid", "fire", "start")
 
 
 def start_debug_colony(call_tool):
@@ -123,7 +123,15 @@ def make_fire_save(call_tool, save_name):
     return {"save": save_name, "colonists": sorted(colonists), "hutCenter": (corner[0] + HUT_SIDE // 2, corner[1] + HUT_SIDE // 2), "litWalls": burning}
 
 
-MAKERS = {"raid": make_raid_save, "fire": make_fire_save}
+def make_start_save(call_tool, save_name):
+    """A fresh debug colony saved before any time passes, the start of a long run such as the year a release run plays."""
+    start_debug_colony(call_tool)
+    colonists = game.living_colonist_names(call_tool(game.LIST_COLONISTS_TOOL, {}))
+    run_game.require_success(call_tool(run_game.SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
+    return {"save": save_name, "colonists": colonists}
+
+
+MAKERS = {"raid": make_raid_save, "fire": make_fire_save, "start": make_start_save}
 
 
 def replacing_the_game_refusal(call_tool):

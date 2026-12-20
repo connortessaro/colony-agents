@@ -92,6 +92,10 @@ UNLIMITED_POWER = "Settings\\Unlimited Power"
 TAILORING_BENCH_DESIGNATOR = "architect-designator:production:build-handtailoringbench"
 PARKA_RECIPE = "Make_Apparel_Parka"
 HEAT_CHECK_SAVE = "check-heat-and-clothing"
+GOAL_STATE_START_SAVE = "check-goal-state-start"
+KILL = "Actions\\T: Kill"
+HUNGER_CATEGORIES = ("Fed", "Hungry", "UrgentlyHungry", "Starving")
+TICKS_BETWEEN_STATE_WRITES = 250
 RESEARCH_HEADING = "Research:"
 OPEN_PROJECT = re.compile(r"^    (.+?) (\d+)(?::|$)")
 LOCKED_PROJECT = "fabrication"
@@ -1541,12 +1545,53 @@ def check_heat_and_clothing(live, record):
     )
 
 
+def state_after_the_next_write(live):
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_BETWEEN_STATE_WRITES}), "letting the mod write the state file")
+    return live.state()
+
+
+def check_goal_state(live, record):
+    """The state file the runner judges release goals by: scripts/scenarios.py saves a fresh start; a hut with a bed counts as a roofed bedroom only once it has a roof; a meal bill at a stove counts; each colonist's hunger reads as the game's own category; and a colonist killed with the debug tool shows among the deaths with the cause other."""
+    made = scenarios.make_start_save(live.call_tool, GOAL_STATE_START_SAVE)
+    colonists = live.colonists()
+    record.expect(
+        "scenarios.py saves a fresh start with its colonists",
+        os.path.exists(os.path.join(SAVES_FOLDER, GOAL_STATE_START_SAVE + ".rws")) and sorted(made["colonists"]) == sorted(colonists),
+        f"{made}",
+    )
+    corner, _, _ = scenarios.spawn_hut(live.call_tool, colonists)
+    center = (corner[0] + 2, corner[1] + 2)
+    run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "Bed", "x": center[0], "z": center[1]}), "spawning a bed in the hut")
+    state = state_after_the_next_write(live)
+    record.expect("a hut with a bed and no roof is no roofed bedroom", state.get("roofedBedrooms") == 0, f"roofedBedrooms: {state.get('roofedBedrooms')}")
+
+    roof_over(live, (corner[0] + 1, corner[1] + 1), (corner[0] + 3, corner[1] + 3))
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    stove_x, stove_z = place_near(live, STOVE_DESIGNATOR, {"x": corner[0] - 8, "z": corner[1]})[0]
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    run_game.require_success(live.call_tool(ADD_BILL_TOOL, {"x": stove_x, "z": stove_z, "recipe": "CookMealSimple", "repeatMode": "count", "count": 5}), "adding a meal bill")
+    victim = sorted(colonists)[-1]
+    position = live.colonists()[victim]["position"]
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": KILL, "x": position["x"], "z": position["z"]}), f"killing {victim}")
+    state = state_after_the_next_write(live)
+    record.expect("the roofed hut with a bed counts as a roofed bedroom", state.get("roofedBedrooms") == 1, f"roofedBedrooms: {state.get('roofedBedrooms')}")
+    record.expect("the meal bill at the stove counts", state.get("mealBills") == 1, f"mealBills: {state.get('mealBills')}")
+    hungers = {condition["name"]: condition.get("hunger") for condition in state.get("colonists", [])}
+    record.expect(
+        "each living colonist's hunger reads as the game's own category",
+        set(hungers) == set(colonists) - {victim} and all(hunger in HUNGER_CATEGORIES for hunger in hungers.values()),
+        f"{hungers}",
+    )
+    record.expect("the killed colonist shows among the deaths with the cause other", state.get("deaths") == [{"name": victim, "cause": "other"}], f"deaths: {state.get('deaths')}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "build": check_build,
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
     "fight-fire": check_fight_fire,
+    "goal-state": check_goal_state,
     "heat-and-clothing": check_heat_and_clothing,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,

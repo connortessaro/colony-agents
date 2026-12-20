@@ -36,7 +36,10 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal(0, parsed.RootElement.GetProperty("activeThreats").GetInt32());
             Assert.Equal(0, parsed.RootElement.GetProperty("burningCells").GetInt32());
             Assert.Equal(0, parsed.RootElement.GetProperty("colonists").GetArrayLength());
-            Assert.Equal(12, parsed.RootElement.EnumerateObject().Count());
+            Assert.Equal(0, parsed.RootElement.GetProperty("roofedBedrooms").GetInt32());
+            Assert.Equal(0, parsed.RootElement.GetProperty("mealBills").GetInt32());
+            Assert.Equal(0, parsed.RootElement.GetProperty("deaths").GetArrayLength());
+            Assert.Equal(15, parsed.RootElement.EnumerateObject().Count());
         }
 
         [Fact]
@@ -73,6 +76,36 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("", colonists[0].GetProperty("mentalState").GetString());
         }
 
+        [Fact]
+        public void TheJsonTextCarriesEachColonistsHunger()
+        {
+            var state = new ColonyState(Tick: 2500, UsableMeals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0)
+            {
+                Colonists = new[] { new ColonistCondition(Name: "Ann", Downed: false, Drafted: false, MentalState: "", UntendedWounds: 0) { Hunger = "UrgentlyHungry" } },
+            };
+
+            using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
+
+            Assert.Equal("UrgentlyHungry", parsed.RootElement.GetProperty("colonists")[0].GetProperty("hunger").GetString());
+        }
+
+        [Fact]
+        public void TheJsonTextCountsRoofedBedroomsAndMealBillsAndNamesEachDeadColonistWithTheCause()
+        {
+            var state = new ColonyState(Tick: 2500, UsableMeals: 0, Medicine: 0, Silver: 0, Wood: 0, Steel: 0, GrowingCells: 0, CropsSown: 0)
+            {
+                RoofedBedrooms = 2,
+                MealBills = 1,
+                Deaths = new[] { new ColonistDeath("Shad", DeathCause.Hunger), new ColonistDeath("Anna", DeathCause.Cold), new ColonistDeath("Stanley", DeathCause.Other) },
+            };
+
+            using JsonDocument parsed = JsonDocument.Parse(state.JsonText());
+            JsonElement[] deaths = parsed.RootElement.GetProperty("deaths").EnumerateArray().ToArray();
+
+            Assert.Equal(2, parsed.RootElement.GetProperty("roofedBedrooms").GetInt32());
+            Assert.Equal(1, parsed.RootElement.GetProperty("mealBills").GetInt32());
+            Assert.Equal(new[] { ("Shad", "hunger"), ("Anna", "cold"), ("Stanley", "other") }, deaths.Select(death => (death.GetProperty("name").GetString()!, death.GetProperty("cause").GetString()!)));
+        }
 
         [Fact]
         public void TheJsonTextSaysWhyTheMindsStoppedInThisGame()

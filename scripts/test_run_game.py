@@ -1,5 +1,6 @@
 import json
 import os
+import random
 import subprocess
 import sys
 
@@ -1093,3 +1094,109 @@ def test_the_command_line_picks_the_scenario():
     assert run_game.parse_command_line([]).scenario is None
     with pytest.raises(SystemExit):
         run_game.parse_command_line(["--scenario", "flood"])
+
+
+def hunger_samples(*hungers_by_tick):
+    return [(tick, hungers) for tick, hungers in hungers_by_tick]
+
+
+def test_an_urgent_hunger_stretch_runs_from_the_first_hungry_sample_to_the_last_in_a_row():
+    samples = hunger_samples(
+        (0, {"Ann": "Fed"}),
+        (2500, {"Ann": "UrgentlyHungry"}),
+        (5000, {"Ann": "Starving"}),
+        (7500, {"Ann": "Fed"}),
+        (10000, {"Ann": "UrgentlyHungry"}),
+    )
+    assert run_game.longest_urgent_hunger_ticks(samples) == {"Ann": 2500}
+
+
+def test_a_colonist_missing_from_a_sample_ends_their_hunger_stretch():
+    samples = hunger_samples((0, {"Ann": "UrgentlyHungry"}), (2500, {}), (5000, {"Ann": "UrgentlyHungry"}))
+    assert run_game.longest_urgent_hunger_ticks(samples) == {"Ann": 0}
+
+
+def test_hunger_stretches_never_exceed_the_span_of_the_samples():
+    chooser = random.Random(52)
+    for _ in range(300):
+        ticks = sorted(chooser.sample(range(0, 200000, 250), chooser.randint(1, 30)))
+        samples = [(tick, {name: chooser.choice(("Fed", "Hungry", "UrgentlyHungry", "Starving", "")) for name in ("Ann", "Bo") if chooser.random() < 0.9}) for tick in ticks]
+        for stretch in run_game.longest_urgent_hunger_ticks(samples).values():
+            assert 0 <= stretch <= ticks[-1] - ticks[0]
+
+
+def fed_colony_state(hunger="Fed", deaths=(), roofed_bedrooms=1, crops_sown=40, meal_bills=1):
+    return {
+        "tick": 300000,
+        "usableMeals": 4,
+        "colonists": [{**condition("Ann"), "hunger": hunger}, {**condition("Bo"), "hunger": "Fed"}],
+        "roofedBedrooms": roofed_bedrooms,
+        "cropsSown": crops_sown,
+        "mealBills": meal_bills,
+        "deaths": list(deaths),
+    }
+
+
+SCHEDULE_CHANGED = {"action": "set_schedule Ann recreation 19 20", "result": "Done: your schedule now has recreation 19-20"}
+
+
+def goal_failures_for(goal, colony_state=None, living_names=("Ann", "Bo"), usable_meals=4, records=(SCHEDULE_CHANGED,), samples=(), stopped_early_because=None):
+    return run_game.goal_failures(goal, ["Ann", "Bo"], list(living_names), fed_colony_state() if colony_state is None else colony_state, usable_meals, list(records), list(samples), stopped_early_because)
+
+
+def test_a_fed_colony_whose_minds_changed_a_schedule_passes_the_feeding_goal():
+    assert goal_failures_for(run_game.Goal.FEED_THE_COLONY) == []
+
+
+def test_the_feeding_goal_names_a_death_a_long_hunger_no_meals_and_no_work_change():
+    long_hunger = hunger_samples((0, {"Ann": "UrgentlyHungry", "Bo": "Fed"}), (10000, {"Ann": "Starving", "Bo": "Fed"}))
+    refused_change = {"action": "set_work_priority Cooking 1", "result": "Refused: you cannot cook"}
+    failures = goal_failures_for(run_game.Goal.FEED_THE_COLONY, living_names=("Ann",), usable_meals=0, records=(refused_change,), samples=long_hunger)
+    assert failures == [
+        "Bo is not among the living colonists",
+        "Ann stayed urgently hungry or starving for 4.0 in-game hours, more than 3",
+        "the colony holds no usable meals",
+        "no mind changed a work priority or a schedule",
+    ]
+
+
+def test_a_colony_with_a_roofed_bedroom_a_sown_crop_and_a_meal_bill_passes_the_settling_goal():
+    assert goal_failures_for(run_game.Goal.SETTLE_IN) == []
+
+
+def test_the_settling_goal_names_each_missing_piece():
+    state = fed_colony_state(roofed_bedrooms=0, crops_sown=0, meal_bills=0)
+    assert goal_failures_for(run_game.Goal.SETTLE_IN, colony_state=state) == [
+        "the colony has no roofed bedroom",
+        "no crop is sown in a growing zone",
+        "no cooking bench holds a meal bill",
+    ]
+
+
+def test_the_year_fails_on_a_death_of_the_cold_or_of_hunger_and_lets_other_deaths_pass():
+    deaths = [{"name": "Ann", "cause": "cold"}, {"name": "Bo", "cause": "hunger"}, {"name": "Cal", "cause": "other"}, {"name": "Dee", "cause": "heat"}]
+    assert goal_failures_for(run_game.Goal.SURVIVE_THE_YEAR, colony_state=fed_colony_state(deaths=deaths), living_names=()) == ["Ann died of the cold", "Bo died of hunger"]
+
+
+@pytest.mark.parametrize("goal", [run_game.Goal.FEED_THE_COLONY, run_game.Goal.SETTLE_IN, run_game.Goal.SURVIVE_THE_YEAR])
+def test_a_goal_fails_on_a_state_file_from_an_older_mod_build_and_names_what_it_lacks(goal):
+    older = {"tick": 300000, "usableMeals": 4, "colonists": [condition("Ann"), condition("Bo")]}
+    failures = goal_failures_for(goal, colony_state=older)
+    assert any("older mod build" in failure for failure in failures), failures
+
+
+def test_every_goal_but_the_gate_names_a_run_that_stopped_early():
+    for goal in (run_game.Goal.FEED_THE_COLONY, run_game.Goal.SETTLE_IN, run_game.Goal.SURVIVE_THE_YEAR):
+        assert goal_failures_for(goal, stopped_early_because="time stopped passing")[0] == "the run stopped before the last day ended: time stopped passing"
+
+
+def test_the_default_goal_is_the_gate_and_a_goal_can_be_named():
+    assert run_game.parse_command_line([]).goal == "stay-alive-and-fed"
+    assert run_game.parse_command_line(["--goal", "survive-the-year"]).goal == "survive-the-year"
+
+
+def test_a_settling_run_ends_with_the_goal_s_verdict_and_records_the_goal(paths):
+    state = lambda tick: fed_colony_state(roofed_bedrooms=0 if tick < 50000 else 1)
+    run_game.run_game(FakeGame(paths, colony_state=state).call, make_plan(goal=run_game.Goal.SETTLE_IN), paths)
+    verdict = read_verdict(paths)
+    assert (verdict["passed"], verdict["failures"], verdict["run"]["goal"]) == (True, [], "settle-in")
