@@ -13,7 +13,7 @@ Anna's mind wakes on its own when Stanley goes down. No part of the mod tells An
 | **Perception** | Write the prompt from what this colonist could know: body, needs, mood, skills, gear, what is in sight, other colonists, what they heard, and their memory. |
 | **Actions** | Turn the model's tool call into a RimWorld job. The job enters the colonist's think tree at `Humanlike_PreMain`, ahead of normal work. `keep_going` leaves the colonist with RimWorld's own choice. |
 | **Speech** | `say` puts words into another colonist's heard list. Heard words wake the listener and appear in their next prompt. |
-| **Memory** | Keep each mind's recent decisions, thoughts, failures, plan note, and self-description, and save them with the game. |
+| **Memory** | Keep each mind's recent decisions, thoughts, failures, plan note, self-description, and the player's orders, and save them with the game. A mind leaves with its colonist: when the colonist dies or leaves the colony, the mind is removed and is not saved. A colonist away in a caravan or a transporter keeps their mind. |
 | **Model calls and budget** | Send one request per mind at a time, apply replies on the game thread, and cap calls per colonist per in-game day. |
 | **RimWorld** | Run pathfinding, combat, construction, work, and the rest of the simulation. |
 

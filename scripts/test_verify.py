@@ -4,6 +4,8 @@ import sys
 import urllib.error
 import urllib.request
 
+import xml.etree.ElementTree as ElementTree
+
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -90,6 +92,23 @@ def test_checks_turn_on_dev_mode_and_mute_the_game_in_the_prefs():
 def test_a_check_names_the_mods_missing_from_the_game_folder():
     assert verify.mods_missing_from(["ColonyAgents", "RimBridgeServer", "CombatExtended"]) == []
     assert verify.mods_missing_from(["CombatExtended"]) == ["ColonyAgents", "RimBridgeServer"]
+
+
+def test_a_check_reads_which_pawns_have_a_mind_in_a_save():
+    save = ElementTree.fromstring(
+        "<savegame><game><components>"
+        "<li Class=\"ColonyAgents.Game.ActionFileHotkey\" />"
+        "<li Class=\"ColonyAgents.Game.MindsComponent\"><minds>"
+        "<li><pawnId>542</pawnId><planNote>eat</planNote></li><li><pawnId>601</pawnId></li>"
+        "</minds></li>"
+        "</components></game></savegame>"
+    )
+    assert verify.mind_pawn_ids_in_save(save) == {542, 601}
+
+
+def test_a_save_without_the_minds_component_stops_the_check():
+    with pytest.raises(SystemExit, match="MindsComponent"):
+        verify.mind_pawn_ids_in_save(ElementTree.fromstring("<savegame><game /></savegame>"))
 
 
 def test_prefs_without_a_master_volume_stop_the_check():

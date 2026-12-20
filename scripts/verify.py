@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -28,6 +29,8 @@ GAME_MODS_FOLDER = os.path.join(
     os.path.expanduser("~"), "Library", "Application Support", "Steam", "steamapps", "common", "RimWorld", "RimWorld.app", "Mods"
 )
 MODS_A_CHECK_NEEDS = ("ColonyAgents", "RimBridgeServer")
+SAVES_FOLDER = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Saves")
+MINDS_COMPONENT_CLASS = "ColonyAgents.Game.MindsComponent"
 PREFS_PATH = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Config", "Prefs.xml")
 DEV_MODE_OFF, DEV_MODE_ON = "<devMode>False</devMode>", "<devMode>True</devMode>"
 MASTER_VOLUME = re.compile(r"<volumeMaster>[^<]*</volumeMaster>")
@@ -81,6 +84,13 @@ def mod_errors(log_entries):
         if entry.get("Level") in ("error", "fatal")
         and MOD_NAME_IN_STACK_TRACES in (entry.get("Message", "") + entry.get("StackTrace", ""))
     ]
+
+
+def mind_pawn_ids_in_save(save_root):
+    component = next((element for element in save_root.iter("li") if element.get("Class") == MINDS_COMPONENT_CLASS), None)
+    if component is None:
+        raise SystemExit(f"STOPPED: the save has no {MINDS_COMPONENT_CLASS}")
+    return {int(pawn_id.text) for pawn_id in component.iterfind("minds/li/pawnId")}
 
 
 def decisions_without_errors(records):
@@ -233,6 +243,9 @@ class LiveGame:
 
     def save(self, save_name):
         run_game.require_success(self.call_tool(run_game.SAVE_TOOL, {"saveName": save_name}), f"saving {save_name}")
+
+    def minds_saved_in(self, save_name):
+        return mind_pawn_ids_in_save(ElementTree.parse(os.path.join(SAVES_FOLDER, save_name + ".rws")).getroot())
 
     def set_minds(self, on, call_cap=None):
         run_game.set_mod_switches(self.call_tool, on, call_cap)
@@ -468,7 +481,32 @@ def check_player_orders(live, record):
     record.expect("the mind chooses again once the order ended", after.get("result", "").startswith("Done"), f"{after.get('action', 'no equip decision')} -> {after.get('result', '')}")
 
 
+def check_minds_leave(live, record):
+    """Milestone 1.4: when a colonist dies their mind is removed, the next save has no mind for them, and the others keep theirs."""
+    before_save, after_save = "verify-minds-leave-before", "verify-minds-leave-after"
+    live.new_colony()
+    live.set_minds(True)
+    pawn_ids = {name: colonist["thingIdNumber"] for name, colonist in live.colonists().items()}
+    names = sorted(pawn_ids)
+    live.play_until(lambda: {decision.get("colonist") for decision in decisions_without_errors(live.decisions)} >= set(names), most_chunks=4)
+    live.save(before_save)
+    saved = live.minds_saved_in(before_save)
+    record.expect("the save holds a mind for every colonist", saved >= set(pawn_ids.values()), f"minds saved for pawns {sorted(saved)}, colonists {pawn_ids}")
+
+    dead, *living = names
+    live.debug_action(DAMAGE_TO_DEATH, dead)
+    live.play(chunk_ms=3000)
+    gone = next((line for line in live.mod_log_lines() if f"(pawn {pawn_ids[dead]}) is gone" in line), None)
+    record.expect("the mind is removed when its colonist dies", gone and gone.endswith("they died"), gone or "no line in the mod log")
+    live.save(after_save)
+    saved = live.minds_saved_in(after_save)
+    record.expect("the next save has no mind for the dead colonist", pawn_ids[dead] not in saved, f"{dead} is pawn {pawn_ids[dead]}; minds saved for pawns {sorted(saved)}")
+    kept = {pawn_ids[name] for name in living}
+    record.expect("the living colonists keep their minds", saved >= kept, f"living pawns {sorted(kept)}; minds saved for pawns {sorted(saved)}")
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
+    "minds-leave": check_minds_leave,
     "player-orders": check_player_orders,
     "smoke": check_smoke,
     "stale-replies": check_stale_replies,

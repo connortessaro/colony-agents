@@ -50,6 +50,7 @@ namespace ColonyAgents.Game
             int tick = Find.TickManager.TicksGame;
             if (tick % 60 != 0)
                 return;
+            ForgetDepartedColonists();
             Allowing.AllowEverything();
             List<Pawn> colonists = PawnsFinder.AllMaps_FreeColonists.ToList();
             if (!colonySettingsTurnedOn && colonists.Count > 0)
@@ -93,6 +94,24 @@ namespace ColonyAgents.Game
             Log.Message("[ColonyAgents] " + pawn.Name.ToStringShort + "'s mind waits until the player's order ends: " + PlayerOrderWatcher.Describe(pawn, playerOrder));
         }
 
+        private void ForgetDepartedColonists()
+        {
+            var colonyMembers = new HashSet<int>(PawnsFinder.AllMapsCaravansAndTravellingTransporters_Alive_FreeColonists.Select(pawn => pawn.thingIDNumber));
+            foreach (int pawnId in minds.Keys.Where(pawnId => !colonyMembers.Contains(pawnId)).ToList())
+            {
+                minds.Remove(pawnId);
+                Log.Message("[ColonyAgents] " + DepartureOf(pawnId));
+            }
+        }
+
+        private static string DepartureOf(int pawnId)
+        {
+            Pawn? pawn = PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead.FirstOrDefault(candidate => candidate.thingIDNumber == pawnId);
+            if (pawn == null)
+                return "the mind of pawn " + pawnId + " is gone: they are no longer in the game";
+            return "the mind of " + pawn.Name.ToStringShort + " (pawn " + pawnId + ") is gone: " + (pawn.Dead ? "they died" : "they left the colony");
+        }
+
         private Mind MindOf(Pawn pawn)
         {
             if (!minds.TryGetValue(pawn.thingIDNumber, out Mind? mind))
@@ -113,7 +132,10 @@ namespace ColonyAgents.Game
         {
             List<SavedMind>? saved = null;
             if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                ForgetDepartedColonists();
                 saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
+            }
             Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
             Scribe_Values.Look(ref colonySettingsTurnedOn, "colonySettingsTurnedOn", false);
             Scribe_Values.Look(ref stoppedBecause, "stoppedBecause", "");
