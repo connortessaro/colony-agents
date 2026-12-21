@@ -113,6 +113,15 @@ MIND_TAB_ROW_HEADER = re.compile(r"^Day \d+, \d+h   ")
 PLAY_CHUNK_MS = 15000
 SECONDS_TO_WAIT_FOR_THE_BRIDGE = 120
 MOD_NAME_IN_STACK_TRACES = "ColonyAgents"
+RESEARCH_BENCH_DESIGNATOR = "architect-designator:production:build-simpleresearchbench"
+FAST_RESEARCH = "Settings\\Fast Research"
+WANDERER_JOINS = "Actions\\Generate quest...\\WandererJoins\\35 points"
+LIST_LETTERS_TOOL = "rimworld_rimworld_list_letters"
+JOINER_LETTER_DEF = "AcceptJoiner"
+RESEARCH_DIALOG_TYPE = "Verse.Dialog_NodeTree"
+TICKS_A_JOINER_LETTER_WAITS = 60000
+MOST_CHUNKS_UNTIL_RESEARCH_FINISHES = 8
+MOST_SUPERFAST_CHUNKS_UNTIL_A_LETTER_EXPIRES = 60
 
 
 @dataclass
@@ -1923,6 +1932,147 @@ def check_goal_state(live, record):
     record.expect("the killed colonist shows among the deaths with the cause other", state.get("deaths") == [{"name": victim, "cause": "other"}], f"deaths: {state.get('deaths')}")
 
 
+def letters_in_the_stack(live):
+    return live.call_tool(LIST_LETTERS_TOOL, {"limit": 100}).get("letters", [])
+
+
+def research_finished_letter(live, project):
+    wanted = f"research finished: {project}".lower()
+    return next((letter for letter in letters_in_the_stack(live) if letter.get("label", "").lower() == wanted), None)
+
+
+def research_dialog_text(live):
+    return " ".join(
+        element.get("label") or ""
+        for surface in game.fetch_ui_surfaces(live.call_tool)
+        if surface.get("type") == RESEARCH_DIALOG_TYPE
+        for element in surface.get("elements", [])
+    )
+
+
+def play_leaving_windows_open_until(live, done, most_chunks, speed="Normal", chunk_ms=PLAY_CHUNK_MS):
+    """Like LiveGame.play_until, but leave every window RimWorld opens alone, so the check sees whether one pauses the game. A run that a pausing window cut short counts as played."""
+    for _ in range(most_chunks):
+        reply = live.call_tool(game.PLAY_FOR_TOOL, {"durationMs": chunk_ms, "speed": speed})
+        if not run_game.pausing_windows(live.call_tool):
+            run_game.require_success(reply, "playing")
+        live.read_new_decisions()
+        if done():
+            return True
+    return done()
+
+
+def current_tick(live):
+    return run_game.game_tick(live.call_tool(game.LIST_COLONISTS_TOOL, {}))
+
+
+def set_fast_research(live, enabled):
+    run_game.require_success(live.call_tool(SET_DEBUG_SETTING_TOOL, {"path": FAST_RESEARCH, "enabled": enabled}), f"turning fast research {'on' if enabled else 'off'}")
+
+
+def keep_only_research(live, researcher):
+    pawn = live.call_tool(PAWN_STATUS_TOOL, {"pawn": researcher})["pawns"][0]
+    for work_type in set(pawn.get("workPriorities", {})) - set(pawn.get("incapableWork", [])):
+        priority = 1 if work_type == "Research" else 0
+        run_game.require_success(
+            live.call_tool(SET_WORK_PRIORITY_TOOL, {"pawn": researcher, "workType": work_type, "priority": priority}), f"setting {work_type} to {priority} for {researcher}"
+        )
+
+
+def start_the_cheapest_project(live, researcher):
+    """Have the researcher's mind start the cheapest project their next prompt lists as able to start now, and return its label."""
+    asked_before = len(live.fake.prompts)
+    live.play_until(lambda: live.fake.prompts_from(researcher, since_request=asked_before), most_chunks=4)
+    prompts = live.fake.prompts_from(researcher, since_request=asked_before)
+    projects = open_projects(prompt_section(prompts[-1] if prompts else "", RESEARCH_HEADING))
+    if not projects:
+        raise SystemExit(f"STOPPED: {researcher}'s prompt lists no research project that can start now")
+    project = projects[0][0]
+    result = result_of_mind_action(live, researcher, "start_research", {"project": project}, f"start_research {project}")
+    if not result.startswith("Done"):
+        raise SystemExit(f"STOPPED: {researcher} could not start {project}: {result}")
+    return project
+
+
+def finish_research_while_the_minds_play(live, record, researcher):
+    project = start_the_cheapest_project(live, researcher)
+    set_fast_research(live, True)
+    play_leaving_windows_open_until(live, lambda: research_finished_letter(live, project) or run_game.pausing_windows(live.call_tool), MOST_CHUNKS_UNTIL_RESEARCH_FINISHES)
+    set_fast_research(live, False)
+    letter = research_finished_letter(live, project)
+    labels = ", ".join(other.get("label", "") for other in letters_in_the_stack(live)) or "none"
+    record.expect("a project the researcher finishes while the minds play arrives as a letter", letter is not None, f"{project}: " + (letter["label"] if letter else f"no letter; letters: {labels}"))
+    windows = run_game.pausing_window_names(live.call_tool)
+    record.expect("no window pauses the game when the project finishes", windows == "none", f"pausing windows: {windows}")
+    tick = current_tick(live)
+    play_leaving_windows_open_until(live, lambda: current_tick(live) > tick, most_chunks=1)
+    record.expect("time keeps passing after the project finishes", current_tick(live) > tick, f"tick {tick}, then {current_tick(live)}")
+
+
+def finish_research_with_the_minds_off(live, record, researcher):
+    project = start_the_cheapest_project(live, researcher)
+    live.set_minds(False)
+    set_fast_research(live, True)
+    play_leaving_windows_open_until(live, lambda: run_game.pausing_windows(live.call_tool), MOST_CHUNKS_UNTIL_RESEARCH_FINISHES)
+    set_fast_research(live, False)
+    dialog = research_dialog_text(live)
+    record.expect(
+        "with the minds off, RimWorld still opens its research dialog",
+        f"research finished: {project}" in dialog.lower(),
+        dialog or f"no dialog; pausing windows: {run_game.pausing_window_names(live.call_tool)}",
+    )
+    if dialog:
+        run_game.require_success(live.call_tool(run_game.CLOSE_WINDOW_TOOL, {"windowType": RESEARCH_DIALOG_TYPE}), "closing the research dialog")
+    live.set_minds(True)
+
+
+def let_a_joiner_letter_expire_while_the_minds_play(live, record):
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": WANDERER_JOINS}), "sending a wanderer who asks to join")
+    letter = next((other for other in letters_in_the_stack(live) if other.get("letterDef") == JOINER_LETTER_DEF), None)
+    if letter is None:
+        raise SystemExit("STOPPED: the wanderer quest sent no letter asking to join")
+    deadline = letter["arrivalTick"] + TICKS_A_JOINER_LETTER_WAITS
+
+    def still_in_the_stack():
+        return any(other["id"] == letter["id"] for other in letters_in_the_stack(live))
+
+    play_leaving_windows_open_until(
+        live,
+        lambda: run_game.pausing_windows(live.call_tool) or not still_in_the_stack(),
+        MOST_SUPERFAST_CHUNKS_UNTIL_A_LETTER_EXPIRES,
+        speed="Superfast",
+        chunk_ms=game.LONGEST_SUPERFAST_RUN_MS,
+    )
+    windows = run_game.pausing_window_names(live.call_tool)
+    tick = current_tick(live)
+    left = still_in_the_stack()
+    record.expect(
+        "a wanderer's letter that waits for an answer expires unanswered at its deadline, and no window pauses the game",
+        windows == "none" and not left and tick >= deadline,
+        f"{letter['label']}: tick {tick}, deadline {deadline}, still in the stack: {left}, pausing windows: {windows}",
+    )
+
+
+def check_no_pause_for_the_player(live, record):
+    """While the minds play, a research project a colonist finishes arrives as a letter, and a wanderer's letter with a deadline expires unanswered; neither opens a window that pauses the game. With the minds off, RimWorld still opens its research dialog. One researcher works only at a research bench placed with god mode, and fast research finishes a project in one stretch there."""
+    live.new_colony()
+    colonists = live.colonists()
+    researcher = next(name for name in sorted(colonists) if "Research" not in live.call_tool(PAWN_STATUS_TOOL, {"pawn": name})["pawns"][0].get("incapableWork", []))
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    place_near(live, RESEARCH_BENCH_DESIGNATOR, colonists[researcher]["position"], stuff="WoodLog")
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    live.set_minds(True)
+    run_game.require_success(live.call_tool(STEP_TICKS_TOOL, {"ticks": TICKS_UNTIL_MINDS_SEED_PRIORITIES}), "letting the minds seed work priorities")
+    keep_only_research(live, researcher)
+    turn_off_work(live, [name for name in colonists if name != researcher], ["Research"])
+    try:
+        finish_research_while_the_minds_play(live, record, researcher)
+        finish_research_with_the_minds_off(live, record, researcher)
+    finally:
+        set_fast_research(live, False)
+    let_a_joiner_letter_expire_while_the_minds_play(live, record)
+
+
 CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "add-bill": check_add_bill,
     "attack": check_attack,
@@ -1937,6 +2087,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "idle-colonist": check_idle_colonist,
     "mind-panel": check_mind_panel,
     "minds-leave": check_minds_leave,
+    "no-pause-for-the-player": check_no_pause_for_the_player,
     "place-zone": check_place_zone,
     "player-orders": check_player_orders,
     "rescue-and-tend": check_rescue_and_tend,

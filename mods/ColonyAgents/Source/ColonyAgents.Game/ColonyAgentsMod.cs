@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using ColonyAgents.Core;
+using HarmonyLib;
 using UnityEngine;
 using Verse;
 
@@ -15,6 +16,7 @@ namespace ColonyAgents.Game
         public ColonyAgentsMod(ModContentPack content) : base(content)
         {
             Settings = GetSettings<ColonyAgentsSettings>();
+            new Harmony(content.PackageId).PatchAll(typeof(ColonyAgentsMod).Assembly);
         }
 
         public static string ConfFilePath()

@@ -30,7 +30,7 @@ namespace ColonyAgents.Game
 
         public string StoppedBecause => stoppedBecause;
 
-        private bool MindsPlay => ColonyAgentsMod.Settings.PawnMindsPlay && stoppedBecause.Length == 0;
+        public bool MindsPlay => ColonyAgentsMod.Settings.PawnMindsPlay && stoppedBecause.Length == 0;
 
         public Mind? KnownMind(Pawn pawn)
         {

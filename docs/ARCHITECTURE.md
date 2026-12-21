@@ -36,6 +36,8 @@ The Mind tab on a colonist's inspect pane shows the player what the mind is doin
 
 The on switch and the call limit are mod settings, the player's choice for every game. When the mod has to stop the minds, it stops them only in the game that hit the problem: a full call budget, a refused API key, or a missing model file. The reason is saved with that game, shown in the settings window and the Mind tab with a button to resume, and written to `state.json`.
 
+While the minds play, the mod keeps two RimWorld windows from pausing the game. A finished research project arrives as a letter instead of a dialog. A letter with a deadline, such as a wanderer asking to join, stays in the stack and expires unanswered. Without the minds, RimWorld opens that letter on its last tick and pauses until the player answers. The mod makes both changes with the Harmony patches in `NoWaitingForThePlayer.cs`.
+
 ## A decision has two results
 
 When a mind chooses `eat`, RimWorld first accepts or refuses the job. Later the job ends: finished, interrupted, or failed. The first result tells the mind whether its choice was possible. The second tells it what happened. The colonist's next prompt lists both under their last decisions.
@@ -60,7 +62,7 @@ Use Core tests for rule boundaries and for the facts in model-facing text. Use s
 
 A run of whole days ends with the verdict of its `--goal`. The default, `stay-alive-and-fed`, passes when every starting colonist lives and the colony holds at least 6 usable meals. `feed-the-colony` passes when nobody dies, nobody stays urgently hungry or starving for more than 3 in-game hours, the colony holds a usable meal, and a mind changed a work priority or a schedule. `settle-in` passes when the colony has a roofed bedroom, a crop sown in a growing zone, and a meal bill at a cooking bench. `survive-the-year` passes when no colonist dies of the cold or of hunger. The goals read each colonist's hunger, the roofed bedrooms, the meal bills, and each dead colonist with the cause of death from `state.json`. `scripts/scenarios.py start` saves fresh starts for long runs.
 
-During setup the runner accepts the faction and settlement names RimWorld suggests. RimWorld would otherwise open its naming dialog on day 4 and pause a hands-off run.
+During setup the runner accepts the faction and settlement names RimWorld suggests. RimWorld would otherwise open its naming dialog on day 4 and pause a hands-off run. The mod keeps the research and deadline windows shut, as described under The player and the minds.
 
 Pin the scenario, seed, game version, model, and mod settings when you compare changes. Record calls per colonist per day, tokens, latency, refusals, and every input from outside the minds, including the runner moving time forward or closing a window.
 

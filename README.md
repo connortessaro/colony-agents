@@ -48,11 +48,11 @@ mods/ColonyAgents/build.sh
 
 This builds the mod into `mods/ColonyAgents/1.7/Assemblies/` and runs the C# and Python tests. [CI](.github/workflows/ci.yml) runs the same build and tests on Linux for every pull request and every push to `main`.
 
-The game project compiles against RimWorld's `Assembly-CSharp.dll`, `UnityStubs.dll`, and `Waylith.dll`. The build looks for them in the Steam install folder on macOS. If your game is in another folder, set `Managed` to it, for example `Managed="/path/to/RimWorld.app/Contents/MacOS" mods/ColonyAgents/build.sh`. If that folder has no `Assembly-CSharp.dll`, the build uses the [`Krafs.Rimworld.Ref`](https://www.nuget.org/packages/Krafs.Rimworld.Ref) package instead. The package holds reference assemblies for RimWorld 1.7.5028. A reference assembly keeps a DLL's types and method signatures and drops the code. The compiler needs nothing more, so you can build the mod without the game.
+The game project compiles against RimWorld's `Assembly-CSharp.dll`, `UnityStubs.dll`, and `Waylith.dll`. The build looks for them in the Steam install folder on macOS. If your game is in another folder, set `Managed` to it, for example `Managed="/path/to/RimWorld.app/Contents/MacOS" mods/ColonyAgents/build.sh`. If that folder has no `Assembly-CSharp.dll`, the build uses the [`Krafs.Rimworld.Ref`](https://www.nuget.org/packages/Krafs.Rimworld.Ref) package instead. The package holds reference assemblies for RimWorld 1.7.5028. A reference assembly keeps a DLL's types and method signatures and drops the code. The compiler needs nothing more, so you can build the mod without the game. The game project also compiles against Harmony through the [`Lib.Harmony.Ref`](https://www.nuget.org/packages/Lib.Harmony.Ref) package, with or without the game.
 
 ## Install and run
 
-1. Put the `mods/ColonyAgents` folder, or a symlink to it, in RimWorld's `Mods` folder.
+1. Install [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077). Put the `mods/ColonyAgents` folder, or a symlink to it, in RimWorld's `Mods` folder, and load it after Harmony.
 2. Create `~/.colony-agents.conf` with a model that speaks the OpenAI chat completions format and supports tool calls. The mod sends requests to `baseUrl` plus `/chat/completions`:
 
    ```text
