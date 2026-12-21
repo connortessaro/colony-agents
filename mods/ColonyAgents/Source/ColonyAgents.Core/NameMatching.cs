@@ -16,7 +16,7 @@ namespace ColonyAgents.Core
 
     public static class NameMatching
     {
-        private static readonly Regex TrailingCell = new Regex(@"\s+at\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)\s*$", RegexOptions.IgnoreCase);
+        private static readonly Regex TrailingCell = new Regex(@"\s+at\s*\(\s*-?\d+\s*,\s*-?\d+\s*\)(\s*,\s*\(\s*-?\d+\s*,\s*-?\d+\s*\))*(\s*,\s*\d+(\s+to\s+\d+)?\s+cells?\s+away)?\s*$", RegexOptions.IgnoreCase);
         private static readonly Regex KindInParentheses = new Regex(@"\s*\(\s*(animal|item|tree|building|colonist|hostile|visitor)\s*\)", RegexOptions.IgnoreCase);
 
         public static IReadOnlyList<string> Matching(string asked, IReadOnlyList<string> names)

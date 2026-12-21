@@ -32,6 +32,9 @@ namespace ColonyAgents.Core.Tests
         [InlineData("Steel (item) x75 at (61,95)", "Steel")]
         [InlineData("Steel x75 (item)", "Steel")]
         [InlineData("Steel (item) x75", "Steel")]
+        [InlineData("Camler, Brave (hostile) at (136,103), 1 cell away", "Camler, Brave")]
+        [InlineData("Lee-Enfield (normal) (.303 British) (item) at (114,107), 5 cells away", "Lee-Enfield (normal) (.303 British)")]
+        [InlineData("Packaged survival meal x10 (item) at (122,131), (123,132), 3 to 4 cells away", "Packaged survival meal")]
         public void ALabelCopiedFromThePromptLosesItsCellStackCountAndKind(string asked, string expected)
         {
             Assert.Equal(expected, NameMatching.WithoutCellAndStackCount(asked));
@@ -40,6 +43,7 @@ namespace ColonyAgents.Core.Tests
         [Theory]
         [InlineData("Gray, Vengeful (hostile)")]
         [InlineData("Gray, Vengeful (hostile) at (114,109)")]
+        [InlineData("Gray, Vengeful (hostile) at (114,109), 1 cell away")]
         [InlineData("Gray, Vengeful")]
         [InlineData("Gray")]
         [InlineData("gray")]
@@ -77,6 +81,7 @@ namespace ColonyAgents.Core.Tests
         [Theory]
         [InlineData("Vaegirt, Officer")]
         [InlineData("Vaegirt, Officer (colonist) at (124,120)")]
+        [InlineData("Vaegirt, Officer (colonist) at (124,120), 3 cells away")]
         [InlineData("vaegirt, officer")]
         [InlineData("Vaegirt")]
         [InlineData("Vaegirt (colonist)")]
