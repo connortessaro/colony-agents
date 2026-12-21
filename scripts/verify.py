@@ -1092,13 +1092,14 @@ def check_build(live, record):
     held = planned_in(live, bed["x"], bed["z"])
     record.expect("the game holds the bed blueprint at the cell", held.get((bed["x"], bed["z"])) == "Bed", f"planned at ({bed['x']},{bed['z']}): {held}")
 
-    result = result_of_mind_action(live, watched, "build", bed, build_line(bed))
+    wall = {"what": "wall", "x": bed["x"], "z": bed["z"]}
+    result = result_of_mind_action(live, watched, "build", wall, build_line(wall))
     fit = NEAREST_FIT.search(result)
-    record.expect("a bed on the cell the first bed holds is refused, naming the nearest cell where it fits", result.startswith("Refused") and fit is not None, f"{watched}: {result}")
+    record.expect("a wall on the cell the bed blueprint holds is refused, naming the nearest cell where it fits", result.startswith("Refused") and fit is not None, f"{watched}: {result}")
     if fit is not None:
-        moved = {**bed, "x": int(fit.group(1)), "z": int(fit.group(2))}
+        moved = {**wall, "x": int(fit.group(1)), "z": int(fit.group(2))}
         result = result_of_mind_action(live, watched, "build", moved, build_line(moved))
-        record.expect("a bed fits at the cell the refusal named", result.startswith("Done") and "placed a blueprint for a bed" in result, f"{watched}: {result}")
+        record.expect("a wall fits at the cell the refusal named", result.startswith("Done") and "placed a blueprint for a wall" in result, f"{watched}: {result}")
 
     result = result_of_mind_action(live, watched, "build_room", room, f"build_room {room['x']} {room['z']} 3 3")
     record.expect("the colonist's build_room is carried out", result.startswith("Done") and f"{WALLS_AROUND_A_3_BY_3_ROOM} walls and a door" in result, f"{watched}: {result}")
@@ -1130,7 +1131,7 @@ def check_build(live, record):
     shown = {kind: count_of_kind(section, kind + " blueprint") + count_of_kind(section, kind + " frame") for kind in ("Bed", "Wall", "Door")}
     record.expect(
         "the next prompt lists the blueprints the colonist placed",
-        shown == {"Bed": 2, "Wall": WALLS_AROUND_A_3_BY_3_ROOM, "Door": 1},
+        shown == {"Bed": 1, "Wall": WALLS_AROUND_A_3_BY_3_ROOM + 1, "Door": 1},
         f"shown: {shown}",
     )
 
