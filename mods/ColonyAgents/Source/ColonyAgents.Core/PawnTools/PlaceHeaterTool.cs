@@ -9,7 +9,7 @@ namespace ColonyAgents.Core
     {
         public static readonly ToolDefinition Definition = new ToolDefinition(
             "place_heater",
-            "Place a blueprint for a heat source at cell x,z inside a room with walls and a roof: an electric heater when the colony has researched electricity, a powered conduit runs within " + HeatRules.PowerReachCells + " cells and a builder has the Construction skill for it, otherwise a campfire, which burns wood. Colonists with Construction work build it. A cell outdoors or in a room open to the sky is refused, because the heat escapes. Your current job goes on.",
+            "Place a blueprint for a heat source at cell x,z inside a room with walls and a roof: an electric heater when the colony has researched electricity, a powered conduit runs within " + HeatRules.PowerReachCells + " cells, a builder has the Construction skill for it and the map has its materials, otherwise a campfire, which burns wood. Colonists with Construction work build it. A cell outdoors or in a room open to the sky is refused, because the heat escapes. Your current job goes on.",
             new[]
             {
                 new ToolParameter("x", "integer", "Cell x inside the room to heat"),

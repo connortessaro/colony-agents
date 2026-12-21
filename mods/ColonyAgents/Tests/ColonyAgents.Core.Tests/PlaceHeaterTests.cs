@@ -5,7 +5,7 @@ namespace ColonyAgents.Core.Tests
 {
     public class PlaceHeaterTests
     {
-        private static readonly HeatFacts IndoorsBeforeElectricity = new HeatFacts(118, 131, OpenToTheOutside: false, ElectricityResearched: false, PoweredConduitNear: false, HeaterSkillNeeded: 5, BestConstructionSkill: 8, CampfireWoodPerDay: 10);
+        private static readonly HeatFacts IndoorsBeforeElectricity = new HeatFacts(118, 131, OpenToTheOutside: false, ElectricityResearched: false, PoweredConduitNear: false, HeaterSkillNeeded: 5, BestConstructionSkill: 8, CampfireWoodPerDay: 10, HeaterMaterialsShort: new MaterialCount[0]);
 
         [Fact]
         public void ACellMakesAColonyProjectThatStartsNoJob()
@@ -54,6 +54,23 @@ namespace ColonyAgents.Core.Tests
         public void AnElectricHeaterNeedsTheResearchAPoweredConduitAndABuilderSkilledEnough(bool researched, bool powered, int bestConstructionSkill, HeatSource expected)
         {
             Assert.Equal(expected, HeatRules.Source(IndoorsBeforeElectricity with { ElectricityResearched = researched, PoweredConduitNear = powered, BestConstructionSkill = bestConstructionSkill }));
+        }
+
+        [Fact]
+        public void AHeaterTheMapHasTooFewMaterialsForBecomesACampfireThatNamesWhatIsShort()
+        {
+            HeatFacts poweredButShort = IndoorsBeforeElectricity with
+            {
+                ElectricityResearched = true,
+                PoweredConduitNear = true,
+                HeaterMaterialsShort = new[] { new MaterialCount("steel", 50, 20) },
+            };
+
+            Assert.Equal(HeatSource.Campfire, HeatRules.Source(poweredButShort));
+            string note = HeatRules.Note(poweredButShort);
+            Assert.Contains("50 steel", note);
+            Assert.Contains("20 steel", note);
+            Assert.Contains("10 wood a day", note);
         }
 
         [Fact]

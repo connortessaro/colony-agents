@@ -42,10 +42,20 @@ namespace ColonyAgents.Core
                 return "nobody in the colony can do Construction work, so nobody can build " + WithArticle(facts.Label);
             if (facts.BestSkillLevel < facts.SkillNeeded)
                 return "nobody in the colony has the Construction skill for " + WithArticle(facts.Label) + ": it needs " + facts.SkillNeeded + ", the best is " + facts.BestSkillLevel;
-            List<MaterialCount> missing = facts.Materials.Where(material => material.OnMap < material.Needed).ToList();
+            IReadOnlyList<MaterialCount> missing = Short(facts.Materials);
             if (missing.Count == 0)
                 return null;
-            return WithArticle(facts.Label) + " needs " + string.Join(" and ", missing.Select(material => material.Needed + " " + material.Label))
+            return NeedsMaterials(WithArticle(facts.Label), missing);
+        }
+
+        public static IReadOnlyList<MaterialCount> Short(IReadOnlyList<MaterialCount> materials)
+        {
+            return materials.Where(material => material.OnMap < material.Needed).ToList();
+        }
+
+        public static string NeedsMaterials(string what, IReadOnlyList<MaterialCount> missing)
+        {
+            return what + " needs " + string.Join(" and ", missing.Select(material => material.Needed + " " + material.Label))
                 + " and the map has " + string.Join(" and ", missing.Select(material => material.OnMap + " " + material.Label)) + " the colony can use";
         }
 

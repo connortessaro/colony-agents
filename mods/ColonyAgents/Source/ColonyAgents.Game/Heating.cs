@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using ColonyAgents.Core;
 using RimWorld;
 using Verse;
@@ -23,7 +25,8 @@ namespace ColonyAgents.Game
                 PoweredConduitNear: onTheMap && Powered(PowerConnectionMaker.BestTransmitterForConnector(cell, map)),
                 HeaterSkillNeeded: ThingDefOf.Heater.constructionSkillPrerequisite,
                 BestConstructionSkill: Construction.BestConstructionSkill(map),
-                CampfireWoodPerDay: (int)Math.Round(ThingDefOf.Campfire.GetCompProperties<CompProperties_Refuelable>().fuelConsumptionRate));
+                CampfireWoodPerDay: (int)Math.Round(ThingDefOf.Campfire.GetCompProperties<CompProperties_Refuelable>().fuelConsumptionRate),
+                HeaterMaterialsShort: BuildRules.Short(Buildables.Read(ThingDefOf.Heater, map, new Dictionary<ThingDef, int>()).Choices.Single().Materials));
             string? refusal = HeatRules.Refusal(facts);
             if (refusal != null)
                 return new Refused(refusal);

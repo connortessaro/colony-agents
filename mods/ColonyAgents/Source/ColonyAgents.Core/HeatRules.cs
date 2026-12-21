@@ -1,8 +1,10 @@
+using System.Collections.Generic;
+
 namespace ColonyAgents.Core
 {
     public enum HeatSource { Heater, Campfire }
 
-    public sealed record HeatFacts(int CellX, int CellZ, bool OpenToTheOutside, bool ElectricityResearched, bool PoweredConduitNear, int HeaterSkillNeeded, int BestConstructionSkill, int CampfireWoodPerDay);
+    public sealed record HeatFacts(int CellX, int CellZ, bool OpenToTheOutside, bool ElectricityResearched, bool PoweredConduitNear, int HeaterSkillNeeded, int BestConstructionSkill, int CampfireWoodPerDay, IReadOnlyList<MaterialCount> HeaterMaterialsShort);
 
     public static class HeatRules
     {
@@ -36,6 +38,8 @@ namespace ColonyAgents.Core
                 return "no powered conduit runs within " + PowerReachCells + " cells of " + Cell(facts);
             if (facts.BestConstructionSkill < facts.HeaterSkillNeeded)
                 return "an electric heater needs Construction skill " + facts.HeaterSkillNeeded + " and the best builder has " + facts.BestConstructionSkill;
+            if (facts.HeaterMaterialsShort.Count > 0)
+                return BuildRules.NeedsMaterials("an electric heater", facts.HeaterMaterialsShort);
             return null;
         }
 
