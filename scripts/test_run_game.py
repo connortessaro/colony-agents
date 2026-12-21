@@ -1,5 +1,6 @@
 import json
 import os
+import random
 import subprocess
 import sys
 
@@ -232,8 +233,8 @@ def test_scorecard_line_from_recorded_replies():
     }
 
 
-def write_state_file(path, usable_meals):
-    path.write_text(json.dumps({"tick": 2500, "usableMeals": usable_meals, "medicine": 1, "silver": 0, "wood": 30, "steel": 5}))
+def state_with_meals(usable_meals):
+    return {"tick": 2500, "usableMeals": usable_meals, "medicine": 1, "silver": 0, "wood": 30, "steel": 5}
 
 
 def test_a_missing_state_file_reads_as_empty(tmp_path):
@@ -445,34 +446,57 @@ def test_every_chunk_passes_the_wrapper_guards():
         assert game.fast_run_refusal(speed, duration_ms) is None
 
 
-NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
+NAMING_DIALOG = run_game.NAMING_DIALOG_TYPE
+NAMING_OPTIONS = run_game.DEBUG_OPTIONS_WINDOW_TYPE
+NAMING_DIALOG_OPENS_AT_TICK = int(4.3 * 60000)
+SETUP_CLICKS = [{"targetId": "faction-and-base"}, {"targetId": "ok-of-" + NAMING_DIALOG}]
 
 
-def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(paths, capsys):
-    fake = FakeGame(paths, pausing_windows=[NAMING_DIALOG])
-    stop = run_game.run_game(fake.call, make_plan(), paths)
-    assert stop.kind is run_game.StopKind.DAY_LIMIT
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "ok-of-" + NAMING_DIALOG}]
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
-    assert NAMING_DIALOG in capsys.readouterr().out
-
-
-def test_a_naming_dialog_without_an_ok_button_is_closed(paths):
-    fake = FakeGame(paths, pausing_windows=[NAMING_DIALOG])
-    fake.window_buttons[NAMING_DIALOG] = []
+def test_setup_names_the_faction_and_its_settlement_before_time_starts(paths, capsys):
+    fake = FakeGame(paths)
     run_game.run_game(fake.call, make_plan(), paths)
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
+    assert fake.colony_named
+    assert fake.tools_called(run_game.EXECUTE_DEBUG_ACTION_TOOL) == [{"path": run_game.NAMING_OPTIONS_DEBUG_ACTION}]
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
+    tools_in_order = [tool for tool, arguments in fake.calls]
+    last_setup_click = len(tools_in_order) - 1 - tools_in_order[::-1].index(run_game.CLICK_UI_TARGET_TOOL)
+    assert last_setup_click < tools_in_order.index(game.PLAY_FOR_TOOL)
+    assert "named the faction" in capsys.readouterr().out
 
 
-def test_a_pausing_window_that_is_not_the_naming_dialog_is_closed_not_confirmed(paths):
+def test_a_colony_left_unnamed_meets_the_naming_dialog_at_day_four(paths):
+    fake = FakeGame(paths, start_tick=NAMING_DIALOG_OPENS_AT_TICK - 1)
+    fake.pass_one_chunk()
+    assert fake.windows == [NAMING_DIALOG]
+
+
+def test_setup_stops_before_time_starts_when_the_naming_options_lack_faction_and_settlement(paths):
+    fake = FakeGame(paths)
+    fake.window_buttons[NAMING_OPTIONS] = [{"label": "  Faction", "actionable": True, "targetId": "faction"}]
+    with pytest.raises(SystemExit, match="Faction and faction base") as stopped:
+        run_game.run_game(fake.call, make_plan(), paths)
+    assert NAMING_OPTIONS in str(stopped.value)
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
+    assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
+
+
+def test_setup_stops_when_rimworld_refuses_the_names_and_keeps_its_dialog_open(paths):
+    fake = FakeGame(paths)
+    fake.window_buttons[NAMING_DIALOG] = [{"label": "OK", "actionable": True, "targetId": "ok-of-" + NAMING_DIALOG, "keepsTheWindowOpen": True}]
+    with pytest.raises(SystemExit, match="refused the names"):
+        run_game.run_game(fake.call, make_plan(), paths)
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
+
+
+def test_a_pausing_window_is_closed_not_confirmed(paths):
     fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade"])
     run_game.run_game(fake.call, make_plan(), paths)
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": "RimWorld.Dialog_Trade"}]
 
 
 def test_several_pausing_windows_are_all_closed(paths):
-    fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade", NAMING_DIALOG])
+    fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade", "Verse.Dialog_MessageBox"])
     stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.windows == []
@@ -491,7 +515,7 @@ def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(paths):
     fake.windows_closed_only_by_a_button.add(CHOICE_DIALOG)
     stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "postpone"}]
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS + [{"targetId": "postpone"}]
 
 
 def test_no_window_means_no_close_calls(paths):
@@ -507,8 +531,9 @@ def test_ultrafast_is_not_a_choice():
 
 
 class FakeGame:
-    def __init__(self, paths, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=(), game_log_lines_per_chunk=()):
+    def __init__(self, paths, start_tick=444, ticks_per_chunk=25000, death_tick=None, calls_per_chunk=0, empty_lists_after_load=0, pausing_windows=(), game_log_lines_per_chunk=(), colony_state=None):
         self.paths = paths
+        self.colony_state = colony_state
         self.game_log_lines_per_chunk = game_log_lines_per_chunk
         self.windows = list(pausing_windows)
         self.window_buttons = {}
@@ -523,8 +548,15 @@ class FakeGame:
         self.calls = []
         self.saves = []
         self.speed = "Paused"
+        self.colony_named = False
 
     def buttons_of(self, window_type):
+        if window_type == NAMING_OPTIONS and window_type not in self.window_buttons:
+            return [
+                {"label": "  Faction", "actionable": True, "targetId": "faction"},
+                {"label": "  Faction base", "actionable": True, "targetId": "faction-base"},
+                {"label": "  Faction and faction base", "actionable": True, "targetId": "faction-and-base"},
+            ]
         return self.window_buttons.get(window_type, [{"label": "OK", "actionable": True, "targetId": "ok-of-" + window_type}])
 
     def alive(self):
@@ -537,6 +569,7 @@ class FakeGame:
         self.calls.append((tool, arguments))
         if tool == game.LOAD_TOOL:
             self.empty_lists_left = self.empty_lists_after_load
+            self.write_colony_state()
             return {"success": True, "state": self.state()}
         if tool == run_game.PAUSE_TOOL:
             return {"success": True, "state": self.state()}
@@ -561,8 +594,22 @@ class FakeGame:
                 "surfaces": [{"type": window_type, "elements": self.buttons_of(window_type)} for window_type in self.windows],
             }
         if tool == run_game.CLICK_UI_TARGET_TOOL:
-            pressed = [window_type for window_type in self.windows if any(button["targetId"] == arguments["targetId"] for button in self.buttons_of(window_type))]
-            self.windows.remove(pressed[0])
+            pressed_window, button = next(
+                (window_type, button)
+                for window_type in self.windows
+                for button in self.buttons_of(window_type)
+                if button["targetId"] == arguments["targetId"]
+            )
+            if button.get("keepsTheWindowOpen"):
+                return {"success": True}
+            self.windows.remove(pressed_window)
+            if button["targetId"] == "faction-and-base":
+                self.windows.append(NAMING_DIALOG)
+            if pressed_window == NAMING_DIALOG:
+                self.colony_named = True
+            return {"success": True}
+        if tool == run_game.EXECUTE_DEBUG_ACTION_TOOL and arguments == {"path": run_game.NAMING_OPTIONS_DEBUG_ACTION}:
+            self.windows.append(NAMING_OPTIONS)
             return {"success": True}
         if tool == run_game.CLOSE_WINDOW_TOOL and arguments["windowType"] in self.windows_closed_only_by_a_button:
             return {"success": False, "error": "the window cannot be closed"}
@@ -612,6 +659,16 @@ class FakeGame:
                 game_log_file.write(line + "\n")
         if not self.windows:
             self.tick += self.ticks_per_chunk
+        if not self.colony_named and self.tick >= NAMING_DIALOG_OPENS_AT_TICK and NAMING_DIALOG not in self.windows:
+            self.windows.append(NAMING_DIALOG)
+        self.write_colony_state()
+
+    def write_colony_state(self):
+        if self.colony_state is None:
+            return
+        state = self.colony_state(self.tick) if callable(self.colony_state) else self.colony_state
+        with open(self.paths.state_file, "w") as state_file:
+            json.dump(state, state_file)
 
     def sleep(self, seconds):
         if self.speed != "Paused":
@@ -641,12 +698,15 @@ def paths(tmp_path, monkeypatch):
     monkeypatch.setattr(game, "LOAD_PERMISSION_FILE", str(tmp_path / ".allow-load"))
     minds_log = tmp_path / "minds.jsonl"
     minds_log.write_text(mind_log_line(1000) + "\n")
+    prefs = tmp_path / "Prefs.xml"
+    prefs.write_text(f"<PrefsData>\n  {run_game.AUTOMATIC_PAUSE_OFF}\n</PrefsData>")
     return run_game.RunPaths(
         run_folder=str(tmp_path / "runs" / "test"),
         minds_log=str(minds_log),
         state_file=str(tmp_path / "state.json"),
         game_log=str(tmp_path / "Player.log"),
         model_settings=str(tmp_path / ".colony-agents.conf"),
+        prefs=str(prefs),
     )
 
 
@@ -679,7 +739,7 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert lines[-1]["stoppedBecause"] == stop.because
     assert lines[0]["modelCalls"] == 0
     assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {"PawnMindsPlay": False}
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
 
 
 GATE_RUN_NULL_REFERENCE_LINES = (
@@ -705,8 +765,7 @@ def test_a_day_with_no_game_errors_says_none(paths):
 
 
 def test_each_day_line_takes_usable_meals_from_the_state_file(paths, tmp_path):
-    write_state_file(tmp_path / "state.json", 9)
-    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    run_game.run_game(FakeGame(paths, colony_state=state_with_meals(9)).call, make_plan(), paths)
     assert [line["usableMeals"] for line in read_day_lines(paths)] == [9, 9]
 
 
@@ -772,8 +831,7 @@ def read_verdict(paths):
 
 
 def test_a_full_run_with_enough_meals_ends_with_a_pass(paths, tmp_path, capsys):
-    write_state_file(tmp_path / "state.json", 9)
-    run_game.run_game(FakeGame(paths).call, make_plan(), paths)
+    run_game.run_game(FakeGame(paths, colony_state=state_with_meals(9)).call, make_plan(), paths)
     verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"], verdict["stopKind"]) == (True, [], "day_limit")
     assert "PASS" in capsys.readouterr().out
@@ -800,8 +858,7 @@ def test_a_run_without_a_model_file_records_no_model(paths):
 
 
 def test_a_run_where_the_colonist_dies_ends_with_a_fail_naming_them(paths, tmp_path, capsys):
-    write_state_file(tmp_path / "state.json", 9)
-    run_game.run_game(FakeGame(paths, death_tick=100000).call, make_plan(days=5), paths)
+    run_game.run_game(FakeGame(paths, death_tick=100000, colony_state=state_with_meals(9)).call, make_plan(days=5), paths)
     verdict = read_verdict(paths)
     assert verdict["passed"] is False
     assert any("Snorton" in failure for failure in verdict["failures"])
@@ -874,15 +931,14 @@ def hands_off_game(paths, monkeypatch, **fake_settings):
     return fake
 
 
-def test_a_hands_off_run_sets_the_speed_once_and_never_plays_closes_or_clicks(paths, monkeypatch, tmp_path):
-    write_state_file(tmp_path / "state.json", 9)
-    fake = hands_off_game(paths, monkeypatch)
+def test_a_hands_off_run_sets_the_speed_once_never_plays_or_closes_and_clicks_only_to_name_the_colony(paths, monkeypatch, tmp_path):
+    fake = hands_off_game(paths, monkeypatch, colony_state=state_with_meals(9))
     stop = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == [{"speed": "Fast"}]
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
     verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"], verdict["interventions"]) == (True, [], [])
 
@@ -906,22 +962,18 @@ def test_each_hands_off_day_line_records_its_save_as_outside_input(paths, monkey
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
 
 
-def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(paths, monkeypatch):
-    fake = hands_off_game(paths, monkeypatch, pausing_windows=(run_game.NAMING_DIALOG_TYPE,))
-    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), paths)
-    assert stop.kind is run_game.StopKind.TIME_STOPPED
-    assert run_game.NAMING_DIALOG_TYPE in stop.because
-    assert fake.windows == [run_game.NAMING_DIALOG_TYPE]
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
+def test_a_hands_off_run_past_day_four_never_meets_the_naming_dialog(paths, monkeypatch):
+    fake = hands_off_game(paths, monkeypatch, colony_state=state_with_meals(9))
+    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=6), paths)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
+    assert fake.tick > NAMING_DIALOG_OPENS_AT_TICK
+    assert fake.windows == []
     verdict = read_verdict(paths)
-    assert verdict["passed"] is False
-    assert verdict["interventions"] == []
+    assert (verdict["passed"], verdict["interventions"]) == (True, [])
 
 
 def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verdict(paths, monkeypatch, tmp_path):
-    write_state_file(tmp_path / "state.json", 9)
-    fake = hands_off_game(paths, monkeypatch)
+    fake = hands_off_game(paths, monkeypatch, colony_state=state_with_meals(9))
     wait_one_chunk = run_game.wait_one_chunk
     press = {"key": "H", "ctrl": True, "shift": True}
 
@@ -939,9 +991,20 @@ def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verd
     assert len(verdict["failures"]) == len(verdict["interventions"])
 
 
+def test_a_hands_off_run_stops_before_loading_while_the_game_pauses_itself_for_threat_letters(paths, monkeypatch):
+    with open(paths.prefs, "w") as prefs_file:
+        prefs_file.write("<PrefsData>\n  <automaticPauseMode>MajorThreat</automaticPauseMode>\n</PrefsData>")
+    fake = hands_off_game(paths, monkeypatch, colony_state=state_with_meals(9))
+    with pytest.raises(SystemExit, match="Automatic pause") as stopped:
+        run_game.run_game(fake.call, make_plan(hands_off=True), paths)
+    assert paths.prefs in str(stopped.value)
+    assert fake.calls == []
+    run_game.run_game(fake.call, make_plan(), paths)
+    assert fake.tools_called(game.LOAD_TOOL)
+
+
 def test_a_run_without_hands_off_never_sets_the_speed_or_records_outside_input(paths, tmp_path):
-    write_state_file(tmp_path / "state.json", 9)
-    fake = FakeGame(paths)
+    fake = FakeGame(paths, colony_state=state_with_meals(9))
     run_game.run_game(fake.call, make_plan(), paths)
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
     assert all("outsideInput" not in line for line in read_day_lines(paths))
@@ -957,3 +1020,226 @@ def test_the_command_line_turns_on_hands_off(paths, monkeypatch):
     run_game.main()
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
     assert len(fake.tools_called(run_game.SET_TIME_SPEED_TOOL)) == 1
+
+
+def condition(name="Snorton", downed=False, drafted=False, mental_state="", untended_wounds=0):
+    return {"name": name, "downed": downed, "drafted": drafted, "mentalState": mental_state, "untendedWounds": untended_wounds}
+
+
+def scenario_state(active_threats=0, burning_cells=0, colonists=None):
+    return {
+        "tick": 2500,
+        "usableMeals": 3,
+        "activeThreats": active_threats,
+        "burningCells": burning_cells,
+        "colonists": [condition()] if colonists is None else colonists,
+    }
+
+
+def test_a_colony_with_no_threat_and_every_colonist_well_and_at_work_passes_the_scenario_rule():
+    assert run_game.scenario_failures(["Snorton"], scenario_state()) == []
+
+
+def test_the_scenario_rule_counts_the_hostiles_and_the_burning_cells_left():
+    assert run_game.scenario_failures(["Snorton"], scenario_state(active_threats=1, burning_cells=4)) == [
+        "1 hostile still threatens the colony",
+        "4 cells still burn",
+    ]
+    assert run_game.scenario_failures(["Snorton"], scenario_state(active_threats=3, burning_cells=1)) == [
+        "3 hostiles still threaten the colony",
+        "1 cell still burns",
+    ]
+
+
+def test_the_scenario_rule_names_a_starting_colonist_missing_from_the_home_map():
+    state = scenario_state(colonists=[condition("Ann")])
+    assert run_game.scenario_failures(["Ann", "Snorton"], state) == ["Snorton is not among the colonists on the home map"]
+
+
+@pytest.mark.parametrize("downed", (False, True))
+@pytest.mark.parametrize("drafted", (False, True))
+@pytest.mark.parametrize("mental_state", ("", "sad wandering"))
+@pytest.mark.parametrize("untended_wounds", (0, 1, 3))
+def test_the_scenario_rule_names_each_way_a_colonist_is_not_back_at_work(downed, drafted, mental_state, untended_wounds):
+    state = scenario_state(colonists=[condition("Ann", downed, drafted, mental_state, untended_wounds), condition("Pete")])
+    failures = run_game.scenario_failures(["Ann", "Pete"], state)
+    expected = {
+        "Ann has 1 untended wound": untended_wounds == 1,
+        "Ann has 3 untended wounds": untended_wounds == 3,
+        "Ann is downed": downed,
+        "Ann is still drafted": drafted,
+        "Ann is in a mental state: sad wandering": bool(mental_state),
+    }
+    assert failures == [failure for failure, applies in expected.items() if applies]
+
+
+def test_a_raid_save_needs_a_hostile_threat_and_a_fire_save_needs_a_burning_cell_at_the_start():
+    assert run_game.threat_missing_at_start(run_game.Scenario.RAID, scenario_state(active_threats=2)) is None
+    assert run_game.threat_missing_at_start(run_game.Scenario.FIRE, scenario_state(burning_cells=5)) is None
+    assert "no raid" in run_game.threat_missing_at_start(run_game.Scenario.RAID, scenario_state(burning_cells=5))
+    assert "no fire" in run_game.threat_missing_at_start(run_game.Scenario.FIRE, scenario_state(active_threats=2))
+
+
+def fire_put_out_at(tick_put_out, start_tick=444):
+    return lambda tick: scenario_state(burning_cells=6 if tick < start_tick + tick_put_out else 0)
+
+
+def test_a_fire_scenario_ends_with_a_pass_once_the_fire_is_out(paths):
+    fake = FakeGame(paths, ticks_per_chunk=1000, colony_state=fire_put_out_at(4000))
+    stop = run_game.run_game(fake.call, make_plan(scenario=run_game.Scenario.FIRE, pawn_minds_on=True), paths)
+    verdict = read_verdict(paths)
+    assert stop.kind is run_game.StopKind.SCENARIO_HANDLED
+    assert (verdict["passed"], verdict["failures"], verdict["run"]["scenario"]) == (True, [], "fire")
+    assert fake.tick == 444 + 4000
+
+
+def test_a_fire_still_burning_at_the_scenario_s_time_limit_fails_naming_the_cells_and_the_limit(paths):
+    fake = FakeGame(paths, ticks_per_chunk=1000, colony_state=fire_put_out_at(run_game.TICKS_PER_DAY))
+    stop = run_game.run_game(fake.call, make_plan(scenario=run_game.Scenario.FIRE, pawn_minds_on=True), paths)
+    verdict = read_verdict(paths)
+    assert stop.kind is run_game.StopKind.SCENARIO_TIME_LIMIT
+    assert 3 * run_game.TICKS_PER_HOUR <= fake.tick - 444 < 3 * run_game.TICKS_PER_HOUR + 1000
+    assert verdict["passed"] is False
+    assert "3 in-game hours" in verdict["failures"][0]
+    assert verdict["failures"][1:] == ["6 cells still burn"]
+
+
+def test_a_raid_scenario_fails_while_a_colonist_lies_downed_and_untended_after_the_raiders_die(paths):
+    def raid_then_a_downed_colonist(tick):
+        if tick < 2444:
+            return scenario_state(active_threats=2)
+        return scenario_state(colonists=[condition(downed=True, untended_wounds=2)])
+
+    fake = FakeGame(paths, ticks_per_chunk=12000, colony_state=raid_then_a_downed_colonist)
+    stop = run_game.run_game(fake.call, make_plan(scenario=run_game.Scenario.RAID, pawn_minds_on=True), paths)
+    verdict = read_verdict(paths)
+    assert stop.kind is run_game.StopKind.SCENARIO_TIME_LIMIT
+    assert verdict["failures"][1:] == ["Snorton has 2 untended wounds", "Snorton is downed"]
+
+
+def test_a_save_without_its_threat_stops_the_scenario_before_the_minds_turn_on(paths):
+    fake = FakeGame(paths, colony_state=scenario_state(active_threats=0))
+    with pytest.raises(SystemExit, match="cannot start the raid scenario: no hostile threatens"):
+        run_game.run_game(fake.call, make_plan(scenario=run_game.Scenario.RAID, pawn_minds_on=True), paths)
+    assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL) == []
+
+
+def test_a_scenario_stops_when_the_loaded_game_writes_no_state_file(paths, monkeypatch, tmp_path):
+    (tmp_path / "state.json").write_text(json.dumps(scenario_state(burning_cells=5)))
+    monkeypatch.setattr(run_game, "SECONDS_TO_WAIT_FOR_STATE_FILE_AFTER_LOAD", 1)
+    monkeypatch.setattr(run_game.time, "sleep", lambda seconds: None)
+    with pytest.raises(SystemExit, match="wrote no state file"):
+        run_game.run_game(FakeGame(paths).call, make_plan(scenario=run_game.Scenario.FIRE), paths)
+
+
+def test_the_command_line_picks_the_scenario():
+    assert run_game.parse_command_line(["--scenario", "raid"]).scenario == "raid"
+    assert run_game.parse_command_line([]).scenario is None
+    with pytest.raises(SystemExit):
+        run_game.parse_command_line(["--scenario", "flood"])
+
+
+def hunger_samples(*hungers_by_tick):
+    return [(tick, hungers) for tick, hungers in hungers_by_tick]
+
+
+def test_an_urgent_hunger_stretch_runs_from_the_first_hungry_sample_to_the_last_in_a_row():
+    samples = hunger_samples(
+        (0, {"Ann": "Fed"}),
+        (2500, {"Ann": "UrgentlyHungry"}),
+        (5000, {"Ann": "Starving"}),
+        (7500, {"Ann": "Fed"}),
+        (10000, {"Ann": "UrgentlyHungry"}),
+    )
+    assert run_game.longest_urgent_hunger_ticks(samples) == {"Ann": 2500}
+
+
+def test_a_colonist_missing_from_a_sample_ends_their_hunger_stretch():
+    samples = hunger_samples((0, {"Ann": "UrgentlyHungry"}), (2500, {}), (5000, {"Ann": "UrgentlyHungry"}))
+    assert run_game.longest_urgent_hunger_ticks(samples) == {"Ann": 0}
+
+
+def test_hunger_stretches_never_exceed_the_span_of_the_samples():
+    chooser = random.Random(52)
+    for _ in range(300):
+        ticks = sorted(chooser.sample(range(0, 200000, 250), chooser.randint(1, 30)))
+        samples = [(tick, {name: chooser.choice(("Fed", "Hungry", "UrgentlyHungry", "Starving", "")) for name in ("Ann", "Bo") if chooser.random() < 0.9}) for tick in ticks]
+        for stretch in run_game.longest_urgent_hunger_ticks(samples).values():
+            assert 0 <= stretch <= ticks[-1] - ticks[0]
+
+
+def fed_colony_state(hunger="Fed", deaths=(), roofed_bedrooms=1, crops_sown=40, meal_bills=1):
+    return {
+        "tick": 300000,
+        "usableMeals": 4,
+        "colonists": [{**condition("Ann"), "hunger": hunger}, {**condition("Bo"), "hunger": "Fed"}],
+        "roofedBedrooms": roofed_bedrooms,
+        "cropsSown": crops_sown,
+        "mealBills": meal_bills,
+        "deaths": list(deaths),
+    }
+
+
+SCHEDULE_CHANGED = {"action": "set_schedule Ann recreation 19 20", "result": "Done: your schedule now has recreation 19-20"}
+
+
+def goal_failures_for(goal, colony_state=None, living_names=("Ann", "Bo"), usable_meals=4, records=(SCHEDULE_CHANGED,), samples=(), stopped_early_because=None):
+    return run_game.goal_failures(goal, ["Ann", "Bo"], list(living_names), fed_colony_state() if colony_state is None else colony_state, usable_meals, list(records), list(samples), stopped_early_because)
+
+
+def test_a_fed_colony_whose_minds_changed_a_schedule_passes_the_feeding_goal():
+    assert goal_failures_for(run_game.Goal.FEED_THE_COLONY) == []
+
+
+def test_the_feeding_goal_names_a_death_a_long_hunger_no_meals_and_no_work_change():
+    long_hunger = hunger_samples((0, {"Ann": "UrgentlyHungry", "Bo": "Fed"}), (10000, {"Ann": "Starving", "Bo": "Fed"}))
+    refused_change = {"action": "set_work_priority Cooking 1", "result": "Refused: you cannot cook"}
+    failures = goal_failures_for(run_game.Goal.FEED_THE_COLONY, living_names=("Ann",), usable_meals=0, records=(refused_change,), samples=long_hunger)
+    assert failures == [
+        "Bo is not among the living colonists",
+        "Ann stayed urgently hungry or starving for 4.0 in-game hours, more than 3",
+        "the colony holds no usable meals",
+        "no mind changed a work priority or a schedule",
+    ]
+
+
+def test_a_colony_with_a_roofed_bedroom_a_sown_crop_and_a_meal_bill_passes_the_settling_goal():
+    assert goal_failures_for(run_game.Goal.SETTLE_IN) == []
+
+
+def test_the_settling_goal_names_each_missing_piece():
+    state = fed_colony_state(roofed_bedrooms=0, crops_sown=0, meal_bills=0)
+    assert goal_failures_for(run_game.Goal.SETTLE_IN, colony_state=state) == [
+        "the colony has no roofed bedroom",
+        "no crop is sown in a growing zone",
+        "no cooking bench holds a meal bill",
+    ]
+
+
+def test_the_year_fails_on_a_death_of_the_cold_or_of_hunger_and_lets_other_deaths_pass():
+    deaths = [{"name": "Ann", "cause": "cold"}, {"name": "Bo", "cause": "hunger"}, {"name": "Cal", "cause": "other"}, {"name": "Dee", "cause": "heat"}]
+    assert goal_failures_for(run_game.Goal.SURVIVE_THE_YEAR, colony_state=fed_colony_state(deaths=deaths), living_names=()) == ["Ann died of the cold", "Bo died of hunger"]
+
+
+@pytest.mark.parametrize("goal", [run_game.Goal.FEED_THE_COLONY, run_game.Goal.SETTLE_IN, run_game.Goal.SURVIVE_THE_YEAR])
+def test_a_goal_fails_on_a_state_file_from_an_older_mod_build_and_names_what_it_lacks(goal):
+    older = {"tick": 300000, "usableMeals": 4, "colonists": [condition("Ann"), condition("Bo")]}
+    failures = goal_failures_for(goal, colony_state=older)
+    assert any("older mod build" in failure for failure in failures), failures
+
+
+def test_every_goal_but_the_gate_names_a_run_that_stopped_early():
+    for goal in (run_game.Goal.FEED_THE_COLONY, run_game.Goal.SETTLE_IN, run_game.Goal.SURVIVE_THE_YEAR):
+        assert goal_failures_for(goal, stopped_early_because="time stopped passing")[0] == "the run stopped before the last day ended: time stopped passing"
+
+
+def test_the_default_goal_is_the_gate_and_a_goal_can_be_named():
+    assert run_game.parse_command_line([]).goal == "stay-alive-and-fed"
+    assert run_game.parse_command_line(["--goal", "survive-the-year"]).goal == "survive-the-year"
+
+
+def test_a_settling_run_ends_with_the_goal_s_verdict_and_records_the_goal(paths):
+    state = lambda tick: fed_colony_state(roofed_bedrooms=0 if tick < 50000 else 1)
+    run_game.run_game(FakeGame(paths, colony_state=state).call, make_plan(goal=run_game.Goal.SETTLE_IN), paths)
+    verdict = read_verdict(paths)
+    assert (verdict["passed"], verdict["failures"], verdict["run"]["goal"]) == (True, [], "settle-in")

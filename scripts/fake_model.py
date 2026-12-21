@@ -59,16 +59,18 @@ class FakeModel:
             self.prompts.append((colonist, prompt_of(request_text)))
             self.waiting_colonists.append(colonist)
             status, delay = self.status_to_answer, self.seconds_before_answer
-            reply = self.replies_by_colonist.get(colonist, KEEP_GOING_REPLY)
+            reply, only_when_prompt_shows = self.replies_by_colonist.get(colonist, (KEEP_GOING_REPLY, None))
+            if only_when_prompt_shows is not None and only_when_prompt_shows not in prompt_of(request_text):
+                reply = KEEP_GOING_REPLY
         if delay > 0:
             time.sleep(delay)
         with self.lock:
             self.waiting_colonists.remove(colonist)
         return status, reply if status == 200 else REFUSED_KEY_REPLY
 
-    def answer_colonist_with(self, colonist, tool_name, arguments):
+    def answer_colonist_with(self, colonist, tool_name, arguments, only_when_prompt_shows=None):
         with self.lock:
-            self.replies_by_colonist[colonist] = tool_call_reply(tool_name, arguments)
+            self.replies_by_colonist[colonist] = (tool_call_reply(tool_name, arguments), only_when_prompt_shows)
 
     def prompts_from(self, colonist, since_request=0):
         with self.lock:

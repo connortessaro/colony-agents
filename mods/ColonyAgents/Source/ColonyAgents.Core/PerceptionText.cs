@@ -26,10 +26,32 @@ namespace ColonyAgents.Core
             AppendBlock(text, "Relationships:", facts.Relationships.Select(FormatRelation));
             AppendBlock(text, "Other colonists:", OtherColonists.Lines(facts.OtherColonists, facts.CellX, facts.CellZ));
             AppendBlock(text, "Gear:", facts.Gear.Select(gear => gear.Where + " " + WithCount(gear.Label, gear.Count)));
+            if (facts.Comfort is ComfortRange comfort)
+                text.AppendLine("Comfortable temperature in your gear: " + comfort.MinCelsius + "C to " + comfort.MaxCelsius + "C");
+            if (facts.Standing is StandingPlace standing)
+                text.AppendLine("Where you stand: " + StandingText(standing));
             AppendBlock(text, "In sight:", InSightLines(facts));
+            WorkAndNeedsText.Append(text, facts);
+            ColonyViewText.Append(text, facts);
+            ResearchRules.Append(text, facts);
             text.AppendLine("Time: " + ColonyText.TimeText(facts.Colony));
+            if (facts.Colony.Seasons is SeasonOutlook seasons)
+                text.AppendLine("Seasons: " + SeasonText.Line(seasons));
             text.AppendLine("Weather: " + ColonyText.WeatherText(facts.Colony));
             return text.ToString();
+        }
+
+        private static string StandingText(StandingPlace standing)
+        {
+            switch (standing)
+            {
+                case StandingOutdoors outdoors:
+                    return "outdoors, " + outdoors.Celsius + "C";
+                case StandingInRoom room:
+                    return "indoors, in a room of " + room.Cells + " cells at " + room.Celsius + "C";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(standing), standing, "no text for this place");
+            }
         }
 
         private static string JoinOrNone(IReadOnlyList<string> items, string separator)
@@ -119,8 +141,14 @@ namespace ColonyAgents.Core
 
         private static IEnumerable<string> InSightLines(ColonistFacts facts)
         {
+            List<FireCell> fires = facts.InSight
+                .Where(IsFire)
+                .Select(fire => new FireCell(fire.CellX, fire.CellZ))
+                .ToList();
+            if (fires.Count > 0)
+                yield return "Fire at " + FireRules.NearestFirst(facts.CellX, facts.CellZ, fires);
             List<SightedThing> inOrder = facts.InSight
-                .Where(sighted => !sighted.StoneChunk)
+                .Where(sighted => !sighted.StoneChunk && !IsFire(sighted))
                 .OrderBy(sighted => ListingRank(sighted.Kind))
                 .ThenBy(sighted => DistanceFromColonist(facts, sighted))
                 .ToList();
@@ -147,6 +175,11 @@ namespace ColonyAgents.Core
             int leftOut = inOrder.Count - nearest.Count;
             if (leftOut > 0)
                 yield return "and " + leftOut + " more";
+        }
+
+        private static bool IsFire(SightedThing sighted)
+        {
+            return sighted.Kind == "fire";
         }
 
         private static bool CanShareALine(SightedThing sighted)

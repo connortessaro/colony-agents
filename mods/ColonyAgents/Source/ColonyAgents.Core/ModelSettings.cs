@@ -2,6 +2,8 @@ using System.Collections.Generic;
 
 namespace ColonyAgents.Core
 {
+    public enum ModelService { Other, Zai, VercelAiGateway }
+
     public sealed record ModelSettings(string BaseUrl, string ApiKey, string Model)
     {
         public static ModelSettings Parse(IEnumerable<string> lines)
@@ -36,7 +38,10 @@ namespace ColonyAgents.Core
 
         public string ChatUrl => BaseUrl + "/chat/completions";
 
-        public bool IsZai => BaseUrl.Contains("api.z.ai");
+        public ModelService Service =>
+            BaseUrl.Contains("api.z.ai") ? ModelService.Zai
+            : BaseUrl.Contains("ai-gateway.vercel.sh") ? ModelService.VercelAiGateway
+            : ModelService.Other;
 
         public override string ToString()
         {

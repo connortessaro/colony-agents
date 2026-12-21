@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ColonyAgents.Core/ColonyAgents.Core.csproj" />
+    <PackageReference Include="Lib.Harmony.Ref" Version="3.0.0-rc.11" />
   </ItemGroup>
 
   <ItemGroup Condition="!Exists('$(Managed)/Assembly-CSharp.dll')">

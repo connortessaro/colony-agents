@@ -31,7 +31,7 @@ namespace ColonyAgents.Core.Tests
             JsonElement request = Request("https://api.openai.com/v1");
 
             string[] names = request.GetProperty("tools").EnumerateArray().Select(tool => tool.GetProperty("function").GetProperty("name").GetString()!).ToArray();
-            Assert.Equal(new[] { "eat", "rest", "flee", "take_shelter", "attack", "undraft", "say", "equip", "wear", "keep_going" }, names);
+            Assert.Equal(new[] { "eat", "rest", "flee", "take_shelter", "attack", "take_cover_at", "retreat_to", "undraft", "rescue", "tend", "fight_fire", "say", "equip", "wear", "set_work_priority", "set_schedule", "place_zone", "build", "build_room", "place_heater", "add_bill", "start_research", "keep_going" }, names);
             Assert.All(request.GetProperty("tools").EnumerateArray(), tool => Assert.Equal("function", tool.GetProperty("type").GetString()));
             Assert.Equal("auto", request.GetProperty("tool_choice").GetString());
         }
@@ -103,13 +103,16 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void ZaiRequestsAskForLowReasoningAndOthersDoNot()
+        public void ZaiAndTheVercelGatewayAskForLowReasoningAndOthersDoNot()
         {
             JsonElement zai = Request("https://api.z.ai/api/coding/paas/v4");
+            JsonElement gateway = Request("https://ai-gateway.vercel.sh/v1");
             JsonElement other = Request("https://api.openai.com/v1");
 
             Assert.Equal("low", zai.GetProperty("reasoning_effort").GetString());
             Assert.Equal("enabled", zai.GetProperty("thinking").GetProperty("type").GetString());
+            Assert.Equal("low", gateway.GetProperty("reasoning_effort").GetString());
+            Assert.False(gateway.TryGetProperty("thinking", out _));
             Assert.False(other.TryGetProperty("reasoning_effort", out _));
             Assert.False(other.TryGetProperty("thinking", out _));
         }

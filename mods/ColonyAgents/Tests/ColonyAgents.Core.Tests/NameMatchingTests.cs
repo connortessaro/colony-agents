@@ -32,6 +32,9 @@ namespace ColonyAgents.Core.Tests
         [InlineData("Steel (item) x75 at (61,95)", "Steel")]
         [InlineData("Steel x75 (item)", "Steel")]
         [InlineData("Steel (item) x75", "Steel")]
+        [InlineData("Camler, Brave (hostile) at (136,103), 1 cell away", "Camler, Brave")]
+        [InlineData("Lee-Enfield (normal) (.303 British) (item) at (114,107), 5 cells away", "Lee-Enfield (normal) (.303 British)")]
+        [InlineData("Packaged survival meal x10 (item) at (122,131), (123,132), 3 to 4 cells away", "Packaged survival meal")]
         public void ALabelCopiedFromThePromptLosesItsCellStackCountAndKind(string asked, string expected)
         {
             Assert.Equal(expected, NameMatching.WithoutCellAndStackCount(asked));
@@ -40,6 +43,7 @@ namespace ColonyAgents.Core.Tests
         [Theory]
         [InlineData("Gray, Vengeful (hostile)")]
         [InlineData("Gray, Vengeful (hostile) at (114,109)")]
+        [InlineData("Gray, Vengeful (hostile) at (114,109), 1 cell away")]
         [InlineData("Gray, Vengeful")]
         [InlineData("Gray")]
         [InlineData("gray")]
@@ -69,6 +73,51 @@ namespace ColonyAgents.Core.Tests
         public void AnotherRaidersLabelDoesNotFindThisRaider()
         {
             Assert.False(NameMatching.AskedForThing("Val, Chief (hostile)", new[] { "Gray, Vengeful", "Gray", "human" }));
+        }
+
+        private static readonly Person Vaegirt = new Person(1, "Vaegirt", "Vaegirt, Officer");
+        private static readonly Person Xu = new Person(2, "Xu", "Xu, Housemate");
+
+        [Theory]
+        [InlineData("Vaegirt, Officer")]
+        [InlineData("Vaegirt, Officer (colonist) at (124,120)")]
+        [InlineData("Vaegirt, Officer (colonist) at (124,120), 3 cells away")]
+        [InlineData("vaegirt, officer")]
+        [InlineData("Vaegirt")]
+        [InlineData("Vaegirt (colonist)")]
+        [InlineData("Vaeg")]
+        public void APersonIsFoundByTheLabelThePromptShowsOrByTheirName(string asked)
+        {
+            Assert.Equal(new PersonFound(Vaegirt), NameMatching.FindPerson(asked, new[] { Xu, Vaegirt }));
+        }
+
+        [Fact]
+        public void ALabelPicksThePersonAmongTwoWhoShareAName()
+        {
+            var cook = new Person(1, "Bo", "Bo, Cook");
+            var raider = new Person(2, "Bo", "Bo, Raider");
+
+            Assert.Equal(new PersonFound(raider), NameMatching.FindPerson("Bo, Raider", new[] { cook, raider }));
+            Assert.Equal(new PersonFound(cook), NameMatching.FindPerson("Bo", new[] { cook, raider }));
+        }
+
+        [Fact]
+        public void ANameThatFitsTwoPeopleNamesBoth()
+        {
+            var ann = new Person(1, "Ann", "Ann, Cook");
+            var annabel = new Person(2, "Annabel", "Annabel, Miner");
+
+            SeveralFound several = Assert.IsType<SeveralFound>(NameMatching.FindPerson("An", new[] { ann, annabel }));
+
+            Assert.Equal(new[] { "Ann", "Annabel" }, several.Names);
+        }
+
+        [Theory]
+        [InlineData("Zed")]
+        [InlineData("Xu, Officer")]
+        public void SomeoneWhoIsNotThereIsNotFound(string asked)
+        {
+            Assert.IsType<NobodyFound>(NameMatching.FindPerson(asked, new[] { Xu, Vaegirt }));
         }
 
         [Theory]

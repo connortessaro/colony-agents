@@ -24,12 +24,13 @@ namespace ColonyAgents.Game
         private readonly HashSet<int> callsInFlight = new HashSet<int>();
         private readonly Dictionary<int, Mind> minds = new Dictionary<int, Mind>();
         private CallsPerDay callsPerDay = new CallsPerDay();
+        private SharedProjects projects = new SharedProjects();
         private bool colonySettingsTurnedOn;
         private string stoppedBecause = "";
 
         public string StoppedBecause => stoppedBecause;
 
-        private bool MindsPlay => ColonyAgentsMod.Settings.PawnMindsPlay && stoppedBecause.Length == 0;
+        public bool MindsPlay => ColonyAgentsMod.Settings.PawnMindsPlay && stoppedBecause.Length == 0;
 
         public Mind? KnownMind(Pawn pawn)
         {
@@ -141,12 +142,17 @@ namespace ColonyAgents.Game
         public override void ExposeData()
         {
             List<SavedMind>? saved = null;
+            List<SavedProject>? savedProjects = null;
             if (Scribe.mode == LoadSaveMode.Saving)
             {
                 ForgetDepartedColonists();
                 saved = minds.Select(pair => SavedMind.From(pair.Key, pair.Value)).ToList();
+                savedProjects = projects.Placed.Select(SavedProject.From).ToList();
             }
             Scribe_Collections.Look(ref saved, "minds", LookMode.Deep);
+            Scribe_Collections.Look(ref savedProjects, "projects", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+                projects = new SharedProjects((savedProjects ?? new List<SavedProject>()).Where(one => one != null).Select(one => one.ToProject()));
             Scribe_Values.Look(ref colonySettingsTurnedOn, "colonySettingsTurnedOn", false);
             Scribe_Values.Look(ref stoppedBecause, "stoppedBecause", "");
             stoppedBecause ??= "";
@@ -175,6 +181,22 @@ namespace ColonyAgents.Game
                 return new Done("you keep doing what you were doing");
             if (action is Say say)
                 return Speech.Say(pawn, say, MindOf);
+            if (action is SetWorkPriority setWork)
+                return WorkSettings.SetPriority(pawn, setWork.WorkType, setWork.Priority);
+            if (action is SetSchedule setSchedule)
+                return Timetables.Set(pawn, setSchedule);
+            if (action is PlaceZone placeZone)
+                return Zoning.Place(pawn, placeZone);
+            if (action is PlaceBuilding placeBuilding)
+                return Construction.Build(pawn, placeBuilding);
+            if (action is PlaceRoom placeRoom)
+                return Construction.BuildRoom(pawn, placeRoom);
+            if (action is PlaceHeater placeHeater)
+                return Heating.Place(pawn, placeHeater);
+            if (action is AddBill addBill)
+                return Bills.Add(pawn, addBill);
+            if (action is StartResearch startResearch)
+                return Researching.Start(pawn, startResearch);
             Job? playerOrder = PlayerOrderWatcher.Waiting(pawn, MindOf(pawn).JobOrderedByMindId);
             if (playerOrder != null)
                 return new Refused(PlayerOrders.Refusal(PlayerOrderWatcher.Describe(pawn, playerOrder)));
@@ -184,12 +206,12 @@ namespace ColonyAgents.Game
             if (plan is JobRefused refused)
                 return new Refused(refused.Reason);
             var ready = (JobReady)plan;
-            if (pawn.CurJob != null && pawn.CurJob.JobIsSameAs(pawn, ready.Job))
+            if (AlreadyDoing(pawn, ready.Job))
             {
                 JobMaker.ReturnToPool(ready.Job);
                 return new Done(ready.Description);
             }
-            if (pawn.Drafted || action is Attack)
+            if (pawn.Drafted || action.Drafts)
                 return TakeOrderedJob(pawn, ready);
             if (pawn.CurJob?.jobGiver is JobGiver_AgentChoice)
                 pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false);
@@ -199,6 +221,8 @@ namespace ColonyAgents.Game
             if (mind.PendingJob != null)
             {
                 mind.PendingJob = null;
+                if (RimWorldAnswersAHostile(pawn.CurJob))
+                    return TakeOrderedJob(pawn, ready, draft: false);
                 JobMaker.ReturnToPool(ready.Job);
                 return new Refused("something more urgent comes first: you are " + BusyWith(pawn));
             }
@@ -210,9 +234,14 @@ namespace ColonyAgents.Game
             return new Refused("the game did not start it: you are " + BusyWith(pawn));
         }
 
-        private ActionResult TakeOrderedJob(Pawn pawn, JobReady ready)
+        private static bool RimWorldAnswersAHostile(Job? job)
         {
-            bool draftedHere = !pawn.Drafted;
+            return job != null && (job.reactingToMeleeThreat || job.jobGiver is JobGiver_ConfigurableHostilityResponse);
+        }
+
+        private ActionResult TakeOrderedJob(Pawn pawn, JobReady ready, bool draft = true)
+        {
+            bool draftedHere = draft && !pawn.Drafted;
             if (draftedHere && Drafting.Draft(pawn) is Refused cannotDraft)
             {
                 JobMaker.ReturnToPool(ready.Job);
@@ -247,9 +276,14 @@ namespace ColonyAgents.Game
             return job;
         }
 
+        private static bool AlreadyDoing(Pawn pawn, Job job)
+        {
+            return pawn.CurJob != null && pawn.CurJob.def == job.def && pawn.CurJob.targetA == job.targetA;
+        }
+
         private static string BusyWith(Pawn pawn)
         {
-            return pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
+            return ColonistReader.JobReport(pawn).TrimEnd('.');
         }
 
         private static void ScheduleNextWake(Mind mind, int waitSeconds)
@@ -295,7 +329,7 @@ namespace ColonyAgents.Game
                 StopInThisGame(problem);
                 return;
             }
-            ColonistFacts facts = ColonistReader.Read(pawn);
+            ColonistFacts facts = ColonistReader.Read(pawn, mind.FactsAtLastWake);
             string perception = PerceptionText.Format(facts);
             if (mind.AboutMe.Length == 0)
                 mind.AboutMe = IdentityReader.SeedAboutMe(pawn);
@@ -303,6 +337,7 @@ namespace ColonyAgents.Game
             {
                 Heard = mind.Heard.TakeAll(),
                 PlayerOrders = mind.PlayerOrders.Notes,
+                OthersProjects = projects.ByOthers(pawn.thingIDNumber, Find.TickManager.TicksGame),
             };
             mind.FactsAtLastWake = WakeWatcher.Read(pawn, mind);
             string userMessage = PawnPrompt.UserMessage(perception, memory);
@@ -386,6 +421,8 @@ namespace ColonyAgents.Game
                 else
                 {
                     result = Offer(pawn, action);
+                    if (result is Done && action is ColonyProject)
+                        projects.Add(new PlacedProject(pawn.thingIDNumber, pawn.Name.ToStringShort, actionText, Find.TickManager.TicksGame));
                     if (result is Refused refused)
                         mind?.Failures.Remember(actionText, refused.Reason, Find.TickManager.TicksGame);
                     else

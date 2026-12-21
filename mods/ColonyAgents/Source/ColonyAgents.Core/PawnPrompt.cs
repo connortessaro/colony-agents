@@ -13,6 +13,8 @@ namespace ColonyAgents.Core
         public IReadOnlyList<HeardWord> Heard { get; init; } = new HeardWord[0];
 
         public IReadOnlyList<PlayerOrderNote> PlayerOrders { get; init; } = new PlayerOrderNote[0];
+
+        public IReadOnlyList<SharedProject> OthersProjects { get; init; } = new SharedProject[0];
     }
 
     public static class PawnPrompt
@@ -20,7 +22,7 @@ namespace ColonyAgents.Core
         public static readonly string ColonistSystem =
             "I am one colonist in a RimWorld colony. Everything I know is in the text I am given: how I feel, my body, and what I can see. I know nothing else.\n" +
             "\n" +
-            "My routine is the colony's work under my work priorities. My part is to live: I eat when I am hungry, rest when I am tired, keep away from danger, talk with the others, and say what I want. Staying alive and fed comes first.\n" +
+            "My routine is the colony's work under my work priorities and my schedule, which I can set. My part is to live: I eat when I am hungry, rest when I am tired, keep away from danger, talk with the others, and say what I want. Staying alive and fed comes first. I keep a weapon in my hands: when I hold none and one lies in sight, I equip it. When I am idle, I look for work the colony needs that my priorities leave out and turn it on with set_work_priority. When a fire near the colony grows, I go and help beat it out with fight_fire, whatever my work priorities say. RimWorld's doctors tend a colonist only once they lie in a bed, so when someone needs tending out of bed and I can doctor, I go and tend them with tend.\n" +
             "\n" +
             "Each turn, I choose exactly one action by calling a tool. My choice replaces what I am doing now, so if my current routine is fine, I call keep_going.\n" +
             "\n" +
@@ -75,6 +77,12 @@ namespace ColonyAgents.Core
                     text.Append('\n');
                 }
             }
+            if (memory.OthersProjects.Count > 0)
+            {
+                text.Append("\nProjects other colonists placed in the last day, newest first:\n");
+                foreach (SharedProject project in memory.OthersProjects)
+                    text.Append("  ").Append(project.Placer).Append(", ").Append(HoursAgoText(project.HoursAgo)).Append(": ").Append(project.Action).Append('\n');
+            }
             if (memory.Heard.Count > 0)
             {
                 text.Append('\n');
@@ -83,6 +91,13 @@ namespace ColonyAgents.Core
             }
             text.Append("\nChoose one action now by calling a tool.");
             return text.ToString();
+        }
+
+        private static string HoursAgoText(int hours)
+        {
+            if (hours < 1)
+                return "less than an hour ago";
+            return hours == 1 ? "1 hour ago" : hours + " hours ago";
         }
 
         private static string WithTimes(string action, int times)

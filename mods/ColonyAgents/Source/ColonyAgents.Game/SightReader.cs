@@ -42,6 +42,8 @@ namespace ColonyAgents.Game
 
         private static string? KindOf(Thing thing)
         {
+            if (thing is Fire fire)
+                return fire.parent == null ? "fire" : null;
             if (thing is Pawn other)
             {
                 if (other.IsColonist) return "colonist";

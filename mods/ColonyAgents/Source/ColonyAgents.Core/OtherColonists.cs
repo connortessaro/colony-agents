@@ -4,15 +4,18 @@ using System.Linq;
 
 namespace ColonyAgents.Core
 {
+    public enum TendingNeed { None, InBed, OutOfBed }
+
     public sealed record OtherColonist(string Name, int CellX, int CellZ, string Job)
     {
         public int? MoodPercent { get; init; }
         public int? FoodPercent { get; init; }
         public int HealthPercent { get; init; } = 100;
         public bool Bleeding { get; init; }
-        public bool NeedsTending { get; init; }
+        public TendingNeed Tending { get; init; }
         public bool Drafted { get; init; }
         public bool Downed { get; init; }
+        public int? ComfortableDownToCelsius { get; init; }
         public IReadOnlyList<WorkPriorityReading> WorkPriorities { get; init; } = Array.Empty<WorkPriorityReading>();
         public string PlanNote { get; init; } = "";
     }
@@ -41,6 +44,8 @@ namespace ColonyAgents.Core
                 "now: " + FirstCharacters(other.Job.TrimEnd('.'), MostJobCharacters),
                 HealthAndNeeds(other),
             };
+            if (other.ComfortableDownToCelsius is int coldest)
+                parts.Add("comfortable down to " + coldest + "C");
             if (other.Drafted)
                 parts.Add("drafted");
             if (other.Downed)
@@ -63,9 +68,20 @@ namespace ColonyAgents.Core
             parts.Add("health " + other.HealthPercent + "%");
             if (other.Bleeding)
                 parts.Add("bleeding");
-            if (other.NeedsTending)
-                parts.Add("needs tending");
+            if (TendingText(other.Tending) is string tending)
+                parts.Add(tending);
             return string.Join(", ", parts);
+        }
+
+        private static string? TendingText(TendingNeed tending)
+        {
+            switch (tending)
+            {
+                case TendingNeed.None: return null;
+                case TendingNeed.InBed: return "needs tending in bed";
+                case TendingNeed.OutOfBed: return "needs tending out of bed";
+                default: throw new ArgumentOutOfRangeException(nameof(tending), tending, "unknown tending need");
+            }
         }
 
         private static List<string> TopWorkPriorities(IReadOnlyList<WorkPriorityReading> workPriorities)

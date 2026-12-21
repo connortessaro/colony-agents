@@ -27,6 +27,11 @@ namespace ColonyAgents.Game
                 case Attack attack: return AttackCreature(pawn, attack);
                 case Equip equip: return EquipWeapon(pawn, equip);
                 case Wear wear: return WearApparel(pawn, wear);
+                case Rescue rescue: return Caring.Rescue(pawn, rescue);
+                case Tend tend: return Caring.Tend(pawn, tend);
+                case TakeCoverAt takeCover: return Positions.TakeCover(pawn, takeCover);
+                case RetreatTo retreat: return Positions.Retreat(pawn, retreat);
+                case FightFire fightFire: return Firefighting.Fight(pawn, fightFire);
                 default: return new JobRefused("unknown action " + action);
             }
         }
@@ -262,7 +267,17 @@ namespace ColonyAgents.Game
 
         internal static bool LabelMatches(Thing thing, string askedLabel)
         {
-            return NameMatching.AskedForThing(askedLabel, new[] { thing.LabelNoCount.StripTags(), thing.LabelShort.StripTags(), thing.def.label });
+            return NameMatching.AskedForThing(askedLabel, NamesOf(thing));
+        }
+
+        private static IEnumerable<string> NamesOf(Thing thing)
+        {
+            yield return thing.LabelNoCount.StripTags();
+            yield return thing.LabelShort.StripTags();
+            yield return thing.def.label;
+            string? title = (thing as Pawn)?.story?.TitleShortCap;
+            if (!title.NullOrEmpty())
+                yield return title!;
         }
 
         private static int Percent(float level)

@@ -47,6 +47,33 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("You are now: hauling steel", lines[1]);
         }
 
+        [Theory]
+        [InlineData("wandering.")]
+        [InlineData("wandering")]
+        public void AnIdleColonistsJobSaysTheyAreIdle(string report)
+        {
+            string doing = JobReports.Doing(report, JobState.Idle);
+
+            Assert.StartsWith("wandering", doing);
+            Assert.EndsWith("(idle)", doing);
+            Assert.DoesNotContain(".", doing);
+        }
+
+        [Fact]
+        public void ABusyColonistsJobIsTheGamesReport()
+        {
+            Assert.Equal("sowing potato plant.", JobReports.Doing("sowing potato plant.", JobState.Busy));
+        }
+
+        [Fact]
+        public void ABurningColonistsJobSaysTheyAreOnFire()
+        {
+            string doing = JobReports.Doing(JobReports.GoingToWater, JobState.OnFire);
+
+            Assert.StartsWith("on fire", doing);
+            Assert.Contains("water", doing);
+        }
+
         [Fact]
         public void ADraftedColonistIsToldSoRightAfterWhatItIsDoing()
         {
@@ -331,6 +358,33 @@ namespace ColonyAgents.Core.Tests
                 "  wearing Tuque",
                 "  carrying Simple meal x3",
             }, Block(facts, "Gear"));
+        }
+
+        [Fact]
+        public void TheComfortableTemperatureInTheColonistsGearFollowsTheGear()
+        {
+            ColonistFacts facts = Snorton() with { Gear = new[] { new GearReading("wearing", "Parka", 1) }, Comfort = new ComfortRange(-31, 30) };
+
+            string[] lines = Lines(PerceptionText.Format(facts));
+            int gear = Array.FindIndex(lines, line => line.StartsWith("Gear"));
+            string comfort = lines.Skip(gear + 1).First(line => !line.StartsWith("  "));
+
+            Assert.Contains("-31C", comfort);
+            Assert.Contains("30C", comfort);
+            Assert.Equal(lines.Length - 1, Lines(PerceptionText.Format(facts with { Comfort = null })).Length);
+        }
+
+        [Fact]
+        public void WhereTheColonistStandsSaysIndoorsOrOutdoorsAndHowWarmItIs()
+        {
+            string indoors = Lines(PerceptionText.Format(Snorton() with { Standing = new StandingInRoom(2, 9) })).Single(line => line.StartsWith("Where you stand"));
+            string outdoors = Lines(PerceptionText.Format(Snorton() with { Standing = new StandingOutdoors(-15) })).Single(line => line.StartsWith("Where you stand"));
+
+            Assert.Contains("indoors", indoors);
+            Assert.Contains("9 cells", indoors);
+            Assert.Contains("2C", indoors);
+            Assert.Contains("outdoors", outdoors);
+            Assert.Contains("-15C", outdoors);
         }
 
         [Fact]
@@ -648,6 +702,63 @@ namespace ColonyAgents.Core.Tests
 
             Assert.Equal("  Steel x75 (item) at " + string.Join(", ", Enumerable.Range(60, PerceptionText.MostThingsInSight).Select(x => "(" + x + ",95)")) + ", 1 to " + PerceptionText.MostThingsInSight + " cells away", sight[0]);
             Assert.Equal(new[] { "  and 1 more" }, sight.Skip(1).ToArray());
+        }
+
+        [Fact]
+        public void FiresShareOneLineAtTheTopOfInSightNearestFirst()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = new[]
+                {
+                    new SightedThing("colonist", "Olive", 1, 59, 97),
+                    new SightedThing("fire", "Fire", 1, 62, 95),
+                    new SightedThing("fire", "Fire", 1, 60, 95),
+                },
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(2, sight.Length);
+            Assert.StartsWith("  Fire at (60,95), (62,95)", sight[0]);
+            Assert.Contains("1 to 3 cells away", sight[0]);
+            Assert.Contains("Olive", sight[1]);
+        }
+
+        [Fact]
+        public void ManyFiresListTheNearestCellsAndCountTheRest()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = Enumerable.Range(1, FireRules.MostCellsListed + 7)
+                    .Select(step => new SightedThing("fire", "Fire", 1, 59 + step, 95))
+                    .ToArray(),
+            };
+
+            string fireLine = Block(facts, "In sight").Single();
+
+            Assert.Contains("(60,95)", fireLine);
+            Assert.Contains("(" + (59 + FireRules.MostCellsListed) + ",95)", fireLine);
+            Assert.DoesNotContain("(" + (60 + FireRules.MostCellsListed) + ",95)", fireLine);
+            Assert.Contains("7 more", fireLine);
+        }
+
+        [Fact]
+        public void FiresTakeNoPlaceInTheCapOfThingsInSight()
+        {
+            ColonistFacts facts = Snorton() with
+            {
+                InSight = Enumerable.Range(1, PerceptionText.MostThingsInSight)
+                    .Select(step => new SightedThing("item", "Thing " + step, 1, 59 + step % 12, 95))
+                    .Concat(Enumerable.Range(1, 3).Select(step => new SightedThing("fire", "Fire", 1, 59, 95 + step)))
+                    .ToArray(),
+            };
+
+            string[] sight = Block(facts, "In sight");
+
+            Assert.Equal(PerceptionText.MostThingsInSight + 1, sight.Length);
+            Assert.StartsWith("  Fire at", sight[0]);
+            Assert.DoesNotContain(sight, line => line.Contains(" more") && !line.Contains("Fire"));
         }
 
         [Fact]

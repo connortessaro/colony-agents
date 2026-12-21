@@ -79,6 +79,16 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void SetWorkPriorityMapsToItsActionWithAPriorityFromZeroToFour()
+        {
+            Assert.Equal(new SetWorkPriority("Cooking", 1), Made("set_work_priority", @"{""work"":""Cooking"",""priority"":1}"));
+            Assert.Equal(new SetWorkPriority("Plant cutting", 0), Made("set_work_priority", @"{""work"":""Plant cutting"",""priority"":""0""}"));
+            Assert.Contains("priority from 0 to 4", ErrorFor("set_work_priority", @"{""work"":""Cooking"",""priority"":5}"));
+            Assert.Contains("priority from 0 to 4", ErrorFor("set_work_priority", @"{""work"":""Cooking"",""priority"":-1}"));
+            Assert.Contains("needs work", ErrorFor("set_work_priority", @"{""priority"":1}"));
+        }
+
+        [Fact]
         public void EveryToolInTheToolListIsKnownToTheMapper()
         {
             foreach (string name in ToolSets.Pawn.Names)

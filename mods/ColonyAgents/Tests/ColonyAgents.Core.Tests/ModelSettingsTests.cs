@@ -43,10 +43,11 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
-        public void OnlyZaiAddressesCountAsZai()
+        public void TheServiceIsKnownByItsAddress()
         {
-            Assert.True(ModelSettings.Parse(new[] { "baseUrl=https://api.z.ai/api/coding/paas/v4" }).IsZai);
-            Assert.False(ModelSettings.Parse(new[] { "baseUrl=https://api.openai.com/v1" }).IsZai);
+            Assert.Equal(ModelService.Zai, ModelSettings.Parse(new[] { "baseUrl=https://api.z.ai/api/coding/paas/v4" }).Service);
+            Assert.Equal(ModelService.VercelAiGateway, ModelSettings.Parse(new[] { "baseUrl=https://ai-gateway.vercel.sh/v1" }).Service);
+            Assert.Equal(ModelService.Other, ModelSettings.Parse(new[] { "baseUrl=https://api.openai.com/v1" }).Service);
         }
     }
 }

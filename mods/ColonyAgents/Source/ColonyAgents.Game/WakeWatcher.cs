@@ -35,7 +35,18 @@ namespace ColonyAgents.Game
                 ColonistDeaths: Find.StoryWatcher.statsRecord.colonistsKilled,
                 ColonistsInMentalState: colonists.Count(colonist => colonist.InMentalState),
                 WordsHeard: mind.Heard.Count,
-                StrongThoughts: PawnWakeReasons.StrongThoughts(MindReader.Thoughts(pawn)));
+                StrongThoughts: PawnWakeReasons.StrongThoughts(MindReader.Thoughts(pawn)))
+            {
+                FiresInSight = FiresInSight(pawn),
+                FiresNearTheColony = Firefighting.NearTheColony(pawn.Map).Count,
+            };
+        }
+
+        private static int FiresInSight(Pawn pawn)
+        {
+            Map map = pawn.Map;
+            return Firefighting.GroundFires(map).Count(fire => fire.Position.InHorDistOf(pawn.Position, SightReader.SightRadiusInCells)
+                && GenSight.LineOfSight(pawn.Position, fire.Position, map, true));
         }
 
         private static int HostilesInSight(Pawn pawn)
