@@ -1480,6 +1480,39 @@ def check_attack(live, record):
     record.expect("attacking by the title after the gunner's name alone goes ahead", result.startswith("Done"), f"{colonist}: attack {title}: {result}")
 
 
+CELLS_FROM_THE_COLONIST_TO_THE_SLASHER = 2
+MOST_CHUNKS_UNTIL_A_MELEE_FIGHT = 6
+MELEE_REFLEX = "You are now: melee attacking"
+
+
+def check_flee_a_melee_fight(live, record):
+    """A hostile slasher attacks a colonist, so the game has the colonist fight back in melee, and the colonist's mind then chooses to flee: the flee goes ahead, as a player's order would, where the mod refused it as something more urgent before. The slasher dies after, so the colonist lives."""
+    live.new_colony()
+    colonists = live.colonists()
+    fighters = [name for name in sorted(colonists) if "Hunting" not in status_of(live, name)["incapableWork"]]
+    if not fighters:
+        raise SystemExit(f"STOPPED: every colonist is incapable of violence: {sorted(colonists)}")
+    colonist = fighters[0]
+    position = colonists[colonist]["position"]
+    _, cells = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, position, first_offset=CELLS_FROM_THE_COLONIST_TO_THE_SLASHER)
+    live.set_minds(True)
+    slasher = live.call_tool(SPAWN_THING_TOOL, {"defName": "Mercenary_Slasher", "x": cells[0][0], "z": cells[0][1]})
+    record.expect("a hostile slasher stands next to the colonist", slasher.get("success") is True, f"{slasher.get('label')} at {cells[0]}, {colonist} at ({position['x']},{position['z']}): {slasher.get('message', '')}")
+
+    requests_before = len(live.fake.prompts)
+    fighting_back = live.play_until(lambda: any(MELEE_REFLEX in prompt for prompt in live.fake.prompts_from(colonist, requests_before)), most_chunks=MOST_CHUNKS_UNTIL_A_MELEE_FIGHT)
+    record.expect("the game has the colonist fight back in melee", fighting_back, f"{colonist}: {next((line for line in (live.fake.prompts_from(colonist, requests_before) or [''])[-1].splitlines() if line.startswith('You are now:')), 'no prompt')}")
+
+    since = len(live.decisions)
+    result = result_of_mind_action(live, colonist, "flee", {}, "flee")
+    chosen = first_decision_since(live, colonist, "flee", since) or {}
+    record.expect("the mind chose to flee while the colonist fought back in melee", MELEE_REFLEX in chosen.get("prompt", ""), f"{colonist}: {next((line for line in chosen.get('prompt', '').splitlines() if line.startswith('You are now:')), 'no flee decision')}")
+    record.expect("the flee goes ahead instead of waiting for the fight", result.startswith("Done"), f"{colonist}: flee: {result}")
+
+    live.fake.answer_colonist_with(colonist, "keep_going", {})
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": DAMAGE_TO_DEATH, "pawnId": slasher.get("thingId")}), "killing the slasher")
+
+
 CELLS_FROM_THE_FIREFIGHTER_TO_THE_WOOD = 6
 WOOD_PILE_SIDE = 3
 CELLS_AROUND_THE_WOOD_TO_WATCH = 10
@@ -1819,6 +1852,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
     "fight-fire": check_fight_fire,
+    "flee-a-melee-fight": check_flee_a_melee_fight,
     "goal-state": check_goal_state,
     "heat-and-clothing": check_heat_and_clothing,
     "idle-colonist": check_idle_colonist,

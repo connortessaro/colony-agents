@@ -221,6 +221,8 @@ namespace ColonyAgents.Game
             if (mind.PendingJob != null)
             {
                 mind.PendingJob = null;
+                if (pawn.CurJob?.reactingToMeleeThreat == true)
+                    return TakeOrderedJob(pawn, ready, draft: false);
                 JobMaker.ReturnToPool(ready.Job);
                 return new Refused("something more urgent comes first: you are " + BusyWith(pawn));
             }
@@ -232,9 +234,9 @@ namespace ColonyAgents.Game
             return new Refused("the game did not start it: you are " + BusyWith(pawn));
         }
 
-        private ActionResult TakeOrderedJob(Pawn pawn, JobReady ready)
+        private ActionResult TakeOrderedJob(Pawn pawn, JobReady ready, bool draft = true)
         {
-            bool draftedHere = !pawn.Drafted;
+            bool draftedHere = draft && !pawn.Drafted;
             if (draftedHere && Drafting.Draft(pawn) is Refused cannotDraft)
             {
                 JobMaker.ReturnToPool(ready.Job);
