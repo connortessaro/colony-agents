@@ -446,34 +446,57 @@ def test_every_chunk_passes_the_wrapper_guards():
         assert game.fast_run_refusal(speed, duration_ms) is None
 
 
-NAMING_DIALOG = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
+NAMING_DIALOG = run_game.NAMING_DIALOG_TYPE
+NAMING_OPTIONS = run_game.DEBUG_OPTIONS_WINDOW_TYPE
+NAMING_DIALOG_OPENS_AT_TICK = int(4.3 * 60000)
+SETUP_CLICKS = [{"targetId": "faction-and-base"}, {"targetId": "ok-of-" + NAMING_DIALOG}]
 
 
-def test_a_naming_dialog_that_pauses_the_game_gets_its_ok_button_pressed(paths, capsys):
-    fake = FakeGame(paths, pausing_windows=[NAMING_DIALOG])
-    stop = run_game.run_game(fake.call, make_plan(), paths)
-    assert stop.kind is run_game.StopKind.DAY_LIMIT
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "ok-of-" + NAMING_DIALOG}]
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
-    assert NAMING_DIALOG in capsys.readouterr().out
-
-
-def test_a_naming_dialog_without_an_ok_button_is_closed(paths):
-    fake = FakeGame(paths, pausing_windows=[NAMING_DIALOG])
-    fake.window_buttons[NAMING_DIALOG] = []
+def test_setup_names_the_faction_and_its_settlement_before_time_starts(paths, capsys):
+    fake = FakeGame(paths)
     run_game.run_game(fake.call, make_plan(), paths)
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": NAMING_DIALOG}]
+    assert fake.colony_named
+    assert fake.tools_called(run_game.EXECUTE_DEBUG_ACTION_TOOL) == [{"path": run_game.NAMING_OPTIONS_DEBUG_ACTION}]
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
+    tools_in_order = [tool for tool, arguments in fake.calls]
+    last_setup_click = len(tools_in_order) - 1 - tools_in_order[::-1].index(run_game.CLICK_UI_TARGET_TOOL)
+    assert last_setup_click < tools_in_order.index(game.PLAY_FOR_TOOL)
+    assert "named the faction" in capsys.readouterr().out
 
 
-def test_a_pausing_window_that_is_not_the_naming_dialog_is_closed_not_confirmed(paths):
+def test_a_colony_left_unnamed_meets_the_naming_dialog_at_day_four(paths):
+    fake = FakeGame(paths, start_tick=NAMING_DIALOG_OPENS_AT_TICK - 1)
+    fake.pass_one_chunk()
+    assert fake.windows == [NAMING_DIALOG]
+
+
+def test_setup_stops_before_time_starts_when_the_naming_options_lack_faction_and_settlement(paths):
+    fake = FakeGame(paths)
+    fake.window_buttons[NAMING_OPTIONS] = [{"label": "  Faction", "actionable": True, "targetId": "faction"}]
+    with pytest.raises(SystemExit, match="Faction and faction base") as stopped:
+        run_game.run_game(fake.call, make_plan(), paths)
+    assert NAMING_OPTIONS in str(stopped.value)
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
+    assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == []
+
+
+def test_setup_stops_when_rimworld_refuses_the_names_and_keeps_its_dialog_open(paths):
+    fake = FakeGame(paths)
+    fake.window_buttons[NAMING_DIALOG] = [{"label": "OK", "actionable": True, "targetId": "ok-of-" + NAMING_DIALOG, "keepsTheWindowOpen": True}]
+    with pytest.raises(SystemExit, match="refused the names"):
+        run_game.run_game(fake.call, make_plan(), paths)
+    assert fake.tools_called(game.PLAY_FOR_TOOL) == []
+
+
+def test_a_pausing_window_is_closed_not_confirmed(paths):
     fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade"])
     run_game.run_game(fake.call, make_plan(), paths)
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == [{"windowType": "RimWorld.Dialog_Trade"}]
 
 
 def test_several_pausing_windows_are_all_closed(paths):
-    fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade", NAMING_DIALOG])
+    fake = FakeGame(paths, pausing_windows=["RimWorld.Dialog_Trade", "Verse.Dialog_MessageBox"])
     stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.windows == []
@@ -492,7 +515,7 @@ def test_a_choice_dialog_that_cannot_be_closed_gets_postpone_pressed(paths):
     fake.windows_closed_only_by_a_button.add(CHOICE_DIALOG)
     stop = run_game.run_game(fake.call, make_plan(), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == [{"targetId": "postpone"}]
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS + [{"targetId": "postpone"}]
 
 
 def test_no_window_means_no_close_calls(paths):
@@ -525,8 +548,15 @@ class FakeGame:
         self.calls = []
         self.saves = []
         self.speed = "Paused"
+        self.colony_named = False
 
     def buttons_of(self, window_type):
+        if window_type == NAMING_OPTIONS and window_type not in self.window_buttons:
+            return [
+                {"label": "  Faction", "actionable": True, "targetId": "faction"},
+                {"label": "  Faction base", "actionable": True, "targetId": "faction-base"},
+                {"label": "  Faction and faction base", "actionable": True, "targetId": "faction-and-base"},
+            ]
         return self.window_buttons.get(window_type, [{"label": "OK", "actionable": True, "targetId": "ok-of-" + window_type}])
 
     def alive(self):
@@ -564,8 +594,22 @@ class FakeGame:
                 "surfaces": [{"type": window_type, "elements": self.buttons_of(window_type)} for window_type in self.windows],
             }
         if tool == run_game.CLICK_UI_TARGET_TOOL:
-            pressed = [window_type for window_type in self.windows if any(button["targetId"] == arguments["targetId"] for button in self.buttons_of(window_type))]
-            self.windows.remove(pressed[0])
+            pressed_window, button = next(
+                (window_type, button)
+                for window_type in self.windows
+                for button in self.buttons_of(window_type)
+                if button["targetId"] == arguments["targetId"]
+            )
+            if button.get("keepsTheWindowOpen"):
+                return {"success": True}
+            self.windows.remove(pressed_window)
+            if button["targetId"] == "faction-and-base":
+                self.windows.append(NAMING_DIALOG)
+            if pressed_window == NAMING_DIALOG:
+                self.colony_named = True
+            return {"success": True}
+        if tool == run_game.EXECUTE_DEBUG_ACTION_TOOL and arguments == {"path": run_game.NAMING_OPTIONS_DEBUG_ACTION}:
+            self.windows.append(NAMING_OPTIONS)
             return {"success": True}
         if tool == run_game.CLOSE_WINDOW_TOOL and arguments["windowType"] in self.windows_closed_only_by_a_button:
             return {"success": False, "error": "the window cannot be closed"}
@@ -615,6 +659,8 @@ class FakeGame:
                 game_log_file.write(line + "\n")
         if not self.windows:
             self.tick += self.ticks_per_chunk
+        if not self.colony_named and self.tick >= NAMING_DIALOG_OPENS_AT_TICK and NAMING_DIALOG not in self.windows:
+            self.windows.append(NAMING_DIALOG)
         self.write_colony_state()
 
     def write_colony_state(self):
@@ -693,7 +739,7 @@ def test_a_vanilla_run_writes_one_line_and_one_save_per_day_and_stops_at_the_day
     assert lines[-1]["stoppedBecause"] == stop.because
     assert lines[0]["modelCalls"] == 0
     assert fake.tools_called(run_game.UPDATE_MOD_SETTINGS_TOOL)[0]["values"] == {"PawnMindsPlay": False}
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
 
 
 GATE_RUN_NULL_REFERENCE_LINES = (
@@ -885,14 +931,14 @@ def hands_off_game(paths, monkeypatch, **fake_settings):
     return fake
 
 
-def test_a_hands_off_run_sets_the_speed_once_and_never_plays_closes_or_clicks(paths, monkeypatch, tmp_path):
+def test_a_hands_off_run_sets_the_speed_once_never_plays_or_closes_and_clicks_only_to_name_the_colony(paths, monkeypatch, tmp_path):
     fake = hands_off_game(paths, monkeypatch, colony_state=state_with_meals(9))
     stop = run_game.run_game(fake.call, make_plan(hands_off=True, speed="Fast"), paths)
     assert stop.kind is run_game.StopKind.DAY_LIMIT
     assert fake.tools_called(run_game.SET_TIME_SPEED_TOOL) == [{"speed": "Fast"}]
     assert fake.tools_called(game.PLAY_FOR_TOOL) == []
     assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
+    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == SETUP_CLICKS
     verdict = read_verdict(paths)
     assert (verdict["passed"], verdict["failures"], verdict["interventions"]) == (True, [], [])
 
@@ -916,17 +962,14 @@ def test_each_hands_off_day_line_records_its_save_as_outside_input(paths, monkey
     assert fake.saves == ["run-test-day-1", "run-test-day-2"]
 
 
-def test_a_hands_off_run_stops_at_a_naming_dialog_and_names_it_without_clicking(paths, monkeypatch):
-    fake = hands_off_game(paths, monkeypatch, pausing_windows=(run_game.NAMING_DIALOG_TYPE,))
-    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=5), paths)
-    assert stop.kind is run_game.StopKind.TIME_STOPPED
-    assert run_game.NAMING_DIALOG_TYPE in stop.because
-    assert fake.windows == [run_game.NAMING_DIALOG_TYPE]
-    assert fake.tools_called(run_game.CLICK_UI_TARGET_TOOL) == []
-    assert fake.tools_called(run_game.CLOSE_WINDOW_TOOL) == []
+def test_a_hands_off_run_past_day_four_never_meets_the_naming_dialog(paths, monkeypatch):
+    fake = hands_off_game(paths, monkeypatch, colony_state=state_with_meals(9))
+    stop = run_game.run_game(fake.call, make_plan(hands_off=True, days=6), paths)
+    assert stop.kind is run_game.StopKind.DAY_LIMIT
+    assert fake.tick > NAMING_DIALOG_OPENS_AT_TICK
+    assert fake.windows == []
     verdict = read_verdict(paths)
-    assert verdict["passed"] is False
-    assert verdict["interventions"] == []
+    assert (verdict["passed"], verdict["interventions"]) == (True, [])
 
 
 def test_a_stray_input_in_a_hands_off_run_is_refused_recorded_and_fails_the_verdict(paths, monkeypatch, tmp_path):

@@ -43,6 +43,7 @@ UI_STATE_TOOL = "rimworld_rimworld_get_ui_state"
 CLOSE_WINDOW_TOOL = "rimworld_rimworld_close_window"
 CLICK_UI_TARGET_TOOL = "rimworld_rimworld_click_ui_target"
 SET_TIME_SPEED_TOOL = "rimworld_rimworld_set_time_speed"
+EXECUTE_DEBUG_ACTION_TOOL = "rimworld_rimworld_execute_debug_action"
 PREFS_PATH = os.path.join(os.path.expanduser("~"), "Library", "Application Support", "RimWorld", "Config", "Prefs.xml")
 AUTOMATIC_PAUSE_OFF = "<automaticPauseMode>Never</automaticPauseMode>"
 READ_TOOLS = frozenset(
@@ -58,6 +59,9 @@ READ_TOOLS = frozenset(
 )
 TOOLS_ALLOWED_IN_A_HANDS_OFF_RUN = READ_TOOLS | {SAVE_TOOL}
 NAMING_DIALOG_TYPE = "RimWorld.Dialog_NamePlayerFactionAndSettlement"
+NAMING_OPTIONS_DEBUG_ACTION = "Actions\\Show more actions\\Name settlement..."
+DEBUG_OPTIONS_WINDOW_TYPE = "LudeonTK.Dialog_DebugOptionListLister"
+NAME_FACTION_AND_SETTLEMENT_OPTION = "Faction and faction base"
 MOST_WINDOWS_DISMISSED_BEFORE_A_CHUNK = 5
 STALL_FLAGS = ("automationReady", "visualReady", "longEventPending", "playable", "paused")
 
@@ -614,14 +618,29 @@ def button_target(call_tool, window_type, label):
         if surface.get("type") != window_type:
             continue
         for element in surface.get("elements", []):
-            if element.get("actionable") and element.get("label") == label:
+            if element.get("actionable") and (element.get("label") or "").strip() == label:
                 return element["targetId"]
     return None
 
 
+def press_button(call_tool, window_type, label):
+    button = button_target(call_tool, window_type, label)
+    if button is None:
+        open_windows = ", ".join(window["type"] for window in call_tool(UI_STATE_TOOL, {}).get("windows", [])) or "none"
+        raise SystemExit(f"STOPPED: setup found no {label} button in {window_type}; windows open: {open_windows}")
+    require_success(call_tool(CLICK_UI_TARGET_TOOL, {"targetId": button}), f"pressing {label} in {window_type}")
+
+
+def name_the_colony(call_tool):
+    require_success(call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": NAMING_OPTIONS_DEBUG_ACTION}), "opening RimWorld's naming options")
+    press_button(call_tool, DEBUG_OPTIONS_WINDOW_TYPE, NAME_FACTION_AND_SETTLEMENT_OPTION)
+    press_button(call_tool, NAMING_DIALOG_TYPE, "OK")
+    if any(window["type"] == NAMING_DIALOG_TYPE for window in call_tool(UI_STATE_TOOL, {}).get("windows", [])):
+        raise SystemExit("STOPPED: RimWorld kept its naming dialog open after OK, so it refused the names it suggested")
+    print("named the faction and its settlement during setup, so RimWorld's naming dialog stays shut during the run", flush=True)
+
+
 def button_that_dismisses(call_tool, window):
-    if window["type"] == NAMING_DIALOG_TYPE:
-        return button_target(call_tool, window["type"], "OK")
     if window.get("closeOnCancel") is False:
         return button_target(call_tool, window["type"], "Postpone")
     return None
@@ -718,6 +737,7 @@ def run_game(call_tool, plan, paths):
     remove_state_file(paths.state_file)
     load_save(call_tool, plan.save_name)
     wait_for_colonist_then_pause(call_tool)
+    name_the_colony(call_tool)
     return play_loaded_game(call_tool, plan, paths)
 
 
