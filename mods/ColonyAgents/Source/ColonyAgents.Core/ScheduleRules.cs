@@ -65,10 +65,11 @@ namespace ColonyAgents.Core
             return changed;
         }
 
-        public static string? TooLittleSleep(IReadOnlyList<ScheduleKind> after)
+        public static string? TooLittleSleep(IReadOnlyList<ScheduleKind> before, IReadOnlyList<ScheduleKind> after)
         {
+            int sleepBefore = before.Count(kind => kind == ScheduleKind.Sleep);
             int sleepLeft = after.Count(kind => kind == ScheduleKind.Sleep);
-            if (sleepLeft >= FewestSleepHours)
+            if (sleepLeft >= FewestSleepHours || sleepLeft >= sleepBefore)
                 return null;
             return "this leaves you " + sleepLeft + " sleep hours a day, and you need at least " + FewestSleepHours + ". Keep the night as sleep";
         }

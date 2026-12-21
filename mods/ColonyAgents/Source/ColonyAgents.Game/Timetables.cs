@@ -20,8 +20,9 @@ namespace ColonyAgents.Game
         {
             if (pawn.timetable == null)
                 return new Refused("you have no schedule");
-            IReadOnlyList<ScheduleKind> after = ScheduleRules.Set(Read(pawn), change.FromHour, change.ToHour, change.Kind);
-            string? tooLittleSleep = ScheduleRules.TooLittleSleep(after);
+            IReadOnlyList<ScheduleKind> before = Read(pawn);
+            IReadOnlyList<ScheduleKind> after = ScheduleRules.Set(before, change.FromHour, change.ToHour, change.Kind);
+            string? tooLittleSleep = ScheduleRules.TooLittleSleep(before, after);
             if (tooLittleSleep != null)
                 return new Refused(tooLittleSleep);
             TimeAssignmentDef assignment = Assignment(change.Kind);

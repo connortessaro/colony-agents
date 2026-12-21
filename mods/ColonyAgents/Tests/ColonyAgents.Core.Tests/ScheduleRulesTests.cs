@@ -77,7 +77,7 @@ namespace ColonyAgents.Core.Tests
         {
             IReadOnlyList<ScheduleKind> after = ScheduleRules.Set(ScheduleRules.Default, 0, 23, ScheduleKind.Work);
 
-            string? refusal = ScheduleRules.TooLittleSleep(after);
+            string? refusal = ScheduleRules.TooLittleSleep(ScheduleRules.Default, after);
 
             Assert.NotNull(refusal);
             Assert.Contains("0 sleep hours", refusal);
@@ -87,9 +87,21 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ADayWithEnoughSleepPasses()
         {
-            Assert.Null(ScheduleRules.TooLittleSleep(ScheduleRules.Default));
-            Assert.Null(ScheduleRules.TooLittleSleep(ScheduleRules.Set(ScheduleRules.Default, 6, 21, ScheduleKind.Work)));
-            Assert.NotNull(ScheduleRules.TooLittleSleep(ScheduleRules.Set(ScheduleRules.Default, 22, 2, ScheduleKind.Anything)));
+            Assert.Null(ScheduleRules.TooLittleSleep(ScheduleRules.Default, ScheduleRules.Default));
+            Assert.Null(ScheduleRules.TooLittleSleep(ScheduleRules.Default, ScheduleRules.Set(ScheduleRules.Default, 6, 21, ScheduleKind.Work)));
+            Assert.NotNull(ScheduleRules.TooLittleSleep(ScheduleRules.Default, ScheduleRules.Set(ScheduleRules.Default, 22, 2, ScheduleKind.Anything)));
+        }
+
+        [Fact]
+        public void ADayThatAlreadyHasTooLittleSleepTakesChangesThatKeepOrAddSleepAndRefusesOnesThatCutMore()
+        {
+            IReadOnlyList<ScheduleKind> shortNights = ScheduleRules.Set(ScheduleRules.Default, 22, 2, ScheduleKind.Anything);
+
+            Assert.Null(ScheduleRules.TooLittleSleep(shortNights, ScheduleRules.Set(shortNights, 2, 2, ScheduleKind.Sleep)));
+            Assert.Null(ScheduleRules.TooLittleSleep(shortNights, ScheduleRules.Set(shortNights, 10, 12, ScheduleKind.Work)));
+            string? refusal = ScheduleRules.TooLittleSleep(shortNights, ScheduleRules.Set(shortNights, 3, 3, ScheduleKind.Work));
+            Assert.NotNull(refusal);
+            Assert.Contains("2 sleep hours", refusal);
         }
 
         [Fact]
