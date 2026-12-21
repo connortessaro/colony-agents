@@ -1,3 +1,4 @@
+using System.Linq;
 using ColonyAgents.Core;
 using Xunit;
 
@@ -22,6 +23,31 @@ namespace ColonyAgents.Core.Tests
         private static ZoneCells Cells(int usable = 0, int outsideMap = 0, int notSeen = 0, int inAZone = 0, int blocked = 0, int poorSoil = 0)
         {
             return new ZoneCells(usable, outsideMap, notSeen, inAZone, blocked, poorSoil);
+        }
+
+        [Fact]
+        public void TheZoneKeepsTheLargestPieceOfUsableCellsEvenWhenASmallerOneHoldsTheLowestCorner()
+        {
+            var lone = new MapCell(100, 120);
+            MapCell[] block = { new MapCell(102, 122), new MapCell(103, 122), new MapCell(102, 123), new MapCell(103, 123) };
+
+            Assert.Equal(block, ZoneRules.LargestPiece(new[] { lone }.Concat(block).ToList()));
+        }
+
+        [Fact]
+        public void CellsThatMeetOnlyAtACornerArePiecesOfTheirOwn()
+        {
+            MapCell[] cells = { new MapCell(100, 120), new MapCell(101, 121), new MapCell(102, 121) };
+
+            Assert.Equal(new[] { new MapCell(101, 121), new MapCell(102, 121) }, ZoneRules.LargestPiece(cells));
+        }
+
+        [Fact]
+        public void AConnectedRectangleStaysWhole()
+        {
+            MapCell[] rectangle = Enumerable.Range(100, 6).SelectMany(x => Enumerable.Range(120, 6).Select(z => new MapCell(x, z))).ToArray();
+
+            Assert.Equal(rectangle, ZoneRules.LargestPiece(rectangle));
         }
 
         [Fact]

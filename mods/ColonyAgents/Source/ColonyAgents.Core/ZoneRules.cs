@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ColonyAgents.Core
 {
@@ -50,6 +51,40 @@ namespace ColonyAgents.Core
             };
             int leftOut = facts.Cells.All - cellsInZone;
             return made + use + (leftOut == 0 ? "" : "; left out " + leftOut + " cells (" + LeftOutReasons(facts.Cells, facts.Cells.Usable - cellsInZone) + ")");
+        }
+
+        public static IReadOnlyList<MapCell> LargestPiece(IReadOnlyList<MapCell> cells)
+        {
+            var unvisited = new HashSet<MapCell>(cells);
+            var largest = new HashSet<MapCell>();
+            foreach (MapCell start in cells)
+            {
+                if (!unvisited.Remove(start))
+                    continue;
+                var piece = new HashSet<MapCell> { start };
+                var frontier = new Queue<MapCell>(piece);
+                while (frontier.Count > 0)
+                {
+                    foreach (MapCell next in SideNeighbours(frontier.Dequeue()))
+                    {
+                        if (!unvisited.Remove(next))
+                            continue;
+                        piece.Add(next);
+                        frontier.Enqueue(next);
+                    }
+                }
+                if (piece.Count > largest.Count)
+                    largest = piece;
+            }
+            return cells.Where(largest.Contains).ToList();
+        }
+
+        private static IEnumerable<MapCell> SideNeighbours(MapCell cell)
+        {
+            yield return cell with { X = cell.X + 1 };
+            yield return cell with { X = cell.X - 1 };
+            yield return cell with { Z = cell.Z + 1 };
+            yield return cell with { Z = cell.Z - 1 };
         }
 
         public static string Word(ZoneKind kind)

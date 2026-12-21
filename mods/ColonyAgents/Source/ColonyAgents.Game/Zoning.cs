@@ -20,7 +20,7 @@ namespace ColonyAgents.Game
                 return new Refused(tooBig);
 
             Designator_ZoneAdd designator = order.Kind == ZoneKind.Growing ? new Designator_ZoneAdd_Growing() : new Designator_ZoneAddStockpile_Resources();
-            var usable = new List<IntVec3>();
+            var usable = new List<MapCell>();
             int outsideMap = 0, notSeen = 0, inAZone = 0, blocked = 0, poorSoil = 0;
             for (int x = order.FromX; x <= order.ToX; x++)
             {
@@ -34,7 +34,7 @@ namespace ColonyAgents.Game
                     else if (map.zoneManager.ZoneAt(cell) != null)
                         inAZone++;
                     else if (designator.CanDesignateCell(cell).Accepted)
-                        usable.Add(cell);
+                        usable.Add(new MapCell(x, z));
                     else if (order.Kind == ZoneKind.Growing && Designator_ZoneAdd.IsZoneableCell(cell, map).Accepted)
                         poorSoil++;
                     else
@@ -52,9 +52,8 @@ namespace ColonyAgents.Game
                 ? new Zone_Growing(map.zoneManager)
                 : new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager);
             map.zoneManager.RegisterZone(zone);
-            foreach (IntVec3 cell in usable)
-                zone.AddCell(cell);
-            zone.CheckContiguous();
+            foreach (MapCell cell in ZoneRules.LargestPiece(usable))
+                zone.AddCell(new IntVec3(cell.X, 0, cell.Z));
             if (zone is Zone_Stockpile stockpile)
                 stockpile.slotGroup.RemoveHaulDesignationOnStoredThings();
             string plant = zone is Zone_Growing growing ? growing.PlantDefToGrow.label : "";
