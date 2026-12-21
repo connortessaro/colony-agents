@@ -1513,10 +1513,31 @@ CELLS_FROM_THE_COLONISTS_TO_THE_BURNING_WALL = 30
 BURNING_WALL_CELLS = 3
 COLONY_FIRE_LINE = "Fire near the colony at "
 COLONY_FIRE_WAKE = "wakes early: a fire is burning near the colony"
+LISTED_BURNING_CELL = re.compile(r"\((-?\d+),(-?\d+)\)")
+MORE_BURNING_CELLS = re.compile(r" and (\d+) more burning cells?,")
+FIRE_CHANGE_SINCE_I_LAST_LOOKED = re.compile(r"; it (?:(?:grew|shrank) from (\d+) to (\d+)|held at (\d+)) burning cells? since I last looked$")
+
+
+def burning_cells_in(fire_line):
+    cells = fire_line.split("; it ")[0]
+    more = MORE_BURNING_CELLS.search(cells)
+    return len(LISTED_BURNING_CELL.findall(cells)) + (int(more.group(1)) if more else 0)
+
+
+def fire_change_in(fire_line):
+    change = FIRE_CHANGE_SINCE_I_LAST_LOOKED.search(fire_line)
+    if change is None:
+        return None
+    held = change.group(3)
+    return (int(held), int(held)) if held else (int(change.group(1)), int(change.group(2)))
+
+
+def colony_fire_lines(live, colonist, since):
+    return [line for line in (prompt_line(prompt, COLONY_FIRE_LINE) for prompt in live.fake.prompts_from(colonist, since)) if line]
 
 
 def check_fire_near_the_colony(live, record):
-    """A fire on a colony wall out of every colonist's sight wakes each colonist's mind early, each prompt lists the burning cells under the colony needs, and fight_fire at a listed cell goes ahead from out of sight. Firefighter work goes off after the minds seed it, so the game's own firefighters leave the fire to the minds."""
+    """A fire on a colony wall out of every colonist's sight wakes each colonist's mind early, each prompt lists the burning cells under the colony needs, each next prompt says how many cells burned when the colonist last looked and how many burn now, and fight_fire at a listed cell goes ahead from out of sight. Firefighter work goes off after the minds seed it, so the game's own firefighters leave the fire to the minds."""
     live.new_colony()
     colonists = live.colonists()
     firefighter = next((name for name in sorted(colonists) if "Firefighter" not in status_of(live, name)["incapableWork"]), None)
@@ -1552,7 +1573,20 @@ def check_fire_near_the_colony(live, record):
         "; ".join(f"{name}: {line or 'no colony fire line'}{' (sees it)' if sees else ''}" for name, (line, sees) in listed.items()),
     )
 
-    x, z = wall[0]
+    live.play_until(lambda: all(len(colony_fire_lines(live, name, requests_before)) >= 2 for name in colonists), most_chunks=4)
+    changes = {}
+    for name in sorted(colonists):
+        lines = colony_fire_lines(live, name, requests_before)
+        changes[name] = (burning_cells_in(lines[0]), burning_cells_in(lines[1]), fire_change_in(lines[1])) if len(lines) >= 2 else None
+    record.expect(
+        "each next prompt says how many cells burned when the colonist last looked and how many burn now",
+        all(change and change[2] == (change[0], change[1]) for change in changes.values()),
+        "; ".join(f"{name}: " + (f"{change[0]} cells, then {change[1]}, told {change[2]}" if change else "no second prompt with the colony fire") for name, change in changes.items()),
+    )
+
+    latest = colony_fire_lines(live, firefighter, requests_before)
+    listed = LISTED_BURNING_CELL.search(latest[-1]) if latest else None
+    x, z = (int(listed.group(1)), int(listed.group(2))) if listed else wall[0]
     result = result_of_mind_action(live, firefighter, "fight_fire", {"x": x, "z": z}, f"fight_fire {x} {z}")
     record.expect("fight_fire at a listed cell goes ahead from out of sight", result.startswith("Done") and "beating out the fire" in result, f"{firefighter}: {result}")
 

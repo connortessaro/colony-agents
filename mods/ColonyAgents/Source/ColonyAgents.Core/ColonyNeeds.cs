@@ -19,6 +19,7 @@ namespace ColonyAgents.Core
         public FuelSupply? Fuel { get; init; }
         public CookingReading? Cooking { get; init; }
         public IReadOnlyList<FireCell> FiresNearTheColony { get; init; } = Array.Empty<FireCell>();
+        public int FiresNearTheColonyWhenILastLooked { get; init; }
     }
 
     public static class WorkAndNeedsText
@@ -39,7 +40,8 @@ namespace ColonyAgents.Core
             {
                 text.AppendLine("Colony needs:");
                 if (needs.FiresNearTheColony.Count > 0)
-                    text.AppendLine("  Fire near the colony at " + FireRules.NearestFirst(facts.CellX, facts.CellZ, needs.FiresNearTheColony));
+                    text.AppendLine("  Fire near the colony at " + FireRules.NearestFirst(facts.CellX, facts.CellZ, needs.FiresNearTheColony)
+                        + FireRules.SinceILastLooked(needs.FiresNearTheColonyWhenILastLooked, needs.FiresNearTheColony.Count));
                 text.AppendLine("  " + FoodText.Line(needs.FoodNutrition, needs.ForbiddenFoodNutrition, needs.FoodNutritionPerDay, needs.Eaters));
                 text.AppendLine("  Beds: " + BedsText(needs));
                 text.AppendLine("  Crops ready to harvest: " + CropsText(needs));

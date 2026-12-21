@@ -329,7 +329,7 @@ namespace ColonyAgents.Game
                 StopInThisGame(problem);
                 return;
             }
-            ColonistFacts facts = ColonistReader.Read(pawn);
+            ColonistFacts facts = ColonistReader.Read(pawn, mind.FactsAtLastWake);
             string perception = PerceptionText.Format(facts);
             if (mind.AboutMe.Length == 0)
                 mind.AboutMe = IdentityReader.SeedAboutMe(pawn);

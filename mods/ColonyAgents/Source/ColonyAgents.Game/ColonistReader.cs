@@ -10,7 +10,7 @@ namespace ColonyAgents.Game
 {
     public static class ColonistReader
     {
-        public static ColonistFacts Read(Pawn pawn)
+        public static ColonistFacts Read(Pawn pawn, WakeFacts? factsWhenILastLooked)
         {
             var needs = new List<NeedReading>();
             foreach (Need need in pawn.needs.AllNeeds)
@@ -44,7 +44,7 @@ namespace ColonyAgents.Game
                 HoldsRangedWeapon = pawn.equipment?.Primary?.def.IsRangedWeapon == true,
                 WorkPriorities = WorkSettings.Priorities(pawn),
                 Schedule = Timetables.Read(pawn),
-                ColonyNeeds = pawn.MapHeld != null ? ColonyNeedsReader.Read(pawn.MapHeld) : null,
+                ColonyNeeds = pawn.MapHeld != null ? ColonyNeedsReader.Read(pawn.MapHeld) with { FiresNearTheColonyWhenILastLooked = factsWhenILastLooked?.FiresNearTheColony ?? 0 } : null,
                 ColonyView = pawn.MapHeld != null ? ColonyViewReader.Read(pawn.MapHeld, pawn.PositionHeld) : null,
                 Research = pawn.MapHeld != null ? Researching.Read(pawn.MapHeld) : null,
             };

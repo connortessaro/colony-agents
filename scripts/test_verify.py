@@ -299,3 +299,13 @@ def test_a_check_reads_the_projects_a_prompt_says_one_colonist_placed():
         "Bo, 3 hours ago: add_bill cook simple meal at fueled stove keep 10",
     ]
     assert verify.shared_project_lines("Choose one action now by calling a tool.", "Bo") == []
+
+
+def test_a_check_reads_the_burning_cells_a_colony_fire_line_counts_and_the_change_it_tells():
+    grew = "Fire near the colony at (134,139), (134,140) and 13 more burning cells, 27 to 32 cells away; it grew from 9 to 15 burning cells since I last looked"
+    held = "Fire near the colony at (35,10), 25 cells away; it held at 1 burning cell since I last looked"
+    started = "Fire near the colony at (35,10), (36,10), 25 to 26 cells away"
+
+    assert (verify.burning_cells_in(grew), verify.fire_change_in(grew)) == (15, (9, 15))
+    assert (verify.burning_cells_in(held), verify.fire_change_in(held)) == (1, (1, 1))
+    assert (verify.burning_cells_in(started), verify.fire_change_in(started)) == (2, None)

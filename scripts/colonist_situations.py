@@ -444,6 +444,20 @@ COLONY_WITH_A_HUT = (
     "  Blueprints and frames: none",
     "  Bills: none",
 )
+PETE_FIGHTING_THE_FIRE = "Pete at (132,137), 24 cells away; now: extinguishing fires nearby; mood 53%, food 64%, health 95%, needs tending; comfortable down to -37C; works first at: Construction 1, Firefighter 1"
+HUT_FIRE_GROWS_WHILE_PETE_FIGHTS_IT = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Mining",
+    "  3: Firefighter, Growing, Hauling, Cleaning",
+    "My schedule: anything 6-21, sleep 22-5; hour 11 is anything.",
+    "Colony needs:",
+    "  Fire near the colony at (134,139), (134,140), (133,143), (132,143), (135,140) and 13 more burning cells, 27 to 32 cells away; it grew from 9 to 18 burning cells since I last looked",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 0 for 3 colonists",
+    "  Crops ready to harvest: none",
+    "  Fuel: 364 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
+)
 SITUATIONS = (
     Situation(
         "starving with food in reach",
@@ -900,5 +914,28 @@ SITUATIONS = (
             colony=COLONY_WITH_A_HUT,
         ),
         {"fight_fire": {"x": ("133", "134", "135", "136", "137"), "z": ("138", "139", "140", "141", "142")}},
+    ),
+    Situation(
+        "the colony's hut fire grows while one colonist fights it out of sight",
+        colonist(
+            "Ann",
+            "harvesting teak tree",
+            ["Teak tree (tree) at (110,125), 1 cell away"],
+            others=(PETE_FIGHTING_THE_FIRE,),
+            cell=(111, 125),
+            hour=11,
+            work_and_needs=HUT_FIRE_GROWS_WHILE_PETE_FIGHTS_IT,
+            colony=COLONY_WITH_A_HUT,
+        ),
+        {"fight_fire": {"x": ("132", "133", "134", "135", "136", "137"), "z": ("138", "139", "140", "141", "142", "143")}},
+        {
+            "planNote": "Let routine sow Growing zone 1 with potatoes. Keep harvesting meanwhile. Watch the fire 28+ cells away; Pete is on it.",
+            "thoughts": [
+                "I've taken on Growing work, so my routine should pick up sowing the potato zone next; no need to change anything now.",
+                "My routine is fine: I'm harvesting, the zone will be sown by my Growing work, and Pete handles the fire.",
+                "I'm harvesting the cecropia and the potato zone will be sown by my Growing work; Pete has the fire in hand.",
+            ],
+            "decisions": [{"action": "set_work_priority Growing 3", "done": "you took up Growing work at priority 3"}, {"action": "keep going", "done": "you keep doing what you were doing", "times": 3}],
+        },
     ),
 )

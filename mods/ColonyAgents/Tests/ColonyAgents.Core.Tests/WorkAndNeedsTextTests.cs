@@ -103,6 +103,37 @@ namespace ColonyAgents.Core.Tests
             Assert.Contains("4 more burning cells", line);
         }
 
+        [Theory]
+        [InlineData(9, 18, "grew from 9 to 18 burning cells since I last looked")]
+        [InlineData(18, 9, "shrank from 18 to 9 burning cells since I last looked")]
+        [InlineData(9, 9, "held at 9 burning cells since I last looked")]
+        [InlineData(2, 1, "shrank from 2 to 1 burning cell since I last looked")]
+        public void AFireNearTheColonySaysHowItChangedSinceILastLooked(int burningWhenILastLooked, int burningNow, string change)
+        {
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3)
+            {
+                FiresNearTheColony = Enumerable.Range(1, burningNow).Select(east => new FireCell(30 + east, 10)).ToList(),
+                FiresNearTheColonyWhenILastLooked = burningWhenILastLooked,
+            };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Fire near the colony");
+
+            Assert.EndsWith(change, line.TrimEnd());
+        }
+
+        [Fact]
+        public void AFireThatStartedSinceILastLookedHasNoChangeToTell()
+        {
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3)
+            {
+                FiresNearTheColony = new[] { new FireCell(35, 10), new FireCell(36, 10) },
+            };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Fire near the colony");
+
+            Assert.DoesNotContain("since I last looked", line);
+        }
+
         [Fact]
         public void WithNoFireNearTheColonyTheNeedsNameNoFire()
         {

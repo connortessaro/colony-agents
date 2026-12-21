@@ -42,6 +42,18 @@ namespace ColonyAgents.Core
             return cells + more + ", " + (nearest == farthest ? ColonyText.AwayText(nearest) : nearest + " to " + ColonyText.AwayText(farthest));
         }
 
+        public static string SinceILastLooked(int burningWhenILastLooked, int burningNow)
+        {
+            if (burningNow < 1)
+                throw new ArgumentOutOfRangeException(nameof(burningNow), burningNow, "a fire line needs a burning cell");
+            if (burningWhenILastLooked < 1)
+                return "";
+            string change = burningNow > burningWhenILastLooked ? "grew from " + burningWhenILastLooked + " to " + burningNow
+                : burningNow < burningWhenILastLooked ? "shrank from " + burningWhenILastLooked + " to " + burningNow
+                : "held at " + burningNow;
+            return "; it " + change + " burning " + (burningNow == 1 ? "cell" : "cells") + " since I last looked";
+        }
+
         public static string? Refusal(FireSearch search, FirefighterFacts you)
         {
             if (you.FirefightingDisabled)
