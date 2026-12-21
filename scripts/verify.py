@@ -1867,6 +1867,9 @@ def teleport(live, colonist, cell):
     position = live.colonists()[colonist]["position"]
     run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": TELEPORT, "x": position["x"], "z": position["z"]}), f"picking up {colonist}")
     run_game.require_success(live.call_tool(CLICK_CELL_TOOL, {"x": cell[0], "z": cell[1], "button": "left"}), f"setting {colonist} down at {cell}")
+    landed = live.colonists()[colonist]["position"]
+    if (landed["x"], landed["z"]) != tuple(cell):
+        raise SystemExit(f"STOPPED: the debug teleport left {colonist} at ({landed['x']},{landed['z']}) instead of {cell}")
 
 
 def set_unlimited_power(live, enabled):
@@ -1903,8 +1906,8 @@ def check_heat_and_clothing(live, record):
     record.expect("the refused heater is not placed", not planned_in(live, *center), f"planned at {center}: {planned_in(live, *center)}")
 
     roof_over(live, (corner[0] + 1, corner[1] + 1), (corner[0] + 3, corner[1] + 3))
+    run_game.require_success(live.call_tool(SET_DRAFT_TOOL, {"pawnName": watched, "drafted": True}), f"drafting {watched} so they stand still for the teleport and stay in the hut")
     teleport(live, watched, center)
-    run_game.require_success(live.call_tool(SET_DRAFT_TOOL, {"pawnName": watched, "drafted": True}), f"drafting {watched} so they stay in the hut")
     asked_before = len(live.fake.prompts)
     result = place_heater_by_mind(live, watched, campfire_cell)
     standing = [prompt_line(prompt, "Where you stand:") or "no line" for prompt in live.fake.prompts_from(watched, since_request=asked_before)]
