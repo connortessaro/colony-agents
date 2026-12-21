@@ -321,6 +321,37 @@ COLONY_WITH_BEDS_OUTSIDE = (
     "  Bills:",
     "    Cook simple meal at Campfire (117,127): have 4 of 10",
 )
+BENCH_IN_THE_BEDROOM_WALL = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Art",
+    "  2: Hunting, Construction",
+    "  3: Firefighter, Growing, Mining, PlantCutting, Hauling, Cleaning",
+    "My schedule: anything 6-21, sleep 22-5; hour 17 is anything.",
+    "Colony needs:",
+    "  Food: about 5 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 175 wood; nothing burns wood yet",
+    "  Cooking: 1 meal bill at Fueled stove; Cooking work: Shad 1, Anna 2",
+)
+COLONY_WITH_A_BENCH_BY_THE_BEDS = (
+    "The colony, nearest to me first:",
+    "  Stock: Steel x1065, Silver x800, Wood x175, Packaged survival meal x35, Medicine x33, Component x30",
+    "  Zones:",
+    "    Growing zone 1: growing Potato plant, 64 cells from (114,113) to (121,120), 64 sown, 10 cells away",
+    "  Buildings:",
+    "    Bed x3, nearest at (127,114), 4 cells away",
+    "    Simple research bench at (126,111), 7 cells away",
+    "    Fueled stove at (124,110), 9 cells away",
+    "  Blueprints and frames: none",
+    "  Bills:",
+    "    Cook simple meal at Fueled stove (124,110): have 0 of 20",
+)
+ROOM_WALLS_ON_THE_BENCH = (
+    "cannot place a door at (125,111): space already occupied; cannot place a wall at (126,111): space already occupied; "
+    "cannot place a wall at (127,111): space already occupied; "
+    "a bigger room fits around the simple research bench and the fueled stove: build_room 121 108 8 8 south 4 steel"
+)
 NO_COOK_SPOT_AND_MEALS_RUN_LOW = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
     "  1: Cooking, Hauling",
@@ -756,6 +787,34 @@ SITUATIONS = (
             colony=COLONY_WITH_BEDS_OUTSIDE,
         ),
         {"build_room": {}, "build": {"what": "wall"}},
+    ),
+    Situation(
+        "a bedroom's walls around the beds were refused on the research bench",
+        colonist(
+            "Stanley",
+            "wandering (idle)",
+            [
+                "Wooden bed (good) (building) at (127,114), 4 cells away",
+                "Wooden bed (normal) (building) at (125,114), 6 cells away",
+                "Wooden simple research bench (building) at (126,111), 7 cells away",
+            ],
+            skills={"Construction": 3},
+            hour=17,
+            thoughts=("-4 Slept outside", "-4 Slept in the cold", "+10 Initial optimism"),
+            cell=(131, 116),
+            work_and_needs=BENCH_IN_THE_BEDROOM_WALL,
+            colony=COLONY_WITH_A_BENCH_BY_THE_BEDS,
+        ),
+        {"build_room": {"x": "121", "z": "108", "width": "8", "depth": "8"}},
+        {
+            "decisions": [
+                {"action": "build bed 123 114", "done": "placed a blueprint for a bed at (123,114) facing south, covering (123,113) to (123,114) needing 45 wood; colonists build it as Construction work"},
+                {"action": "build bed 125 114", "done": "placed a blueprint for a bed at (125,114) facing south, covering (125,113) to (125,114) needing 45 wood; colonists build it as Construction work"},
+                {"action": "build bed 127 114", "done": "placed a blueprint for a bed at (127,114) facing south, covering (127,113) to (127,114) needing 45 wood; colonists build it as Construction work"},
+                {"action": "build_room 121 111 8 5 south 4 wood", "refused": ROOM_WALLS_ON_THE_BENCH, "times": 1},
+            ],
+            "failures": [{"action": "build_room 121 111 8 5 south 4 wood", "reason": ROOM_WALLS_ON_THE_BENCH, "count": 1}],
+        },
     ),
     Situation(
         "a cook with rice in stock, nothing to cook on, and two days of meals",

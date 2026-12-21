@@ -172,7 +172,29 @@ namespace ColonyAgents.Core.Tests
             Assert.Equal("", Picked(FueledStove(steelOnMap: 100), "wood").Stuff);
         }
 
+        [Fact]
+        public void TheAskedMaterialSufficesWhenTheMapHasEnoughOfIt()
+        {
+            Assert.Equal("wood", BuildCatalog.MaterialThatSuffices(Bed(Choice("wood", 200, 250), Choice("steel", 200, 1000)), "wood"));
+        }
 
+        [Fact]
+        public void AShortAskedMaterialGivesWayToOneTheColonyHasEnoughOf()
+        {
+            Assert.Equal("steel", BuildCatalog.MaterialThatSuffices(Bed(Choice("wood", 200, 175), Choice("steel", 200, 1065)), "wood"));
+        }
 
+        [Fact]
+        public void AMaterialUsedOnlyWhenAskedIsNeverPickedInsteadOfTheAskedOne()
+        {
+            Assert.Equal("wood", BuildCatalog.MaterialThatSuffices(Bed(Choice("wood", 200, 175), Choice("silver", 200, 800, usedWithoutAsking: false)), "wood"));
+        }
+
+        [Fact]
+        public void WithNoMaterialAskedTheOneThatSufficesIsNamed()
+        {
+            Assert.Equal("steel", BuildCatalog.MaterialThatSuffices(Bed(Choice("wood", 200, 175), Choice("steel", 200, 1065)), ""));
+            Assert.Equal("", BuildCatalog.MaterialThatSuffices(Bed(Choice("wood", 200, 175)), ""));
+        }
     }
 }

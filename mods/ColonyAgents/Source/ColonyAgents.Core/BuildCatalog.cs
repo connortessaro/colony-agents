@@ -90,6 +90,15 @@ namespace ColonyAgents.Core
             return new MaterialFound(enough ?? building.Choices.FirstOrDefault(choice => choice.Stuff == building.DefaultStuff) ?? building.Choices[0]);
         }
 
+        public static string MaterialThatSuffices(Buildable building, string asked)
+        {
+            MaterialChoice? enough = new[] { asked, "" }
+                .Select(each => PickMaterial(building, each))
+                .OfType<MaterialFound>()
+                .Select(found => found.Choice)
+                .FirstOrDefault(choice => choice.Enough);
+            return enough?.Stuff ?? asked;
+        }
 
         private static bool CanBuildNow(string label, IReadOnlyList<BuildableName> buildings)
         {
