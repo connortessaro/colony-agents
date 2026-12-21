@@ -543,6 +543,51 @@ SITUATIONS = (
         {"add_bill": {"recipe": "parka"}},
     ),
     Situation(
+        "unarmed at work while a rifle and a knife lie near",
+        colonist(
+            "Ann",
+            "sowing potato plant",
+            [
+                "Lee-Enfield (normal) (.303 British) (item) at (123,131), 3 cells away",
+                "Uranium knife (normal) (item) at (125,132), 5 cells away",
+                "Potato plant (tree) at (121,130), 1 cell away",
+            ],
+            skills={"Shooting": 6, "Melee": 3},
+        ),
+        {"equip": {}},
+    ),
+    Situation(
+        "a raider walks in from far off while unarmed and a rifle lies near",
+        colonist(
+            "Ann",
+            "sowing potato plant",
+            [
+                "Guabe, Keeper (hostile) at (133,139), 14 cells away",
+                "Lee-Enfield (normal) (.303 British) (item) at (122,131), 2 cells away",
+            ],
+            skills={"Shooting": 6, "Melee": 3},
+        ),
+        {"equip": {}, "flee": {}, "take_shelter": {}},
+    ),
+    Situation(
+        "two raiders stab an unarmed colonist who cannot fight",
+        colonist(
+            "Ann",
+            "melee attacking Guabe.",
+            [
+                "Guabe, Keeper (hostile) at (121,130), 1 cell away",
+                "Alligator, Hunter (hostile) at (121,131), 1 cell away",
+                "Lee-Enfield (normal) (.303 British) (item) at (123,135), 5 cells away",
+            ],
+            skills={"Shooting": 0, "Melee": 0},
+            health=75,
+            conditions=("Stab (knife point) (Torso) x2: bleeding, needs tending", "Bruise (club head) (Left pinky): damage 7.2, needs tending"),
+            thoughts=("-10 Serious pain",),
+            others=("Pete at (99,112), 23 cells away; now: sowing potato plant; mood 60%, food 70%, health 100%",),
+        ),
+        {"flee": {}, "take_shelter": {}, "retreat_to": {}},
+    ),
+    Situation(
         "a skilled brawler sees a knife before a raid",
         colonist(
             "Ann",
