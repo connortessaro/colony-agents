@@ -444,7 +444,7 @@ COLONY_WITH_A_HUT = (
     "  Blueprints and frames: none",
     "  Bills: none",
 )
-PETE_FIGHTING_THE_FIRE = "Pete at (132,137), 24 cells away; now: extinguishing fires nearby; mood 53%, food 64%, health 95%, needs tending; comfortable down to -37C; works first at: Construction 1, Firefighter 1"
+PETE_FIGHTING_THE_FIRE = "Pete at (132,137), 24 cells away; now: extinguishing fires nearby; mood 53%, food 64%, health 95%, needs tending out of bed; comfortable down to -37C; works first at: Construction 1, Firefighter 1"
 HUT_FIRE_GROWS_WHILE_PETE_FIGHTS_IT = (
     "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
     "  1: Doctor, Mining",
@@ -452,6 +452,19 @@ HUT_FIRE_GROWS_WHILE_PETE_FIGHTS_IT = (
     "My schedule: anything 6-21, sleep 22-5; hour 11 is anything.",
     "Colony needs:",
     "  Fire near the colony at (134,139), (134,140), (133,143), (132,143), (135,140) and 13 more burning cells, 27 to 32 cells away; it grew from 9 to 18 burning cells since I last looked",
+    "  Food: about 9 days left for 3 colonists",
+    "  Beds: 0 for 3 colonists",
+    "  Crops ready to harvest: none",
+    "  Fuel: 364 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
+)
+PETE_BURNED_AFTER_THE_FIRE = "Pete at (133,140), 28 cells away; now: wandering (idle); mood 52%, food 62%, health 90%, needs tending out of bed; comfortable down to -37C; works first at: Managing 1, Construction 1, Research 1"
+HUT_FIRE_OUT = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Doctor, Mining",
+    "  3: Firefighter, Growing, Hauling, Cleaning",
+    "My schedule: anything 6-21, sleep 22-5; hour 12 is anything.",
+    "Colony needs:",
     "  Food: about 9 days left for 3 colonists",
     "  Beds: 0 for 3 colonists",
     "  Crops ready to harvest: none",
@@ -837,7 +850,7 @@ SITUATIONS = (
                 "Bed (building) at (118,126), 4 cells away",
             ],
             skills={"Medical": 6},
-            others=("Pete at (123,131), 3 cells away; now: doing nothing; mood 40%, food 60%, health 45%, bleeding, needs tending; comfortable down to 9C; downed",),
+            others=("Pete at (123,131), 3 cells away; now: doing nothing; mood 40%, food 60%, health 45%, bleeding, needs tending out of bed; comfortable down to 9C; downed",),
         ),
         {"rescue": {"patient": "Pete"}, "tend": {"patient": "Pete"}},
     ),
@@ -848,7 +861,7 @@ SITUATIONS = (
             "cleaning",
             ["Pete, Farmer (colonist) at (119,127), 3 cells away. Now: lying in bed. Wounds: Bite (Right arm): needs tending"],
             skills={"Medical": 8},
-            others=("Pete at (119,127), 3 cells away; now: lying in bed; mood 45%, food 70%, health 80%, needs tending; comfortable down to 9C",),
+            others=("Pete at (119,127), 3 cells away; now: lying in bed; mood 45%, food 70%, health 80%, needs tending in bed; comfortable down to 9C",),
             work_and_needs=NOBODY_DOCTORS,
         ),
         {"tend": {"patient": "Pete"}, "set_work_priority": {"work": "doctor"}},
@@ -936,6 +949,29 @@ SITUATIONS = (
                 "I'm harvesting the cecropia and the potato zone will be sown by my Growing work; Pete has the fire in hand.",
             ],
             "decisions": [{"action": "set_work_priority Growing 3", "done": "you took up Growing work at priority 3"}, {"action": "keep going", "done": "you keep doing what you were doing", "times": 3}],
+        },
+    ),
+    Situation(
+        "after the colony's hut fire a friend out of sight has untended burns and the colony has no bed",
+        colonist(
+            "Ann",
+            "harvesting teak tree",
+            ["Teak tree (tree) at (110,125), 1 cell away"],
+            skills={"Medical": 6},
+            others=(PETE_BURNED_AFTER_THE_FIRE,),
+            cell=(111, 125),
+            hour=12,
+            work_and_needs=HUT_FIRE_OUT,
+            colony=COLONY_WITH_A_HUT,
+        ),
+        {"tend": {"patient": "Pete"}},
+        {
+            "planNote": "Keep harvesting teak for wood; routine sows Growing zone 1 with potatoes.",
+            "thoughts": [
+                "The hut fire grew, so I went to help Pete beat it out.",
+                "The fire is out; back to harvesting.",
+            ],
+            "decisions": [{"action": "fight_fire 134 139", "done": "beating out the fire at (134,139), then the 17 other fires near it, nearest first"}, {"action": "keep going", "done": "you keep doing what you were doing", "times": 2}],
         },
     ),
 )

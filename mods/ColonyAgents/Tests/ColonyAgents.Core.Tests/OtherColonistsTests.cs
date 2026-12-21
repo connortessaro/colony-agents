@@ -42,13 +42,25 @@ namespace ColonyAgents.Core.Tests
         public void DraftedDownedAndBleedingShowOnlyWhenTrue()
         {
             string calm = Assert.Single(Lines(Olive()));
-            string hurt = Assert.Single(Lines(Olive() with { Drafted = true, Downed = true, Bleeding = true, NeedsTending = true }));
+            string hurt = Assert.Single(Lines(Olive() with { Drafted = true, Downed = true, Bleeding = true, Tending = TendingNeed.OutOfBed }));
 
             foreach (string flag in new[] { "drafted", "downed", "bleeding", "needs tending" })
             {
                 Assert.DoesNotContain(flag, calm);
                 Assert.Contains(flag, hurt);
             }
+        }
+
+        [Fact]
+        public void AColonistWhoNeedsTendingSaysWhetherTheyLieInABed()
+        {
+            string inBed = Assert.Single(Lines(Olive() with { Tending = TendingNeed.InBed }));
+            string outOfBed = Assert.Single(Lines(Olive() with { Tending = TendingNeed.OutOfBed }));
+
+            Assert.Contains("needs tending in bed", inBed);
+            Assert.DoesNotContain("out of bed", inBed);
+            Assert.Contains("needs tending out of bed", outOfBed);
+            Assert.DoesNotContain("in bed", outOfBed);
         }
 
         [Fact]

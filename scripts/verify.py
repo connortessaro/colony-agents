@@ -1327,8 +1327,12 @@ def carries(live, carrier, carried_pawn_id):
     return carried.get("thingId") == carried_pawn_id
 
 
+def patient_lines_needing_tending(prompts, patient):
+    return [line for line in (prompt_line(prompt, f"{patient} at (") or "" for prompt in prompts) if "needs tending" in line]
+
+
 def check_rescue_and_tend(live, record):
-    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause. Doctor work goes off after the minds seed it, so the game's own doctors stay out, and the fake model repeats the tend at every wake, so a repeated order must not restart the running tend. Asked to rescue again while carrying the patient, after a third colonist going down wakes their mind, the carer keeps carrying, and the tend names the patient by the label the prompt shows, title and all."""
+    """Milestone 4.1: a colonist carries a downed colonist to a bed and tends them; rescuing someone who is not downed and tending someone with nothing to tend are refused with the cause. Doctor work goes off after the minds seed it, so the game's own doctors stay out, and the fake model repeats the tend at every wake, so a repeated order must not restart the running tend. Asked to rescue again while carrying the patient, after a third colonist going down wakes their mind, the carer keeps carrying, and the tend names the patient by the label the prompt shows, title and all. The carer's prompt says the patient needs tending out of bed while they lie on the ground or ride in the carer's arms, and in bed once they lie in one."""
     live.new_colony()
     colonists = live.colonists()
     statuses = {name: status_of(live, name) for name in sorted(colonists)}
@@ -1360,6 +1364,7 @@ def check_rescue_and_tend(live, record):
     result = result_of_mind_action(live, carer, "tend", {"patient": patient}, f"tend {patient}")
     record.expect("tending a colonist with nothing to tend is refused, naming the cause", result.startswith("Refused") and "nothing that needs tending" in result, f"{carer}: {result}")
 
+    downed_at = len(live.fake.prompts)
     live.debug_action(DAMAGE_UNTIL_DOWN, patient)
     hurt = status_of(live, patient)
     result = result_of_mind_action_stepping(live, carer, "rescue", {"patient": patient}, f"rescue {patient}")
@@ -1376,8 +1381,22 @@ def check_rescue_and_tend(live, record):
         repeated.startswith("Done") and "bed at (" in repeated and carries(live, carer, patient_id),
         f"{carer}: {repeated}; {patient} {'still carried' if carries(live, carer, patient_id) else 'no longer carried'}",
     )
+    out_of_bed = patient_lines_needing_tending(live.fake.prompts_from(carer, since_request=downed_at), patient)
+    record.expect(
+        "the carer's prompt says the downed patient needs tending out of bed",
+        bool(out_of_bed) and all("needs tending out of bed" in line for line in out_of_bed),
+        "; ".join(out_of_bed)[:600] or f"{carer} never saw {patient} need tending",
+    )
     in_bed = live.play_until(lambda: status_of(live, patient)["inBed"], most_chunks=8)
     record.expect("the downed colonist ends up in a bed", in_bed, f"{patient}: inBed {status_of(live, patient)['inBed']}")
+    lying_since = len(live.fake.prompts)
+    live.play_until(lambda: patient_lines_needing_tending(live.fake.prompts_from(carer, since_request=lying_since), patient), most_chunks=8)
+    lying = patient_lines_needing_tending(live.fake.prompts_from(carer, since_request=lying_since), patient)
+    record.expect(
+        "once the patient lies in a bed, the carer's prompt says they need tending in bed",
+        bool(lying) and all("needs tending in bed" in line for line in lying),
+        "; ".join(lying)[:600] or f"{carer} never saw {patient} need tending in bed",
+    )
 
     label = game.strip_markup(live.colonists()[patient]["label"])
     result = result_of_mind_action(live, carer, "tend", {"patient": label}, f"tend {label}")

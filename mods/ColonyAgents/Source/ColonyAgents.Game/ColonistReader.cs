@@ -63,7 +63,7 @@ namespace ColonyAgents.Game
                     FoodPercent = other.needs?.food != null ? Percent(other.needs.food.CurLevelPercentage) : null,
                     HealthPercent = BodyReader.HealthPercent(other),
                     Bleeding = other.health.hediffSet.BleedRateTotal > 0f,
-                    NeedsTending = other.health.HasHediffsNeedingTend(),
+                    Tending = TendingNeedOf(other),
                     Drafted = other.Drafted,
                     Downed = other.Downed,
                     ComfortableDownToCelsius = Comfort(other).MinCelsius,
@@ -71,6 +71,13 @@ namespace ColonyAgents.Game
                     PlanNote = minds?.PlanNoteOf(other) ?? "",
                 })
                 .ToList();
+        }
+
+        private static TendingNeed TendingNeedOf(Pawn other)
+        {
+            if (!other.health.HasHediffsNeedingTend())
+                return TendingNeed.None;
+            return other.InBed() ? TendingNeed.InBed : TendingNeed.OutOfBed;
         }
 
         private static StandingPlace? Standing(Pawn pawn)
