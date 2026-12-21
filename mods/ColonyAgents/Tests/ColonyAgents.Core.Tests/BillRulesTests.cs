@@ -153,12 +153,12 @@ namespace ColonyAgents.Core.Tests
         public void IngredientsThatDoNotExistAreNamed()
         {
             Assert.Equal("cook simple meal needs raw food, and the map has none the colony can use",
-                BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", 0) } }));
+                BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", Unexplored: 0, Forbidden: 0) } }));
             Assert.Equal("make thing needs wood and leather, and the map has none the colony can use",
                 BillRules.Refusal(SimpleMeal() with
                 {
                     Recipe = "make thing",
-                    MissingIngredients = new[] { new MissingIngredient("wood", 0), new MissingIngredient("leather", 0) },
+                    MissingIngredients = new[] { new MissingIngredient("wood", Unexplored: 0, Forbidden: 0), new MissingIngredient("leather", Unexplored: 0, Forbidden: 0) },
                 }));
         }
 
@@ -166,7 +166,28 @@ namespace ColonyAgents.Core.Tests
         public void IngredientsThatExistButAllInUnexploredGroundSayWhere()
         {
             Assert.Equal("butcher creature needs corpses (the map has 2, but all 2 are in unexplored ground)",
-                BillRules.Refusal(SimpleMeal() with { Recipe = "butcher creature", MissingIngredients = new[] { new MissingIngredient("corpses", 2) } }));
+                BillRules.Refusal(SimpleMeal() with { Recipe = "butcher creature", MissingIngredients = new[] { new MissingIngredient("corpses", Unexplored: 2, Forbidden: 0) } }));
+        }
+
+        [Fact]
+        public void IngredientsTheColonyForbidsCountAsMissingAndSaySo()
+        {
+            string? refusal = BillRules.Refusal(SimpleMeal() with { Recipe = "make component", MissingIngredients = new[] { new MissingIngredient("steel", Unexplored: 0, Forbidden: 40) } });
+
+            Assert.NotNull(refusal);
+            Assert.Contains("steel", refusal);
+            Assert.Contains("40 are forbidden", refusal);
+        }
+
+        [Fact]
+        public void IngredientsBothForbiddenAndInUnexploredGroundCountEach()
+        {
+            string? refusal = BillRules.Refusal(SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", Unexplored: 5, Forbidden: 12) } });
+
+            Assert.NotNull(refusal);
+            Assert.Contains("17", refusal);
+            Assert.Contains("12 are forbidden", refusal);
+            Assert.Contains("5 are in unexplored ground", refusal);
         }
 
         [Fact]
@@ -176,7 +197,7 @@ namespace ColonyAgents.Core.Tests
                 BillRules.Refusal(SimpleMeal() with
                 {
                     Recipe = "make thing",
-                    MissingIngredients = new[] { new MissingIngredient("wood", 3), new MissingIngredient("leather", 0) },
+                    MissingIngredients = new[] { new MissingIngredient("wood", Unexplored: 3, Forbidden: 0), new MissingIngredient("leather", Unexplored: 0, Forbidden: 0) },
                 }));
         }
 
@@ -251,7 +272,7 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void AStandingBillWaitsForMissingIngredientsInsteadOfBeingRefused()
         {
-            BillFacts noFood = SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", 0) } };
+            BillFacts noFood = SimpleMeal() with { MissingIngredients = new[] { new MissingIngredient("raw food", Unexplored: 0, Forbidden: 0) } };
 
             Assert.NotNull(BillRules.Refusal(noFood));
             Assert.Null(BillRules.Refusal(noFood with { Keep = 10, CountsProduct = true }));
