@@ -221,7 +221,7 @@ namespace ColonyAgents.Game
             if (mind.PendingJob != null)
             {
                 mind.PendingJob = null;
-                if (pawn.CurJob?.reactingToMeleeThreat == true)
+                if (RimWorldAnswersAHostile(pawn.CurJob))
                     return TakeOrderedJob(pawn, ready, draft: false);
                 JobMaker.ReturnToPool(ready.Job);
                 return new Refused("something more urgent comes first: you are " + BusyWith(pawn));
@@ -232,6 +232,11 @@ namespace ColonyAgents.Game
                 return new Done(ready.Description);
             }
             return new Refused("the game did not start it: you are " + BusyWith(pawn));
+        }
+
+        private static bool RimWorldAnswersAHostile(Job? job)
+        {
+            return job != null && (job.reactingToMeleeThreat || job.jobGiver is JobGiver_ConfigurableHostilityResponse);
         }
 
         private ActionResult TakeOrderedJob(Pawn pawn, JobReady ready, bool draft = true)

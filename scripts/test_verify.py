@@ -188,6 +188,17 @@ def test_the_fake_model_answers_one_colonist_with_the_tool_a_check_chose_and_kee
     assert fake.prompts_from("Nash", since_request=1) == []
 
 
+def test_the_fake_model_answers_with_the_chosen_tool_only_once_the_prompt_shows_the_awaited_text():
+    fake = FakeModel()
+    fake.answer_colonist_with("Erin", "flee", {"thought": "I run."}, only_when_prompt_shows="You are now: melee attacking")
+    working = json.dumps({"messages": [{"role": "user", "content": "You are Erin, age 30, standing at cell (1,2).\nYou are now: hauling"}]})
+    fighting = json.dumps({"messages": [{"role": "user", "content": "You are Erin, age 30, standing at cell (1,2).\nYou are now: melee attacking Williams"}]})
+
+    called = lambda reply: reply[1]["choices"][0]["message"]["tool_calls"][0]["function"]["name"]
+    assert called(fake.answer(working)) == "keep_going"
+    assert called(fake.answer(fighting)) == "flee"
+
+
 def test_the_fake_model_knows_which_colonist_asks():
     request = json.dumps({"messages": [{"role": "system", "content": "I am one colonist"}, {"role": "user", "content": "You are Bojank, age 31, standing at cell (1,2)."}]})
     assert colonist_asking(request) == "Bojank"
