@@ -283,7 +283,7 @@ namespace ColonyAgents.Game
 
         private static string BusyWith(Pawn pawn)
         {
-            return pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
+            return ColonistReader.JobReport(pawn).TrimEnd('.');
         }
 
         private static void ScheduleNextWake(Mind mind, int waitSeconds)

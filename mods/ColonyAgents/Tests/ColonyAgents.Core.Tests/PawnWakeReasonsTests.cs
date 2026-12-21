@@ -40,7 +40,16 @@ namespace ColonyAgents.Core.Tests
         {
             var troubled = new WakeFacts(70, 3, 1, 2, 1, 2, new[] { "Soaking wet" }) { FiresInSight = 3, FiresNearTheColony = 4 };
 
-            Assert.Null(PawnWakeReasons.Between(troubled, troubled with { HealthPercent = 80, HostilesInSight = 1, ColonistsDowned = 0, ColonistsInMentalState = 0, WordsHeard = 0, StrongThoughts = Array.Empty<string>(), FiresInSight = 0, FiresNearTheColony = 0 }));
+            Assert.Null(PawnWakeReasons.Between(troubled, troubled with { HealthPercent = 80, HostilesInSight = 1, ColonistsDowned = 0, ColonistsInMentalState = 0, WordsHeard = 0, StrongThoughts = Array.Empty<string>(), FiresInSight = 0, FiresNearTheColony = 1 }));
+        }
+
+        [Fact]
+        public void AFireNearTheColonyGoingOutWakesTheColonist()
+        {
+            var burning = Calm with { FiresNearTheColony = 2 };
+
+            Assert.Equal(PawnWakeReasons.FireNearTheColonyWentOut, PawnWakeReasons.Between(burning, Calm));
+            Assert.Null(PawnWakeReasons.Between(Calm, Calm));
         }
 
         [Fact]

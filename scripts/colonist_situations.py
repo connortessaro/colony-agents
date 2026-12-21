@@ -974,4 +974,25 @@ SITUATIONS = (
             "decisions": [{"action": "fight_fire 134 139", "done": "beating out the fire at (134,139), then the 17 other fires near it, nearest first"}, {"action": "keep going", "done": "you keep doing what you were doing", "times": 2}],
         },
     ),
+    Situation(
+        "on fire and sent to water while fight_fire is refused",
+        colonist(
+            "Ann",
+            "on fire, going to water to put out the fire",
+            ["Fire at (133,140), (134,140), 2 to 3 cells away", "Pete (colonist) at (132,137), 3 cells away. Now: extinguishing fires nearby"],
+            health=94,
+            conditions=("Burn (Left shoulder): damage 2, needs tending",),
+            thoughts=("-10 Pain",),
+            others=(PETE_FIGHTING_THE_FIRE,),
+            cell=(131, 139),
+            hour=11,
+            work_and_needs=HUT_FIRE_GROWS_WHILE_PETE_FIGHTS_IT,
+            colony=COLONY_WITH_A_HUT,
+        ),
+        {"keep_going": {}, "say": {}},
+        {
+            "decisions": [{"action": "fight_fire 133 140", "refused": "something more urgent comes first: you are on fire, going to water to put out the fire", "times": 2}],
+            "failures": [{"action": "fight_fire", "reason": "something more urgent comes first: you are on fire, going to water to put out the fire", "count": 2}],
+        },
+    ),
 )

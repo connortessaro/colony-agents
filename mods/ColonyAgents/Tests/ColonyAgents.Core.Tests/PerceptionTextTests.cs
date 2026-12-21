@@ -52,7 +52,7 @@ namespace ColonyAgents.Core.Tests
         [InlineData("wandering")]
         public void AnIdleColonistsJobSaysTheyAreIdle(string report)
         {
-            string doing = JobReports.Doing(report, idle: true);
+            string doing = JobReports.Doing(report, JobState.Idle);
 
             Assert.StartsWith("wandering", doing);
             Assert.EndsWith("(idle)", doing);
@@ -62,7 +62,16 @@ namespace ColonyAgents.Core.Tests
         [Fact]
         public void ABusyColonistsJobIsTheGamesReport()
         {
-            Assert.Equal("sowing potato plant.", JobReports.Doing("sowing potato plant.", idle: false));
+            Assert.Equal("sowing potato plant.", JobReports.Doing("sowing potato plant.", JobState.Busy));
+        }
+
+        [Fact]
+        public void ABurningColonistsJobSaysTheyAreOnFire()
+        {
+            string doing = JobReports.Doing(JobReports.GoingToWater, JobState.OnFire);
+
+            Assert.StartsWith("on fire", doing);
+            Assert.Contains("water", doing);
         }
 
         [Fact]

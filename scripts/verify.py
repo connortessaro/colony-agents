@@ -48,6 +48,7 @@ EXECUTE_MENU_OPTION_TOOL = "rimworld_rimworld_execute_context_menu_option"
 FIND_CELL_NEAR_TOOL = "rimworld_rimworld_find_random_cell_near"
 CLOSE_MENU_TOOL = "rimworld_rimworld_close_context_menu"
 LIST_LOGS_TOOL = "rimworld_rimbridge_list_logs"
+LOG_ENTRIES_PER_PAGE = 1000
 OPEN_INSPECT_TAB_TOOL = "rimworld_rimworld_open_inspect_tab"
 UI_LAYOUT_TOOL = "rimworld_rimworld_get_ui_layout"
 MIND_TAB_ID = "ITab_Pawn_Mind"
@@ -374,12 +375,21 @@ class LiveGame:
         self.log_sequence = self.latest_log_sequence()
         self.decisions = []
 
+    def log_entries_after(self, sequence):
+        """Every log entry after a sequence number, read a page at a time, since one read returns at most a page."""
+        entries = []
+        while True:
+            page = self.call_tool(LIST_LOGS_TOOL, {"afterSequence": sequence, "minimumLevel": "info", "limit": LOG_ENTRIES_PER_PAGE}).get("logs", [])
+            entries += page
+            if len(page) < LOG_ENTRIES_PER_PAGE:
+                return entries
+            sequence = max(entry["Sequence"] for entry in page)
+
     def latest_log_sequence(self):
-        entries = self.call_tool(LIST_LOGS_TOOL, {"minimumLevel": "info", "limit": 1000}).get("logs", [])
-        return max((entry["Sequence"] for entry in entries), default=0)
+        return max((entry["Sequence"] for entry in self.log_entries_after(0)), default=0)
 
     def log_entries_since_start(self):
-        return self.call_tool(LIST_LOGS_TOOL, {"afterSequence": self.log_sequence, "minimumLevel": "info", "limit": 1000}).get("logs", [])
+        return self.log_entries_after(self.log_sequence)
 
     def new_colony(self):
         scenarios.start_debug_colony(self.call_tool)
@@ -1541,6 +1551,11 @@ CELLS_FROM_THE_COLONISTS_TO_THE_BURNING_WALL = 30
 BURNING_WALL_CELLS = 3
 COLONY_FIRE_LINE = "Fire near the colony at "
 COLONY_FIRE_WAKE = "wakes early: a fire is burning near the colony"
+COLONY_FIRE_OUT_WAKE = "wakes early: the fire near the colony went out"
+DESTROY_ALL_FIRE = "Actions\\Destroy fire"
+ATTACH_FIRE = "Actions\\T: Attach Fire"
+TICKS_PER_STEP_WHILE_BURNING = 10
+MOST_STEPS_WHILE_BURNING = 60
 LISTED_BURNING_CELL = re.compile(r"\((-?\d+),(-?\d+)\)")
 MORE_BURNING_CELLS = re.compile(r" and (\d+) more burning cells?,")
 FIRE_CHANGE_SINCE_I_LAST_LOOKED = re.compile(r"; it (?:(?:grew|shrank) from (\d+) to (\d+)|held at (\d+)) burning cells? since I last looked$")
@@ -1565,7 +1580,7 @@ def colony_fire_lines(live, colonist, since):
 
 
 def check_fire_near_the_colony(live, record):
-    """A fire on a colony wall out of every colonist's sight wakes each colonist's mind early, each prompt lists the burning cells under the colony needs, each next prompt says how many cells burned when the colonist last looked and how many burn now, and fight_fire at a listed cell goes ahead from out of sight. Firefighter work goes off after the minds seed it, so the game's own firefighters leave the fire to the minds."""
+    """A fire on a colony wall out of every colonist's sight wakes each colonist's mind early, each prompt lists the burning cells under the colony needs, each next prompt says how many cells burned when the colonist last looked and how many burn now, and fight_fire at a listed cell goes ahead from out of sight. Firefighter work goes off after the minds seed it, so the game's own firefighters leave the fire to the minds. The fire going out wakes each mind early again, and a colonist set on fire reads that they are on fire in their next prompt."""
     live.new_colony()
     colonists = live.colonists()
     firefighter = next((name for name in sorted(colonists) if "Firefighter" not in status_of(live, name)["incapableWork"]), None)
@@ -1617,6 +1632,28 @@ def check_fire_near_the_colony(live, record):
     x, z = (int(listed.group(1)), int(listed.group(2))) if listed else wall[0]
     result = result_of_mind_action(live, firefighter, "fight_fire", {"x": x, "z": z}, f"fight_fire {x} {z}")
     record.expect("fight_fire at a listed cell goes ahead from out of sight", result.startswith("Done") and "beating out the fire" in result, f"{firefighter}: {result}")
+
+    out_since = live.latest_log_sequence()
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": DESTROY_ALL_FIRE}), "putting every fire out")
+
+    def woke_when_the_fire_went_out(name):
+        return any(entry.get("Message", "").startswith(f"[ColonyAgents] {name} {COLONY_FIRE_OUT_WAKE}") for entry in live.log_entries_after(out_since))
+
+    live.play_until(lambda: all(woke_when_the_fire_went_out(name) for name in colonists), most_chunks=2)
+    woke = {name: woke_when_the_fire_went_out(name) for name in sorted(colonists)}
+    record.expect("the fire going out wakes every colonist's mind early", all(woke.values()), f"woke when the fire went out: {woke}")
+
+    burning = next((name for name in sorted(colonists) if name != firefighter), firefighter)
+    cell = live.colonists()[burning]["position"]
+    asked_before = len(live.fake.prompts)
+    run_game.require_success(live.call_tool(EXECUTE_DEBUG_ACTION_TOOL, {"path": ATTACH_FIRE, "x": cell["x"], "z": cell["z"]}), f"setting {burning} on fire")
+
+    def on_fire_lines():
+        return [line for line in (prompt_line(prompt, "You are now:") or "" for prompt in live.fake.prompts_from(burning, since_request=asked_before)) if "on fire" in line]
+
+    step_until(live, lambda: bool(on_fire_lines()), TICKS_PER_STEP_WHILE_BURNING, MOST_STEPS_WHILE_BURNING)
+    seen = [prompt_line(prompt, "You are now:") or "" for prompt in live.fake.prompts_from(burning, since_request=asked_before)]
+    record.expect("a colonist set on fire reads that they are on fire", bool(on_fire_lines()), f"{burning}: {'; '.join(seen) or 'no prompt since catching fire'}")
 
 
 CELLS_FROM_THE_FIREFIGHTER_TO_THE_WOOD = 6

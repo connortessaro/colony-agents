@@ -97,8 +97,17 @@ namespace ColonyAgents.Game
 
         public static string JobReport(Pawn pawn)
         {
-            string report = pawn.CurJob != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
-            return JobReports.Doing(report, WandersIdly(pawn));
+            string report = pawn.CurJob?.jobGiver is JobGiver_JumpInWater
+                ? JobReports.GoingToWater
+                : pawn.CurJob != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
+            return JobReports.Doing(report, JobStateOf(pawn));
+        }
+
+        private static JobState JobStateOf(Pawn pawn)
+        {
+            if (pawn.IsBurning())
+                return JobState.OnFire;
+            return WandersIdly(pawn) ? JobState.Idle : JobState.Busy;
         }
 
         private static bool WandersIdly(Pawn pawn)

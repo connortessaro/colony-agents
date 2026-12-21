@@ -11,11 +11,21 @@ namespace ColonyAgents.Core
 
     public sealed record StandingInRoom(int Celsius, int Cells) : StandingPlace(Celsius);
 
+    public enum JobState { Busy, Idle, OnFire }
+
     public static class JobReports
     {
-        public static string Doing(string report, bool idle)
+        public const string GoingToWater = "going to water to put out the fire";
+
+        public static string Doing(string report, JobState state)
         {
-            return idle ? report.TrimEnd('.') + " (idle)" : report;
+            switch (state)
+            {
+                case JobState.Busy: return report;
+                case JobState.Idle: return report.TrimEnd('.') + " (idle)";
+                case JobState.OnFire: return "on fire, " + report;
+                default: throw new ArgumentOutOfRangeException(nameof(state), state, "unknown job state");
+            }
         }
     }
 

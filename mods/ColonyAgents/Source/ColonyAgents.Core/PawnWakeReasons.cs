@@ -21,6 +21,7 @@ namespace ColonyAgents.Core
     {
         public const int StrongThoughtMoodOffset = 10;
         public const long MostEarlyWakesMillisecondsApart = 2000;
+        public const string FireNearTheColonyWentOut = "the fire near the colony went out";
 
         public static string? Between(WakeFacts before, WakeFacts after)
         {
@@ -36,6 +37,8 @@ namespace ColonyAgents.Core
                 return "a fire is burning in sight";
             if (before.FiresNearTheColony == 0 && after.FiresNearTheColony > 0)
                 return "a fire is burning near the colony";
+            if (before.FiresNearTheColony > 0 && after.FiresNearTheColony == 0)
+                return FireNearTheColonyWentOut;
             if (after.ColonistsInMentalState > before.ColonistsInMentalState)
                 return "a colonist had a mental break";
             if (after.WordsHeard > before.WordsHeard)
