@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -13,6 +14,16 @@ namespace ColonyAgents.Core
 
     public sealed record CheckedRoomCell(RoomCell Cell, bool AlreadyStands, string? Refusal);
 
+    public abstract record RingSpot;
+
+    public sealed record FreeRingSpot : RingSpot;
+
+    public sealed record BuildingOnRing(string Label, string PluralLabel, CellBox Takes) : RingSpot;
+
+    public sealed record UnbuildableRingSpot : RingSpot;
+
+    public sealed record WallingIn(PlaceRoom Room, IReadOnlyList<BuildingOnRing> TakenIn);
+
     public sealed record RoomFacts(
         IReadOnlyList<CellBox> Insides,
         IReadOnlyList<CheckedRoomCell> Cells,
@@ -23,6 +34,8 @@ namespace ColonyAgents.Core
         IReadOnlyList<MaterialCount> Materials)
     {
         public BlockedDoor? BlocksDoor { get; init; }
+
+        public WallingIn? WallsIn { get; init; }
     }
 
     public static class RoomRules
@@ -31,6 +44,7 @@ namespace ColonyAgents.Core
         public const int LargestInnerSide = 12;
         public const string DoorsHelp = "a side, north, east, south or west, each optionally followed by the door's position along that wall, such as east 2, north";
         private const int MostBlockedCellsNamed = 3;
+        private const int MostWallInSteps = 2 * LargestInnerSide;
 
         public static string? ShapeRefusal(PlaceRoom room)
         {
@@ -46,6 +60,45 @@ namespace ColonyAgents.Core
                         + (door.Side == Facing.North || door.Side == Facing.South ? "west" : "south") + " end, not " + at;
             }
             return null;
+        }
+
+        public static WallingIn? WallIn(PlaceRoom asked, Func<RoomCell, RingSpot> spotAt)
+        {
+            CellBox inside = Plan(asked).Insides.Single();
+            var takenIn = new List<BuildingOnRing>();
+            for (int step = 0; step <= MostWallInSteps; step++)
+            {
+                PlaceRoom room = RoomAround(asked, inside);
+                if (ShapeRefusal(room) != null)
+                    return null;
+                var inTheWay = new List<BuildingOnRing>();
+                foreach (RoomCell cell in Plan(room).Cells)
+                {
+                    switch (spotAt(cell))
+                    {
+                        case FreeRingSpot:
+                            break;
+                        case UnbuildableRingSpot:
+                            return null;
+                        case BuildingOnRing building when Contains(building.Takes, cell.X, cell.Z):
+                            inTheWay.Add(building);
+                            break;
+                        case BuildingOnRing building:
+                            throw new ArgumentException("the " + building.Label + " on the ring cell " + Cell(cell.X, cell.Z) + " takes " + building.Takes + ", which leaves that cell out", nameof(spotAt));
+                        case var unknown:
+                            throw new ArgumentOutOfRangeException(nameof(spotAt), unknown, "no case for this ring spot");
+                    }
+                }
+                if (inTheWay.Count == 0)
+                    return takenIn.Count == 0 ? null : new WallingIn(room, takenIn);
+                foreach (BuildingOnRing building in inTheWay.Distinct())
+                {
+                    if (!takenIn.Contains(building))
+                        takenIn.Add(building);
+                    inside = Around(inside, building.Takes);
+                }
+            }
+            throw new InvalidOperationException("walling in grew the room " + MostWallInSteps + " times, yet each step grows a side by at least one cell and no side may pass " + LargestInnerSide);
         }
 
         public static RoomPlan Plan(PlaceRoom room)
@@ -69,8 +122,6 @@ namespace ColonyAgents.Core
             }
             return new RoomPlan(cells, new[] { new CellBox(fromX + 1, fromZ + 1, toX - 1, toZ - 1) });
         }
-
-
 
         public static bool TryReadDoors(string text, out IReadOnlyList<RoomDoor> doors)
         {
@@ -105,7 +156,8 @@ namespace ColonyAgents.Core
             {
                 string named = string.Join("; ", blocked.Take(MostBlockedCellsNamed).Select(CellRefusal));
                 int notNamed = blocked.Count - MostBlockedCellsNamed;
-                return notNamed > 0 ? named + "; and " + notNamed + " more cells of the room cannot take a blueprint" : named;
+                string cells = notNamed > 0 ? named + "; and " + notNamed + " more cells of the room cannot take a blueprint" : named;
+                return facts.WallsIn == null ? cells : cells + "; " + BiggerRoom(facts.WallsIn);
             }
             if (facts.BlocksDoor != null)
                 return DoorRules.Refusal(facts.BlocksDoor);
@@ -148,11 +200,43 @@ namespace ColonyAgents.Core
                 + needing + kept + "; " + next + "; " + roof;
         }
 
+        private static string BiggerRoom(WallingIn walling)
+        {
+            List<string> takenIn = walling.TakenIn
+                .GroupBy(building => (building.Label, building.PluralLabel))
+                .Select(group => group.Count() == 1 ? "the " + group.Key.Label : "the " + group.Count() + " " + group.Key.PluralLabel)
+                .ToList();
+            return "a bigger room fits around " + JoinAnd(takenIn) + ": " + walling.Room.Line;
+        }
+
+        private static PlaceRoom RoomAround(PlaceRoom asked, CellBox inside)
+        {
+            var room = new PlaceRoom(inside.MinX - 1, inside.MinZ - 1, inside.MaxX - inside.MinX + 1, inside.MaxZ - inside.MinZ + 1);
+            return room with
+            {
+                Doors = asked.Doors.Select(door => door.At is int at ? door with { At = WallStart(asked, door.Side) + at - WallStart(room, door.Side) } : door).ToList(),
+            };
+        }
+
+        private static int WallStart(PlaceRoom room, Facing side)
+        {
+            return side == Facing.North || side == Facing.South ? room.CornerX : room.CornerZ;
+        }
+
+        private static CellBox Around(CellBox one, CellBox other)
+        {
+            return new CellBox(Math.Min(one.MinX, other.MinX), Math.Min(one.MinZ, other.MinZ), Math.Max(one.MaxX, other.MaxX), Math.Max(one.MaxZ, other.MaxZ));
+        }
+
+        private static bool Contains(CellBox box, int x, int z)
+        {
+            return x >= box.MinX && x <= box.MaxX && z >= box.MinZ && z <= box.MaxZ;
+        }
+
         private static bool IsAllowedSide(int side)
         {
             return side >= SmallestInnerSide && side <= LargestInnerSide;
         }
-
 
         private static int WallLength(PlaceRoom room, Facing side)
         {

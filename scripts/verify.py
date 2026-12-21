@@ -86,6 +86,7 @@ CELLS_INFO_TOOL = "rimworld_rimworld_get_cells_info"
 PLANNED_PREFIXES = ("Blueprint_", "Frame_")
 WORK_THAT_TOUCHES_BLUEPRINTS = ("Construction", "Hauling")
 ROOM_DOOR = re.compile(r"door at \((\d+),(\d+)\)")
+BIGGER_ROOM = re.compile(r"build_room (?P<x>-?\d+) (?P<z>-?\d+) (?P<width>\d+) (?P<depth>\d+)(?: (?P<material>[a-z][a-z ]*))?$")
 WALLS_AROUND_A_3_BY_3_ROOM = 15
 BUTCHER_SPOT_DESIGNATOR = "architect-designator:production:build-butcherspot"
 LIST_BILLS_TOOL = "rimworld_colony_list_bills"
@@ -1092,7 +1093,7 @@ def build_line(arguments):
 
 
 def check_build(live, record):
-    """Milestone 3.3: a colonist places a building and a closed room as blueprints; a wall that closes off a door and an unknown building are refused with the cause, and a cell another blueprint holds is refused with the nearest cell where the building fits."""
+    """Milestone 3.3: a colonist places a building and a closed room as blueprints; a wall that closes off a door and an unknown building are refused with the cause, a cell another blueprint holds is refused with the nearest cell where the building fits, and room walls on a bed are refused with a bigger room that takes the bed in."""
     live.new_colony()
     colonists = live.colonists()
     watched = sorted(colonists)[0]
@@ -1153,6 +1154,32 @@ def check_build(live, record):
         shown == {"Bed": 1, "Wall": WALLS_AROUND_A_3_BY_3_ROOM + 1, "Door": 1},
         f"shown: {shown}",
     )
+    check_room_walls_in_a_bed(live, record, watched, cell)
+
+
+def check_room_walls_in_a_bed(live, record, watched, cell):
+    _, yard = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, {"x": cell["x"], "z": cell["z"] + 8}, width=5, height=7, stuff="WoodLog")
+    yard_x, yard_z = min(x for x, _ in yard), min(z for _, z in yard)
+    bed_x, bed_z = yard_x + 2, yard_z + 2
+    spawned = live.call_tool(SPAWN_THING_TOOL, {"defName": "Bed", "x": bed_x, "z": bed_z})
+    record.expect("a bed stands where the next room's south wall goes", spawned.get("success"), f"bed at ({bed_x},{bed_z}): {spawned.get('message', '')}")
+    asked = {"x": yard_x, "z": yard_z + 2, "width": 3, "depth": 3}
+    result = result_of_mind_action(live, watched, "build_room", asked, f"build_room {asked['x']} {asked['z']} 3 3")
+    bigger = BIGGER_ROOM.search(result)
+    record.expect("room walls on the bed are refused, naming a bigger room around the bed", result.startswith("Refused") and "around the bed" in result and bigger is not None, f"{watched}: {result}")
+    if bigger is None:
+        return
+    room = {name: int(bigger.group(name)) for name in ("x", "z", "width", "depth")}
+    holds_the_bed = room["x"] < bed_x <= room["x"] + room["width"] and room["z"] < bed_z <= room["z"] + room["depth"]
+    holds_the_asked_room = room["x"] <= asked["x"] and room["z"] <= asked["z"] and room["x"] + room["width"] >= asked["x"] + asked["width"] and room["z"] + room["depth"] >= asked["z"] + asked["depth"]
+    record.expect("the bigger room's inner cells hold the bed and the asked room", holds_the_bed and holds_the_asked_room, f"bigger room: {bigger.group(0)}, bed at ({bed_x},{bed_z})")
+    if bigger.group("material"):
+        room["material"] = bigger.group("material")
+    result = result_of_mind_action(live, watched, "build_room", room, bigger.group(0))
+    record.expect("the bigger room is carried out", result.startswith("Done") and "placed blueprints" in result, f"{watched}: {result}")
+    ring = 2 * (room["width"] + 2) + 2 * room["depth"]
+    held = list(planned_in(live, room["x"], room["z"], width=room["width"] + 2, height=room["depth"] + 2).values())
+    record.expect("the game holds the bigger room's wall and door blueprints", held.count("Wall") == ring - 1 and held.count("Door") == 1, f"{held.count('Wall')} walls and {held.count('Door')} doors planned, ring of {ring}")
 
 
 def bill_line(arguments):

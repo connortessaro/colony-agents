@@ -140,6 +140,7 @@ namespace ColonyAgents.Game
                 Materials: material.Materials)
             {
                 BlocksDoor = DoorsOnMap.FirstBlocked(map, CellsOf(notStanding, RoomPiece.Wall), CellsOf(notStanding, RoomPiece.Door)),
+                WallsIn = WithMaterialThatSuffices(map, RoomRules.WallIn(order, cell => RingSpotAt(map, cell, stuff, cell.What == RoomPiece.Door ? doorDesignator : wallDesignator)), order.Material),
             };
             string? refusal = RoomRules.Refusal(facts);
             if (refusal != null)
@@ -197,6 +198,67 @@ namespace ColonyAgents.Game
                     return true;
             }
             return false;
+        }
+
+        private static WallingIn? WithMaterialThatSuffices(Map map, WallingIn? walling, string asked)
+        {
+            if (walling == null)
+                return null;
+            List<RoomCell> toBuild = RoomRules.Plan(walling.Room).Cells.Where(cell => !AlreadyStands(map, cell)).ToList();
+            Buildable room = RoomBuildable(map, ThingDefOf.Wall, ThingDefOf.Door, toBuild.Count(cell => cell.What == RoomPiece.Wall), toBuild.Count(cell => cell.What == RoomPiece.Door));
+            return walling with { Room = walling.Room with { Material = BuildCatalog.MaterialThatSuffices(room, asked) } };
+        }
+
+        private static RingSpot RingSpotAt(Map map, RoomCell cell, ThingDef stuff, Designator_Build designator)
+        {
+            if (AlreadyStands(map, cell) || CellRefusal(map, cell, designator) == null)
+                return new FreeRingSpot();
+            var position = new IntVec3(cell.X, 0, cell.Z);
+            if (!position.InBounds(map) || position.Fogged(map))
+                return new UnbuildableRingSpot();
+            ThingDef piece = cell.What == RoomPiece.Door ? ThingDefOf.Door : ThingDefOf.Wall;
+            Thing? inTheWay = position.GetThingList(map).FirstOrDefault(thing => IsBuildingOrPlan(thing) && !GenConstruct.CanPlaceBlueprintOver(piece, thing.def, stuff, thing.Stuff))
+                ?? InteractionSpotOwner(map, position);
+            ThingDef? built = inTheWay == null ? null : BuiltDef(inTheWay);
+            if (inTheWay == null || built == null || !CanBeWalledIn(built))
+                return new UnbuildableRingSpot();
+            List<IntVec3> takes = inTheWay.OccupiedRect().Cells.ToList();
+            if (built.HasSingleOrMultipleInteractionCells)
+                takes.AddRange(ThingUtility.InteractionCellsWhenAt(built, inTheWay.Position, inTheWay.Rotation, map));
+            return new BuildingOnRing(
+                built.label,
+                Find.ActiveLanguageWorker.Pluralize(built.label),
+                new CellBox(takes.Min(each => each.x), takes.Min(each => each.z), takes.Max(each => each.x), takes.Max(each => each.z)));
+        }
+
+        private static Thing? InteractionSpotOwner(Map map, IntVec3 position)
+        {
+            foreach (IntVec3 neighbor in GenAdj.CardinalDirections.Select(offset => position + offset).Where(each => each.InBounds(map)))
+            {
+                foreach (Thing thing in neighbor.GetThingList(map))
+                {
+                    ThingDef? built = BuiltDef(thing);
+                    if (built != null && built.HasSingleOrMultipleInteractionCells && ThingUtility.InteractionCellsWhenAt(built, thing.Position, thing.Rotation, map).Contains(position))
+                        return thing;
+                }
+            }
+            return null;
+        }
+
+        private static bool IsBuildingOrPlan(Thing thing)
+        {
+            return thing.def.category == ThingCategory.Building || thing.def.IsBlueprint || thing.def.IsFrame;
+        }
+
+        private static ThingDef? BuiltDef(Thing thing)
+        {
+            return thing.def.entityDefToBuild == null ? thing.def : thing.def.entityDefToBuild as ThingDef;
+        }
+
+        private static bool CanBeWalledIn(ThingDef built)
+        {
+            bool isWall = built.holdsRoof && built.passability == Traversability.Impassable;
+            return !isWall && !built.IsDoor && !(built.building?.isNaturalRock ?? false);
         }
 
         private static string? CellRefusal(Map map, RoomCell cell, Designator_Build designator)
