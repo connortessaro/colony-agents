@@ -80,7 +80,7 @@ namespace ColonyAgents.Core
 
         public static string NoFreeBed(string patient)
         {
-            return "there is no free bed for " + patient + "; build a bed or free one";
+            return "there is no free bed for " + patient + "; a sleeping spot needs no materials and counts as a bed, so build one, or free a bed";
         }
 
         public static string Rescuing(PatientFacts patient, BedReading bed)

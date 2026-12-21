@@ -43,6 +43,7 @@ namespace ColonyAgents.Core.Tests
             Assert.Contains("cannot reach Bo", CareRules.RescueRefusal(DownedBo with { Reachable = false }, AbleCarer));
             Assert.Contains("already carrying or tending Bo", CareRules.RescueRefusal(DownedBo with { ClaimedByOther = true }, AbleCarer));
             Assert.Contains("no free bed for Bo", CareRules.NoFreeBed("Bo"));
+            Assert.Contains("sleeping spot", CareRules.NoFreeBed("Bo"));
         }
 
         [Fact]
