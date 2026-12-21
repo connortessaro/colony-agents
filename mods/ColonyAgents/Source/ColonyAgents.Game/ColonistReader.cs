@@ -91,7 +91,13 @@ namespace ColonyAgents.Game
         public static string JobReport(Pawn pawn)
         {
             string report = pawn.CurJob != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.GetReport() : "doing nothing";
-            return JobReports.Doing(report, pawn.mindState.IsIdle);
+            return JobReports.Doing(report, WandersIdly(pawn));
+        }
+
+        private static bool WandersIdly(Pawn pawn)
+        {
+            JobDef? job = pawn.CurJob?.def;
+            return pawn.mindState.IsIdle && (job == null || job == JobDefOf.GotoWander || job == JobDefOf.Wait_Wander || job == JobDefOf.Wait);
         }
 
         private static MoodBreakThresholds? BreakThresholds(Pawn pawn)

@@ -1505,6 +1505,8 @@ def check_flee_a_melee_fight(live, record):
     chosen = first_decision_since(live, colonist, "flee", since) or {}
     record.expect("the mind chose to flee while RimWorld had the colonist fight back in melee", MELEE_REFLEX in chosen.get("prompt", ""), f"{colonist}: {next((line for line in chosen.get('prompt', '').splitlines() if line.startswith('You are now:')), 'no flee decision')}")
     record.expect("the flee goes ahead instead of waiting for the fight", chosen.get("result", "").startswith("Done"), f"{colonist}: flee: {chosen.get('result', 'no decision arrived')}")
+    fight_line = next((line for line in chosen.get("prompt", "").splitlines() if line.startswith("You are now:")), "")
+    record.expect("the fight's prompt does not call the colonist idle", MELEE_REFLEX in fight_line and "(idle)" not in fight_line, f"{colonist}: {fight_line or 'no flee decision'}")
 
 
 CELLS_FROM_THE_COLONISTS_TO_THE_BURNING_WALL = 30
