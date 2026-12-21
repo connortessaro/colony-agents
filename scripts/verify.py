@@ -1507,6 +1507,54 @@ def check_flee_a_melee_fight(live, record):
     record.expect("the flee goes ahead instead of waiting for the fight", chosen.get("result", "").startswith("Done"), f"{colonist}: flee: {chosen.get('result', 'no decision arrived')}")
 
 
+CELLS_FROM_THE_COLONISTS_TO_THE_BURNING_WALL = 30
+BURNING_WALL_CELLS = 3
+COLONY_FIRE_LINE = "Fire near the colony at "
+COLONY_FIRE_WAKE = "wakes early: a fire is burning near the colony"
+
+
+def check_fire_near_the_colony(live, record):
+    """A fire on a colony wall out of every colonist's sight wakes each colonist's mind early, each prompt lists the burning cells under the colony needs, and fight_fire at a listed cell goes ahead from out of sight. Firefighter work goes off after the minds seed it, so the game's own firefighters leave the fire to the minds."""
+    live.new_colony()
+    colonists = live.colonists()
+    firefighter = next((name for name in sorted(colonists) if "Firefighter" not in status_of(live, name)["incapableWork"]), None)
+    if firefighter is None:
+        raise SystemExit("STOPPED: no colonist can fight fires")
+    easternmost = max((colonist["position"] for colonist in colonists.values()), key=lambda position: position["x"])
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": True}), "turning god mode on")
+    arguments, wall = scenarios.spot_near(live.call_tool, WALL_DESIGNATOR, easternmost, width=BURNING_WALL_CELLS, stuff="WoodLog", first_offset=CELLS_FROM_THE_COLONISTS_TO_THE_BURNING_WALL)
+    run_game.require_success(live.call_tool(APPLY_DESIGNATOR_TOOL, arguments), "building a wooden wall")
+    run_game.require_success(live.call_tool(GOD_MODE_TOOL, {"enabled": False}), "turning god mode off")
+    cells = live.call_tool(CELLS_INFO_TOOL, {"x": wall[0][0], "z": wall[0][1], "width": BURNING_WALL_CELLS, "height": 1}).get("cells", [])
+    standing = [(cell["x"], cell["z"]) for cell in cells if any(thing.get("defName") == "Wall" for thing in cell.get("things", []))]
+    record.expect("a wooden wall stands out of every colonist's sight", len(standing) == BURNING_WALL_CELLS, f"walls at {standing}, {arguments['x'] - easternmost['x']} cells east of the easternmost colonist")
+
+    live.set_minds(True)
+    live.play_until(lambda: all(live.fake.prompts_from(name) for name in colonists), most_chunks=4)
+    turn_off_work(live, colonists, ["Firefighter"])
+    requests_before = live.fake.requests_received
+    for x, z in wall:
+        run_game.require_success(live.call_tool(SPAWN_THING_TOOL, {"defName": "Fire", "x": x, "z": z}), f"starting a fire at ({x},{z})")
+    live.play_until(lambda: all(live.fake.prompts_from(name, requests_before) for name in colonists), most_chunks=2)
+
+    woke = {name: any(line.startswith(f"[ColonyAgents] {name} {COLONY_FIRE_WAKE}") for line in live.mod_log_lines()) for name in sorted(colonists)}
+    record.expect("the fire wakes every colonist's mind early", all(woke.values()), f"woke for the colony fire: {woke}")
+    listed = {}
+    for name in sorted(colonists):
+        prompts = live.fake.prompts_from(name, requests_before)
+        lines = [line.strip() for line in (prompts[0] if prompts else "").splitlines()]
+        listed[name] = (next((line for line in lines if line.startswith(COLONY_FIRE_LINE)), None), any(line.startswith("Fire at") for line in lines))
+    record.expect(
+        "each prompt lists the burning wall under the colony needs, though no colonist sees it",
+        all(line and any(f"({x},{z})" in line for x, z in wall) and not sees for line, sees in listed.values()),
+        "; ".join(f"{name}: {line or 'no colony fire line'}{' (sees it)' if sees else ''}" for name, (line, sees) in listed.items()),
+    )
+
+    x, z = wall[0]
+    result = result_of_mind_action(live, firefighter, "fight_fire", {"x": x, "z": z}, f"fight_fire {x} {z}")
+    record.expect("fight_fire at a listed cell goes ahead from out of sight", result.startswith("Done") and "beating out the fire" in result, f"{firefighter}: {result}")
+
+
 CELLS_FROM_THE_FIREFIGHTER_TO_THE_WOOD = 6
 WOOD_PILE_SIDE = 3
 CELLS_AROUND_THE_WOOD_TO_WATCH = 10
@@ -1846,6 +1894,7 @@ CHECKS: dict[str, Callable[[LiveGame, CheckRecord], None]] = {
     "colony-needs": check_colony_needs,
     "colony-view": check_colony_view,
     "fight-fire": check_fight_fire,
+    "fire-near-the-colony": check_fire_near_the_colony,
     "flee-a-melee-fight": check_flee_a_melee_fight,
     "goal-state": check_goal_state,
     "heat-and-clothing": check_heat_and_clothing,

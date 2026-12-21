@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace ColonyAgents.Core
 {
@@ -25,6 +27,20 @@ namespace ColonyAgents.Core
     public static class FireRules
     {
         public const int SearchCells = 4;
+        public const int MostCellsListed = 5;
+        public const int CellsFromAColonyBuildingThatCount = 2;
+
+        public static string NearestFirst(int fromX, int fromZ, IEnumerable<FireCell> fires)
+        {
+            List<int> distances = fires.Select(fire => ColonyText.CellsAway(fromX, fromZ, fire.X, fire.Z)).ToList();
+            List<FireCell> nearestFirst = fires.OrderBy(fire => ColonyText.CellsAway(fromX, fromZ, fire.X, fire.Z)).ToList();
+            string cells = string.Join(", ", nearestFirst.Take(MostCellsListed).Select(fire => Cell(fire.X, fire.Z)));
+            int unlisted = nearestFirst.Count - MostCellsListed;
+            string more = unlisted > 0 ? " and " + unlisted + " more burning " + (unlisted == 1 ? "cell" : "cells") : "";
+            int nearest = distances.Min();
+            int farthest = distances.Max();
+            return cells + more + ", " + (nearest == farthest ? ColonyText.AwayText(nearest) : nearest + " to " + ColonyText.AwayText(farthest));
+        }
 
         public static string? Refusal(FireSearch search, FirefighterFacts you)
         {

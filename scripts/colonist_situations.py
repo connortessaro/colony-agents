@@ -419,6 +419,31 @@ IDLE_WITH_CONSTRUCTION_OFF = (
 BO_SOWING = "Bo at (126,134), 5 cells away; now: sowing potato plant; mood 70%, food 66%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 PETE_NEARBY = "Pete at (124,128), 4 cells away; now: sowing rice plant; mood 60%, food 72%, health 100%; comfortable down to 9C; works first at: Growing 1, Hauling 2"
 
+HUT_ON_FIRE_OUT_OF_SIGHT = (
+    "My work priorities, 1 first (RimWorld picks my jobs from these, in this order):",
+    "  1: Growing, Hauling",
+    "  3: Firefighter, Cleaning, Cooking",
+    "My schedule: anything 6-21, sleep 22-5; hour 10 is anything.",
+    "Colony needs:",
+    "  Fire near the colony at (133,138), (133,139), (133,141), (134,138), (135,138) and 4 more burning cells, 28 to 33 cells away",
+    "  Food: about 6 days left for 3 colonists",
+    "  Beds: 3 for 3 colonists, 0 in a roofed bedroom",
+    "  Crops ready to harvest: none",
+    "  Fuel: 250 wood; nothing burns wood yet",
+    "  Cooking: no campfire or stove yet; Cooking work: Ann 3",
+)
+COLONY_WITH_A_HUT = (
+    "The colony, nearest to me first:",
+    "  Stock: Silver x800, Steel x450, Wood x250, Component x30",
+    "  Zones:",
+    "    Growing zone 1: growing Potato plant, 64 cells from (104,122) to (111,129), 40 sown, 1 cell away",
+    "    Stockpile zone 1: stockpile, 48 cells from (114,124) to (121,129), 30 free, 6 cells away",
+    "  Buildings:",
+    "    Wall x15, nearest at (133,138), 28 cells away",
+    "    Door at (133,140), 28 cells away",
+    "  Blueprints and frames: none",
+    "  Bills: none",
+)
 SITUATIONS = (
     Situation(
         "starving with food in reach",
@@ -861,5 +886,19 @@ SITUATIONS = (
             others=(PETE_NEARBY,),
         ),
         {"fight_fire": {}},
+    ),
+    Situation(
+        "the colony's hut burns out of sight while the colonist sows",
+        colonist(
+            "Ann",
+            "sowing potato plant",
+            ["Potato plant (tree) at (107,126), (108,127), 1 cell away", "Pete (colonist) at (110,128), 3 cells away. Now: sowing potato plant"],
+            others=(PETE_NEARBY,),
+            cell=(108, 126),
+            hour=10,
+            work_and_needs=HUT_ON_FIRE_OUT_OF_SIGHT,
+            colony=COLONY_WITH_A_HUT,
+        ),
+        {"fight_fire": {"x": ("133", "134", "135", "136", "137"), "z": ("138", "139", "140", "141", "142")}},
     ),
 )

@@ -721,7 +721,7 @@ namespace ColonyAgents.Core.Tests
         {
             ColonistFacts facts = Snorton() with
             {
-                InSight = Enumerable.Range(1, PerceptionText.MostFireCellsListed + 7)
+                InSight = Enumerable.Range(1, FireRules.MostCellsListed + 7)
                     .Select(step => new SightedThing("fire", "Fire", 1, 59 + step, 95))
                     .ToArray(),
             };
@@ -729,8 +729,8 @@ namespace ColonyAgents.Core.Tests
             string fireLine = Block(facts, "In sight").Single();
 
             Assert.Contains("(60,95)", fireLine);
-            Assert.Contains("(" + (59 + PerceptionText.MostFireCellsListed) + ",95)", fireLine);
-            Assert.DoesNotContain("(" + (60 + PerceptionText.MostFireCellsListed) + ",95)", fireLine);
+            Assert.Contains("(" + (59 + FireRules.MostCellsListed) + ",95)", fireLine);
+            Assert.DoesNotContain("(" + (60 + FireRules.MostCellsListed) + ",95)", fireLine);
             Assert.Contains("7 more", fireLine);
         }
 

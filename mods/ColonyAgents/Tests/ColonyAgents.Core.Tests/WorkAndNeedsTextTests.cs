@@ -75,6 +75,43 @@ namespace ColonyAgents.Core.Tests
         }
 
         [Fact]
+        public void AFireNearTheColonyListsItsCellsNearestFirstWithHowFarTheyAre()
+        {
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3)
+            {
+                FiresNearTheColony = new[] { new FireCell(40, 10), new FireCell(35, 10), new FireCell(36, 10) },
+            };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Fire near the colony");
+
+            Assert.Contains("(35,10), (36,10), (40,10)", line);
+            Assert.Contains("25 to 30 cells away", line);
+        }
+
+        [Fact]
+        public void ManyFiresNearTheColonyListTheNearestAndCountTheRest()
+        {
+            var needs = new ColonyNeeds(9, 0, 3, ThreeColonists, 3)
+            {
+                FiresNearTheColony = Enumerable.Range(1, FireRules.MostCellsListed + 4).Select(east => new FireCell(10 + east, 10)).ToList(),
+            };
+
+            string line = Line(PerceptionText.Format(Ann(needs)), "Fire near the colony");
+
+            Assert.Contains("(11,10)", line);
+            Assert.DoesNotContain("(" + (11 + FireRules.MostCellsListed) + ",10)", line);
+            Assert.Contains("4 more burning cells", line);
+        }
+
+        [Fact]
+        public void WithNoFireNearTheColonyTheNeedsNameNoFire()
+        {
+            string prompt = PerceptionText.Format(Ann(new ColonyNeeds(9, 0, 3, ThreeColonists, 3)));
+
+            Assert.DoesNotContain(prompt.Split('\n'), line => line.TrimStart().StartsWith("Fire"));
+        }
+
+        [Fact]
         public void WithNoGrowingZoneTheCropsLineSaysSo()
         {
             var needs = new ColonyNeeds(0, 0, 3, ThreeColonists, 0);

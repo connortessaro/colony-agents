@@ -37,7 +37,20 @@ namespace ColonyAgents.Game
             return map.listerThings.ThingsOfDef(ThingDefOf.Fire).OfType<Fire>().Where(fire => fire.parent == null);
         }
 
-        private static FireCell CellOf(Fire fire)
+        public static List<Fire> NearTheColony(Map map)
+        {
+            return GroundFires(map)
+                .Where(fire => !fire.Position.Fogged(map) && (map.areaManager.Home[fire.Position] || NearAColonyBuilding(map, fire.Position)))
+                .ToList();
+        }
+
+        private static bool NearAColonyBuilding(Map map, IntVec3 cell)
+        {
+            return GenRadial.RadialCellsAround(cell, FireRules.CellsFromAColonyBuildingThatCount, useCenter: true)
+                .Any(near => near.InBounds(map) && near.GetFirstBuilding(map)?.Faction == Faction.OfPlayer);
+        }
+
+        public static FireCell CellOf(Fire fire)
         {
             return new FireCell(fire.Position.x, fire.Position.z);
         }

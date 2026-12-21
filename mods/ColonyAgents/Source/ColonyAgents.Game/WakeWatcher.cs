@@ -38,6 +38,7 @@ namespace ColonyAgents.Game
                 StrongThoughts: PawnWakeReasons.StrongThoughts(MindReader.Thoughts(pawn)))
             {
                 FiresInSight = FiresInSight(pawn),
+                FiresNearTheColony = Firefighting.NearTheColony(pawn.Map).Count,
             };
         }
 

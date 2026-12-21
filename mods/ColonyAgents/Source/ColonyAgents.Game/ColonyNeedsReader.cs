@@ -28,6 +28,7 @@ namespace ColonyAgents.Game
                 ReadyCrops = ReadyCrops(map, growingZones),
                 Fuel = Fuel(map),
                 Cooking = Cooking(map, colonists),
+                FiresNearTheColony = Firefighting.NearTheColony(map).Select(Firefighting.CellOf).ToList(),
             };
         }
 
